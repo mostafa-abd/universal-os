@@ -1,7 +1,7 @@
 /** Saved Files: the folder of each kind of thing, and what older versions left on the desktop. */
 import { registerActions, runAction } from '../core/actions.js';
 import { esc, on } from '../core/dom.js';
-import { prefs } from '../core/prefs.js';
+import { onPrefChange, prefs } from '../core/prefs.js';
 import { call, system } from '../core/system.js';
 import {
   choosePlace,
@@ -166,5 +166,7 @@ export function initPlaces() {
     if (place) choose(place, target.value);
   });
   startPlaces().then((asks) => asks && system && tellNews(), fail);
-  if (system && prefs.sortDownloads) sendSorting();
+  if (!system) return;
+  onPrefChange((key) => key === 'sortDownloads' && sendSorting());
+  if (prefs.sortDownloads) sendSorting();
 }

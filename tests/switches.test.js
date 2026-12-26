@@ -1,0 +1,64 @@
+/** Switches of System Settings: each one reaches the system, and the page shows what is true. */
+import { answers, calls } from './pretend-home.js';
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+const node = () => ({
+  ...{ style: {}, dataset: {}, hidden: false, childNodes: [], attributes: [], isConnected: true },
+  classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
+  ...{ append() {}, remove() {}, addEventListener() {}, setAttribute() {}, closest: () => null },
+  ...{ focus() {}, select() {}, animate: () => ({}), getAnimations: () => [], after() {} },
+  ...{ matches: () => false, content: { childNodes: [] }, insertBefore() {}, value: '' },
+  ...{ querySelector: () => null, querySelectorAll: () => [], replaceChildren() {} },
+});
+class Watcher {
+  observe() {}
+}
+Object.assign(globalThis, {
+  ...{ ResizeObserver: Watcher, MutationObserver: Watcher, IntersectionObserver: Watcher },
+  ...{ CSS: { supports: () => false }, innerWidth: 1200, innerHeight: 800 },
+  matchMedia: () => ({ matches: true, addEventListener() {} }),
+  addEventListener() {},
+  getComputedStyle: () => ({ height: '0', transform: 'none', getPropertyValue: () => '' }),
+});
+globalThis.document = {
+  ...{ ...node(), body: node(), documentElement: node(), createElement: node },
+  // Every element is there, except for a dialog.
+  querySelector: (selector) => (/:active|form/.test(selector) ? null : node()),
+};
+const offer = { name: 'Jet', address: 'dnssd://Jet', driverless: true, known: false };
+Object.assign(answers, {
+  'print.state': () => ({ ready: true, printers: [], jobs: [] }),
+  'print.look': () => [offer],
+  'computer.state': () => ({ extras: { parts: [{ id: 'printing', there: true, on: true }] } }),
+  'computer.ask': () => {
+    throw new Error('It does not answer.');
+  },
+  'places.set': () => ({}),
+  'places.old': () => 0,
+  'places.sort': () => null,
+  'region.state': () => ({ ready: true, font: false }),
+  'region.set': () => ({ ready: true }),
+});
+
+const { setPref } = await import('../shell/src/core/prefs.js');
+const { runAction } = await import('../shell/src/core/actions.js');
+const { initPlaces } = await import('../shell/src/apps/places-pane.js');
+const { initPrintersPane, openPrintersPane, printersPane } =
+  await import('../shell/src/apps/printers-pane.js');
+const { initRegionPane, openRegionPane, regionPane } =
+  await import('../shell/src/apps/region-pane.js');
+const { openWindow, setAppRenderer } = await import('../shell/src/shell/windows.js');
+setAppRenderer(() => ({ body: '' }));
+openWindow('settings');
+const rest = (time = 20) => new Promise((resolve) => setTimeout(resolve, time));
+const told = (wanted) =>
+  calls.filter(([name]) => name === wanted).map((call) => JSON.stringify(call[1]));
+
+test('new downloads are sorted from the moment of the switch, and no longer after it', async () => {
+  initPlaces();
+  setPref('sortDownloads', true);
+  setPref('sortDownloads', false);
+  await rest();
+  assert.deepEqual(told('places.sort'), ['true', 'false']);
+});
