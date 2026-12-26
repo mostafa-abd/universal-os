@@ -106,7 +106,7 @@ export const tryRing = (id) => !rings.length && play(id, 1);
 
 /* ---------- What rings now ---------- */
 
-/** The first one can be heard: { title, text, sound, actions, act, over }. */
+/** The first one can be heard: { key, title, text, sound, actions, act, later }. */
 const rings = [];
 /** The volume of before, when it was too low to hear an alarm. */
 let volume = null;
@@ -161,7 +161,7 @@ function finish(ring, how) {
 
 /**
  * `act` hears the button that was used, "stop", or "nobody" when nobody came. `later` is what it
- * hears when it was silenced on the locked screen.
+ * hears when it was silenced on the locked screen. `key` is for `endRing`.
  */
 export function startRing(ring) {
   rings.push(ring);
@@ -170,6 +170,10 @@ export function startRing(ring) {
   beHeard();
   showNext();
 }
+
+/** What rings with this key was stopped in another place than its card. */
+export const endRing = (key) =>
+  rings.filter((ring) => ring.key === key).forEach((ring) => finish(ring, 'stop'));
 
 export function initRinging() {
   // Nothing of the desktop can be used on a locked screen. Escape and the keys for the volume can.

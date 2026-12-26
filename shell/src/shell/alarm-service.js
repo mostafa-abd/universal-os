@@ -18,7 +18,7 @@ import {
 } from '../data/alarms.js';
 import { currentZone } from '../data/zones.js';
 import { notify } from './notifications.js';
-import { initRinging, startRing } from './ringing.js';
+import { endRing, initRinging, startRing } from './ringing.js';
 
 /**
  * A timer of the browser stands still while the computer sleeps. So the time is looked at this
@@ -106,6 +106,7 @@ function ring({ kind, thing }) {
     });
   }
   startRing({
+    key: `alarm ${thing.id}`,
     title: thing.label || 'Alarm',
     text: timeText(thing.time),
     sound: thing.sound,
@@ -156,11 +157,16 @@ export function saveAlarm({ id, ...rest }) {
   return alarm.next;
 }
 
+/** Whoever turns an alarm off while it rings wants quiet. */
 export function turnAlarm(id, on) {
   keep(prefs.alarms.map((alarm) => (alarm.id === id ? turned(alarm, on) : alarm)));
+  if (!on) endRing(`alarm ${id}`);
 }
 
-export const dropAlarm = (id) => keep(prefs.alarms.filter((alarm) => alarm.id !== id));
+export function dropAlarm(id) {
+  keep(prefs.alarms.filter((alarm) => alarm.id !== id));
+  endRing(`alarm ${id}`);
+}
 
 /** What an alarm says about itself: "in 7 h", "Snoozed until 7:09 AM". */
 export function stateOf(alarm, now = Date.now()) {
