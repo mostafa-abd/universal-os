@@ -387,17 +387,22 @@ pub fn set_automatic(facts: &Facts, asker: &Person, on: bool, password: &str) ->
 
 /// The picture on the locked screen: width and height, then the colours of each dot.
 pub fn set_face(person: &Person, picture: &str) -> Answer<()> {
-    let file = people::face_file(&person.user);
+    write_face(Path::new(&people::face_file(&person.user)), picture)
+}
+
+fn write_face(file: &Path, picture: &str) -> Answer<()> {
     if picture.is_empty() {
-        let _ = fs::remove_file(file);
-        return Ok(());
+        return match fs::remove_file(file) {
+            Err(error) if error.kind() != std::io::ErrorKind::NotFound => Err(error.to_string()),
+            _ => Ok(()),
+        };
     }
     let side = (FACE_SIDE as u16).to_le_bytes();
     let bytes = crate::base64::read(picture)
         .filter(|bytes| bytes.len() == 4 + FACE_SIDE * FACE_SIDE * 3 && bytes[..2] == side && bytes[2..4] == side)
         .ok_or("The picture could not be read")?;
-    let folder = Path::new(&file).parent().unwrap_or(Path::new("/")).to_owned();
-    fs::create_dir_all(folder).and_then(|()| fs::write(file, bytes)).map_err(|error| error.to_string())
+    let folder = file.parent().unwrap_or(Path::new("/"));
+    fs::create_dir_all(folder).and_then(|()| crate::safe::write(file, &bytes, 0o644)).map_err(|error| error.to_string())
 }
 
 #[cfg(test)]
@@ -413,6 +418,34 @@ mod tests {
         assert_eq!(without_sharing(choices, &lina), Some(left.clone()));
         assert_eq!(without_sharing(left, &lina), None);
         assert_eq!(without_sharing(json!({}), &lina), None);
+    }
+
+    fn as_text(bytes: &[u8]) -> String {
+        const LETTERS: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+        let letters = bytes.chunks(3).flat_map(|three| {
+            let all = three.iter().chain([&0, &0]).take(3).fold(0u32, |all, byte| all << 8 | u32::from(*byte));
+            (0..4).map(move |at| if at <= three.len() { char::from(LETTERS[(all >> (18 - 6 * at) & 63) as usize]) } else { '=' })
+        });
+        letters.collect()
+    }
+
+    #[test]
+    fn a_new_face_takes_the_place_of_the_old_one_in_one_step() {
+        let folder = std::env::temp_dir().join(format!("uos-face-{}", std::process::id()));
+        let file = folder.join("faces/lina");
+        let side = (FACE_SIDE as u16).to_le_bytes();
+        let face = |color: u8| [&side[..], &side[..], &vec![color; FACE_SIDE * FACE_SIDE * 3]].concat();
+        write_face(&file, &as_text(&face(1))).unwrap();
+        let mut old = fs::File::open(&file).unwrap();
+        write_face(&file, &as_text(&face(2))).unwrap();
+        let mut seen = Vec::new();
+        std::io::Read::read_to_end(&mut old, &mut seen).unwrap();
+        assert!(seen == face(1) && fs::read(&file).unwrap() == face(2));
+        assert!(write_face(&file, "AAAA").is_err() && file.exists());
+        write_face(&file, "").unwrap();
+        write_face(&file, "").unwrap();
+        assert!(write_face(&folder, "").is_err(), "what cannot be removed is told");
+        fs::remove_dir_all(folder).unwrap();
     }
 
     #[test]
