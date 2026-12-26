@@ -1080,11 +1080,20 @@ pub struct Brought {
 /// drive, so the space stays although it is not finished.
 const WAITS: &str = "waits";
 
+/// The space of a program that moved here. Names in Windows can be longer than the name of a space.
+fn moved(id: &str) -> Answer<Space> {
+    if id.len() <= 34 || !id.is_ascii() {
+        return Space::new(&format!("moved-{id}"));
+    }
+    let sum = ring::digest::digest(&ring::digest::SHA256, id.as_bytes());
+    Space::new(&format!("moved-{}-{}", &id[..24], crate::sealed::hex(&sum.as_ref()[..4])))
+}
+
 /// Gives a program that comes from another computer a space of its own. `fill` puts its files on drive
 /// C, for the user of that name. Called again after a power cut, it goes on. Returns its id, or nothing
 /// when more of it comes later.
 pub fn adopt(id: &str, name: &str, fill: impl FnOnce(&Path, &str) -> Answer<Brought>) -> Answer<Option<String>> {
-    let space = Space::new(&format!("moved-{id}"))?;
+    let space = moved(id)?;
     let first = |programs: &[Program]| programs.first().map(|program| program.id.clone());
     if let Some(done) = first(&read_programs(&space)) {
         return Ok(Some(done));
@@ -1121,7 +1130,7 @@ pub fn adopt(id: &str, name: &str, fill: impl FnOnce(&Path, &str) -> Answer<Brou
 /// Adds settings to a program that moved here before.
 pub fn add_settings(id: &str, registry: &[u8]) -> Answer<()> {
     let (_closed, ..) = closed_drive(id)?;
-    let space = Space::new(&format!("moved-{id}"))?;
+    let space = moved(id)?;
     import(&space, &space.drive().ok_or(NOT_ADDED)?, registry)
 }
 
@@ -1155,7 +1164,7 @@ fn person(drive: &Drive) -> Option<String> {
 
 /// Drive C of a program that moved here, and the name of its user there.
 pub fn adopted_drive(id: &str) -> Option<(PathBuf, String)> {
-    let space = Space::new(&format!("moved-{id}")).ok()?;
+    let space = moved(id).ok()?;
     let user = person(&space.drive()?)?;
     Some((space.wine().join("drive_c"), user))
 }
@@ -1163,7 +1172,7 @@ pub fn adopted_drive(id: &str) -> Option<(PathBuf, String)> {
 /// The same for whoever writes there. As long as the first value lives, no program can start in the
 /// space, so nothing puts a link in the way after somebody has looked for one.
 pub fn closed_drive(id: &str) -> Answer<(Work, PathBuf, String)> {
-    let space = Space::new(&format!("moved-{id}"))?;
+    let space = moved(id)?;
     let work = Work::begin(&format!("win-{}", space.name))?;
     if !space.wait_until_quiet(6) {
         return Err("Please close this program first".into());
@@ -1174,7 +1183,7 @@ pub fn closed_drive(id: &str) -> Answer<(Work, PathBuf, String)> {
 
 /// Whether a program that moved here has its space.
 pub fn adopted(id: &str) -> Option<String> {
-    read_programs(&Space::new(&format!("moved-{id}")).ok()?).first().map(|program| program.id.clone())
+    read_programs(&moved(id).ok()?).first().map(|program| program.id.clone())
 }
 
 /// Waits for an installer, but not for ever.
@@ -1296,6 +1305,18 @@ mod tests {
     fn a_tool_of_wine_that_failed_is_noticed() {
         let end = |program: &str| ended_well(&mut Command::new(program).spawn().unwrap());
         assert!(end("true").is_ok() && end("false").is_err());
+    }
+
+    #[test]
+    fn long_names_of_moved_programs_have_a_space_too() {
+        assert_eq!(moved("npp").unwrap().name, "moved-npp");
+        let most = "a".repeat(34);
+        assert_eq!(moved(&most).unwrap().name, format!("moved-{most}"));
+        let long = "windows-software-development-kit-windows-10-0-22621-1-and-more-words";
+        let (one, two) = (moved(long).unwrap(), moved(&format!("{long}-2")).unwrap());
+        assert!(one.name != two.name && one.name == moved(long).unwrap().name);
+        assert!(Space::of(&format!("win-{}", one.name)).is_ok());
+        assert!(moved("../x").is_err());
     }
 
     #[test]

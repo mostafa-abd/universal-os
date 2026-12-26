@@ -152,7 +152,7 @@ fn read_part(value: &Value) -> Answer<Part> {
 fn read_program(value: &Value) -> Answer<Program> {
     let id = text(&value["id"]);
     let good = |letter: u8| letter.is_ascii_lowercase() || letter.is_ascii_digit() || letter == b'-';
-    if id.is_empty() || id.len() > 60 || id.starts_with('-') || !id.bytes().all(good) {
+    if id.is_empty() || id.len() > 200 || id.starts_with('-') || !id.bytes().all(good) {
         return Err(NOT_SAFE.into());
     }
     let data = value["data"] == true;
@@ -929,6 +929,13 @@ pub mod tests {
         fs::remove_file(&file).unwrap();
         fs::write(&file, "a=1").unwrap();
         assert!(package.check(|_, _| ()).unwrap_err().contains("does not belong"));
+    }
+
+    #[test]
+    fn a_program_with_a_very_long_name_does_not_stop_the_others() {
+        let id = "microsoft-windows-software-development-kit-for-windows-10-0-22621-1";
+        let made = Made::new("long-id", &json!({ "version": 1, "programs": [{ "id": id, "keep": true }] }), &[]);
+        assert_eq!(Package::open(&made.package()).unwrap().programs[0].id, id);
     }
 
     #[test]
