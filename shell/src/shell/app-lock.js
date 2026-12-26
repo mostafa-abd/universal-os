@@ -266,10 +266,12 @@ async function submitKey(form) {
   if (!plan) return closeDialog(form);
   const problem = problemWithLastGroup(plan.key, valueOf(form, 'last-group'));
   if (problem) return refuse(form, problem);
-  const { app, password, encrypt, key } = plan;
+  const mine = plan;
+  const { app, password, encrypt, key } = mine;
   const start = async () => {
-    await call('applock.start', { password, key, again: appLocks().again });
-    plan = null;
+    // The app can still be running, and the second try only has to lock it.
+    if (!mine.isSet) await call('applock.start', { password, key, again: appLocks().again });
+    mine.isSet = true;
     await call('applock.add', storeId(app), { password, encrypt });
   };
   if (await send(form, encrypt ? 'Encrypting…' : 'Please wait…', start)) sayLocked(app, encrypt);
