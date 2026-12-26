@@ -106,12 +106,18 @@ pub fn is_running() -> bool {
     is_unit_running(UNIT)
 }
 
+const CHANGES: &str = "/run/universal-os-changes.lock";
+
 /// The updates and the drivers change the same system, so one waits for the other. This ends when
 /// the file is dropped.
 pub fn alone() -> Option<fs::File> {
-    let file = fs::File::create("/run/universal-os-changes.lock").ok()?;
-    unsafe { libc::flock(std::os::fd::AsRawFd::as_raw_fd(&file), libc::LOCK_EX) };
-    Some(file)
+    locked(CHANGES, libc::LOCK_EX)
+}
+
+fn locked(file: &str, how: i32) -> Option<fs::File> {
+    let file = fs::File::create(file).ok()?;
+    let is_ours = unsafe { libc::flock(std::os::fd::AsRawFd::as_raw_fd(&file), how) } == 0;
+    is_ours.then_some(file)
 }
 
 pub fn state() -> Value {
@@ -900,19 +906,27 @@ fn update_menu_in(top: &Top) -> Answer<()> {
     result
 }
 
+const RUNNING: &str = "An update is running. Wait until it is finished";
+
 /// Makes a version from before an update the normal one again. The one of now is kept too, so
 /// this can be taken back in the same way. It counts from the next start on.
 pub fn back(name: &str) -> Answer<()> {
     if is_unit_running(crate::repair::UNIT) {
         return Err("Drivers are being installed. Wait until this is finished".into());
     }
+    if is_running() {
+        return Err(RUNNING.into());
+    }
+    // An update that begins by itself now would put half of itself into each of the two versions. It
+    // waits, and then sees that an older version runs.
+    let _one = locked(CHANGES, libc::LOCK_EX | libc::LOCK_NB).ok_or("The system is currently being changed. Try again when this is finished")?;
     back_to(name, true)
 }
 
 /// With `wait`, the updates after this version do not come by themselves for some days.
 pub fn back_to(name: &str, wait: bool) -> Answer<()> {
     if is_running() {
-        return Err("An update is running. Wait until it is finished".into());
+        return Err(RUNNING.into());
     }
     let mut all = versions();
     let Some(older) = all.iter().find(|version| version.name == name).cloned() else {
@@ -1118,6 +1132,17 @@ mod tests {
         assert_eq!(read("vmlinuz-6.12"), "vmlinuz-6.12 one");
         assert_eq!(fs::read_dir(&boot).unwrap().count(), 3);
         fs::remove_dir_all(boot).unwrap();
+    }
+
+    #[test]
+    fn two_changes_of_the_system_never_happen_at_once() {
+        let file = std::env::temp_dir().join(format!("uos-changes-{}", std::process::id()));
+        let now = || locked(file.to_str().unwrap(), libc::LOCK_EX | libc::LOCK_NB);
+        let one = now();
+        assert!(one.is_some() && now().is_none());
+        drop(one);
+        assert!(now().is_some());
+        fs::remove_file(file).unwrap();
     }
 
     #[test]
