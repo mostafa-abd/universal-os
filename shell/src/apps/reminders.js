@@ -11,6 +11,7 @@ import {
   newId,
   readWhen,
   repeats,
+  plan,
   stepsFrom,
   tick,
   tickStep,
@@ -182,16 +183,19 @@ export const editForm = {
     const { text, note, steps, date, time, repeat, list, flag } = form.elements;
     const isTimed = Boolean(time.value);
     const when = date.value || (isTimed || repeat.value !== 'never' ? today() : null);
-    change(form.dataset.id, {
-      text: text.value.trim() || 'Reminder',
-      note: note.value.trim(),
-      steps: stepsFrom(steps.value, find(form.dataset.id)?.steps),
+    const item = find(form.dataset.id);
+    const wish = {
       date: when,
       time: isTimed ? fromClock(time.value) : null,
       repeat: repeat.value,
+    };
+    change(form.dataset.id, {
+      text: text.value.trim() || 'Reminder',
+      note: note.value.trim(),
+      steps: stepsFrom(steps.value, item?.steps),
       list: Number(list.value),
       flag: flag.checked,
-      ...{ start: null, told: null, later: null },
+      ...plan(item ?? {}, wish),
     });
     closeLayer();
     draw();

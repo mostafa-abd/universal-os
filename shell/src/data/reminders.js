@@ -156,6 +156,15 @@ const tellAt = (item) => {
   return item.told === toldFor(item) || item.told === at ? null : at;
 };
 
+/**
+ * The day, time and repetition that somebody chose for a reminder. It is told again only when one
+ * of them is another one than before, and not because its text was changed.
+ */
+export function plan({ date = null, time = null, repeat = 'never' }, wish) {
+  const isSame = date === wish.date && time === wish.time && repeat === wish.repeat;
+  return isSame ? {} : { ...wish, start: null, told: null, later: null };
+}
+
 export function nextTell(reminders) {
   return reminders.reduce((first, item) => {
     const at = tellAt(item);

@@ -7,6 +7,7 @@ import {
   isLate,
   momentOf,
   nextTell,
+  plan,
   readWhen,
   stepsFrom,
   tick,
@@ -216,4 +217,15 @@ test('deleted reminders come back, also when a newer one has their number', () =
     ['old 1', 'new', 'old 2', 'old 3'],
   );
   assert.equal(new Set(back.map(({ id }) => id)).size, 4);
+});
+
+test('another text does not tell an old reminder again, and another time does', () => {
+  const item = { id: 1, text: 'Call Mom', date: '2026-12-23', time: 840 };
+  const told = dueNow([item], now.getTime()).reminders[0];
+  const later = { ...told, later: now.getTime() + 60_000 };
+  const same = { date: '2026-12-23', time: 840, repeat: 'never' };
+  assert.equal(dueNow([{ ...told, ...plan(told, same) }], now.getTime()).tell.length, 0);
+  assert.equal(nextTell([{ ...later, ...plan(later, same) }]), later.later, 'it still waits');
+  const moved = { ...told, ...plan(told, { ...same, time: 850 }) };
+  assert.equal(dueNow([moved], now.getTime()).tell.length, 1);
 });
