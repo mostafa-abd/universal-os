@@ -283,7 +283,7 @@ fn describe_link(entry: &fs::DirEntry) -> Option<Value> {
 }
 
 fn describe_all(folder: &Path, on_disk: bool, hidden: bool) -> std::io::Result<Vec<Value>> {
-    let is_hidden = |entry: &fs::DirEntry| entry.file_name().as_bytes().starts_with(b".");
+    let is_hidden = |entry: &fs::DirEntry| entry.file_name().as_bytes().starts_with(b".") || OF_WINDOWS.iter().any(|name| entry.file_name().eq_ignore_ascii_case(name));
     let look = |entry: fs::DirEntry| {
         let mut item = match entry.file_type() {
             Ok(kind) if on_disk && kind.is_symlink() => describe_link(&entry),
@@ -314,6 +314,9 @@ fn describe_all(folder: &Path, on_disk: bool, hidden: bool) -> std::io::Result<V
     }
 }
 
+/// Windows writes these into folders for itself and hides them there.
+const OF_WINDOWS: [&str; 3] = ["desktop.ini", "Thumbs.db", "ehthumbs.db"];
+
 /// Folders that systems make for themselves at the top of a disk.
 const OF_SYSTEMS: [&str; 3] = ["System Volume Information", "$RECYCLE.BIN", "lost+found"];
 
@@ -329,7 +332,7 @@ pub fn list(path: &str, hidden: bool) -> Answer<Value> {
         items.retain(|item| item["hidden"] != true);
     }
     if on_disk && !path[DISK.len()..].contains('/') {
-        items.retain(|item| !OF_SYSTEMS.iter().any(|name| item["name"] == *name));
+        items.retain(|item| !OF_SYSTEMS.iter().any(|name| item["name"].as_str().is_some_and(|own| own.eq_ignore_ascii_case(name))));
     }
     items.sort_by_key(|item| item["name"].as_str().unwrap_or_default().to_lowercase());
     Ok(items.into())
@@ -955,6 +958,9 @@ mod tests {
         let names = |hidden| list(".config/universal-os", hidden).unwrap().as_array().unwrap().iter().map(|item| item["name"].clone()).collect::<Vec<_>>();
         assert_eq!((names(true), names(false)), (vec![Value::from(".other")], vec![]), "the private folder is not in the list");
         assert_eq!(list(".config/universal-os", true).unwrap()[0]["hidden"], true);
+        fs::write(home.join(".config/universal-os/Desktop.ini"), "x").unwrap();
+        assert_eq!((names(true).len(), names(false)), (2, vec![]), "what Windows hides in its folders");
+        fs::remove_file(home.join(".config/universal-os/Desktop.ini")).unwrap();
         for link in ["Documents/short-cut", "settings"] {
             fs::remove_file(home.join(link)).unwrap();
         }
