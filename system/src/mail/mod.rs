@@ -132,7 +132,7 @@ fn bring_files(about: &mut Value) -> Answer<Vec<std::path::PathBuf>> {
         copies.push(copy.clone());
         if let Err(reason) = files::copy_out(&path, &copy) {
             remove(&copies);
-            return Err(reason);
+            return Err(format!("“{}” could not be attached: {reason}", path.rsplit('/').next().unwrap_or_default()));
         }
         *file = json!({ "file": name, "name": path.rsplit('/').next() });
     }

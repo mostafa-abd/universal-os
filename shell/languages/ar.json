@@ -8985,6 +8985,7 @@
     },
     "{} is still using files in “{}”": "ما زال {} يستخدم ملفات في «{}»",
     "{} is still using files on “{}”. Close them there and try again.": "ما زال {} يستخدم ملفات على «{}». أغلقها هناك وحاول مجددًا.",
+    "“{}” could not be attached: {t}": "تعذّر إرفاق «{}»: {}",
     "“{}” is in use: {t}": "«{}» قيد الاستخدام: {}",
     "{} is still using files on “{}”. Close them there and eject the disk again.": "ما زال {} يستخدم ملفات على «{}». أغلقها هناك ثم أخرج القرص مجددًا.",
     "{} stopped unexpectedly": "توقف {} من تلقاء نفسه",

@@ -558,3 +558,15 @@ fn a_wrong_server_gets_nothing() {
     let error = lab.service.answer("mail.add", &account).unwrap_err();
     assert!(error.contains("before the encryption"), "{error}");
 }
+
+#[test]
+fn a_file_that_cannot_be_attached_is_named() {
+    let home = std::env::temp_dir().join(format!("uos-attach-{}", std::process::id()));
+    std::fs::create_dir_all(home.join("Documents")).unwrap();
+    crate::files::HOME.set(Some(home.clone()));
+    let mut about = json!({ "files": [{ "path": "Documents/Plan.pdf", "name": "Plan.pdf" }] });
+    let error = super::bring_files(&mut about).unwrap_err();
+    crate::files::HOME.set(None);
+    assert_eq!(error, "“Plan.pdf” could not be attached: This item no longer exists");
+    std::fs::remove_dir_all(home).unwrap();
+}
