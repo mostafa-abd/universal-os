@@ -73,6 +73,17 @@ const isEmptyRow = (row) =>
 
 export const addEvent = (events, event) => [...events, clean(aligned(event))];
 
+/**
+ * An event that somebody was changing while it was deleted in its account comes back as a new one.
+ * `scope` is "one" when only one day of a row was meant.
+ */
+export const addAgain = (events, event, scope = 'all') =>
+  addEvent(events, {
+    ...without(event, ['uid', 'of', 'was', ...(scope === 'one' ? OF_ROWS : [])]),
+    ...(scope === 'one' && { repeat: 'never' }),
+    id: freshId(events),
+  });
+
 /** Changes an event that does not repeat, or turns it into a row. */
 export const changeSingle = (events, id, next) =>
   events.map((event) => (event.id === id ? clean(aligned({ ...event, ...next })) : event));

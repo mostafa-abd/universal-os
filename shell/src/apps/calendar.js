@@ -7,6 +7,7 @@ import { dateText, firstDay, isWeekend, secondDate, weekNumber } from '../core/r
 import { t } from '../core/language.js';
 import { doesRepeat } from '../core/repeats.js';
 import {
+  addAgain,
   addEvent,
   changeAll,
   changeFollowing,
@@ -238,20 +239,33 @@ async function edit(value) {
   const event = isRow ? oneOf(found, at) : settled(found);
   const isFirst = at === found.date;
   if (isReadOnly(found)) return askEvent(event, { isFixed: true });
+  // Meanwhile the account can have deleted it. Nothing that somebody wrote is lost then.
+  const keep = (change, next, { day = null, scope } = {}) => {
+    if (eventWith(found.id)) return finish(change(), day);
+    if (isGuestOf(found)) return notify('calendar', found.title, 'It no longer exists');
+    finish(addAgain(ownEvents(), next, scope));
+    const text = 'It was deleted in the meantime. Your version was saved as a new event.';
+    notify('calendar', next.title, text);
+  };
   askEvent(event, {
     isGuest: isGuestOf(found),
     mine: myAnswerTo(found),
     save(fields) {
-      if (!isRow)
-        return finish(changeSingle(ownEvents(), found.id, { zone: event.zone, ...fields }));
-      // A guest has only an own calendar and own reminders, and those are for the whole row.
-      if (isGuestOf(found)) return finish(changeSingle(ownEvents(), found.id, fields), at);
       const next = { ...event, ...fields };
+      const single = { zone: event.zone, ...fields };
+      if (!isRow) return keep(() => changeSingle(ownEvents(), found.id, single), next);
+      // A guest has only an own calendar and own reminders, and those are for the whole row.
+      if (isGuestOf(found))
+        return keep(() => changeSingle(ownEvents(), found.id, fields), next, { day: at });
       const changes = { one: changeOne, following: changeFollowing, all: changeAll };
       askScope(
         'Change which events?',
         'This event repeats.',
-        (scope) => finish(changes[scope](ownEvents(), found.id, at, next), next.date),
+        (scope) =>
+          keep(() => changes[scope](ownEvents(), found.id, at, next), next, {
+            day: next.date,
+            scope,
+          }),
         { isFirst },
       );
     },
@@ -261,7 +275,7 @@ async function edit(value) {
       askScope(
         'Delete which events?',
         'This event repeats.',
-        (scope) => finish(ways[scope](ownEvents(), found.id, at), at),
+        (scope) => eventWith(found.id) && finish(ways[scope](ownEvents(), found.id, at), at),
         { isFirst },
       );
     },

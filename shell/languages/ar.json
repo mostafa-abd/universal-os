@@ -9943,6 +9943,7 @@
     "The memory of this computer was full. Anything in that app that was not saved may be lost.": "امتلأت ذاكرة هذا الحاسوب. قد يُفقد ما لم يُحفظ في ذلك التطبيق.",
     "The VPN is still connected": "ما زال الـVPN متصلًا",
     "The input volume was not changed": "لم يتغير مستوى الدخل",
-    "The sharing of the screen did not end": "لم تنتهِ مشاركة الشاشة"
+    "The sharing of the screen did not end": "لم تنتهِ مشاركة الشاشة",
+    "It was deleted in the meantime. Your version was saved as a new event.": "حُذف الحدث في هذه الأثناء. حُفظت نسختك حدثًا جديدًا."
   }
 }
