@@ -8,7 +8,7 @@ use crate::long_name;
 use crate::run::Answer;
 use ring::digest::{Context, SHA256};
 use serde_json::{json, Value};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::fs::{self, File, OpenOptions};
 use std::io::Read;
 use std::os::unix::fs::OpenOptionsExt;
@@ -238,11 +238,43 @@ fn json_of(list: &str) -> Answer<Value> {
     serde_json::from_str(list.trim_start_matches('\u{feff}')).map_err(|_| NOT_SAFE.into())
 }
 
-/// The answers from the installer count instead of those in the package. What only the installer knows
-/// is still on the partition of Windows.
+/// Whether each path of a list is kept, in small letters.
+fn answers_of(files: &Value) -> HashMap<(char, Vec<String>), bool> {
+    let mut answers = HashMap::new();
+    for file in files.as_array().into_iter().flatten() {
+        if let Some((drive, parts)) = file["from"].as_str().and_then(windows_parts) {
+            *answers.entry((drive, parts.iter().map(|part| part.to_lowercase()).collect())).or_insert(false) |= file["keep"] != false;
+        }
+    }
+    answers
+}
+
+/// Takes away each "leave out" about something that the other list keeps, by itself or with the folder
+/// around it.
+fn without_refused(files: &mut Value, other: &HashMap<(char, Vec<String>), bool>) {
+    let is_kept = |from: &str| {
+        let Some((drive, parts)) = windows_parts(from) else { return false };
+        let small: Vec<String> = parts.iter().map(|part| part.to_lowercase()).collect();
+        (0..=small.len()).rev().find_map(|end| other.get(&(drive, small[..end].to_vec()))) == Some(&true)
+    };
+    if let Some(files) = files.as_array_mut() {
+        files.retain(|file| file["keep"] != false || !file["from"].as_str().is_some_and(is_kept));
+    }
+}
+
+/// The answers from the installer count instead of those in the package that it has shown. About another
+/// package nobody was asked there, so what one of the two lists keeps is kept. What only the installer
+/// knows is still on the partition of Windows.
 fn with_choices(mut all: Value, choices: &Value) -> Value {
     if choices["version"] != 1 || (serial_of(&all) != serial_of(choices) && !serial_of(&all).is_empty()) {
         return all;
+    }
+    let is_other = all["made"] != choices["made"];
+    let mut choices = choices.clone();
+    if is_other {
+        let (own, there) = (answers_of(&all["files"]), answers_of(&choices["files"]));
+        without_refused(&mut all["files"], &there);
+        without_refused(&mut choices["files"], &own);
     }
     let is_same = |one: &Value, other: &Value, key: &str| one[key].as_str().zip(other[key].as_str()).is_some_and(|(one, other)| one.to_lowercase() == other.to_lowercase());
     let not_packed = |one: &Value| {
@@ -268,7 +300,11 @@ fn with_choices(mut all: Value, choices: &Value) -> Value {
                 continue;
             };
             for answer in answers.into_iter().filter(|answer| choice.get(answer).is_some()) {
-                one[answer] = choice[answer].clone();
+                // Only "data" has to be said, "keep" is meant without a word.
+                let is_yes = |value: &Value| if answer == "data" { value == true } else { value != false };
+                if !(is_other && list == "programs" && is_yes(&one[answer])) {
+                    one[answer] = choice[answer].clone();
+                }
             }
             // Data that was chosen only in the installer is in no package.
             if let Some(there) = one["parts"].as_array_mut() {
@@ -873,7 +909,7 @@ pub mod tests {
     fn the_answers_from_the_installer_count() {
         let made = Made::new("choices", &list(), &[("data/vlc/1/vlcrc", "a=1")]);
         let choices = json!({
-            "version": 1, "from": { "drive": "C", "serial": "01D7AAAAAABBCCDD", "user": "C:\\Users\\Sam" },
+            "version": 1, "made": "2026-01-01T00:00:00Z", "from": { "drive": "C", "serial": "01D7AAAAAABBCCDD", "user": "C:\\Users\\Sam" },
             "files": [{ "from": "c:\\users\\sam\\downloads", "keep": false, "to": null }, { "from": "C:\\Film", "keep": true, "to": "~/From Windows/C/Film", "place": "package", "in": "files/C/Film" }],
             "programs": [
                 { "id": "vlc", "keep": true, "data": true, "parts": [{ "kind": "data", "from": "C:\\x" }, { "kind": "data", "from": "C:\\more", "to": "~/more", "in": "data/vlc/9" }] },
@@ -917,6 +953,39 @@ pub mod tests {
             fs::write(made.0.join("windows.json"), json!({ "version": 1, "state": state }).to_string()).unwrap();
             assert_eq!(choices_at(&file).is_some(), counts, "{state}");
         }
+    }
+
+    #[test]
+    fn what_a_package_keeps_that_the_installer_never_saw_is_kept() {
+        let entry = |from: &str, keep: bool| json!({ "from": format!("C:\\{from}"), "keep": keep, "to": format!("~/{}", from.replace('\\', "/")), "place": "stays" });
+        let mut all = list();
+        all["files"] = json!([entry("Work", true), entry("Films", true), entry("Films\\Old", false), entry("Games", false), entry("Both", false)]);
+        all["programs"] = json!([{ "id": "vlc", "keep": true, "data": true, "parts": [] }, { "id": "obs", "keep": false, "data": false }, { "id": "git", "keep": false }]);
+        let made = Made::new("newer", &all, &[]);
+        let mut choices = json!({
+            "version": 1, "made": "2025-01-01T00:00:00Z", "from": { "drive": "C", "serial": "AABBCCDD" },
+            "files": [entry("work", false), entry("Films\\New", false), entry("Films\\New\\Best", true), entry("Games", true), entry("Games\\Big", false), entry("Both", false), entry("Films\\Old", true)],
+            "programs": [{ "id": "vlc", "keep": false, "data": false }, { "id": "obs", "keep": true, "data": true }, { "id": "git", "keep": false }]
+        });
+        let kept = |choices: &Value, from: &str| {
+            let package = Package::open_with(&made.package(), Some(choices)).unwrap();
+            let (drive, parts) = windows_parts(&format!("C:\\{from}")).unwrap();
+            let kept = package.decides(drive, &parts).unwrap();
+            assert!(!kept.keep || kept.to.is_some());
+            kept.keep
+        };
+        for made_at in [json!("2025-01-01T00:00:00Z"), Value::Null] {
+            choices["made"] = made_at;
+            for (from, keep) in [("Work", true), ("Films\\Old", true), ("Films\\New\\x", true), ("Films\\New\\Best", true), ("Games", true), ("Games\\Big", false), ("Both", false)] {
+                assert_eq!(kept(&choices, from), keep, "{from}");
+            }
+            let programs = Package::open_with(&made.package(), Some(&choices)).unwrap().programs;
+            assert_eq!(programs.iter().map(|one| (one.id.as_str(), one.data)).collect::<Vec<_>>(), [("vlc", true), ("obs", true)]);
+        }
+        // In the package that the installer has shown, the last answers are those from there.
+        choices["made"] = all["made"].clone();
+        assert!(!kept(&choices, "Work") && !kept(&choices, "Films\\New\\x"));
+        assert_eq!(Package::open_with(&made.package(), Some(&choices)).unwrap().programs[0].id, "obs");
     }
 
     #[test]

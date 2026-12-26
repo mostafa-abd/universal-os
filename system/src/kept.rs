@@ -653,6 +653,20 @@ impl Why {
     }
 }
 
+/// The list of the installer with what was really moved. A package that was made later can keep more, and
+/// the installer knows nothing about that. Then its "leave out" only counts when the moving part had it too.
+fn with_paths(list: &Value, note: &Value, drive: &str) -> Value {
+    let path = |file: &Value| Some(small(&names_in(file["from"].as_str()?, drive)?));
+    let taken = Choices::read(&note["paths"], drive);
+    let out: HashSet<_> = note["known"].as_array().into_iter().flatten().filter_map(path).collect();
+    let mut list = list.clone();
+    if let Some(files) = list["files"].as_array_mut() {
+        files.retain(|file| file["keep"] != false || path(file).is_none_or(|path| !taken.knows(&path) || out.contains(&path)));
+        files.extend(note["paths"].as_array().into_iter().flatten().map(|path| json!({ "from": path["from"], "keep": true })));
+    }
+    list
+}
+
 /// Compares the old partition, open at `root`, with the home folder. `list` is move.json, `serial` the
 /// number of the partition. Every file is looked at, and the content of every file is compared.
 /// `last` is for a short look: the time of a comparison of every file, in seconds since 1970, and when
@@ -665,6 +679,7 @@ pub fn look(list: &Value, root: &Path, home: &Path, owner: u32, serial: &str, la
         result.problems.push("The files and programs that you keep have not all been transferred yet".into());
         return result;
     };
+    let list = &with_paths(list, &note, drive);
     let given = Given::read(&note["given"], root, drive, Choices::read(&list["files"], drive));
     let paths = note["paths"].as_array().into_iter().flatten().filter(|path| path["moved"] == true);
     let went: HashMap<Vec<String>, Went> = paths
@@ -896,6 +911,21 @@ pub mod tests {
             fs::write(old.join(format!("{number}")), "x").unwrap();
         }
         assert_eq!(moved.look().problems.last().unwrap(), "The same or a similar problem applies to 5 more files or folders");
+    }
+
+    #[test]
+    fn what_a_later_package_kept_is_compared_too() {
+        let mut moved = Moved::new("later");
+        moved.list["files"] = json!([
+            { "from": r"C:\Users\Mona\Videos", "keep": true }, { "from": r"C:\Users\Mona\Videos\Trip", "keep": false }, { "from": r"C:\film.mkv", "keep": false }, { "from": r"C:\Work", "keep": false },
+        ]);
+        assert_eq!(numbers(moved.look()), (3, 3, 0, vec![]), "all that was moved is compared");
+        fs::write(moved.windows.0.join("film.mkv"), "other").unwrap();
+        fs::write(moved.windows.0.join("users/Mona/Videos/Trip/new.mp4"), "x").unwrap();
+        assert_eq!(moved.look().problems.len(), 2);
+        // The moving part has left it out as well.
+        moved.note(|note| note["known"] = json!([{ "from": r"c:\users\Mona\Videos\trip", "why": "" }]));
+        assert_eq!(moved.look().problems, [r"C:\film.mkv is missing at its new location, or is different there"]);
     }
 
     #[test]

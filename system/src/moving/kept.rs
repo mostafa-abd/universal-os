@@ -3,7 +3,7 @@
 //! erases the partition after the last yes reads what this module writes, and that is all they share.
 //!
 //! ~/.local/share/universal-os/move/kept.json
-//!   { "version": 1, "made", "partition": { "drive": "C", "serial": "AABBCCDD" }, "list": "kept.sha256",
+//!   { "version": 1, "made", "package", "partition": { "drive": "C", "serial": "AABBCCDD" }, "list": "kept.sha256",
 //!     "paths": [{ "from", "to", "files", "bytes", "moved" }],   each folder that was kept
 //!     "left": [{ "from", "why" }],                              what nobody decided about, or could not be read
 //!     "given": ["C:\\..."],                                     what the person said may go with Windows
@@ -694,7 +694,14 @@ fn run(package: &Package, places: &Move, now: &str, tell: &mut dyn FnMut(&Value)
     let (note, list) = (places.folder.join("kept.json"), places.folder.join("kept.sha256"));
     let before: Value = fs::read_to_string(&note).ok().and_then(|text| serde_json::from_str(&text).ok()).unwrap_or_default();
     let same = before["partition"]["serial"] == package.serial.as_str();
-    let given: Vec<Value> = before["given"].as_array().filter(|_| same).cloned().unwrap_or_default();
+    let mut given: Vec<Value> = before["given"].as_array().filter(|_| same).cloned().unwrap_or_default();
+    // Another package can keep what the person has given up before it was made.
+    let mark = package.mark();
+    if before["package"] != mark.as_str() {
+        let small = |from: &str| windows_parts(from).map(|(drive, parts)| (drive, small(&parts)));
+        let kept: HashSet<_> = package.files.iter().filter(|kept| kept.keep).filter_map(|kept| small(&kept.from)).collect();
+        given.retain(|from| !from.as_str().and_then(small).is_some_and(|from| kept.contains(&from)));
+    }
     let is_given = |from: &str| given.iter().any(|one| one.as_str() == Some(from));
     let text = if same { fs::read_to_string(&list).unwrap_or_default() } else { String::new() };
     let known = read_list(&text);
@@ -875,7 +882,7 @@ fn run(package: &Package, places: &Move, now: &str, tell: &mut dyn FnMut(&Value)
     named.retain(|(from, _)| seen.insert(from));
     let known: Vec<Value> = named.into_iter().map(|(from, why)| json!({ "from": from, "why": why })).collect();
     let result = json!({
-        "version": 1, "made": now, "partition": { "drive": package.drive.to_string(), "serial": package.serial }, "list": "kept.sha256",
+        "version": 1, "made": now, "package": mark, "partition": { "drive": package.drive.to_string(), "serial": package.serial }, "list": "kept.sha256",
         "paths": paths, "left": left.iter().map(|(from, why)| json!({ "from": from, "why": why })).collect::<Vec<_>>(), "given": given, "known": known, "programs": places.programs, "full": is_full, "shortened": long.len(), "complete": complete,
     });
     crate::safe::write(&note, result.to_string().as_bytes(), 0o600).map_err(why)?;
@@ -1083,6 +1090,24 @@ mod tests {
         let result = round.run();
         assert_eq!(round.home(), ["Best/c", "Films/Trip 2/d", "Films/a"]);
         assert_eq!((names(&result["left"]), &result["complete"]), (vec![], &json!(true)));
+    }
+
+    #[test]
+    fn a_yes_to_lose_something_ends_when_another_package_keeps_it() {
+        let mut round = Round::new("given-before", json!([entry("Work", true, Some("Work"))]), &[], &["Work/a", "Photos/b", "Other/c"]);
+        let left = |result: &Value| names(&result["left"]).into_iter().map(|(from, _)| from.to_owned()).collect::<Vec<_>>();
+        assert_eq!(left(&round.run()), ["C:\\Other", "C:\\Photos"]);
+        for from in ["C:\\Other", "C:\\Photos"] {
+            give_in(&round.made.0.join("note"), from).unwrap();
+        }
+        let result = round.run();
+        assert_eq!((left(&result).len(), &result["complete"]), (0, &json!(true)));
+        round.list["made"] = "2026-02-02T00:00:00Z".into();
+        round.list["files"] = json!([entry("Work", true, Some("Work")), entry("photos", true, Some("Photos"))]);
+        fs::write(round.made.package().join("move.json"), round.list.to_string()).unwrap();
+        let result = round.run();
+        assert_eq!((&result["given"], &result["complete"]), (&json!(["C:\\Other"]), &json!(true)));
+        assert_eq!(round.home(), ["Photos/b", "Work/a"]);
     }
 
     #[test]
