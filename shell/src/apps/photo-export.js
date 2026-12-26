@@ -1,6 +1,7 @@
 /** "Save As…": pictures in another format or size, or all of them together as one PDF. */
 import { runAction } from '../core/actions.js';
 import { $, esc, on } from '../core/dom.js';
+import { t } from '../core/language.js';
 import { pdfOf } from '../core/picture-pdf.js';
 import { fileChanged } from '../data/home-files.js';
 import {
@@ -166,7 +167,8 @@ async function save(paths, wish) {
     return folder === null ? undefined : convert(paths, wish, { folder });
   }
   const end = `.${wish.format}`;
-  const name = baseOf(paths[0]) + (formatOf(paths[0]) === wish.format ? ' copy' : '') + end;
+  const base = baseOf(paths[0]);
+  const name = (formatOf(paths[0]) === wish.format ? t(`Copy of ${base}`) : base) + end;
   const kinds = [[end, null, formats[wish.format][0]]];
   const target = await chooseTarget(start, name, kinds, { isExact: true });
   if (!target) return;

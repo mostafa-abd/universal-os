@@ -494,7 +494,11 @@ const actions = {
     const list = [
       ...prefs.automations,
       // Two that start by themselves at the same moment would do everything twice.
-      make(prefs.automations, { ...now, name: `${plainName(now)} copy`, when: { on: 'hand' } }),
+      make(prefs.automations, {
+        ...now,
+        name: t(`Copy of ${plainName(now)}`),
+        when: { on: 'hand' },
+      }),
     ];
     open = list.at(-1).id;
     save(list);

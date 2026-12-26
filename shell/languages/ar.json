@@ -1309,6 +1309,7 @@
     "Copy from a Linked Phone": "نسخ من هاتف مرتبط",
     "Copy it with {key:copy}, go to the other folder and press {key:paste}. Drag it to move it, and hold Ctrl to copy it.": "انسخه بـ{key:copy}، ثم اذهب إلى المجلد الآخر واضغط {key:paste}. اسحبه لنقله، واضغط Ctrl أثناء السحب لنسخه.",
     "Copy its text to another place.": "انسخ نصها إلى مكان آخر.",
+    "Copy of {}": "نسخة من {}",
     "Copy or move a file": "نسخ ملف أو نقله",
     "Copied items appear here.": "انسخ شيئًا فتجده هنا.",
     "Copy text or a QR code": "نسخ نص أو رمز QR",

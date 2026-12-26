@@ -840,6 +840,7 @@ function onKey(event) {
     if (event.shiftKey) view.last = all[next];
     showRow(next);
   } else if (event.key === 'Enter') playChosen(view.last);
+  else if (['Backspace', 'Delete'].includes(event.key)) less('');
   else if (event.key === ' ') toggle();
   else return;
   event.preventDefault();
@@ -896,7 +897,7 @@ const actions = {
   'music:twin'(id) {
     const { name, ...list } = prefs.playlists.find((one) => one.id === Number(id));
     delete list.id;
-    setPref('playlists', withList(prefs.playlists, `${name} copy`, structuredClone(list)));
+    setPref('playlists', withList(prefs.playlists, t(`Copy of ${name}`), structuredClone(list)));
     draw();
   },
   'music:delete': remove,
