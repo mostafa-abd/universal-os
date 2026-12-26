@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 /** Loads the preferences as if the page had this address on a computer with this many cores. */
@@ -17,6 +18,16 @@ test('the glass is reduced only when two cores have to draw everything', async (
   assert.equal(await reduceGlassWith('?graphics=software', 4), false);
   assert.equal(await reduceGlassWith('?graphics=hardware', 2), false);
   assert.equal(await reduceGlassWith('', 2), false);
+});
+
+test('the reset of the computer keeps the same as the reset of the settings', async () => {
+  const { CONTENT } = await import('../shell/src/core/prefs.js?content');
+  const keeper = readFileSync(
+    new URL('../system/src/bin/universal-os-keeper/reset.rs', import.meta.url),
+    'utf8',
+  );
+  const list = keeper.match(/const CONTENT: \[&str; \d+\] = \[([^\]]+)\]/)[1];
+  assert.deepEqual([...list.matchAll(/"(\w+)"/g)].map(([, key]) => key).sort(), CONTENT.toSorted());
 });
 
 test('a reset puts back the settings and keeps what the user wrote', async () => {

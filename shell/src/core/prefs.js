@@ -545,8 +545,9 @@ export const onPrefChange = (listener) => listeners.push(listener);
 /**
  * What the user made or installed. It is saved with the settings, but it is none. What has a file of
  * its own, such as notes, events and automations, is not in this list, because all of it is kept.
+ * reset.rs in the keeper has the same list, because "Keep My Files" keeps these too.
  */
-const CONTENT = [
+export const CONTENT = [
   'mailLetters',
   'textDrafts',
   'photoEdit',
@@ -566,6 +567,9 @@ const CONTENT = [
   'contacts',
   'replacements',
   'ownWords',
+  'drawingColors',
+  'fontFavourites',
+  'userFace',
 ];
 const isContent = (key) => partOf(key) !== 'settings' || CONTENT.includes(key);
 

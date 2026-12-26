@@ -15,14 +15,17 @@ use crate::update::{self, now};
 use crate::people::{self, FIRST, GUEST};
 use crate::{account, household, past, safe, trial, Facts};
 use serde_json::{json, Value};
-use std::fs::{self, DirBuilder};
-use std::os::unix::fs::{lchown, DirBuilderExt};
+use std::fs::{self, DirBuilder, OpenOptions};
+use std::io::{Read, Write};
+use std::os::unix::fs::{fchown, lchown, DirBuilderExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
 
 const HOME: &str = "/home";
 /// In here is what was put aside, for each user. Only root can open it.
 const BEFORE: &str = ".before-reset";
 const ANDROID: &str = ".universal-os-android";
+/// Beside it stands this note, when the new settings began with what somebody made.
+const KEPT: &str = "content-kept";
 const MONTH: u64 = 30 * 24 * 3600;
 /// Whoever does not restart soon after asking may have changed their mind.
 const FRESH: u64 = 3600;
@@ -71,6 +74,15 @@ const MADE: [&str; 28] = [
     ".local/share/universal-os/secrets",
     // Words that somebody added to the dictionary of an app.
     ".config/enchant",
+];
+const DESKTOP: &str = ".local/share/universal-os/desktop";
+const SETTINGS: &str = "settings.json";
+/// What somebody made and the page keeps between the settings. It is the list CONTENT in
+/// shell/src/core/prefs.js, and tests/prefs.test.js compares the two.
+const CONTENT: [&str; 21] = [
+    "mailLetters", "photoEdit", "mapPlaces", "weatherPlaces", "appLooks", "diskLooks", "favoritePhotos", "photoAlbums",
+    "savedSearches", "alarms", "timers", "worldClocks", "stopwatch", "calcHistory", "signature", "contacts", "replacements",
+    "ownWords", "drawingColors", "fontFavourites", "userFace",
 ];
 const OF_THE_COMPUTER: [&str; 10] = [
     "/etc/NetworkManager/system-connections",
@@ -275,6 +287,70 @@ fn move_made(from: &Path, to: &Path, person: &Person, top: &str) -> Answer<()> {
     Ok(())
 }
 
+/// The settings of the page in a home folder, if they are whole.
+fn settings_in(home: &Path) -> Option<Value> {
+    let mut text = String::new();
+    Folder::open(home, DESKTOP)?.file(SETTINGS)?.take(64 << 20).read_to_string(&mut text).ok()?;
+    serde_json::from_str(&text).ok().filter(|settings: &Value| settings["data"].is_object())
+}
+
+fn write_settings(home: &Path, person: &Person, settings: &Value) -> Answer<()> {
+    let folder = folders(home, Path::new(DESKTOP), person)?;
+    let new = folder.path("settings.json.reset");
+    remove(&new)?;
+    let made = OpenOptions::new().write(true).create_new(true).mode(0o600).open(&new);
+    made.and_then(|mut file| {
+        fchown(&file, Some(person.user), Some(person.group))?;
+        file.write_all(settings.to_string().as_bytes())?;
+        file.sync_all()
+    })
+    .and_then(|()| fs::rename(&new, folder.path(SETTINGS)))
+    .map_err(|error| format!("{SETTINGS}: {error}"))
+}
+
+/// The new settings begin with what somebody made, and with nothing else of the old ones.
+fn keep_content(place: &Path, home: &Path, person: &Person) -> Answer<()> {
+    // After a power cut they can be there already.
+    let is_there = Folder::open(home, DESKTOP).is_some_and(|folder| folder.path(SETTINGS).symlink_metadata().is_ok());
+    if let Some(mut settings) = settings_in(&place.join("home")).filter(|_| !is_there) {
+        for part in ["data", "unread"] {
+            if let Some(all) = settings[part].as_object_mut() {
+                all.retain(|key, _| CONTENT.contains(&key.as_str()));
+            }
+        }
+        write_settings(home, person, &settings)?;
+    }
+    safe::write(&place.join(KEPT), b"", 0o600).map_err(say)
+}
+
+/// Two lists of what somebody made, when nobody knows whether the later one began with the first.
+fn join(first: &Value, later: &Value) -> Value {
+    match (first, later) {
+        (Value::Array(first), Value::Array(later)) => first.iter().chain(later.iter().filter(|one| !first.contains(one))).cloned().collect(),
+        (Value::Object(first), Value::Object(later)) => Value::Object(first.clone().into_iter().chain(later.clone()).collect()),
+        (Value::Null, _) => later.clone(),
+        (Value::String(text), _) if text.is_empty() => later.clone(),
+        _ => first.clone(),
+    }
+}
+
+/// The old settings come back, but with what somebody made as it is now.
+fn bring_content(home: &Path, place: &Path, person: &Person) -> Answer<()> {
+    let Some(now) = settings_in(home) else { return Ok(()) };
+    let old = place.join("home");
+    let mut settings = settings_in(&old).unwrap_or_else(|| json!({ "format": now["format"], "number": 0, "data": {} }));
+    // A version before this one kept nothing here, so what is there now does not have the old things.
+    let is_kept = place.join(KEPT).exists();
+    for key in CONTENT {
+        if let Some(value) = now["data"].get(key) {
+            settings["data"][key] = if is_kept { value.clone() } else { join(&settings["data"][key], value) };
+        }
+    }
+    // The browser has the old ones too, and the higher number counts.
+    settings["number"] = (settings["number"].as_u64().max(now["number"].as_u64()).unwrap_or_default() + 1).into();
+    write_settings(&old, person, &settings)
+}
+
 /// Takes away what an earlier reset has put aside, and notes when that is done. It can be a lot, and
 /// after a power cut in it the rest must not be taken for the settings of now: they would stay, and
 /// "undo" would put the old ones in their place.
@@ -310,7 +386,8 @@ fn put_aside(top: &Path, person: &Person, start: &Path, with_android: bool) -> A
     }
     begin_anew(&home, person, start)?;
     move_made(&place.join("home"), &home, person, ".local")?;
-    move_made(&place.join("home"), &home, person, ".config")
+    move_made(&place.join("home"), &home, person, ".config")?;
+    keep_content(&place, &home, person)
 }
 
 /// A name that is free in this folder, for something that cannot go to where it belongs.
@@ -326,7 +403,9 @@ fn take_back(top: &Path, person: &Person) -> Answer<()> {
     for (name, path) in items(&place.join("home")) {
         // When the old folder is a link to somewhere else, nothing is put through it. What was made
         // stays beside it then, and everything else comes back all the same.
-        if let Err(reason) = move_made(&home, &place.join("home"), person, &name) {
+        let made = move_made(&home, &place.join("home"), person, &name);
+        let made = made.and_then(|()| if name == ".local" { bring_content(&home, &place, person) } else { Ok(()) });
+        if let Err(reason) = made {
             let aside = free_name(&home, &name);
             eprintln!("What was made since the reset stays in {}: {reason}", aside.display());
             fs::rename(home.join(&name), aside).map_err(|error| format!("{name}: {error}"))?;
@@ -507,6 +586,35 @@ mod tests {
         assert_eq!(read("mona/.local/share/Trash/files/Old.txt").as_deref(), Some("old"));
         assert_eq!(read(".universal-os-android/data").as_deref(), Some("android"));
         assert!(!top.join(BEFORE).join("mona").exists());
+        fs::remove_dir_all(top).unwrap();
+    }
+
+    #[test]
+    fn what_somebody_made_between_the_settings_stays() {
+        let (top, omar) = neighbours("content");
+        let (home, place) = (top.join("omar"), top.join(BEFORE).join("omar"));
+        let file = home.join(DESKTOP).join(SETTINGS);
+        let write = |number: u64, data: Value| fs::write(&file, json!({ "format": 1, "number": number, "data": data }).to_string()).unwrap();
+        write(7, json!({ "theme": "dark", "photoAlbums": ["Sea"], "alarms": [], "mailLetters": [{ "draft": "Dear" }] }));
+        let begin = || put_aside(&top, &omar, &top.join("skel"), false).unwrap();
+        begin();
+        begin();
+        let kept = settings_in(&home).unwrap();
+        assert_eq!(kept["data"], json!({ "photoAlbums": ["Sea"], "alarms": [], "mailLetters": [{ "draft": "Dear" }] }));
+        assert_eq!(file.metadata().unwrap().mode() & 0o777, 0o600);
+        // An album more, and the letter was sent.
+        write(9, json!({ "theme": "light", "photoAlbums": ["Sea", "Hills"], "alarms": [], "mailLetters": [] }));
+        take_back(&top, &omar).unwrap();
+        let back = settings_in(&home).unwrap();
+        assert_eq!(back["data"], json!({ "theme": "dark", "photoAlbums": ["Sea", "Hills"], "alarms": [], "mailLetters": [] }));
+        assert_eq!(back["number"], 10);
+
+        // A version before this one has done the reset, and the new settings began with nothing.
+        begin();
+        fs::remove_file(place.join(KEPT)).unwrap();
+        write(1, json!({ "theme": "light", "photoAlbums": ["Lake"], "alarms": ["7:00"], "mailLetters": [] }));
+        take_back(&top, &omar).unwrap();
+        assert_eq!(settings_in(&home).unwrap()["data"], json!({ "theme": "dark", "photoAlbums": ["Sea", "Hills", "Lake"], "alarms": ["7:00"], "mailLetters": [] }));
         fs::remove_dir_all(top).unwrap();
     }
 
