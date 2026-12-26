@@ -258,7 +258,8 @@ async function open(path) {
   const there = tabOf(path);
   if (there) {
     openWindow(APP);
-    return pickTab(APP, there.id);
+    pickTab(APP, there.id);
+    return renew(there.state.doc);
   }
   if (opening.has(path)) return;
   opening.add(path);
@@ -274,6 +275,17 @@ async function open(path) {
     opening.delete(path);
   }
 }
+
+/** A text that is open already is read again, because another program may have changed its file. */
+const renew = (doc) =>
+  inTurn(doc, async () => {
+    if (isEdited(doc)) return;
+    const { text: raw, mark, readOnly } = await openFile(doc.path);
+    if (isEdited(doc)) return;
+    if (mark !== doc.mark) return take(doc, readText(raw), { mark, readOnly });
+    doc.readOnly = readOnly;
+    redraw();
+  }).catch(({ message }) => notify(APP, `“${doc.name}” was not opened`, message));
 
 const noteOf = ({ mixed }) =>
   mixed
@@ -396,8 +408,11 @@ const save = (doc) => inTurn(doc, () => store(doc));
 /** Takes the text of the file again. The text from before is one step of Undo away. */
 async function load(doc) {
   const { text: raw, mark, readOnly } = await openFile(doc.path);
-  const { text, end, hasMark } = readText(raw);
-  Object.assign(doc, { saved: text, mark, readOnly, end, hasMark, note: '' });
+  take(doc, readText(raw), { mark, readOnly });
+}
+
+function take(doc, { text, end, hasMark }, news) {
+  Object.assign(doc, { saved: text, end, hasMark, note: '', ...news });
   put(doc, text, 0, 0);
 }
 

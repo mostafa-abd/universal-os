@@ -107,3 +107,15 @@ test('a text whose file was deleted can be saved under the same name', async () 
   assert.doesNotMatch(dialog, /no longer exists/);
   assert.equal(calls.filter(([name]) => name === 'text.create').length, 1);
 });
+
+test('opening a text again shows what is in the file now', async () => {
+  // An earlier version was restored, or a program wrote into it.
+  at('Documents/Plan.txt').text = 'the restored plan';
+  await open();
+  assert.equal(text(), 'the restored plan');
+  // What somebody typed and did not save yet stays.
+  type('my own words');
+  at('Documents/Plan.txt').text = 'something else';
+  await open();
+  assert.equal(text(), 'my own words');
+});
