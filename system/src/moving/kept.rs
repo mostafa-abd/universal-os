@@ -83,6 +83,7 @@ const REST: &str = "It contains programs and their data. What you chose is trans
 const ONLINE: &str = "Only Windows can open it. It may be stored only on the internet. In Windows, please right-click it and select “Always keep on this device”. Then start the transfer here again";
 const LINK: &str = "It is only a link to another place, and links are not followed. Please copy what you need to your home folder";
 const LINKED: &str = "It is only a link to another place. Links are not transferred";
+const SPECIAL: &str = "Windows stores it in a special format that cannot be read here. Please copy it to another folder in Windows. Then start the transfer here again";
 const UNKNOWN_LINK: &str = "It is a link, and it is not known whether the contents behind it are transferred. Please copy what you need to your home folder";
 const TWIN: &str = "Another item in the same location has the same name with different capital letters, and only one of them was transferred. Please rename this one in Windows. Then start the transfer here again";
 const NAME: &str = "Its name contains characters that cannot be used here. Please rename it in Windows. Then start the transfer here again";
@@ -126,6 +127,13 @@ const UNKNOWN_KIND: &str = "unsupported reparse";
 /// The Store of Windows makes such names, so that a program starts by its name. There is nothing in them.
 fn is_start_name(path: &Path) -> bool {
     fs::read_link(path).is_ok_and(|to| to.to_string_lossy().to_lowercase().starts_with("unsupported reparse tag 0x8000001b"))
+}
+
+/// The files of OneDrive and others like it have tags of one kind.
+fn why_unknown(path: &Path) -> &'static str {
+    let to = fs::read_link(path).map(|to| to.to_string_lossy().to_lowercase()).unwrap_or_default();
+    let is_special = to.strip_prefix("unsupported reparse tag 0x").is_some_and(|tag| !(tag.starts_with("9000") && tag.ends_with("01a")));
+    if is_special { SPECIAL } else { ONLINE }
 }
 
 /// Windows has ways to keep a file that are unknown here: only on the internet, or packed by itself.
@@ -204,7 +212,10 @@ fn find_all(root: &Path, parts: &[String]) -> There {
             same.sort_by_key(|entry| (entry.file_name().to_str() != Some(part), entry.file_name()));
             for path in same.into_iter().map(fs::DirEntry::path) {
                 match look_at(&path) {
-                    Ok(about) if is_unknown(&path, &about) && !is_start_name(&path) => there.closed.push((path, ONLINE.into())),
+                    Ok(about) if is_unknown(&path, &about) && !is_start_name(&path) => {
+                        let why = why_unknown(&path);
+                        there.closed.push((path, why.into()));
+                    }
                     Ok(about) if about.is_symlink() => there.links.push(path),
                     Ok(_) => there.found.push(path),
                     Err(error) => there.closed.push((path, unread(error))),
@@ -462,7 +473,8 @@ pub fn gather(start: &Path, inner: &Inner) -> Found {
         };
         if is_unknown(&path, &about) {
             if !is_start_name(&path) {
-                found.not.push((path, ONLINE.into()));
+                let why = why_unknown(&path);
+                found.not.push((path, why.into()));
             }
         } else if about.is_file() {
             found.files.push(path);
@@ -512,7 +524,7 @@ fn undecided(links: &Links, decided: &[Vec<String>], others: &[(Vec<String>, Str
             };
             if is_unknown(&path, &about) {
                 if !is_start_name(&path) {
-                    say(ONLINE);
+                    say(why_unknown(&path));
                 }
             } else if about.is_symlink() {
                 if !links.is_fine(&path) {
@@ -1273,7 +1285,7 @@ mod tests {
     }
 
     const UNREAD: &str = "cannot be read";
-    const CASES: [Case; 27] = [
+    const CASES: [Case; 28] = [
         case("link-at-top", |root| link(root, "Mine", "{}/Program Files/Mine"), &[("C:\\Mine", UNKNOWN_LINK)]),
         case("link-other-spelling", |root| link(root, "Mine", "{}/.NTFS-3G/c:/Program Files/Mine"), &[("C:\\Mine", UNKNOWN_LINK)]),
         case("link-to-a-volume", |root| link(root, "Volume", "{}/.NTFS-3G/Volume{1234}/x"), &[("C:\\Volume", UNKNOWN_LINK)]),
@@ -1283,6 +1295,7 @@ mod tests {
         case("link-is-the-entry", |root| link(root, "Users/Sam/Docs", "{}/Program Files/Mine"), &[("C:\\Users\\Sam\\Docs", UNKNOWN_LINK)]),
         case("link-around-the-entry", |root| link(root, "Deep", "{}/Program Files/Mine"), &[("C:\\Deep", UNKNOWN_LINK)]),
         case("online-at-top", |root| link(root, "cloud.txt", CLOUD), &[("C:\\cloud.txt", ONLINE)]),
+        case("special-at-top", |root| link(root, "packed.exe", "unsupported reparse tag 0x80000017"), &[("C:\\packed.exe", SPECIAL)]),
         case("online-in-users", |root| link(root, "Users/Shared", CLOUD), &[("C:\\Users\\Shared", ONLINE)]),
         case("online-of-a-person", |root| link(root, "Users/Sam/OneDrive", CLOUD), &[("C:\\Users\\Sam\\OneDrive", ONLINE)]),
         case("online-in-a-kept-folder", |root| link(root, "Users/Sam/Videos/cloud.mp4", CLOUD), &[("C:\\Users\\Sam\\Videos\\cloud.mp4", ONLINE)]),
