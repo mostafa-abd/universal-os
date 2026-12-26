@@ -19,10 +19,15 @@ import { bringWine, WINE } from './windows-programs.js';
 /** Every program gets a drive C of its own. */
 const SPACE = 4e8;
 
-/** "Get" in the Store. The first program brings Wine, so that is explained once. */
-async function get(id) {
+/**
+ * "Get" in the Store, for one program or for several with a space between them. The first one
+ * brings Wine, so that is explained once, and with one question for all of them.
+ */
+async function get(value) {
+  const ids = value.split(' ').filter((id) => !progress.has(id));
+  const [id] = ids;
+  if (!id) return;
   const { name } = findApp(id);
-  if (progress.has(id)) return;
   if (progress.has(WINE))
     return notify(WINE, name, 'Windows support is still being downloaded. Try again afterwards.');
   let support;
@@ -31,19 +36,32 @@ async function get(id) {
   } catch (error) {
     return fail(id, `${esc(name)} was not installed`, error);
   }
-  if (support.installed) return install(id);
-  if (!(await hasRoom(id, support.disk + SPACE))) return;
+  if (support.installed) return installEach(ids);
+  if (!(await hasRoom(id, support.disk + SPACE * ids.length))) return;
+  const names = ids.map((one) => findApp(one).name).join(', ');
+  const size = `Wine is downloaded once: about ${formatBytes(support.download)}, and ${formatBytes(support.disk)} on the disk. Each program then takes about ${formatBytes(SPACE)} more. Wine does not run every Windows program.`;
+  if (ids.length > 1)
+    return dialog(
+      id,
+      `Get ${ids.length} programs with Windows support?`,
+      `These are Windows programs and run through Wine: ${esc(names)}. ${size}`,
+      `<button ${on('layer:close')}>Cancel</button><button class="primary" ${on('windows:program-first', ids.join(' '))}>Get All</button>`,
+    );
   dialog(
     id,
     `Get ${esc(name)} with Windows support?`,
-    `${esc(name)} is a Windows program and runs through Wine. Wine is downloaded once: about ${formatBytes(support.download)}, and ${formatBytes(support.disk)} on the disk. Each program then takes about ${formatBytes(SPACE)} more. Wine does not run every Windows program.`,
+    `${esc(name)} is a Windows program and runs through Wine. ${size}`,
     `<button ${on('layer:close')}>Cancel</button><button class="primary" ${on('windows:program-first', id)}>Get Both</button>`,
   );
 }
 
-async function withWine(id) {
+async function withWine(value) {
   closeLayer();
-  if (await bringWine()) install(id);
+  if (await bringWine()) installEach(value.split(' '));
+}
+
+async function installEach(ids) {
+  for (const id of ids) await install(id);
 }
 
 async function install(id) {

@@ -6,7 +6,7 @@ import { onPrefChange } from '../core/prefs.js';
 import { call, system } from '../core/system.js';
 import { appName } from '../data/apps.js';
 import { forgetArrivals, listenForArrivals } from '../data/arrivals.js';
-import { catalog, findApp, storeOf } from '../data/catalog.js';
+import { canStart, catalog, findApp, storeOf } from '../data/catalog.js';
 import { computerKnown } from '../data/computer.js';
 import { toggleFavourite } from '../data/favourites.js';
 import { canSearch, realStores, searchStore } from '../data/live-apps.js';
@@ -240,8 +240,11 @@ function again(what) {
 async function getFavourites() {
   const ids = missingFavourites();
   if (!system) return ids.forEach((id) => runAction('install', id));
-  for (const id of [...ids.filter((id) => !windowsId(id)), ...ids.filter(windowsId)])
-    await installReally(id);
+  const isProgram = (id) => windowsId(id) && canStart(findApp(id));
+  for (const id of ids.filter((id) => !isProgram(id))) await installReally(id);
+  // Somebody can have installed one of them while the others were downloaded.
+  const programs = missingFavourites().filter((id) => ids.includes(id) && isProgram(id));
+  if (programs.length) await runAction('windows:program', programs.join(' '));
 }
 
 function openSite(url) {
