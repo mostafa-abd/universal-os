@@ -46,6 +46,8 @@ Object.assign(answers, {
   'region.set': () => ({ ready: true }),
 });
 
+const { refreshStatus } = await import('../shell/src/core/system.js');
+const { devicePanes, openDevicePane } = await import('../shell/src/apps/device-panes.js');
 const { prefs, setPref } = await import('../shell/src/core/prefs.js');
 const { runAction } = await import('../shell/src/core/actions.js');
 const { initPlaces } = await import('../shell/src/apps/places-pane.js');
@@ -104,4 +106,20 @@ test('a replacement that is still being typed is kept when the page ends', () =>
   assert.equal(prefs.replacements[0].to, 'on my way');
   listeners.pagehide.forEach((listener) => listener());
   assert.equal(prefs.replacements[0].to, 'on my long way');
+});
+
+test('an error of the list of devices goes away when the list comes', async () => {
+  const bluetooth = { adapter: true, on: true };
+  answers.status = () => ({ bluetooth });
+  answers['bluetooth.list'] = () => {
+    throw new Error('It is starting.');
+  };
+  await refreshStatus();
+  openDevicePane('bluetooth');
+  await rest();
+  assert.match(devicePanes.bluetooth(), /It is starting/);
+  answers['bluetooth.list'] = () => [];
+  openDevicePane('bluetooth');
+  await rest();
+  assert.doesNotMatch(devicePanes.bluetooth(), /It is starting/);
 });

@@ -187,7 +187,8 @@ const wifiActions = {
 
 /* ---------- Bluetooth ---------- */
 
-const bluetooth = { list: null, error: '', searching: false, busy: '' };
+/** `error` is about the device that was used last, and `lost` about the list. */
+const bluetooth = { list: null, error: '', lost: '', searching: false, busy: '' };
 
 async function loadDevices(search = false) {
   if (bluetooth.searching) return;
@@ -195,8 +196,9 @@ async function loadDevices(search = false) {
   draw();
   try {
     bluetooth.list = await call('bluetooth.list', search);
+    bluetooth.lost = '';
   } catch (error) {
-    bluetooth.error = error.message;
+    bluetooth.lost = error.message;
   }
   bluetooth.searching = false;
   draw();
@@ -242,7 +244,7 @@ function bluetoothPane() {
     ? others.map(deviceRow)
     : [bluetooth.searching ? LOOKING : value('Nothing found', '')];
   const again = bluetooth.searching ? 'Searching…' : 'Search Again';
-  return `${head}${power}${problem(bluetooth.error)}${mine.length ? heading('My devices') + group(...mine.map(deviceRow)) : ''}${heading('Nearby devices')}${group(...nearby)}<div class="setting-end">${button('bluetooth:search', '', again, bluetooth.searching)}</div><p class="setting-note">First put the device in pairing mode. If it needs a code, such as many keyboards do, the code is shown here.</p>`;
+  return `${head}${power}${problem(bluetooth.error || bluetooth.lost)}${mine.length ? heading('My devices') + group(...mine.map(deviceRow)) : ''}${heading('Nearby devices')}${group(...nearby)}<div class="setting-end">${button('bluetooth:search', '', again, bluetooth.searching)}</div><p class="setting-note">First put the device in pairing mode. If it needs a code, such as many keyboards do, the code is shown here.</p>`;
 }
 
 const bluetoothActions = {
