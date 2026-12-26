@@ -16,7 +16,7 @@ pub use bring::{bring, forget_apps, settle};
 use crate::files::{self, home, why};
 use crate::run::Answer;
 use crate::socket::ask;
-use crate::{device, disks, notices, owner, past, safe, vault};
+use crate::{device, disks, notices, owner, past, safe, traces, vault};
 use serde_json::{json, Value};
 use std::fs;
 use std::os::unix::fs::DirBuilderExt;
@@ -560,17 +560,6 @@ fn make(choices: &Value) -> Answer<()> {
 fn write(choices: &Value) -> Answer<()> {
     let (place, store) = target(choices)?;
     store.unlock();
-    for _ in 0..4 {
-        let (free, whole) = room(&place);
-        if free >= LEAST_ROOM || whole == 0 {
-            break;
-        }
-        show("room", None);
-        shelf::close();
-        if store.make_room().is_err() {
-            break;
-        }
-    }
     bring::list_apps();
     let (time, from, _open) = source();
     if from == home() {
@@ -579,6 +568,10 @@ fn write(choices: &Value) -> Answer<()> {
     let without = home().join(".cache/universal-os/backup-without");
     let _ = without.parent().map(fs::create_dir_all);
     safe::write(&without, without_text(&from, &choices["leave"]).as_bytes(), 0o600).map_err(why)?;
+    // Only when it did not fit the last time, because looking takes as long as a backup.
+    let look = || store.needed(&from, &without);
+    let was_full = notes()["problem"] == store::FULL;
+    give_room(&store, LEAST_ROOM, was_full.then_some(&look), || room(&place))?;
     let mut size = 0;
     show("copy", None);
     let unread = store.keep(&from, &without, time, |line| match line["message_type"].as_str() {
@@ -605,6 +598,33 @@ fn write(choices: &Value) -> Answer<()> {
         note(json!({ "checked": now }));
     }
     Ok(())
+}
+
+/// Makes room on a disk that has less than `least`. What is of no use goes first, and old versions only
+/// when that is not enough, and never for a backup that would not fit anyway. `look` finds out how much
+/// comes, after a backup that did not fit.
+fn give_room(store: &Store, least: u64, look: Option<&dyn Fn() -> Answer<u64>>, room: impl Fn() -> (u64, u64)) -> Answer<()> {
+    let free = || match room() {
+        (_, 0) => u64::MAX,
+        (free, _) => free,
+    };
+    if look.is_none() && free() >= least {
+        return Ok(());
+    }
+    show("room", None);
+    shelf::close();
+    // Before looking, or the pieces of the backup that did not fit would count as kept.
+    let _ = store.clear();
+    let more = look.map_or(Ok(0), |look| look())?;
+    let wanted = more.saturating_add(least);
+    let most = free().saturating_add(traces::size(&store.place).saturating_sub(store.size_of_last()?));
+    if most < more {
+        return Err(store::FULL.into());
+    }
+    if most >= wanted {
+        while free() < wanted && store.make_room().is_ok() {}
+    }
+    if free() < more { Err(store::FULL.into()) } else { Ok(()) }
 }
 
 /// Keeps for the page which files are not in the new version, and says so when it is the first time.
@@ -801,6 +821,39 @@ mod tests {
         }
         store.make_room().unwrap();
         assert_eq!(store.times().unwrap().last(), Some(&2500), "the oldest ones go first");
+
+        // Something large that only older versions have.
+        let mut noise = vec![0; 3_000_000];
+        std::io::Read::read_exact(&mut fs::File::open("/dev/urandom").unwrap(), &mut noise).unwrap();
+        fs::write(home.join("Videos/old"), noise).unwrap();
+        store.keep(&home, &without, 9000, |_| ()).unwrap();
+        fs::remove_file(home.join("Videos/old")).unwrap();
+        for time in 10..13 {
+            store.keep(&home, &without, time * 1000, |_| ()).unwrap();
+        }
+        let all = store.times().unwrap();
+        let size = traces::size(&store.place);
+        let inside = &store.place;
+        let disk = |whole: u64| move || (whole.saturating_sub(traces::size(inside)), whole);
+        // A backup that did not fit has left a piece that belongs to no version.
+        let piece = store.place.join("data/ab").join(format!("ab{}", "0".repeat(62)));
+        fs::create_dir_all(piece.parent().unwrap()).unwrap();
+        fs::write(&piece, vec![7; 4_000_000]).unwrap();
+        give_room(&store, 2_000_000, None, disk(size + 3_000_000)).unwrap();
+        assert!(!piece.exists());
+        assert_eq!(store.times().unwrap(), all, "no version goes while something else can");
+        // Too much, also without all the older versions.
+        assert_eq!(give_room(&store, 0, Some(&|| Ok(50_000_000)), disk(size + 1_000_000)).unwrap_err(), store::FULL);
+        give_room(&store, 50_000_000, None, disk(size + 1_000_000)).unwrap();
+        assert_eq!(store.times().unwrap(), all, "no version goes for nothing");
+        write("Documents/more", "something new");
+        assert!(store.needed(&home, &without).unwrap() > 0);
+        assert_eq!(store.times().unwrap(), all, "that was only a look");
+        // Now it helps.
+        give_room(&store, 0, Some(&|| Ok(3_000_000)), disk(size + 1_000_000)).unwrap();
+        let left = store.times().unwrap();
+        assert_eq!(left[..3], [12000, 11000, 10000]);
+        assert!(!left.contains(&9000) && disk(size + 1_000_000)().0 >= 3_000_000);
     }
 
     #[test]

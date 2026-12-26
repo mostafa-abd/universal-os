@@ -55,11 +55,16 @@ pub fn mark_of(time: u64) -> String {
     format!("{MARK}{time}")
 }
 
+/// So many versions stay, however full the disk is.
+const ALWAYS: usize = 3;
+
+pub const FULL: &str = "The backup disk is full";
+
 /// The words of restic for people. `text` is all that it wrote about mistakes.
 fn plain_reason(text: &str, code: i32) -> String {
     let has = |words: &[&str]| words.iter().any(|word| text.contains(word));
     match code {
-        _ if has(&["no space left on device"]) => "The backup disk is full".into(),
+        _ if has(&["no space left on device"]) => FULL.into(),
         12 => "This password is not correct".into(),
         _ if has(&["wrong password", "no key found"]) => "This password is not correct".into(),
         _ if has(&["input/output error", "no such device", "transport endpoint"]) => "The backup disk does not respond. It is damaged, or it was disconnected".into(),
@@ -241,17 +246,57 @@ impl Store {
         self.run(&["prune", "--max-unused", "10%"], None, |_| ())
     }
 
-    /// Lets the oldest versions go, a quarter of them. The last three always stay.
-    pub fn make_room(&self) -> Answer<()> {
+    /// Gives back what belongs to no version: pieces of a backup that did not end, and versions that
+    /// were forgotten. It writes almost nothing, so it also works on a full disk.
+    pub fn clear(&self) -> Answer<()> {
+        self.run(&["prune", "--max-repack-size", "0"], None, |_| ())
+    }
+
+    /// So many bytes would come to the disk with a version of `folder` as it is now.
+    pub fn needed(&self, folder: &Path, without: &Path) -> Answer<u64> {
+        let mut bytes = 0;
+        let without = without.to_string_lossy();
+        let args = [
+            "backup", ".", "--dry-run", "--host", HOST, "--group-by", "host", "--exclude-file", &without, "--exclude-caches", "--one-file-system",
+        ];
+        self.run(&args, Some(folder), |line| {
+            if line["message_type"] == "summary" {
+                bytes = line["data_added_packed"].as_u64().or(line["data_added"].as_u64()).unwrap_or(0);
+            }
+        })?;
+        Ok(bytes)
+    }
+
+    /// The times and names of all versions, the oldest first.
+    fn all(&self) -> Answer<Vec<(u64, String)>> {
         let mut all = Vec::new();
         self.run(&["snapshots", "--no-lock"], None, |list| {
             let one = |one: &Value| Some((time_in(one)?, one["id"].as_str()?.to_owned()));
             all.extend(list.as_array().into_iter().flatten().filter_map(one));
         })?;
         all.sort_unstable();
-        let count = (all.len().saturating_sub(3)).min(all.len().div_ceil(4));
+        Ok(all)
+    }
+
+    /// What the versions that always stay take on the disk.
+    pub fn size_of_last(&self) -> Answer<u64> {
+        let all = self.all()?;
+        if all.is_empty() {
+            return Ok(0);
+        }
+        let mut bytes = 0;
+        let last = all[all.len().saturating_sub(ALWAYS)..].iter().map(|(_, id)| id.as_str());
+        let args: Vec<&str> = ["stats", "--mode", "raw-data", "--no-lock"].into_iter().chain(last).collect();
+        self.run(&args, None, |line| bytes = line["total_size"].as_u64().unwrap_or(bytes))?;
+        Ok(bytes)
+    }
+
+    /// Lets the oldest versions go, a quarter of them. The last three always stay.
+    pub fn make_room(&self) -> Answer<()> {
+        let all = self.all()?;
+        let count = (all.len().saturating_sub(ALWAYS)).min(all.len().div_ceil(4));
         if count == 0 {
-            return Err("The backup disk is full".into());
+            return Err(FULL.into());
         }
         let mut args: Vec<String> = ["forget", "--prune", "--max-repack-size", "0"].map(str::to_owned).to_vec();
         args.extend(all.into_iter().take(count).map(|(_, id)| id));
