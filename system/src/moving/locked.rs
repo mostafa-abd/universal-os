@@ -48,7 +48,7 @@ pub struct Item {
     pub from: String,
     pub to: Option<PathBuf>,
     pub size: u64,
-    sum: String,
+    pub sum: String,
 }
 
 impl Item {

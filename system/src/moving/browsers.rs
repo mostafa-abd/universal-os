@@ -544,16 +544,22 @@ fn put_site_data_in(locked: &Locked, source: &str, folder: &str, profile: &Path)
     let mut done = Vec::new();
     for (top, items) in groups {
         let (place, new) = (profile.join(&top), profile.join(format!(".{top}.moving")));
-        // It may be here from before a power cut.
+        // It may be here from before a power cut. What a newer package has is something else.
         let mark = profile.join(format!(".{top}.moved"));
-        if !mark.exists() {
+        let what: String = items.iter().map(|(item, rest)| format!("{} {}\n", item.sum, rest.display())).collect();
+        let what = super::package::sum_of(what.as_bytes(), |_| ()).map_err(why)?;
+        let before = fs::read_to_string(&mark).ok();
+        if before.as_ref().is_some_and(|before| !before.is_empty() && *before != what) {
+            return Err("This browser already contains data of websites, and it stays as it is".into());
+        }
+        if before.is_none() {
             if place.symlink_metadata().is_ok() {
                 return Err("This browser already contains data of websites, and it stays as it is".into());
             }
             for (item, rest) in &items {
                 locked.put(item, &if rest.as_os_str().is_empty() { new.clone() } else { new.join(crate::long_name::fit_path(rest)) })?;
             }
-            crate::safe::write(&mark, b"", 0o600).and_then(|()| fs::rename(&new, &place)).map_err(why)?;
+            crate::safe::write(&mark, what.as_bytes(), 0o600).and_then(|()| fs::rename(&new, &place)).map_err(why)?;
             crate::safe::settle(profile);
         } else if new.symlink_metadata().is_ok() && place.symlink_metadata().is_err() {
             fs::rename(&new, &place).map_err(why)?;
@@ -609,6 +615,24 @@ mod tests {
         assert!(is_kept(&site(1), &lasting).is_ok() && is_kept(&[], &[]).is_ok());
         // Some end with the browser, and nobody can keep those.
         assert!(is_kept(&site(0), &lasting[1..]).is_ok());
+    }
+
+    #[test]
+    fn data_of_sites_from_a_newer_package_is_not_called_done() {
+        use super::super::{locked::tests::{entry, folder}, package::tests::Made};
+        let made = Made::new("site-data-newer", &json!({ "version": 1 }), &[]);
+        let profile = made.home().join("Default");
+        fs::create_dir_all(&profile).unwrap();
+        let put = |plain: &[u8]| {
+            let one = entry("0001", "edge", Some("~/.config/x/Default/Local Storage/1.log"), plain, json!({ "folder": "Default" }));
+            put_site_data_in(&folder(&made.0.join("locked"), &[(one, plain)]).unwrap(), "edge", "Default", &profile)
+        };
+        assert_eq!(put(b"first").unwrap(), ["0001"]);
+        assert_eq!(fs::read(profile.join("Local Storage/1.log")).unwrap(), b"first");
+        // Once more after a power cut, before anybody has noted it.
+        assert_eq!(put(b"first").unwrap(), ["0001"]);
+        assert!(put(b"newer").unwrap_err().contains("already contains"));
+        assert_eq!(fs::read(profile.join("Local Storage/1.log")).unwrap(), b"first");
     }
 
     #[test]
