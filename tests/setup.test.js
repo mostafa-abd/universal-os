@@ -6,8 +6,10 @@ import { helps, helpsIn, settingsFrom } from '../shell/src/data/first-start.js';
 import { languages } from '../shell/src/data/languages.js';
 import { dayOf, problemWithLastGroup, sampleKey } from '../shell/src/data/recovery-key.js';
 import {
+  canReplace,
   describeDisk,
   describeNetwork,
+  hasWindows,
   problemWith,
   requestFor,
   sampleDisks,
@@ -74,6 +76,16 @@ test('installing next to Windows does not speak of erasing', () => {
   const { title, text, button } = warningFor(windows, 'beside');
   assert.doesNotMatch(title + text + button, /erase/i);
   assert.match(text, /120 GB/);
+});
+
+test('Windows can be replaced once, and after that the way back stays open', () => {
+  assert.ok(hasWindows(windows) && !hasWindows(empty));
+  // The reason why it cannot be replaced has to be seen.
+  assert.ok(hasWindows({ contents: ['Windows, encrypted with BitLocker'] }));
+  assert.ok(canReplace(windows) && !canReplace(empty));
+  const replace = { problem: 'The first partition begins too early', back: true };
+  assert.ok(canReplace({ ...windows, replace }));
+  assert.ok(!canReplace({ ...windows, replace: { ...replace, back: false } }));
 });
 
 test('disks are described in a few words', () => {

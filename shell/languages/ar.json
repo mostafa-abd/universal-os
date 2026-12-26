@@ -9556,6 +9556,7 @@
     "At most {}": "{} على الأكثر",
     "Programs on other drives ({}) are transferred when there is enough space. Their files remain on those drives.": "تُنقل البرامج الموجودة على محركات أقراص أخرى ({}) عند توفر مساحة كافية، ويُحتفظ بملفاتها على تلك المحركات.",
     "Universal OS has already taken the place of Windows on this disk. To install again, choose Go Back to Windows, start Windows once so that it checks its drive, shut it down, and start this installer again": "حلّ Universal OS محل Windows على هذا القرص بالفعل. للتثبيت من جديد، اختر العودة إلى Windows، ثم شغّل Windows مرة واحدة ليفحص محرك أقراصه، ثم أوقف تشغيله، وشغّل هذا المثبّت مرة أخرى",
-    "An earlier installation on this disk was interrupted. Choose Go Back to Windows, start Windows once so that it checks its drive, shut it down, and start this installer again": "انقطع تثبيت سابق على هذا القرص. اختر العودة إلى Windows، ثم شغّل Windows مرة واحدة ليفحص محرك أقراصه، ثم أوقف تشغيله، وشغّل هذا المثبّت مرة أخرى"
+    "An earlier installation on this disk was interrupted. Choose Go Back to Windows, start Windows once so that it checks its drive, shut it down, and start this installer again": "انقطع تثبيت سابق على هذا القرص. اختر العودة إلى Windows، ثم شغّل Windows مرة واحدة ليفحص محرك أقراصه، ثم أوقف تشغيله، وشغّل هذا المثبّت مرة أخرى",
+    "An earlier installation has changed this disk. You can go back to Windows": "غيّر تثبيت سابق هذا القرص. يمكنك العودة إلى Windows"
   }
 }

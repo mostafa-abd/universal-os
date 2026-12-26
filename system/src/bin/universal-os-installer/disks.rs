@@ -4,6 +4,7 @@ use crate::replace;
 use crate::run::{run, Answer};
 use serde_json::{json, Value};
 use std::collections::hash_map::DefaultHasher;
+use std::collections::HashMap;
 use std::fs;
 use std::hash::{Hash, Hasher};
 use std::io::Read;
@@ -169,6 +170,16 @@ pub fn parse(list: &Value, mediums: &[String], extra: &dyn Fn(&str) -> Extra) ->
     disks
 }
 
+/// What a short look into the partitions of a disk has shown, see moving.rs.
+#[derive(Default)]
+pub struct Glance {
+    /// By path: whether it is a Windows or starts one. What could not be opened is missing.
+    pub windows: HashMap<String, bool>,
+    /// Windows can get its place back.
+    pub back: bool,
+}
+
+/// Only a guess. The names depend on the language of Windows, and an old table has no such types.
 fn is_of_windows(part: &Part) -> bool {
     [WINDOWS_RESERVED, WINDOWS_RECOVERY].contains(&part.kind.as_str())
         || ["windows", "system reserved", "system-reserviert"].contains(&part.label.to_lowercase().as_str())
@@ -181,7 +192,7 @@ pub fn windows_stays(disks: &[Disk], erased: Option<&str>, holds: &dyn Fn(&Part)
 }
 
 /// What a person would call the things on this disk.
-pub fn contents(disk: &Disk) -> Vec<String> {
+pub fn contents(disk: &Disk, glance: &Glance) -> Vec<String> {
     let mut names = Vec::new();
     let mut add = |name: &str| {
         if !names.iter().any(|other| other == name) {
@@ -193,7 +204,7 @@ pub fn contents(disk: &Disk) -> Vec<String> {
         match part.format.as_str() {
             _ if part.kind == EFI || part.kind == WINDOWS_RESERVED || part.kind == WINDOWS_RECOVERY => {}
             "BitLocker" => add("Windows, encrypted with BitLocker"),
-            "ntfs" if has_windows => add("Windows"),
+            "ntfs" if glance.windows.get(&part.path).copied().unwrap_or(has_windows) => add("Windows"),
             "ntfs" | "vfat" | "exfat" => add("Files"),
             "crypto_LUKS" => add("An encrypted Linux system"),
             "ext2" | "ext3" | "ext4" | "btrfs" | "xfs" | "f2fs" | "LVM2_member" => add("Linux"),
@@ -286,21 +297,22 @@ pub fn can_replace(disk: &Disk, table: &Value, start: &[u8], uefi: bool) -> Answ
     Ok(())
 }
 
+pub const TAKEN: &str = "Universal OS has already taken the place of Windows on this disk. To install again, choose Go Back to Windows, start Windows once so that it checks its drive, shut it down, and start this installer again";
 pub const CHANGED: &str = "The chosen disk has changed. Open the list of disks again";
 pub const LOCKED: &str = "Windows on this disk is encrypted with BitLocker. Turn off BitLocker or Device Encryption in the settings of Windows, wait until this is complete, and shut down Windows";
 
 /// What the page shows about a disk.
-pub fn describe(disk: &Disk) -> Value {
+pub fn describe(disk: &Disk, glance: &Glance) -> Value {
     json!({
         "id": disk.id, "size": disk.size, "state": disk.state, "model": disk.model,
         "name": disk.path.trim_start_matches("/dev/"), "removable": disk.removable,
-        "contents": contents(disk), "problem": disk.problem,
+        "contents": contents(disk, glance), "problem": disk.problem,
         "bitlocker": disk.parts.iter().any(|part| part.format == "BitLocker"),
         "beside": match &disk.beside {
             Ok(gap) => json!({ "free": gap.size * disk.sector }),
             Err(reason) => json!({ "problem": reason }),
         },
-        "replace": { "problem": disk.replace.as_ref().err() },
+        "replace": { "problem": disk.replace.as_ref().err(), "back": glance.back },
     })
 }
 
@@ -424,7 +436,23 @@ mod tests {
         assert_eq!(disks[0].problem, None);
         assert_eq!(disks[0].id, "id:ata-sda");
         assert!(!disks[0].removable);
-        assert_eq!(contents(&disks[0]), ["Windows"]);
+        assert_eq!(contents(&disks[0], &Glance::default()), ["Windows"]);
+    }
+
+    /// An old table without any names, as many computers have it.
+    #[test]
+    fn a_windows_without_a_name_is_not_only_files() {
+        let mut node = disk("sda", 256 * GB, vec![part("sda1", "ntfs", "0x7"), part("sda2", "ntfs", "0x7"), part("sda3", "ntfs", "0x7")]);
+        node["pttype"] = "dos".into();
+        let found = &read(vec![node])[0];
+        assert_eq!(contents(found, &Glance::default()), ["Files"]);
+        let looked = HashMap::from([("/dev/sda1".to_owned(), true), ("/dev/sda2".to_owned(), true), ("/dev/sda3".to_owned(), false)]);
+        let about = describe(found, &Glance { windows: looked, back: true });
+        assert_eq!(about["contents"], json!(["Windows", "Files"]));
+        assert_eq!(about["replace"]["back"], true, "also when the table is our own and cannot be replaced again");
+        // The names say Windows, but only files are left there.
+        let old = &read(vec![windows()])[0];
+        assert_eq!(contents(old, &Glance { windows: HashMap::from([("/dev/sda3".to_owned(), false)]), back: false }), ["Files"]);
     }
 
     #[test]
@@ -539,7 +567,7 @@ mod tests {
 
     #[test]
     fn contents_have_clear_names() {
-        let of = |parts: Vec<Value>| contents(&read(vec![disk("sda", 500 * GB, parts)])[0]);
+        let of = |parts: Vec<Value>| contents(&read(vec![disk("sda", 500 * GB, parts)])[0], &Glance::default());
         assert_eq!(of(vec![]), ["Empty"]);
         assert_eq!(of(vec![part("a", "ntfs", "x")]), ["Files"]);
         assert_eq!(of(vec![part("a", "BitLocker", "x"), part("b", "ext4", "x")]), ["Windows, encrypted with BitLocker", "Linux"]);
@@ -550,7 +578,7 @@ mod tests {
         assert!(beside(&read(vec![whole.clone()])[0], &Value::Null, true).unwrap_err().contains("nothing to keep"));
         whole["fstype"] = "crypto_LUKS".into();
         let whole = &read(vec![whole])[0];
-        assert_eq!(contents(whole), ["An encrypted Linux system"]);
+        assert_eq!(contents(whole, &Glance::default()), ["An encrypted Linux system"]);
         assert!(beside(whole, &Value::Null, true).unwrap_err().contains("erased completely"));
     }
 

@@ -11,8 +11,10 @@ import { country } from '../core/region.js';
 import { call, installed, onStatus, onSystem, status, system } from '../core/system.js';
 import { iconFor } from '../data/apps.js';
 import {
+  canReplace,
   describeDisk,
   describeNetwork,
+  hasWindows,
   problemWith,
   requestFor,
   sampleDisks,
@@ -363,18 +365,20 @@ function modeRows(disk) {
   const choice = (id, name, detail, disabled) =>
     `<button class="setting setup-disk" ${on('setup:mode', id)} aria-pressed="${answers.mode === id}" ${disabled ? 'disabled' : ''}><span>${name}<small>${esc(detail)}</small></span>${answers.mode === id ? symbol('check', 2.6) : ''}</button>`;
   const { free, problem } = disk.beside;
-  const noWindows = disk.replace?.problem;
+  const reason = disk.replace?.back
+    ? 'An earlier installation has changed this disk. You can go back to Windows'
+    : disk.replace?.problem && `${disk.replace.problem}.`;
   return (
     heading('Type of installation') +
     group(
-      disk.contents.includes('Windows')
+      hasWindows(disk)
         ? choice(
             'replace',
             'Replace Windows and keep what you choose',
-            noWindows
-              ? `${noWindows}.`
+            disk.replace?.problem
+              ? reason
               : 'You choose the files and programs that you keep. Windows remains until you remove it yourself',
-            Boolean(noWindows),
+            !canReplace(disk),
           )
         : '',
       choice('whole', 'Erase the whole disk', 'Everything on it is deleted'),
@@ -478,7 +482,7 @@ async function loadDisks() {
   }
   if (!chosenDisk() || chosenDisk().problem) answers.disk = null;
   const disk = chosenDisk();
-  if (disk && !(answers.mode === 'replace' ? !disk.replace?.problem : disk.beside.free))
+  if (disk && !(answers.mode === 'replace' ? canReplace(disk) : disk.beside.free))
     answers.mode = 'whole';
   // The partitions can be others than before.
   if (answers.mode === 'replace' && disk) lookAtWindows();
