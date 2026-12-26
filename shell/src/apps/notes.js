@@ -1,7 +1,7 @@
 /** Notes: folders, search, lists to tick off, pictures, and a place for what was deleted. */
 import { registerActions, runAction } from '../core/actions.js';
 import { $, esc, on } from '../core/dom.js';
-import { picturesIn, plainLines } from '../core/note-text.js';
+import { picturesIn, plainLines, withPicture } from '../core/note-text.js';
 import { prefs, setPref } from '../core/prefs.js';
 import { readText } from '../core/text.js';
 import { call, system } from '../core/system.js';
@@ -456,11 +456,22 @@ export const notes = {
         selected: find(note)?.id ?? null,
       }),
     });
-    startSheet((id, text) => {
-      state.held = id;
+    const put = (id, text) => {
       if (find(id)?.locked) write(id, text);
       else change(id, { text, format: 1, changed: Date.now() });
-    });
+    };
+    startSheet(
+      (id, text) => {
+        state.held = id;
+        put(id, text);
+      },
+      (id, picture) => {
+        const note = find(id);
+        if (!note) return;
+        if (isClosed(note)) throw new Error('This note is locked');
+        put(id, withPicture(readable(note), picture));
+      },
+    );
     useFontPanel(APP, {
       title: 'For this whole note',
       ...{ least: 10, most: 48, size: NOTE_SIZE },

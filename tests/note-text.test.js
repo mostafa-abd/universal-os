@@ -7,6 +7,7 @@ import {
   readPage,
   textOf,
   toHtml,
+  withPicture,
 } from '../shell/src/core/note-text.js';
 
 /** Just enough of a page for reading a note back. */
@@ -114,4 +115,13 @@ test('addresses are links, and nothing typed becomes markup', () => {
   assert.match(html, /<a href="https:\/\/example\.org\/a\?b=1&#38;c=2">/);
   assert.doesNotMatch(html, /<script/);
   assert.match(html, /<\/a>\. &#60;script/);
+});
+
+test('a picture that took a while goes to the end of its own note', () => {
+  // An older note has no signs, so a star in it stays a star.
+  const old = { text: 'Two * three\n- four' };
+  const text = withPicture(old, 'a.webp');
+  assert.deepEqual(picturesIn({ text, format: 1 }), ['a.webp']);
+  assert.deepEqual(plainLines({ text, format: 1 }).slice(0, 2), ['Two * three', '- four']);
+  assert.equal(withPicture({ text: '', format: 1 }, 'b.webp'), '![](b.webp)\n');
 });

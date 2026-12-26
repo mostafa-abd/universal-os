@@ -38,6 +38,8 @@ let timer = null;
 /** Counts the drawings, because saving draws the window again. */
 let drawing = 0;
 let save = () => {};
+/** Puts a picture into a note that is not on the sheet any more. */
+let addLate = () => {};
 /** Where the caret was, for a button or a menu that took the focus. */
 let caret = null;
 
@@ -63,7 +65,8 @@ export async function addPicture(picture) {
   if (!system) return notify('notes', 'Not in this demo', 'Pictures are kept on the computer.');
   try {
     const name = await keepPicture(picture);
-    if (shown.id !== id) return;
+    // A large picture takes a moment, and another note can be open by then.
+    if (shown.id !== id) return addLate(id, name);
     focusSheet();
     const html = toHtml({ text: `![](${name})`, format: 1 }, pictureUrl);
     // The next words go below it. In a list, that would be one more thing to tick off.
@@ -246,8 +249,9 @@ function boxAt({ target, clientX }) {
   return (isRight ? clientX > right : clientX < left) ? item : null;
 }
 
-export function startSheet(onSave) {
+export function startSheet(onSave, onLate) {
   save = onSave;
+  addLate = onLate;
   document.execCommand('defaultParagraphSeparator', false, 'div');
   sheet.addEventListener('beforeinput', (event) => {
     if (event.inputType === 'insertText' && event.data === ' ') startsList(event);

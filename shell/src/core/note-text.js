@@ -125,6 +125,12 @@ export const picturesIn = (note) =>
         .map(({ name }) => name)
     : [];
 
+/** The text of a note with one more picture at its end. */
+export function withPicture(note, name) {
+  const lines = note.text.trim() ? linesOf(note) : [];
+  return textOf([...lines, { kind: 'picture', name, runs: [] }, { kind: 'text', runs: [] }]);
+}
+
 /* ---------- Lines to the page ---------- */
 
 const linked = (text) => {
