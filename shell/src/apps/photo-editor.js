@@ -27,6 +27,7 @@ import {
   baseOf,
   fileOf,
   formatOf,
+  markNow,
   markOf,
   nameOf,
   OTHER_VERSION,
@@ -34,6 +35,7 @@ import {
   revertPicture,
   savePicture,
 } from '../data/picture-files.js';
+import { folderOf } from '../data/text-files.js';
 import { symbol } from '../art/icons.js';
 import { notify } from '../shell/notifications.js';
 import { somethingIsOnTop } from '../shell/overlays.js';
@@ -137,6 +139,9 @@ export async function edit(path, done, first = 'light') {
   show();
 }
 
+/** Its file got another name or place, and is saved there. */
+export const follow = (path) => open && (open.path = path);
+
 /** A text that is still being typed goes onto the picture. */
 export const settle = () => isEditing() && finishText();
 
@@ -156,13 +161,14 @@ function whole() {
   return canvas;
 }
 
-/** Writes over the file. False when it is not the version any more that was opened. */
-const isSaved = (path) =>
+/** Writes over the file. Answers with "newer" or "gone" when the opened version is not there. */
+const write = (path) =>
   savePicture(path, whole(), markOf(open.image)).then(
-    () => true,
-    (error) => {
-      if (error.message !== OTHER_VERSION) throw error;
-      return false;
+    () => 'saved',
+    async (error) => {
+      if (error.message === OTHER_VERSION) return 'newer';
+      if (await markNow(path)) throw error;
+      return 'gone';
     },
   );
 
@@ -175,13 +181,22 @@ async function save() {
   const { path } = open;
   try {
     let saved = path;
-    const isNewer = formatOf(path) && !(await isSaved(path));
-    if (isNewer || !formatOf(path)) {
+    const how = formatOf(path) ? await write(path) : '';
+    if (how === 'gone') {
+      // Somebody deleted or moved the file. What was made here is not lost with it.
+      saved = await addPicture(folderOf(path), baseOf(path), await fileOf(whole(), formatOf(path)));
+      notify(
+        APP,
+        'Saved as a new picture',
+        `The file was moved or deleted since you opened it. ${nameOf(saved)} was saved in its folder.`,
+      );
+    } else if (how !== 'saved') {
       // The browser cannot write this format, or another app saved a newer version. The changed
       // picture goes beside the old one.
       const format = formatOf(path) ?? 'png';
       saved = await addPicture(path, `${baseOf(path)} edited`, await fileOf(whole(), format));
-      const reason = isNewer ? 'Another app has changed the picture since you opened it. ' : '';
+      const reason =
+        how === 'newer' ? 'Another app has changed the picture since you opened it. ' : '';
       notify(
         APP,
         'Saved as a new picture',

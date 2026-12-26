@@ -1,0 +1,164 @@
+/** Photos and Music, and files that change in Files while their windows are open. */
+import { answers, at, names } from './pretend-home.js';
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+const heard = {};
+/** A canvas whose brush takes everything and paints nothing. */
+const ink = () =>
+  new Proxy(
+    { getImageData: (x, y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4), width: w }) },
+    { get: (own, key) => own[key] ?? (() => ({})), set: () => true },
+  );
+const node = () => ({
+  ...{ style: {}, dataset: {}, hidden: true, childNodes: [], attributes: [], isConnected: true },
+  classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
+  ...{ append() {}, remove() {}, addEventListener() {}, setAttribute() {}, removeAttribute() {} },
+  ...{ focus() {}, blur() {}, select() {}, animate: () => ({}), getAnimations: () => [] },
+  ...{ matches: () => false, content: { childNodes: [] }, insertBefore() {}, after() {} },
+  ...{ toggleAttribute() {}, contains: () => false, closest: () => null, scrollTo() {} },
+  ...{ querySelector: () => node(), querySelectorAll: () => [], value: '', children: [] },
+  ...{ setSelectionRange() {}, replaceChildren() {}, prepend() {}, width: 8, height: 8 },
+  getBoundingClientRect: () => ({ x: 0, y: 0, left: 0, top: 0, width: 100, height: 100 }),
+  getContext: ink,
+  toBlob: (give, type) => give(new Blob([new Uint8Array(4)], { type })),
+});
+class Watcher {
+  observe() {}
+  disconnect() {}
+}
+class Sheet {
+  constructor(width, height) {
+    Object.assign(this, { width, height });
+  }
+  getContext = () => (this.ink ??= ink());
+  convertToBlob = async ({ type } = {}) => new Blob([new Uint8Array(4)], { type });
+}
+class Reader {
+  readAsDataURL() {
+    this.result = 'data:,AAAA';
+    queueMicrotask(this.onload);
+  }
+}
+Object.assign(globalThis, {
+  FileReader: Reader,
+  OffscreenCanvas: Sheet,
+  ...{ ResizeObserver: Watcher, MutationObserver: Watcher, IntersectionObserver: Watcher },
+  ...{ CSS: { supports: () => false }, innerWidth: 1200, innerHeight: 800 },
+  matchMedia: () => ({ matches: false, addEventListener() {} }),
+  addEventListener() {},
+  getComputedStyle: () => ({ height: '0', transform: 'none', getPropertyValue: () => '' }),
+  createImageBitmap: async () => ({ ...node(), close() {} }),
+  requestAnimationFrame: () => 0,
+  cancelAnimationFrame() {},
+});
+globalThis.document = {
+  ...{ ...node(), body: node(), documentElement: node(), createElement: node },
+  querySelector: (selector) =>
+    // Nobody writes a text into the picture.
+    /\.(edit-frame|mark-text)$/.test(selector) ? null : node(),
+  addEventListener: (event, listener) => (heard[event] ??= []).push(listener),
+};
+
+const missing = (path) => {
+  if (!at(path)) throw new Error('This item no longer exists');
+};
+Object.assign(answers, {
+  'files.picture': () => 'AAAA',
+  'pictures.mark': (path) => (missing(path), 'a mark'),
+  'pictures.save': (path) => (missing(path), 'a mark'),
+  'pictures.changed': () => false,
+  'files.collect': (folder, kind) =>
+    kind === 'picture'
+      ? names(folder)
+          .filter((name) => name.endsWith('.png'))
+          .map((name) => ({ path: `${folder}/${name}`, name, kind, bytes: 4, modified: 1 }))
+      : [],
+  'pictures.add': (folder, name) => {
+    at(folder).items[`${name}.png`] = { bytes: 4 };
+    return `${folder}/${name}.png`;
+  },
+});
+at('Pictures').items = { 'Boat.png': { bytes: 4 }, 'Cat.png': { bytes: 4 } };
+
+const { music } = await import('../shell/src/apps/music.js');
+const { photos } = await import('../shell/src/apps/photos.js');
+const { runAction } = await import('../shell/src/core/actions.js');
+const { prefs } = await import('../shell/src/core/prefs.js');
+const files = await import('../shell/src/data/folders.js');
+const { tabStates } = await import('../shell/src/shell/tabs.js');
+const { openWindow, setAppRenderer } = await import('../shell/src/shell/windows.js');
+// Nobody looks at it, so nothing is painted.
+const apps = { music, photos };
+setAppRenderer((id) => (apps[id] ? { ...apps[id].render(), ready() {} } : { body: '' }));
+prefs.notices = false;
+photos.init();
+const rest = () => new Promise((resolve) => setTimeout(resolve, 40));
+const open = () => tabStates('photos').map(({ state }) => state.open);
+const rename = async (path, name) => {
+  await files.refreshFolders('pictures');
+  await files.renameItem(await files.findByPath(path), name);
+  await rest();
+};
+
+test('a picture with another name stays open, a favorite and in its album', async () => {
+  prefs.photoAlbums = [{ id: 1, name: 'Sea', paths: ['Pictures/Cat.png', 'Pictures/Boat.png'] }];
+  prefs.favoritePhotos = ['Pictures/Boat.png'];
+  await runAction('photos:open', 'Pictures/Boat.png');
+  await rest();
+  await rename('Pictures/Boat.png', 'Ship.png');
+  assert.deepEqual(prefs.photoAlbums[0].paths, ['Pictures/Cat.png', 'Pictures/Ship.png']);
+  assert.deepEqual(prefs.favoritePhotos, ['Pictures/Ship.png']);
+  assert.deepEqual(open(), ['Pictures/Ship.png']);
+  runAction('photos:show', '');
+  assert.match(photos.render().body, /Ship\.png/);
+});
+
+test('Photos shows a picture that came while Files was in front', async () => {
+  openWindow('files');
+  at('Pictures').items['Late.png'] = { bytes: 4 };
+  openWindow('photos');
+  await rest();
+  assert.match(photos.render().body, /Late\.png/);
+});
+
+test('changes go into the file with its new name', async () => {
+  const saved = [];
+  const { 'pictures.save': save } = answers;
+  answers['pictures.save'] = (path) => (saved.push(path), save(path));
+  await runAction('photos:open', 'Pictures/Ship.png');
+  await runAction('photos:edit');
+  runAction('photos:look', 'mono');
+  await rename('Pictures/Ship.png', 'Ferry.png');
+  await runAction('photos:save');
+  assert.deepEqual(saved, ['Pictures/Ferry.png']);
+  assert.deepEqual(open(), ['Pictures/Ferry.png']);
+});
+
+test('changes are kept in a new file when the old one was deleted', async () => {
+  await runAction('photos:edit');
+  runAction('photos:look', 'mono');
+  delete at('Pictures').items['Ferry.png'];
+  await runAction('photos:save');
+  assert.ok(at('Pictures').items['Ferry.png']);
+});
+
+test('another picture opens in a tab of its own while one is changed', async () => {
+  await runAction('photos:edit');
+  await runAction('photos:open', 'Pictures/Cat.png');
+  assert.deepEqual(open(), ['Pictures/Ferry.png', 'Pictures/Cat.png']);
+});
+
+test('Music shows a song that came while Files was in front', async () => {
+  let all = [];
+  Object.assign(answers, { 'songs.all': () => all, 'songs.about': () => [] });
+  music.init();
+  openWindow('music');
+  await rest();
+  assert.match(music.render().body, /No Music Yet/);
+  openWindow('files');
+  all = [{ path: 'Music/Sea.mp3', size: 4, modified: 1 }];
+  openWindow('music');
+  await rest();
+  assert.doesNotMatch(music.render().body, /No Music Yet/);
+});

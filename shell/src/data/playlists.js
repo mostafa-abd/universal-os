@@ -123,7 +123,7 @@ export function followMarks(marks, songs, root = 'Music') {
 }
 
 /** Paths after a file or a folder with files got another name or place, where that is known. */
-const pathAfter = (path, from, to) => {
+export const pathAfter = (path, from, to) => {
   if (path === from) return to;
   return path.startsWith(`${from}/`) ? to + path.slice(from.length) : path;
 };

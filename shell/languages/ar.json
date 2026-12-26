@@ -8627,6 +8627,8 @@
     "{} is already installed": "{} مثبّت بالفعل",
     "{} is set to only {}%.": "مستوى {} هو {}% فقط.",
     "{} was saved beside the original.": "حُفظ {} بجانب الأصل.",
+    "{} was saved in its folder.": "حُفظ {} في مجلده.",
+    "The file was moved or deleted since you opened it.": "نُقل الملف أو حُذف بعد أن فتحته.",
     "{} is busy with other files": "{} مشغول بملفات أخرى",
     "{} is calling": "{} يتصل",
     "{} has been downloaded": "نُزّل {}",

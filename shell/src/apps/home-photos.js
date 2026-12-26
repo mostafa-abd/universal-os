@@ -8,12 +8,15 @@ import { symbol } from '../art/icons.js';
 import {
   choose,
   foldersOf,
+  movedPaths,
+  movedPhotos,
   renamed,
   withAlbum,
   withoutPhotos,
   withPhotos,
 } from '../data/albums.js';
 import { findDisk } from '../data/disks.js';
+import { onFileMove } from '../data/folders.js';
 import { fileUrl, findHome, formatBytes } from '../data/home-files.js';
 import { library } from '../data/library.js';
 import { fileOf, formatOf, nameOf, packed, readPicture } from '../data/picture-files.js';
@@ -31,7 +34,14 @@ import {
   thisTab,
   useTabs,
 } from '../shell/tabs.js';
-import { closeWindow, getActive, guardClose, openWindow, renderWindow } from '../shell/windows.js';
+import {
+  closeWindow,
+  getActive,
+  guardClose,
+  onComingBack,
+  openWindow,
+  renderWindow,
+} from '../shell/windows.js';
 import { ask } from './archive-dialogs.js';
 import { askText } from './ask-text.js';
 import { shareMenu } from './share.js';
@@ -39,6 +49,7 @@ import {
   close,
   edit,
   editorView,
+  follow,
   initEditor,
   isEditing,
   mayLeave,
@@ -408,6 +419,12 @@ export function homePhotos() {
     draw();
   }
 
+  /** A picture that Files opens. The one that is being changed stays in its tab. */
+  function showFile(path) {
+    if (isEditing()) newTab(APP, fresh({ open: path }));
+    else show(path);
+  }
+
   function step(direction) {
     const list = shown();
     const at = list.findIndex(({ path }) => path === state.open);
@@ -505,7 +522,7 @@ export function homePhotos() {
     if (!one || isCard()) return;
     const busyTab = editingTab();
     if (busyTab) {
-      if (busyTab.state === state) return;
+      if (busyTab.state === state && one === state.open) return;
       pickTab(APP, busyTab.id);
       return notify(APP, 'One picture at a time', 'First finish the changes to this picture.');
     }
@@ -630,6 +647,21 @@ export function homePhotos() {
     draw();
   }
 
+  /** A picture stays in its albums, and open, when Files gives it another name or place. */
+  onFileMove((from, to) => {
+    const keep = (key, value) => value !== prefs[key] && setPref(key, value);
+    keep('favoritePhotos', movedPaths(favorites(), from, to));
+    keep('photoAlbums', movedPhotos(prefs.photoAlbums, from, to));
+    for (const { state: tab } of tabStates(APP)) {
+      const [path] = tab.open ? movedPaths([tab.open], from, to) : [];
+      if (!path || path === tab.open) continue;
+      tab.open = path;
+      if (tab.editing) follow(path);
+    }
+    if (pictures.state.loaded) pictures.refresh();
+  });
+  // Files can have deleted or added pictures meanwhile.
+  onComingBack(APP, () => pictures.state.loaded && pictures.refresh());
   pictures.follow();
   initEditor(() => state.editing);
   initExport();
@@ -752,6 +784,7 @@ export function homePhotos() {
       /** From Files: a picture in any folder. */
       'photos:edit-file': (path) =>
         findHome().then(() => {
+          if (isEditing()) openWindow(APP);
           openSection('library');
           show(path);
           return startEdit(path);
@@ -815,7 +848,7 @@ export function homePhotos() {
           notify(APP, 'Wallpaper', message),
         ),
       /** A picture from any folder, opened in Files. */
-      'photos:open': (path) => findHome().then(() => show(path)),
+      'photos:open': (path) => findHome().then(() => showFile(path)),
       /** The disk with this path is leaving. */
       'photos:leave': (path) => {
         for (const { state: tab } of tabStates(APP)) {

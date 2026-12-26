@@ -40,6 +40,15 @@ export const onWindowsChange = (listener) => focusListeners.push(listener);
 export const getActive = () => activeId;
 /** The app of the window in front. */
 export const activeApp = () => appOf(activeId);
+/** Runs when a window of this app comes to the front after one of another app. */
+export function onComingBack(app, listener) {
+  let last = null;
+  onWindowsChange((id) => {
+    const now = appOf(id);
+    if (now === app && last !== app) listener();
+    last = now;
+  });
+}
 
 const byUse = (a, b) => b[1].order - a[1].order;
 /** The windows of an app, the one used last first. */

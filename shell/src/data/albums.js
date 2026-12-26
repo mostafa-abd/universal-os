@@ -1,4 +1,5 @@
 /** Albums of Photos: names for lists of pictures. The files stay where they are. */
+import { pathAfter } from './playlists.js';
 
 /** The next free number for an album. */
 const nextId = (albums) => Math.max(0, ...albums.map(({ id }) => id)) + 1;
@@ -16,6 +17,16 @@ export const withPhotos = (albums, id, paths) =>
   change(albums, id, (album) => ({ paths: [...new Set([...album.paths, ...paths])] }));
 export const withoutPhotos = (albums, id, paths) =>
   change(albums, id, (album) => ({ paths: album.paths.filter((path) => !paths.includes(path)) }));
+
+/** The same lists after a file or a folder got another name or place. */
+export const movedPaths = (paths, from, to) => {
+  const next = paths.map((path) => pathAfter(path, from, to));
+  return next.some((path, at) => path !== paths[at]) ? next : paths;
+};
+export const movedPhotos = (albums, from, to) =>
+  albums.some(({ paths }) => movedPaths(paths, from, to) !== paths)
+    ? albums.map((album) => ({ ...album, paths: movedPaths(album.paths, from, to) }))
+    : albums;
 
 /** The folders right inside Pictures that have pictures in them: [[name, how many], …]. */
 export function foldersOf(photos, top = 'Pictures') {

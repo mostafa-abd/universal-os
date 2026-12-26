@@ -67,7 +67,7 @@ import { addContextMenu } from '../shell/context-menu.js';
 import { item, line, submenu } from '../shell/menu.js';
 import { notify } from '../shell/notifications.js';
 import { layerIsOpen } from '../shell/overlays.js';
-import { getActive, openWindow, renderWindow, windows } from '../shell/windows.js';
+import { getActive, onComingBack, openWindow, renderWindow, windows } from '../shell/windows.js';
 import { askText } from './ask-text.js';
 import { askUser } from './editor-dialogs.js';
 import { chooseFile, chooseFolder } from './file-dialog.js';
@@ -936,6 +936,8 @@ function init() {
       // Files can have come or gone while another program was in front.
       if (library.loaded && isOpen()) refreshSongs();
     });
+  // Files is a window of the same page.
+  onComingBack(APP, () => library.loaded && refreshSongs());
   document.addEventListener('visibilitychange', () => {
     keepTime();
     if (!document.hidden && isOpen()) readSongs(() => isOpen() && !document.hidden);
