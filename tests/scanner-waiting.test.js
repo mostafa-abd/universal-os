@@ -6,6 +6,7 @@ import { test } from 'node:test';
 
 const rest = () => new Promise((resolve) => setTimeout(resolve, 20));
 const { runAction } = await import('../shell/src/core/actions.js');
+const { lostAtEnd } = await import('../shell/src/core/prefs.js');
 const { scannerApp } = await import('../shell/src/apps/scanner.js');
 const { openWindow, setAppRenderer } = await import('../shell/src/shell/windows.js');
 setAppRenderer(() => scannerApp.render());
@@ -38,10 +39,12 @@ test('a scan on a full disk can be saved again, without scanning', async () => {
   answers['scan.save'] = () => ({ files: [], problem: full, waiting: 3 });
   body = await press('scanner:save');
   assert.ok(body.includes(full) && body.includes('Pages that are not saved: 3'));
+  assert.match(lostAtEnd().join(), /^The scanned pages are not saved/);
   answers['scan.save'] = () => ({ files: ['Documents/Scans/A.pdf'], problem: null, waiting: 0 });
   body = await press('scanner:save');
   assert.ok(body.includes('A.pdf') && !body.includes('not saved') && !body.includes(full));
   assert.equal(calls.filter(([name]) => name === 'scan.start').length, 1);
+  assert.deepEqual(lostAtEnd(), []);
 });
 
 test('they are only deleted after a question', async () => {

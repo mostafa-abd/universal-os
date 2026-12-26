@@ -1,7 +1,7 @@
 /** Scanner: brings paper into the computer, as a PDF or as pictures. */
 import { registerActions, runAction } from '../core/actions.js';
 import { esc, on } from '../core/dom.js';
-import { prefs, setPref } from '../core/prefs.js';
+import { beforeLoss, prefs, setPref } from '../core/prefs.js';
 import { call, onSystem, system } from '../core/system.js';
 import { symbol } from '../art/icons.js';
 import { fileUrl } from '../data/home-files.js';
@@ -60,6 +60,8 @@ async function refreshOld() {
   draw();
 }
 
+/** They are only in memory, so whoever turns the computer off has to know that. */
+const LOST = 'The scanned pages are not saved, and will be lost.';
 async function lookForWaiting() {
   state.waiting = await call('scan.waiting').catch(() => 0);
   draw();
@@ -344,6 +346,7 @@ export const scannerApp = {
       state.work = { page: page ?? state.work.page, percent: percent ?? null };
       draw();
     });
+    beforeLoss(() => (state.waiting ? LOST : ''));
     registerActions({
       'scanner:look': look,
       'scanner:scan': scan,

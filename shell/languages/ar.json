@@ -133,6 +133,7 @@
     "The limits of this account cannot be read": "لا يمكن قراءة حدود هذا الحساب",
     "The pages could not be saved: {t}": "تعذّر حفظ الصفحات: {}",
     "The recordings cannot be shown": "لا يمكن عرض التسجيلات",
+    "The scanned pages are not saved, and will be lost.": "لم تُحفظ الصفحات الممسوحة ضوئيًا، وستُفقد.",
     "The scan was canceled at the scanner": "أُلغي المسح من الماسح الضوئي نفسه",
     "The scanner could not take in the next page": "لم يتمكن الماسح الضوئي من سحب الصفحة التالية",
     "The scanner ended the scan too early": "أنهى الماسح الضوئي المسح قبل الأوان",
