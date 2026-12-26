@@ -856,9 +856,10 @@ export function homePhotos() {
       },
       'photos:album-add'(value) {
         const [id, paths] = JSON.parse(value);
+        const album = prefs.photoAlbums.find((one) => one.id === Number(id));
+        if (!album) return;
         setPref('photoAlbums', withPhotos(prefs.photoAlbums, id, paths));
-        const { name } = prefs.photoAlbums.find((album) => album.id === Number(id));
-        notify(APP, `Added to “${name}”`, many(paths.length));
+        notify(APP, `Added to “${album.name}”`, many(paths.length));
         letGo();
       },
       'photos:album-less'(path) {
@@ -867,7 +868,8 @@ export function homePhotos() {
         letGo();
       },
       async 'photos:album-name'(id) {
-        const { name } = prefs.photoAlbums.find((album) => album.id === Number(id));
+        const name = prefs.photoAlbums.find((album) => album.id === Number(id))?.name;
+        if (name === undefined) return;
         const next = await askText({
           title: 'Rename the Album',
           label: 'Name',

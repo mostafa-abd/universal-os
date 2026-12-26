@@ -70,8 +70,8 @@ const dial = ({ hour, minute }) => {
   return `<svg class="clock-dial ${isDay ? 'by-day' : 'by-night'}" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="48"/><g class="marks">${marks}</g><path class="hour" d="M50 54V27" transform="rotate(${(hour % 12) * 30 + minute / 2} 50 50)"/><path class="minute" d="M50 56V14" transform="rotate(${minute * 6} 50 50)"/><circle class="pin" cx="50" cy="50" r="3"/></svg>`;
 };
 const timeOf = ({ hour, minute }) => {
-  const [time, half] = timeText(`${hour}:${minute}`).split(' ');
-  return `${time}<small>${half ?? ''}</small>`;
+  const [time, half = ''] = timeText(`${hour}:${minute}`).split(' ');
+  return `${time}<small>${half}</small>`;
 };
 
 function world() {
@@ -126,7 +126,7 @@ function alarms() {
     return `<div class="clock-empty">${symbol('ring', 1.4)}<h2>No Alarms</h2><p>An alarm also rings when Clock is closed.</p><button class="text-button primary" ${on('clock:add')}>Add an Alarm</button></div>`;
   return `<div class="clock-alarms" data-scroll="alarms">${prefs.alarms
     .map((alarm) => {
-      const [time, half] = timeText(alarm.time).split(' ');
+      const [time, half = ''] = timeText(alarm.time).split(' ');
       const about = [alarm.label, daysHere(alarm.days)].filter(Boolean).map(esc).join(', ');
       const isOn = alarm.on || Boolean(alarm.snooze);
       return `<div class="clock-alarm ${isOn ? '' : 'off'}" data-key="${alarm.id}" data-alarm="${alarm.id}"><button class="open" ${on('clock:alarm', alarm.id)} aria-label="Change the alarm at ${esc(timeText(alarm.time))}"><strong>${time}<small>${half}</small></strong><span dir="auto">${about || t('Once')}</span><small class="next">${esc(stateOf(alarm))}</small></button><button class="switch" role="switch" aria-checked="${isOn}" aria-label="Alarm at ${esc(timeText(alarm.time))}" ${on('clock:turn', alarm.id)}><i></i></button></div>`;

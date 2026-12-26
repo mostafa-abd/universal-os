@@ -689,6 +689,7 @@ async function rename(id) {
 
 async function remove(id) {
   const list = prefs.playlists.find((one) => one.id === Number(id));
+  if (!list) return;
   const answer = await askUser(
     `Delete the playlist “${list.name}”?`,
     'The songs stay in their folder.',
@@ -895,7 +896,9 @@ const actions = {
   'music:rule-less': lessRules,
   'music:rename': rename,
   'music:twin'(id) {
-    const { name, ...list } = prefs.playlists.find((one) => one.id === Number(id));
+    const found = prefs.playlists.find((one) => one.id === Number(id));
+    if (!found) return;
+    const { name, ...list } = found;
     delete list.id;
     setPref('playlists', withList(prefs.playlists, t(`Copy of ${name}`), structuredClone(list)));
     draw();

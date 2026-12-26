@@ -492,6 +492,7 @@ const actions = {
   },
   'automations:twin'(id) {
     const now = prefs.automations.find((entry) => entry.id === Number(id));
+    if (!now) return;
     const list = [
       ...prefs.automations,
       // Two that start by themselves at the same moment would do everything twice.
@@ -538,7 +539,7 @@ const actions = {
   },
   'automations:keys'(id) {
     const now = prefs.automations.find((entry) => entry.id === Number(id));
-    recordOwn('automation', String(now.id), plainName(now));
+    if (now) recordOwn('automation', String(now.id), plainName(now));
   },
 };
 
