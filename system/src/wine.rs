@@ -1103,14 +1103,7 @@ pub fn adopt(id: &str, name: &str, fill: impl FnOnce(&Path, &str) -> Answer<Brou
     let drive = space.drive().ok_or("Wine could not make a space for this program")?;
     let brought = fill(&space.wine().join("drive_c"), &person(&drive).ok_or("Wine could not make a space for this program")?)?;
     if let Some(registry) = &brought.registry {
-        let own = Path::new(APP).join("moved.reg");
-        drive.write_in(&mut registry.as_slice(), &own).map_err(|error| error.to_string())?;
-        let mut child = space.start(None, &["regedit".into(), "/S".into(), windows_path(&own)])?;
-        wait_quietly(&space, &mut child)?;
-        drive.delete(&own);
-        if !space.wait_until_quiet(60) {
-            space.stop();
-        }
+        import(&space, &drive, registry)?;
     }
     if brought.waits {
         return crate::safe::write(&space.folder().join(WAITS), b"", 0o644).map(|()| None).map_err(|error| error.to_string());
@@ -1123,6 +1116,28 @@ pub fn adopt(id: &str, name: &str, fill: impl FnOnce(&Path, &str) -> Answer<Brou
     let programs = save(&space, found)?;
     tell(json!({ "changed": true }));
     first(&programs).map(Some).ok_or_else(|| "The program itself was not found in the transferred files. Please install it again".into())
+}
+
+const NOT_ADDED: &str = "The settings of this program could not be added. Please try again";
+
+/// Adds a file for regedit to the registry of a space where nothing else runs.
+fn import(space: &Space, drive: &Drive, mut registry: &[u8]) -> Answer<()> {
+    let own = Path::new(APP).join("moved.reg");
+    drive.write_in(&mut registry, &own).map_err(|error| error.to_string())?;
+    let done = space.start(None, &["regedit".into(), "/S".into(), windows_path(&own)]).and_then(|mut child| {
+        wait_quietly(space, &mut child)?;
+        ended_well(&mut child)
+    });
+    drive.delete(&own);
+    if !space.wait_until_quiet(60) {
+        space.stop();
+    }
+    done.map_err(|_| NOT_ADDED.into())
+}
+
+/// Regedit only says with its end that it, or Wine itself, did not work.
+fn ended_well(child: &mut Child) -> Answer<()> {
+    if child.wait().is_ok_and(|end| end.success()) { Ok(()) } else { Err(NOT_ADDED.into()) }
 }
 
 /// The name of the user on drive C of a space.
@@ -1268,6 +1283,12 @@ mod tests {
         let full = wine.join("drive_c").join(path);
         fs::create_dir_all(full.parent().unwrap()).unwrap();
         fs::write(full, bytes).unwrap();
+    }
+
+    #[test]
+    fn a_tool_of_wine_that_failed_is_noticed() {
+        let end = |program: &str| ended_well(&mut Command::new(program).spawn().unwrap());
+        assert!(end("true").is_ok() && end("false").is_err());
     }
 
     #[test]

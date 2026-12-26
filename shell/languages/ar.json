@@ -9686,6 +9686,7 @@
     "GitHub did not confirm this sign-in. Please check the internet connection and try again": "لم يؤكد GitHub تسجيل الدخول هذا. يُرجى التحقق من اتصال الإنترنت والمحاولة مجددًا",
     "The program was not installed": "لم يُثبّت البرنامج",
     "The settings of this program in the package are damaged": "إعدادات هذا البرنامج في الحزمة تالفة",
+    "The settings of this program could not be added. Please try again": "تعذّرت إضافة إعدادات هذا البرنامج. يُرجى المحاولة مجددًا",
     "The files of the program are missing: {}. {t}": "ملفات البرنامج مفقودة: {}. {}",
     "Wine could not make a space for this program": "تعذّر على Wine إعداد بيئة لهذا البرنامج",
     "The program itself was not found in the transferred files. Please install it again": "لم يُعثر على البرنامج نفسه في الملفات المنقولة. يُرجى تثبيته مجددًا",
