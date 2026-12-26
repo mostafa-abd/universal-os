@@ -1,0 +1,29 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, realpathSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { after, test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+const options = { skip: process.platform !== 'win32' && 'needs Windows PowerShell' };
+const helper = fileURLToPath(new URL('helpers/move-lists.ps1', import.meta.url));
+const roots = [];
+after(() => roots.forEach((root) => rmSync(root, { recursive: true, force: true })));
+
+let made;
+/** What the functions say about a small made-up computer. */
+function look() {
+  if (made) return made;
+  const root = realpathSync.native(mkdtempSync(join(tmpdir(), 'uos-lists-')));
+  roots.push(root);
+  const words = ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', helper, '-Root', root];
+  const run = spawnSync('powershell.exe', words, { encoding: 'utf8' });
+  assert.equal(run.stderr, '');
+  return (made = JSON.parse(run.stdout));
+}
+
+test('a program on a drive that is gone does not stop the search', options, () => {
+  const { Gone, Games } = look();
+  assert.deepEqual([Gone, Games], ['old-game ', 0]);
+});

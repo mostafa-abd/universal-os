@@ -69,8 +69,9 @@ function Get-ProgramNames($Item) {
     $names = @(Get-PlainName $Item.Name)
     if ($Item.Folder) {
         $names += Get-PlainName (Split-Path $Item.Folder -Leaf)
-        foreach ($exe in Get-ChildItem -LiteralPath $Item.Folder -Filter '*.exe' -File -ErrorAction SilentlyContinue) {
-            $names += Get-PlainName $exe.BaseName
+        # "-File" would be an error for a folder on a drive that is not there any more.
+        foreach ($exe in Get-ChildItem -LiteralPath $Item.Folder -Filter '*.exe' -ErrorAction SilentlyContinue) {
+            if ($exe -is [IO.FileInfo]) { $names += Get-PlainName $exe.BaseName }
         }
     }
     # Names that many programs use would find the folders of others.

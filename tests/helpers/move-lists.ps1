@@ -1,0 +1,25 @@
+# Looks at programs and folders of a made-up computer in the folder $Root, for tests/move-lists.test.js.
+param([string] $Root)
+
+Set-StrictMode -Version Latest
+$ErrorActionPreference = 'Stop'
+$tools = Join-Path $PSScriptRoot '..\..\migration\windows'
+foreach ($part in 'Common', 'Programs', 'Move-Files', 'Move-Package') { . (Join-Path $tools "$part.ps1") }
+# The scanner is a script that starts at once, so only one function of it is taken.
+$scanner = [Management.Automation.Language.Parser]::ParseFile((Resolve-Path "$tools\Get-MigrationPlan.ps1").ProviderPath, [ref] $null, [ref] $null)
+. ([scriptblock]::Create($scanner.Find({ param($Part) $Part -is [Management.Automation.Language.FunctionDefinitionAst] -and $Part.Name -eq 'Get-SteamReport' }, $true).Extent.Text))
+
+$me = "$Root\Users\Name"
+$env:USERPROFILE = $me; $env:APPDATA = "$me\AppData\Roaming"; $env:LOCALAPPDATA = "$me\AppData\Local"; $env:ProgramData = "$Root\ProgramData"
+$used = [IO.DriveInfo]::GetDrives() | ForEach-Object { $_.Name.Substring(0, 1) }
+$gone = [char[]] (90..68) | Where-Object { "$_" -notin $used } | Select-Object -First 1
+$result = [ordered]@{}
+
+# A program and the games on a drive that was pulled out, but Windows still lists them.
+function Find-RegistryKey { }
+$known = [pscustomobject]@{ IsPart = $false; Rule = $null; Program = [pscustomobject]@{ Name = 'Old Game'; Version = '1'; Kind = 'desktop'; Folder = "${gone}:\Games\Old"; Publisher = '' } }
+$result.Gone = @(Get-Bundle $known @()) | ForEach-Object { "$($_.Id) $($_.Folder)" }
+function Get-RegistryValue { "${gone}:/Steam" }
+$result.Games = (Get-SteamReport).games
+
+[Console]::Out.Write((ConvertTo-Json $result -Depth 4))

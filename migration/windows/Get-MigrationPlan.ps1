@@ -196,7 +196,7 @@ function Get-SteamReport {
     $steam = Get-RegistryValue 'HKCU:\Software\Valve\Steam' 'SteamPath'
     if (-not $steam) { return $null }
     $libraries = @($steam -replace '/', '\')
-    $list = Join-Path $libraries[0] 'steamapps\libraryfolders.vdf'
+    $list = "$($libraries[0])\steamapps\libraryfolders.vdf"
     if (Test-Path -LiteralPath $list) {
         $libraries += [regex]::Matches([IO.File]::ReadAllText($list), '"path"\s+"([^"]+)"') |
             ForEach-Object { $_.Groups[1].Value -replace '\\\\', '\' }
