@@ -1182,23 +1182,51 @@ def pdf(machine):
     found = look('mona', 'hello', 'trial')
     check('a text on the page is saved', "'mona': True" in found and "'hello': True" in found, found)
 
-    # A signature.
-    tool('fill & sign: sign', '9')
+    # Arabic words, which come from the clipboard.
+    tool('add a text box', '9')
+    machine.page("return call('clipboard.put', 'مرحبا بالعالم')")
+    machine.step(f'click:{x - 60},{y + 60}')
+    time.sleep(1)
+    machine.step('key:ctrl-v')
+    time.sleep(1)
     machine.shot('pdf-10')
+    machine.step(f'click:{x - 60 + 39},{y + 60 + 138}')
+    time.sleep(1)
+
+    # A signature.
+    tool('fill & sign: sign', '11')
     machine.types('Mona')
     time.sleep(1)
-    machine.shot('pdf-11')
-    machine.step('key:ret')
+    machine.step('click:786,526')
     time.sleep(2)
     machine.shot('pdf-12')
-    machine.step(f'click:{x},{y + 300}')
+    machine.step(f'click:{x - 100},{y + 160}')
     time.sleep(2)
     machine.shot('pdf-13')
-    # Closed without saving, it has to ask.
+    machine.step('key:esc')
+    machine.step('key:ctrl-s')
+    time.sleep(4)
+    machine.shot('pdf-14')
+    found = look('mona', 'hello', 'مرحبا', 'trial')
+    check('Arabic words on the page are saved', "'مرحبا': True" in found, found)
     machine.page(f"return call('windows.act', {window['id']}, 'close')")
     time.sleep(3)
-    machine.shot('pdf-14')
-    print(look('mona', 'hello', 'trial'), machine.page("return call('windows.list')"))
+    print(machine.page("return call('windows.list')"))
+
+    # Opened again, everything is there. What is not saved is asked about at the end.
+    machine.page("act('files:open-path', 'Trial/form.pdf')")
+    window = machine.page(f'return {is_open}', 40)
+    time.sleep(5)
+    machine.shot('pdf-15')
+    x, y = middle(places_of(machine, 'pdf-16').get('blue', blue))
+    machine.step(f'click:{x + wide * 2},{y}')
+    time.sleep(1)
+    machine.types('new')
+    time.sleep(1)
+    machine.page(f"return call('windows.act', {window['id']}, 'close')")
+    time.sleep(3)
+    machine.shot('pdf-17')
+    check('a change that is not saved is not thrown away without a question', bool(machine.page(f'return {is_open.replace("30000", "1000")}')))
 
 
 def arabic(machine):
