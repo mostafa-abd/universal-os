@@ -59,6 +59,7 @@ const addressOf = (top, path) =>
 /** Pictures that were changed since the start. The browser would show the old ones it still has. */
 const changes = new Map();
 export const fileChanged = (path) => changes.set(path, Date.now());
+export const changedAt = (path) => changes.get(path);
 
 /** The address of a file for the page. Every special character in a name is encoded. */
 export function fileUrl(path) {

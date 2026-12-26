@@ -4,7 +4,7 @@
 use crate::capture::decode;
 use crate::files::{existing, free, good_name, home, kind_of, why};
 use crate::run::Answer;
-use crate::{safe, text, vault};
+use crate::{safe, text, thumbs, vault};
 use serde_json::Value;
 use std::fs::{self, File};
 use std::io::Write;
@@ -65,6 +65,7 @@ fn replace(path: &Path, bytes: &[u8]) -> Answer<()> {
     });
     written.inspect_err(|_| drop(fs::remove_file(&part))).map_err(why)?;
     safe::settle(path.parent().unwrap_or(path));
+    thumbs::forget(path);
     Ok(())
 }
 

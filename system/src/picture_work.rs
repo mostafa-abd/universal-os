@@ -5,7 +5,7 @@ use crate::files::{existing, item, why};
 use crate::fresh;
 use crate::properties::{self, Notes};
 use crate::run::{run, Answer};
-use crate::text;
+use crate::{text, thumbs};
 use serde_json::Value;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -175,8 +175,91 @@ pub fn turn(path: &str, way: &str) -> Answer<Value> {
         }
         _ => return Err("This type of picture cannot be turned here. First convert it to PNG".into()),
     };
+    let turned = with_notes(&picture, turned).ok_or("The information in this picture is damaged, so it was not turned")?;
     text::renew(&full, &turned)?;
+    thumbs::forget(&full);
     Ok(Value::Null)
+}
+
+/// What a PNG says about its colours. It says it in one way only, so these go together.
+const COLOURS: [&[u8]; 5] = [b"iCCP", b"sRGB", b"gAMA", b"cHRM", b"cICP"];
+/// And about itself: when and where it was taken, and texts.
+const ABOUT: [&[u8]; 5] = [b"eXIf", b"tEXt", b"zTXt", b"iTXt", b"tIME"];
+
+/// ffmpeg draws the points and leaves out the rest, so what the old picture said goes into the new one.
+fn with_notes(old: &[u8], new: Vec<u8>) -> Option<Vec<u8>> {
+    match format_of(old) {
+        Some("png_pipe") => png_with_notes(old, &new),
+        Some("webp_pipe") => webp_with_notes(old, new),
+        _ => Some(new),
+    }
+}
+
+/// The parts of a PNG, each with its size and its sum. A picture that ends too early has fewer.
+fn png_parts(picture: &[u8]) -> Vec<&[u8]> {
+    let mut parts = Vec::new();
+    let mut rest = picture.get(8..).unwrap_or_default();
+    while let Some(size) = rest.get(..4).map(|size| u32::from_be_bytes([size[0], size[1], size[2], size[3]]) as usize) {
+        let Some((part, next)) = size.checked_add(12).and_then(|size| rest.split_at_checked(size)) else { break };
+        parts.push(part);
+        rest = next;
+    }
+    parts
+}
+
+fn png_with_notes(old: &[u8], new: &[u8]) -> Option<Vec<u8>> {
+    let is = |part: &[u8], names: &[&[u8]]| names.contains(&&part[4..8]);
+    let kept: Vec<&[u8]> = png_parts(old).into_iter().filter(|part| is(part, &COLOURS) || is(part, &ABOUT)).collect();
+    let parts = png_parts(new);
+    let (head, rest) = parts.split_first().filter(|(head, _)| is(head, &[b"IHDR"]))?;
+    let own = rest.iter().copied().filter(|part| !is(part, &COLOURS) && !is(part, &ABOUT));
+    Some([&new[..8], head].into_iter().chain(kept).chain(own).collect::<Vec<_>>().concat())
+}
+
+/// The parts of a WebP: name and bytes.
+fn webp_parts(picture: &[u8]) -> Vec<(&[u8], &[u8])> {
+    let mut parts = Vec::new();
+    let mut rest = picture.get(12..).unwrap_or_default();
+    while let Some(head) = rest.get(..8) {
+        let size = u32::from_le_bytes([head[4], head[5], head[6], head[7]]) as usize;
+        let Some(bytes) = size.checked_add(8).and_then(|end| rest.get(8..end)) else { break };
+        parts.push((&head[..4], bytes));
+        rest = rest.get(8 + size.next_multiple_of(2)..).unwrap_or_default();
+    }
+    parts
+}
+
+fn webp_with_notes(old: &[u8], new: Vec<u8>) -> Option<Vec<u8>> {
+    let find = |parts: &[(&[u8], &'_ [u8])], name: &[u8]| parts.iter().position(|(other, _)| *other == name);
+    let old = webp_parts(old);
+    let kept: Vec<(u8, (&[u8], &[u8]))> = [(0x20, b"ICCP"), (0x08, b"EXIF"), (0x04, b"XMP ")].iter().filter_map(|(flag, name)| Some((*flag, old[find(&old, *name)?]))).collect();
+    if kept.is_empty() {
+        return Some(new);
+    }
+    let parts = webp_parts(&new);
+    // Only a picture with a head can say more. It has the size and whether something can be seen through.
+    let mut head = match (find(&parts, b"VP8X"), find(&parts, b"VP8L")) {
+        (Some(at), _) => parts[at].1.get(..10)?.to_vec(),
+        (None, Some(at)) => {
+            let bits = parts[at].1.get(1..5)?;
+            let bits = u32::from_le_bytes([bits[0], bits[1], bits[2], bits[3]]);
+            let (width, height) = (bits & 0x3FFF, bits >> 14 & 0x3FFF);
+            let alpha = if bits >> 28 & 1 == 1 { 0x10 } else { 0 };
+            [&[alpha, 0, 0, 0][..], &width.to_le_bytes()[..3], &height.to_le_bytes()[..3]].concat()
+        }
+        _ => return None,
+    };
+    head[0] = kept.iter().fold(head[0] & !0x2C, |all, (flag, _)| all | flag);
+    let own = parts.iter().copied().filter(|(name, _)| ![b"VP8X", b"ICCP", b"EXIF", b"XMP "].iter().any(|other| *name == *other));
+    let (colours, about): (Vec<_>, Vec<_>) = kept.iter().map(|(_, part)| *part).partition(|(name, _)| *name == b"ICCP");
+    let mut body = b"WEBP".to_vec();
+    for (name, bytes) in std::iter::once((&b"VP8X"[..], &head[..])).chain(colours).chain(own).chain(about) {
+        body.extend(name);
+        body.extend(u32::try_from(bytes.len()).ok()?.to_le_bytes());
+        body.extend(bytes);
+        body.resize(body.len().next_multiple_of(2), 0);
+    }
+    Some([&b"RIFF"[..], &u32::try_from(body.len()).ok()?.to_le_bytes(), &body].concat())
 }
 
 /* ---------- Another format ---------- */
@@ -356,6 +439,75 @@ mod tests {
             assert!(file[place..].starts_with(format!("{} 0 obj", index + 1).as_bytes()), "{line}");
         }
         assert!(pdf(&[b"no picture".to_vec()]).is_none());
+    }
+
+    fn png(parts: &[(&[u8], &[u8])]) -> Vec<u8> {
+        let part = |(name, bytes): &(&[u8], &[u8])| [&(bytes.len() as u32).to_be_bytes()[..], name, bytes, b"sums"].concat();
+        [b"\x89PNG\r\n\x1a\n".to_vec()].into_iter().chain(parts.iter().map(part)).collect::<Vec<_>>().concat()
+    }
+
+    fn webp(parts: &[(&[u8], &[u8])]) -> Vec<u8> {
+        let part = |(name, bytes): &(&[u8], &[u8])| [name, &(bytes.len() as u32).to_le_bytes()[..], bytes, &[0][..bytes.len() % 2]].concat();
+        let body: Vec<u8> = parts.iter().flat_map(part).collect();
+        [b"RIFF", &(body.len() as u32 + 4).to_le_bytes()[..], b"WEBP", &body].concat()
+    }
+
+    #[test]
+    fn a_turned_picture_still_says_when_it_was_taken() {
+        let old = png(&[(b"IHDR", b"old"), (b"iCCP", b"colours"), (b"pHYs", b"1"), (b"eXIf", b"2015"), (b"IDAT", b"a"), (b"tEXt", b"hello"), (b"IEND", b"")]);
+        let new = png(&[(b"IHDR", b"new"), (b"sRGB", b"0"), (b"pHYs", b"2"), (b"tEXt", b"Lavc"), (b"IDAT", b"b"), (b"IEND", b"")]);
+        let wanted = png(&[(b"IHDR", b"new"), (b"iCCP", b"colours"), (b"eXIf", b"2015"), (b"tEXt", b"hello"), (b"pHYs", b"2"), (b"IDAT", b"b"), (b"IEND", b"")]);
+        assert_eq!(with_notes(&old, new.clone()).unwrap(), wanted);
+        assert!(with_notes(&old, b"half".to_vec()).is_none());
+        for end in 0..old.len() {
+            let _ = png_with_notes(&old[..end], &new);
+        }
+
+        // 4 by 6 points, and nothing to see through.
+        let points = [&[0x2F][..], &(3u32 | 5 << 14).to_le_bytes(), b"rest"].concat();
+        let new = webp(&[(b"VP8L", &points)]);
+        let old = webp(&[(b"VP8X", &[0x2C, 0, 0, 0, 5, 0, 0, 3, 0, 0]), (b"ICCP", b"colours"), (b"VP8 ", b"a"), (b"EXIF", b"2015"), (b"XMP ", b"<x/>")]);
+        let wanted = webp(&[(b"VP8X", &[0x2C, 0, 0, 0, 3, 0, 0, 5, 0, 0]), (b"ICCP", b"colours"), (b"VP8L", &points), (b"EXIF", b"2015"), (b"XMP ", b"<x/>")]);
+        assert_eq!(with_notes(&old, new.clone()).unwrap(), wanted);
+        assert_eq!(with_notes(&wanted, wanted.clone()).unwrap(), wanted);
+        assert_eq!(with_notes(&new, new.clone()).unwrap(), new, "a picture that says nothing stays a small one");
+        for end in 0..old.len() {
+            let _ = (webp_with_notes(&old[..end], new.clone()), webp_with_notes(&old, new[..end.min(new.len())].to_vec()));
+        }
+    }
+
+    /// With the real ffmpeg, where there is one.
+    #[test]
+    fn a_turned_picture_stays_on_its_day() {
+        if !Path::new("/usr/bin/ffmpeg").exists() {
+            return;
+        }
+        let folder = std::env::temp_dir().join(format!("uos-turn-{}", std::process::id()));
+        fs::create_dir_all(&folder).unwrap();
+        let day = std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_430_000_000);
+        for (end, kind) in [("png", "png_pipe"), ("webp", "webp_pipe")] {
+            let file = folder.join(format!("a.{end}"));
+            let made = std::process::Command::new("ffmpeg").args(["-v", "error", "-f", "lavfi", "-i", "testsrc=size=60x40", "-frames:v", "1", "-lossless", "1"]).arg(&file).status();
+            assert!(made.unwrap().success());
+            let said = if end == "png" { png(&[(b"IHDR", b""), (b"eXIf", b"MM\0*2015")]) } else { webp(&[(b"EXIF", b"MM\0*2015")]) };
+            let first = with_notes(&said, fs::read(&file).unwrap()).unwrap();
+            fs::write(&file, &first).unwrap();
+            fs::File::open(&file).unwrap().set_modified(day).unwrap();
+            for filter in ["transpose=1", "transpose=2"] {
+                let old = fs::read(&file).unwrap();
+                text::renew(&file, &with_notes(&old, draw(&file, kind, filter, end, true).unwrap()).unwrap()).unwrap();
+                assert!(fs::read(&file).unwrap().windows(8).any(|part| part == b"MM\0*2015"), "{end}");
+                assert_eq!(file.metadata().unwrap().modified().unwrap(), day);
+            }
+            // Turned back, every point is what it was.
+            let points = |picture: &[u8]| {
+                fs::write(&file, picture).unwrap();
+                draw(&file, kind, "null", "bmp", true).unwrap()
+            };
+            let back = fs::read(&file).unwrap();
+            assert!(points(&back) == points(&first), "{end}");
+        }
+        fs::remove_dir_all(folder).unwrap();
     }
 
     #[test]

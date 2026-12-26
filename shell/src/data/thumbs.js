@@ -4,7 +4,7 @@
  */
 import { esc } from '../core/dom.js';
 import { call, system } from '../core/system.js';
-import { endOf, fileUrl } from './home-files.js';
+import { changedAt, endOf, fileUrl } from './home-files.js';
 
 /** How the picture of a kind of file is framed. */
 const frames = {
@@ -29,7 +29,9 @@ let isLarge = false;
 /** Icons of this size are drawn next. Large ones need larger pictures. */
 export const drawsThumbsAt = (size) => (isLarge = size * (globalThis.devicePixelRatio ?? 1) > 256);
 
-const keyOf = (item, large) => `${item.path}|${Number(item.modified)}|${large ? 'l' : 's'}`;
+/** A picture that was turned or edited keeps its date. */
+const dateOf = ({ path, modified }) => changedAt(path) ?? Number(modified);
+const keyOf = (item, large) => `${item.path}|${dateOf(item)}|${large ? 'l' : 's'}`;
 const picture = (item, address) =>
   `<img class="file-thumb of-${frameOf[endOf(item.name)] ?? 'photo'}" src="${esc(address)}" alt="" loading="lazy" decoding="async" draggable="false">`;
 
@@ -59,10 +61,7 @@ export async function askThumb(item, large = false) {
     const path = await call('files.thumb', item.path, large).catch(() => null);
     if (known.size > MOST_KNOWN) known.clear();
     // The picture of a file in a folder with a password comes itself, because it is kept nowhere.
-    known.set(
-      key,
-      path?.startsWith('data:') ? path : path && `${fileUrl(path)}?${Number(item.modified)}`,
-    );
+    known.set(key, path?.startsWith('data:') ? path : path && `${fileUrl(path)}?${dateOf(item)}`);
   }
   return known.get(key);
 }

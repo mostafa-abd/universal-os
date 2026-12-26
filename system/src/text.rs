@@ -169,12 +169,14 @@ pub fn save(path: &str, text: &str, mark: &str) -> Answer<Value> {
     done
 }
 
-/// Puts something else into a file, which keeps its name, its rights and its notes.
+/// Puts something else into a file, which keeps its name, its rights, its notes and its date: a photo
+/// without a date in it would move to another day.
 pub fn renew(full: &Path, bytes: &[u8]) -> Answer<()> {
     check_writable(full)?;
     let folder = full.parent().ok_or("This item has no folder")?;
     let (new, file) = write_beside(folder, bytes, 0o600).map_err(why)?;
-    let done = dress(full, &file).and_then(|()| fs::rename(&new, full).map_err(why));
+    let date = || full.metadata()?.modified().and_then(|time| file.set_modified(time));
+    let done = dress(full, &file).and_then(|()| date().and_then(|()| file.sync_all()).and_then(|()| fs::rename(&new, full)).map_err(why));
     if done.is_err() {
         let _ = fs::remove_file(&new);
     }

@@ -240,6 +240,14 @@ pub fn keep(place: &Path, picture: &[u8]) -> Answer<()> {
     fs::rename(new, place).map_err(why)
 }
 
+/// A file was changed and kept its date, so nothing else tells that its small pictures are old.
+pub fn forget(full: &Path) {
+    let name = format!("{}.png", md5(address(full).as_bytes()));
+    for size in ["large", "x-large", "xx-large"] {
+        let _ = fs::remove_file(home().join(".cache/thumbnails").join(size).join(&name));
+    }
+}
+
 /// Deletes the oldest pictures of a folder when there are too many. Any of them can be made again.
 pub fn tidy(folder: &Path, most: usize) {
     let entries = fs::read_dir(folder).into_iter().flatten().flatten();
