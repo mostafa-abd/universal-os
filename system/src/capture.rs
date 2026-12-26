@@ -182,7 +182,7 @@ pub fn read(path: &str) -> Answer<Value> {
 }
 
 /// What the page sends has to be a picture.
-fn read_png(text: &str) -> Answer<Vec<u8>> {
+pub fn read_png(text: &str) -> Answer<Vec<u8>> {
     let bytes = decode(text).filter(|bytes| bytes.starts_with(b"\x89PNG\r\n\x1a\n") && bytes.len() <= LARGEST);
     bytes.ok_or_else(|| "This is not a picture".into())
 }

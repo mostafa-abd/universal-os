@@ -4,7 +4,7 @@
 //! with the parts it needs, and apt checks the signature. It runs in a room without network.
 
 use crate::archives::room::{run, Input, Output, Room};
-use crate::capture::{copy_screen, geometry};
+use crate::capture::{copy_screen, geometry, read_png};
 use crate::files::{base64, home, why};
 use crate::run::{run as ask, Answer};
 use serde_json::{json, Value};
@@ -58,16 +58,29 @@ fn enlarge(width: f64, height: f64) -> f64 {
     (MOST_POINTS / (width * height).max(1.0)).sqrt().clamp(1.0, 3.0)
 }
 
-/// The text in a part of the screen. `arabic` is for people who also write Arabic.
+/// A picture that the page took before the program was there, as a file for it.
+fn kept(picture: &str) -> Answer<PathBuf> {
+    let bytes = read_png(picture)?;
+    let place = std::env::var("XDG_RUNTIME_DIR").map_or_else(|_| home().join(".cache"), PathBuf::from).join("universal-os-words.png");
+    fs::write(&place, bytes).map_err(why)?;
+    Ok(place)
+}
+
+/// The text in a part of the screen, or in a `picture` of it from before. `arabic` is for people who
+/// also write Arabic.
 pub fn read(wish: &Value) -> Answer<Value> {
-    let area = geometry(&wish["area"]).ok_or("This is not a part of the screen")?;
     let folder = folder();
     if !folder.join("tesseract").is_file() {
         return Err("The program that reads text is not installed yet".into());
     }
-    let side = |at: usize| wish["area"][at].as_f64().unwrap_or(1.0);
-    let scale = format!("{:.2}", enlarge(side(2), side(3)));
-    let picture = copy_screen(&["-g".into(), area, "-s".into(), scale])?;
+    let picture = if let Some(picture) = wish["picture"].as_str() {
+        kept(picture)?
+    } else {
+        let area = geometry(&wish["area"]).ok_or("This is not a part of the screen")?;
+        let side = |at: usize| wish["area"][at].as_f64().unwrap_or(1.0);
+        let scale = format!("{:.2}", enlarge(side(2), side(3)));
+        copy_screen(&["-g".into(), area, "-s".into(), scale])?
+    };
     let file = fs::File::open(&picture).map_err(why);
     let _ = fs::remove_file(&picture);
     let languages = if wish["arabic"] == true { "ara+eng" } else { "eng" };

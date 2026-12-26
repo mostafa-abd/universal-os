@@ -33,6 +33,8 @@ async function pictureOf(area) {
 
 /** The open tool: { kind, still, screen, x, y, from }. Places are in points of the page. */
 let tool = null;
+/** Set while the picture for a tool is on its way: { isOff } once nobody wants it any more. */
+let coming = null;
 
 const hex = (parts) =>
   `#${parts.map((part) => part.toString(16).padStart(2, '0').toUpperCase()).join('')}`;
@@ -91,6 +93,7 @@ function drawSize() {
 const drawTool = () => (tool.kind === 'color' ? drawLens() : drawSize());
 
 function closeTool() {
+  if (coming) coming.isOff = true;
   tool?.screen.remove();
   tool?.comeBack();
   tool = null;
@@ -110,20 +113,25 @@ const HINTS = {
 };
 
 async function openTool(kind) {
-  if (tool) return closeTool();
+  if (tool || coming) return closeTool();
   if (!system)
     return tell(
       'Only available on Universal OS',
       'A browser does not allow a page to see the screen.',
     );
   closePopovers();
+  const mine = (coming = { isOff: false });
   const comeBack = putAside();
-  // Menus and Control Center must not be on the picture.
-  await wait(260);
-  const still = await pictureOf(null).catch((error) => {
-    comeBack();
-    throw error;
-  });
+  let still = null;
+  try {
+    // Menus and Control Center must not be on the picture.
+    await wait(260);
+    still = await pictureOf(null);
+  } finally {
+    coming = null;
+    if (!still || mine.isOff) comeBack();
+  }
+  if (mine.isOff) return;
   const screen = document.createElement('section');
   screen.id = 'screen-tool';
   screen.dataset.kind = kind;
@@ -176,7 +184,7 @@ function onPointer(event) {
 
 /* ---------- Text and QR codes ---------- */
 
-/** What was chosen the last time, for after the program has come. */
+/** The picture of what was chosen the last time, for after the program has come. */
 let waiting = null;
 
 const short = (text) => (text.length > 90 ? `${text.slice(0, 88).trimEnd()}…` : text);
@@ -190,9 +198,21 @@ async function foundCode(text) {
   });
 }
 
-async function readWords(area) {
+/** A little text on a screen is easier to read when it is larger, see screen_text.rs. */
+async function enlarged(still) {
+  const by = Math.min(3, Math.max(1, Math.sqrt(8e6 / (still.width * still.height))));
+  const canvas = document.createElement('canvas');
+  [canvas.width, canvas.height] = [still.width, still.height].map((side) => Math.round(side * by));
+  const paper = canvas.getContext('2d', { alpha: false });
+  paper.imageSmoothingQuality = 'high';
+  paper.drawImage(still, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL('image/png').split(',')[1];
+}
+
+/** `from` is an area of the screen as it is now, or a picture of it from before. */
+async function readWords(from) {
   const text = await call('capture.words', {
-    area,
+    ...from,
     arabic: chosenLayouts().some((id) => /^(ara|ar|eg|iq|sy|ma|dz)\b/.test(id)),
   });
   if (!text) return tell('No text found', 'Choose a part with letters that are easy to read.');
@@ -213,8 +233,8 @@ async function copyText() {
   const canvas = await pictureOf(chosen.area);
   const code = readQr(canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height));
   if (code) return foundCode(code);
-  if (await call('capture.words.state')) return readWords(chosen.area);
-  waiting = chosen.area;
+  if (await call('capture.words.state')) return readWords({ area: chosen.area });
+  waiting = canvas;
   openLayer(
     `<div class="dialog glass thick" role="alertdialog" aria-label="Read text"><h2>Download the text recognition?</h2><p>The free program Tesseract reads English and Arabic, only on this computer. It is a download of about 15 MB and uses as much space on the disk. This is only required once.</p><div><button ${on('layer:close')}>Cancel</button><button class="primary" ${on('screen-text:get')}>Get</button></div></div>`,
     { dim: true },
@@ -228,9 +248,10 @@ async function getReader() {
     'You can continue working. The text will be copied afterwards.',
   );
   await call('capture.words.get');
-  const area = waiting;
+  // Something else can be in that part of the screen by now.
+  const still = waiting;
   waiting = null;
-  if (area) await readWords(area);
+  if (still) await readWords({ picture: await enlarged(still) });
 }
 
 export function initScreenTools() {

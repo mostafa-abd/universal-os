@@ -1,0 +1,87 @@
+/** Tools that look at the screen, when the picture of it or a download comes late. */
+import { answers, calls } from './pretend-home.js';
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { node } from './pretend-page.js';
+
+/** What the system tells the page: news.card and so on. */
+const news = {};
+globalThis.host.on = (event, listener) => (news[event] ??= []).push(listener);
+/** The tools that cover the screen now. */
+const open = new Set();
+const paper = {
+  ...{ drawImage() {}, fillRect() {}, strokeRect() {} },
+  getImageData: (x, y, width, height) => ({
+    data: new Uint8ClampedArray(4 * width * height),
+    ...{ width, height },
+  }),
+};
+let pictures = 0;
+const element = () => {
+  const own = node({
+    getContext: () => paper,
+    toDataURL: () => `data:image/png;base64,STILL${pictures}`,
+    remove: () => open.delete(own),
+    querySelector: () => element(),
+  });
+  return own;
+};
+globalThis.document.createElement = element;
+globalThis.document.body.append = (one) => open.add(one);
+globalThis.Image = class {
+  naturalWidth = 8;
+  naturalHeight = 8;
+  async decode() {
+    pictures++;
+  }
+};
+
+const { runAction } = await import('../shell/src/core/actions.js');
+const { initCards } = await import('../shell/src/shell/cards.js');
+const { initCapture } = await import('../shell/src/shell/capture.js');
+const { initScreenTools } = await import('../shell/src/shell/screen-tools.js');
+initCards?.();
+initCapture();
+initScreenTools();
+const rest = (time) => new Promise((done) => setTimeout(done, time));
+
+test('the color picker that is asked for twice does not stay on the screen', async () => {
+  answers['capture.still'] = () => 'PICTURE';
+  runAction('capture:color');
+  await rest(20);
+  runAction('capture:color');
+  await rest(700);
+  assert.equal(open.size, 0);
+  // After that it opens as always.
+  runAction('capture:color');
+  await rest(400);
+  assert.equal(open.size, 1);
+  runAction('capture:color');
+  await rest(20);
+  assert.equal(open.size, 0);
+});
+
+test('the text that was chosen is read, and not what is there after the download', async () => {
+  let finish;
+  Object.assign(answers, {
+    'capture.end': () => null,
+    'capture.choose': () => null,
+    'capture.words.state': () => false,
+    'capture.words.get': () => new Promise((resolve) => (finish = resolve)),
+    'capture.words': () => 'Words',
+    'clipboard.put': () => null,
+  });
+  runAction('capture:text');
+  await rest(20);
+  for (const listener of news.card ?? []) listener({ event: 'chosen', area: [1, 2, 30, 40] });
+  await rest(40);
+  const then = `STILL${pictures}`;
+  runAction('screen-text:get');
+  await rest(20);
+  finish();
+  await rest(40);
+  const [, wish] = calls.findLast(([name]) => name === 'capture.words');
+  assert.equal(wish.picture, then);
+  assert.equal(wish.area, undefined);
+  assert.ok(calls.some(([name, text]) => name === 'clipboard.put' && text === 'Words'));
+});
