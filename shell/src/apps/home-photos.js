@@ -1,7 +1,7 @@
 /** Shows the pictures in the Pictures folder of the user. The samples are in photos.js. */
 import { runAction } from '../core/actions.js';
 import { $, esc, on } from '../core/dom.js';
-import { along } from '../core/language.js';
+import { along, t } from '../core/language.js';
 import { prefs, setPref } from '../core/prefs.js';
 import { dateText } from '../core/region.js';
 import { call } from '../core/system.js';
@@ -555,7 +555,7 @@ export function homePhotos() {
     const name = await askText({
       title: 'New Album',
       label: 'Name',
-      value: 'New Album',
+      value: t('New Album'),
       done: 'Create',
     });
     const albums = withAlbum(prefs.photoAlbums, name, paths);
@@ -669,6 +669,7 @@ export function homePhotos() {
   guardClose(APP, () => {
     const tab = editingTab();
     if (!tab) return false;
+    settle();
     if (unsaved()) return leaveEditor(tab.id, () => closeWindow(APP));
     close();
     return false;
@@ -681,6 +682,7 @@ export function homePhotos() {
     leaves: settle,
     holds(tab, id) {
       if (!tab.editing) return false;
+      settle();
       if (unsaved()) return leaveEditor(id, () => closeTab(APP, id));
       close();
       return false;

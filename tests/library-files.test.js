@@ -75,8 +75,10 @@ Object.assign(answers, {
           .map((name) => ({ path: `${folder}/${name}`, name, kind, bytes: 4, modified: 1 }))
       : [],
   'pictures.add': (folder, name) => {
-    at(folder).items[`${name}.png`] = { bytes: 4 };
-    return `${folder}/${name}.png`;
+    const { items } = at(folder);
+    const free = items[`${name}.png`] ? `${name} 2.png` : `${name}.png`;
+    items[free] = { bytes: 4 };
+    return `${folder}/${free}`;
   },
 });
 at('Pictures').items = { 'Boat.png': { bytes: 4 }, 'Cat.png': { bytes: 4 } };
@@ -87,7 +89,8 @@ const { runAction } = await import('../shell/src/core/actions.js');
 const { prefs } = await import('../shell/src/core/prefs.js');
 const files = await import('../shell/src/data/folders.js');
 const { tabStates } = await import('../shell/src/shell/tabs.js');
-const { openWindow, setAppRenderer } = await import('../shell/src/shell/windows.js');
+const { closeWindow, openWindow, setAppRenderer, windows } =
+  await import('../shell/src/shell/windows.js');
 // Nobody looks at it, so nothing is painted.
 const apps = { music, photos };
 setAppRenderer((id) => (apps[id] ? { ...apps[id].render(), ready() {} } : { body: '' }));
@@ -143,6 +146,19 @@ test('changes are kept in a new file when the old one was deleted', async () => 
   assert.ok(at('Pictures').items['Ferry.png']);
 });
 
+test('a text that is being typed on a picture keeps the window from closing', async () => {
+  await runAction('photos:edit');
+  const { document } = globalThis;
+  const { querySelector: find } = document;
+  let field = { ...node(), value: 'صباح الخير', place: [40, 30], remove: () => (field = null) };
+  document.querySelector = (selector) => (selector.endsWith('.mark-text') ? field : find(selector));
+  closeWindow('photos');
+  document.querySelector = find;
+  assert.ok(windows.has('photos'));
+  assert.equal(field, null);
+  await runAction('photos:save');
+});
+
 test('another picture opens in a tab of its own while one is changed', async () => {
   await runAction('photos:edit');
   await runAction('photos:open', 'Pictures/Cat.png');
@@ -179,6 +195,19 @@ test('a picture can be saved as another size in its own place', async () => {
   await convert(['Pictures/Ferry.png'], wish, place);
   assert.ok(at('Pictures').items['Cat.png']);
   assert.ok(!calls.some(([name]) => name === 'files.trash'));
+});
+
+test('a full disk leaves the file that was to be replaced', async () => {
+  const { convert } = await import('../shell/src/apps/photo-export.js');
+  const { 'files.picture': read, 'pictures.add': add } = answers;
+  answers['files.picture'] = () => 'AAAA';
+  answers['pictures.add'] = () => {
+    throw new Error('There is no more room on this disk');
+  };
+  const place = { folder: 'Pictures', name: 'Cat', replaces: 'Pictures/Cat.png' };
+  await convert(['Pictures/Ferry.png'], { format: 'png', longest: 800, quality: 0.9 }, place);
+  Object.assign(answers, { 'files.picture': read, 'pictures.add': add });
+  assert.ok(at('Pictures').items['Cat.png']);
 });
 
 test('Quick Look knows its keys on an Arabic keyboard', async () => {
