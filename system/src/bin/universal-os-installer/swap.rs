@@ -327,27 +327,35 @@ fn finish_back(disk: &Disk, part: &str) -> Answer<()> {
 
 /* ---------- Questions of the page ---------- */
 
+/// With two copies of Windows, a try that ended early can have left its own way back on the other one.
+/// The one whose system is on the disk now comes first, because the other one changes no table.
+fn right_one<T>(mut all: Vec<(T, Undo)>, table: &Value) -> Option<(T, Undo)> {
+    let switched = all.iter().position(|(_, undo)| undo.is_switched(table));
+    (!all.is_empty()).then(|| all.swap_remove(switched.unwrap_or(0)))
+}
+
 fn back(disk: &Disk) -> Answer<Value> {
     let _quiet = Quiet::hold(&disk.path)?;
     let table = disks::table_of(&disk.path)?;
+    let mut all = Vec::new();
     for part in disk.parts.iter().filter(|part| part.format == "ntfs") {
         let Ok(opened) = Opened::new(&part.path, &place(), false) else { continue };
         let Some(undo) = Undo::load(&opened.place.join(UNDO)) else { continue };
         opened.close()?;
-        let is_switched = undo.is_switched(&table);
-        if is_switched {
-            undo.fits(&table, Path::new(FOLDER))?;
-            undo.go_back(&disk.path, disk.size)?;
-            reread(&disk.path);
-            // The same number in both tables.
-            wait_for(&part.path)?;
-        } else if undo.before.size == disk.size && undo.is_half_written(&undo::ends_of(&disk.path, disk.size, disk.sector, undo.before.lengths())?) {
-            undo.go_back(&disk.path, disk.size)?;
-        }
-        finish_back(disk, &part.path)?;
-        return Ok(Value::Null);
+        all.push((part, undo));
     }
-    Err("This disk has no saved state of Windows to return to".into())
+    let (part, undo) = right_one(all, &table).ok_or("This disk has no saved state of Windows to return to")?;
+    if undo.is_switched(&table) {
+        undo.fits(&table, Path::new(FOLDER))?;
+        undo.go_back(&disk.path, disk.size)?;
+        reread(&disk.path);
+        // The same number in both tables.
+        wait_for(&part.path)?;
+    } else if undo.before.size == disk.size && undo.is_half_written(&undo::ends_of(&disk.path, disk.size, disk.sector, undo.before.lengths())?) {
+        undo.go_back(&disk.path, disk.size)?;
+    }
+    finish_back(disk, &part.path)?;
+    Ok(Value::Null)
 }
 
 /// Whoever changes a disk, or finishes such a change, holds this. Two of them would undo each other.
@@ -467,5 +475,16 @@ mod tests {
         assert!(begin_of(&table, "/dev/sda2", 512, 51_200).unwrap_err().contains("Go Back to Windows again"));
         assert!(begin_of(&table, "/dev/sda2", 4096, 512_000).is_err());
         assert!(begin_of(&table, "/dev/sda3", 512, 512_000).is_err());
+    }
+
+    #[test]
+    fn the_way_back_is_the_one_of_the_system_that_is_there() {
+        let ends = Ends { front: vec![0; 1024], back: vec![0; 512], size: 1 << 20, sector: 512 };
+        let undo = |part: &str| Undo::new(ends.clone(), false, vec![part.into()]);
+        let table = json!({ "partitiontable": { "partitions": [{ "uuid": "AB-1" }] } });
+        let all = || vec![("early", undo("cd-2")), ("now", undo("ab-1"))];
+        assert_eq!(right_one(all(), &table).unwrap().0, "now");
+        assert_eq!(right_one(all(), &Value::Null).unwrap().0, "early");
+        assert!(right_one(Vec::<((), Undo)>::new(), &table).is_none());
     }
 }
