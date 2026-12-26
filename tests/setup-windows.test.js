@@ -49,6 +49,9 @@ async function answer(name, value) {
 }
 const page = () => setup.render().body;
 
+const isOff = (action, value) =>
+  new RegExp(`data-action="${action}" data-value="${value}"[^>]* disabled`).test(page());
+
 const list = (path) => ({
   from: { drive: 'C' },
   files: [{ from: path, keep: true }],
@@ -103,4 +106,21 @@ test('the Windows that is chosen already keeps the choices', async () => {
   runAction('move:windows', '2');
   runAction('setup:next');
   assert.match(page(), /aria-checked="false"/);
+});
+
+test('while Windows gets its place back, nothing else can be chosen, and the end is always said', async () => {
+  await open(true);
+  runAction('move:back');
+  runAction('archives:answer', 'back');
+  const back = await next('install.back');
+  assert.deepEqual([back.question.disk, back.question.confirmed], ['one', true]);
+  assert.match(page(), /Windows is being restored/);
+  assert.ok(isOff('setup:disk', 'two') && isOff('setup:mode', 'whole') && isOff('setup:look', ''));
+  assert.match(setup.render().footer, /data-action="setup:cancel"[^>]* disabled/);
+  back.refuse(new Error('The disk is in use'));
+  await answer('install.disks', [disk('one', true), disk('two', false)]);
+  // The new look at the disk fails as well, and says less.
+  (await next('install.look')).refuse(new Error('Something else'));
+  await pause();
+  assert.match(page(), /The disk is in use/);
 });

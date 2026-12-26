@@ -43,6 +43,7 @@ import {
   countSizes,
   forgetMove,
   initMove,
+  isRestoring,
   lookAtWindows,
   moveAnswers,
   movePages,
@@ -359,12 +360,12 @@ function wifiChoice(network) {
 function diskRow(disk) {
   const picked = disk.id === answers.disk;
   const about = disk.problem ?? describeDisk(disk);
-  return `<button class="setting setup-disk" ${on('setup:disk', disk.id)} aria-pressed="${picked}" ${disk.problem ? 'disabled' : ''}><span>${esc(disk.model)}, ${sizeOf(disk.size)}<small>${esc(about)}</small></span>${picked ? symbol('check', 2.6) : `<span class="value">${esc(disk.name)}</span>`}</button>`;
+  return `<button class="setting setup-disk" ${on('setup:disk', disk.id)} aria-pressed="${picked}" ${disk.problem || isRestoring() ? 'disabled' : ''}><span>${esc(disk.model)}, ${sizeOf(disk.size)}<small>${esc(about)}</small></span>${picked ? symbol('check', 2.6) : `<span class="value">${esc(disk.name)}</span>`}</button>`;
 }
 
 function modeRows(disk) {
   const choice = (id, name, detail, disabled) =>
-    `<button class="setting setup-disk" ${on('setup:mode', id)} aria-pressed="${answers.mode === id}" ${disabled ? 'disabled' : ''}><span>${name}<small>${esc(detail)}</small></span>${answers.mode === id ? symbol('check', 2.6) : ''}</button>`;
+    `<button class="setting setup-disk" ${on('setup:mode', id)} aria-pressed="${answers.mode === id}" ${disabled || isRestoring() ? 'disabled' : ''}><span>${name}<small>${esc(detail)}</small></span>${answers.mode === id ? symbol('check', 2.6) : ''}</button>`;
   const { free, problem } = disk.beside;
   const reason = disk.replace?.back
     ? 'An earlier installation has changed this disk. You can go back to Windows'
@@ -414,7 +415,7 @@ function diskList() {
 }
 
 const again = () =>
-  `<div class="setting-end"><button class="text-button" ${on('setup:look')}>Look Again</button></div>`;
+  `<div class="setting-end"><button class="text-button" ${on('setup:look')} ${isRestoring() ? 'disabled' : ''}>Look Again</button></div>`;
 
 /* ---------- Window ---------- */
 
@@ -424,7 +425,7 @@ function render() {
   const back = place > 0 ? `<button class="text-button" ${on('setup:back')}>Back</button>` : '';
   const cancel =
     place >= 0
-      ? `<button class="text-button setup-cancel" ${on('setup:cancel')}>Cancel</button>`
+      ? `<button class="text-button setup-cancel" ${on('setup:cancel')} ${isRestoring() ? 'disabled' : ''}>Cancel</button>`
       : '';
   const go = next
     ? `<button class="text-button ${danger ? 'setup-danger' : 'setup-go'}" ${on('setup:next')} ${ready ? '' : 'disabled'}>${next}</button>`
@@ -484,7 +485,7 @@ async function loadDisks() {
   Object.assign(answers, choiceAfter(chosenDisk(), answers.mode));
   const disk = chosenDisk();
   // The partitions can be others than before.
-  if (answers.mode === 'replace' && disk) lookAtWindows();
+  if (answers.mode === 'replace' && disk) await lookAtWindows();
   else forgetMove();
   draw();
 }

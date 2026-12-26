@@ -75,6 +75,8 @@ export function forgetMove() {
 /** Whether the installation can go on with the partition that was chosen. */
 export const moveReady = () => Boolean(windows() && !windows().problem && !move.busy);
 export const moveAnswers = () => ({ windows: move.windows, moving: movingFor(move) });
+/** Until this is over, nothing else on the page can be chosen. */
+export const isRestoring = () => move.busy;
 export const partsNow = () => move.looked?.parts ?? [];
 
 export async function lookAtWindows() {
@@ -232,6 +234,7 @@ export function windowsPart() {
 }
 
 async function goBack() {
+  const question = { ...about(), confirmed: true };
   const yes = await ask(
     'Go back to Windows?',
     'The old partitions are restored, and the computer starts Windows again. All files of Windows are kept. Everything that was created or changed in Universal OS on this disk is deleted.',
@@ -247,11 +250,10 @@ async function goBack() {
   draw();
   let problem = '';
   try {
-    if (system) await call('install.back', { ...about(), confirmed: true });
+    if (system) await call('install.back', question);
   } catch (error) {
     problem = error.message;
   }
-  forgetMove();
   await refresh();
   // The list of the disks was read again, and this has to stay on the page.
   move.problem = problem || 'Windows was restored. You can restart the computer now.';
