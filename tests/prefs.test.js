@@ -42,12 +42,15 @@ test('a reset puts back the settings and keeps what the user wrote', async () =>
   first.setPref('ownWords', ['Zamalek']);
   first.setPref('theme', 'dark');
   first.setPref('dockSize', 80);
-  first.resetPrefs();
+  // A text in an app is written a while after the last letter, and the page goes before that.
+  first.beforeEnd(async () => first.setPref('stickies', [{ id: 1, text: 'Typed last' }]));
+  await first.resetPrefs();
   assert.equal(reloads, 1);
   const { prefs, defaults } = await import('../shell/src/core/prefs.js?reset-2');
   assert.deepEqual(prefs.notes, [{ id: 7, text: 'Keep me' }]);
   assert.deepEqual(prefs.events, [{ title: 'Exam' }]);
   assert.deepEqual(prefs.installed, ['wa']);
+  assert.equal(prefs.stickies[0].text, 'Typed last');
   assert.equal(prefs.automations[0].name, 'Mine');
   assert.equal(prefs.replacements[0].to, 'My long address');
   assert.deepEqual(prefs.ownWords, ['Zamalek']);

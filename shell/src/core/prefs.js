@@ -562,8 +562,9 @@ async function openAgain() {
 
 /** Puts back the settings and nothing else. */
 export async function resetPrefs() {
+  // The page begins anew, so this is an end for a text or a picture that is not saved yet.
+  await saveAll();
   const kept = Object.fromEntries(Object.entries(prefs).filter(([key]) => isContent(key)));
-  if (writer) await writer.flush();
   numbers.settings += 1;
   if (writer) await host.call('saved.write', 'settings', fileOf('settings', kept)).catch(() => {});
   try {
@@ -582,7 +583,7 @@ export const partsNow = () =>
 
 /** Puts parts from a file or from an older copy in the place of the present ones, which are put aside. */
 export async function takeOver(parts) {
-  await writer?.flush();
+  await saveAll();
   const all = { ...prefs };
   const names = Object.keys(parts).filter((part) => parts[part] && part in numbers);
   for (const part of names) {
