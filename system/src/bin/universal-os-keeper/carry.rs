@@ -11,7 +11,7 @@ use std::os::unix::fs::{chown, MetadataExt, PermissionsExt};
 use std::path::Path;
 
 /// Files, and folders as a whole.
-const CARRIED: [&str; 16] = [
+const CARRIED: [&str; 17] = [
     "etc/NetworkManager/system-connections",
     "var/lib/bluetooth",
     "etc/default/keyboard",
@@ -31,6 +31,8 @@ const CARRIED: [&str; 16] = [
     "var/lib/universal-os/pin.json",
     // The keys of saved passwords. Without them the files in the home folders stay closed.
     "var/lib/universal-os/secrets.json",
+    // How far the old Windows is. Notes from before its removal would offer the way back to it.
+    "var/lib/universal-os/windows",
 ];
 
 /// What the warden wrote. For these it also counts when there is nothing: the usual firewall has no
@@ -383,6 +385,17 @@ mod tests {
         carry(&from, &to).unwrap();
         assert_eq!(fs::read_to_string(to.join(rules)).unwrap(), "new");
         assert!(to.join("var/lib/universal-os/faces/ali").exists() && !to.join(asks).exists());
+
+        // Whether the old Windows is still whole does not depend on the version that runs.
+        let windows = "var/lib/universal-os/windows";
+        for (root, state) in [(&from, "erasing"), (&to, "waiting")] {
+            fs::create_dir_all(root.join(windows)).unwrap();
+            fs::write(root.join(windows).join("windows.json"), state).unwrap();
+        }
+        fs::create_dir_all(to.join(windows).join("undo")).unwrap();
+        carry(&from, &to).unwrap();
+        assert_eq!(fs::read_to_string(to.join(windows).join("windows.json")).unwrap(), "erasing");
+        assert!(!to.join(windows).join("undo").exists(), "what is erased cannot come back");
 
         fs::write(from.join("etc/passwd"), "").unwrap();
         assert!(carry(&from, &to).is_err());

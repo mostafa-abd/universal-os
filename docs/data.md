@@ -150,7 +150,7 @@ These belong to one version, and change with it:
 
 And these are about the versions themselves: `/var/lib/universal-os/update.json` with the choices and the history of updates, `base.json` beside it with what is known about the next Debian, `/boot/universal-os/` with the kernel of each version that is kept, and `/boot/universal-os/trial` with the notes for an update that has not proved itself yet. The password of the disk is in the disk itself (LUKS), and no version can change it by accident.
 
-While an old Windows waits on the disk, `/var/lib/universal-os/windows/` has the notes about it: which partition it is, what is kept of it, and both ends of the disk from before. They go when Windows is erased, except for the list of what was kept.
+While an old Windows waits on the disk, `/var/lib/universal-os/windows/` has the notes about it: which partition it is, what is kept of it, and both ends of the disk from before. They go when Windows is erased, except for the list of what was kept. Whoever goes back to an older version takes these notes along, because the disk is the same for every version.
 
 ## Starting again
 
