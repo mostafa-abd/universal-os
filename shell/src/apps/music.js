@@ -1002,8 +1002,10 @@ function init() {
         to,
       ),
     addRows: (some, place, at) => addTo(place.split(' ')[1], playable(some), at),
-    addFiles: async (files, folders, place, at) =>
-      addTo(place.split(' ')[1], await songsFrom(files, folders).catch(() => []), at),
+    addFiles: (files, folders, place, at) =>
+      songsFrom(files, folders)
+        .then((songs) => addTo(place.split(' ')[1], songs, at))
+        .catch(failed),
     queue: (some) => playNext(playable(some), true),
     moveInQueue: (from, to) => changeQueue('move', from, to).catch(failed),
   });

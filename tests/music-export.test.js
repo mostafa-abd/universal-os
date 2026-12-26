@@ -50,3 +50,16 @@ test('a playlist without any song that is there makes no file', async () => {
   assert.equal(await save(['Gone', 'Lost']), undefined);
   assert.ok(drawn.join().includes('No song of this playlist was found'));
 });
+
+test('a folder that could not be read is not said to have no songs', async () => {
+  const { takers } = await import('../shell/src/apps/file-drag.js');
+  setPref('playlists', [{ id: 1, name: 'Mornings', songs: [] }]);
+  answers['files.collect'] = () => {
+    throw new Error('The disk cannot be read');
+  };
+  drawn.length = 0;
+  takers.at(-1).take({ place: 'list 1', at: 0 }, [{ kind: 'folder', path: 'Documents' }]);
+  await rest();
+  const text = drawn.join(' ');
+  assert.ok(text.includes('The disk cannot be read') && !text.includes('There are no songs in it'));
+});
