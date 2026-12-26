@@ -53,6 +53,7 @@ import {
   leaveCompose,
   MOST_BYTES,
   renderCompose,
+  restoreLetters,
 } from './mail-compose.js';
 import { printText } from './print-dialog.js';
 import { navGroup, sidebarNav, toolGroup } from './ui.js';
@@ -150,6 +151,7 @@ async function loadAccounts() {
       Object.assign(tab, closed(), { place: null });
   countUnread();
   draw();
+  restoreLetters();
   await Promise.all(ids.map(loadBoxes));
 }
 

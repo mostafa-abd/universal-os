@@ -211,6 +211,22 @@ export const openedDraft = (letter, place) =>
     draft: place,
   });
 
+/**
+ * Letters that were being written when the desktop stopped, as they come back. The account of one can
+ * be gone, and with it its draft and the files that only this account had.
+ */
+export function lettersAgain(kept, accounts) {
+  if (!accounts.length) return [];
+  return kept.map(({ account, draft, answered = null, wasSent = false }) => {
+    if (accounts.includes(account)) return { account, draft, answered, wasSent };
+    const files = draft.files.filter(({ uid }) => !uid);
+    return {
+      ...{ account: accounts[0], answered: null, wasSent },
+      draft: { ...draft, draft: null, files },
+    };
+  });
+}
+
 const contents = ({ to, cc, bcc, subject, text, files, look }) =>
   JSON.stringify([to, cc, bcc, subject, text, files, look]);
 export const isChanged = (draft, saved) => contents(draft) !== contents(saved);

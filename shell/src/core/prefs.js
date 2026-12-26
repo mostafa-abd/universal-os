@@ -345,6 +345,8 @@ export const defaults = {
   currencyRates: null,
   /** Whether Mail shows a message as its sender made it, and not only its text. */
   mailFormatted: false,
+  /** Letters that are in no Drafts yet: [{ account, draft, answered, wasSent }]. */
+  mailLetters: [],
   /** Drawing: the last tool with its sizes, colors of one's own, and what is shown. */
   drawingDesk: null,
   drawingColors: [],
@@ -532,6 +534,7 @@ export const onPrefChange = (listener) => listeners.push(listener);
  * its own, such as notes, events and automations, is not in this list, because all of it is kept.
  */
 const CONTENT = [
+  'mailLetters',
   'mapPlaces',
   'weatherPlaces',
   'appLooks',

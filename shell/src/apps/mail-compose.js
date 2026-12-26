@@ -1,10 +1,11 @@
 /** Writing a letter. It takes the place of the open letter in the window of Mail. */
 import { registerActions } from '../core/actions.js';
 import { $, esc, on } from '../core/dom.js';
+import { beforeEnd, prefs, setPref } from '../core/prefs.js';
 import { system } from '../core/system.js';
 import { formatBytes } from '../data/home-files.js';
 import { isPlain, lookStyle } from '../data/font-look.js';
-import { filesAfterSave, isChanged, openedDraft } from '../data/mail.js';
+import { filesAfterSave, isChanged, lettersAgain, openedDraft } from '../data/mail.js';
 import { ask } from '../data/mail-ask.js';
 import { symbol } from '../art/icons.js';
 import { useFontPanel } from '../shell/font-panel.js';
@@ -43,17 +44,71 @@ export async function compose(account, draft, answered = null, mine = thisTab(AP
   const tab = mine();
   // The one that is there could not be saved, so it stays.
   if (!account || !tab || tab.writing) return;
-  const saved = structuredClone(draft);
-  tab.writing = {
-    ...{ id: ++last, account, draft, saved, answered, busy: false },
-    work: Promise.resolve(),
-  };
+  tab.writing = begun({ account, draft, answered, saved: structuredClone(draft) });
   openWindow(APP);
   redraw();
   if (tab !== state) return;
   const field = $(draft.to ? '.compose textarea' : '.compose [name="to"]');
   field?.focus();
   field?.setSelectionRange?.(0, 0);
+}
+
+/* ---------- What is in no Drafts yet ---------- */
+
+/** All letters that were begun here, also those that no tab shows any more while they are saved. */
+const underway = new Set();
+
+function begun(about) {
+  const letter = { id: ++last, busy: false, ...about, work: Promise.resolve() };
+  underway.add(letter);
+  return letter;
+}
+
+/** Letters of the last time that have not come back yet. */
+let older = [];
+
+/**
+ * Without the internet a letter cannot go to Drafts, and a page that ends has no time for it. So
+ * what is only here is kept on this computer until the server has it.
+ */
+function keepLetters() {
+  const kept = [...older];
+  for (const letter of underway) {
+    const { account, draft, saved, answered, busy } = letter;
+    if (busy || isChanged(draft, saved)) kept.push({ account, draft, answered, wasSent: busy });
+    else if (!holderOf(letter)) underway.delete(letter);
+  }
+  const next = structuredClone(kept);
+  if (JSON.stringify(next) !== JSON.stringify(prefs.mailLetters)) setPref('mailLetters', next);
+}
+
+/** Shows them again when the accounts are known. */
+export function restoreLetters() {
+  const back = lettersAgain(
+    older,
+    accounts().map(({ id }) => id),
+  );
+  if (!back.length) return;
+  older = [];
+  for (const { wasSent, ...about } of back) {
+    // Nobody heard the answer of the server.
+    const problem = wasSent
+      ? 'This message may already have been sent. Look in Sent before you send it again.'
+      : '';
+    newTab(APP, { writing: begun({ ...about, saved: {}, problem }) });
+  }
+  notify(
+    APP,
+    'Your unsaved message has been restored',
+    'Send it, or close it to keep it in Drafts.',
+  );
+}
+
+/** Before the computer turns off. The server is tried once more, and may not answer in time. */
+async function keepAll() {
+  keepLetters();
+  await Promise.allSettled([...underway].filter(waits).map(save));
+  keepLetters();
 }
 
 /* ---------- Drafts ---------- */
@@ -88,7 +143,10 @@ function save(letter) {
     }
     onChange(account, 'drafts');
   };
-  letter.work = letter.work.catch(() => {}).then(store);
+  letter.work = letter.work
+    .catch(() => {})
+    .then(store)
+    .finally(keepLetters);
   return letter.work;
 }
 
@@ -152,12 +210,14 @@ async function send() {
       notify('mail', 'Sent', 'The message was sent, but the server did not keep a copy in Sent.');
     const tab = holderOf(letter);
     if (tab) tab.writing = null;
+    underway.delete(letter);
     onChange(account, 'sent');
   } catch ({ message }) {
     Object.assign(letter, { busy: false, problem: message });
     // Its tab was closed meanwhile.
     if (!holderOf(letter)) bringBack(letter);
   }
+  keepLetters();
   redraw();
 }
 
@@ -247,7 +307,7 @@ export function initMailCompose(tab, allAccounts, changed) {
     },
     'mail:save-draft': async () => {
       const letter = state.writing;
-      if (!letter) return;
+      if (!letter || letter.busy) return;
       letter.problem = await save(letter).then(
         () => '',
         ({ message }) => message,
@@ -258,6 +318,8 @@ export function initMailCompose(tab, allAccounts, changed) {
       const letter = state.writing;
       if (!letter) return;
       state.writing = null;
+      underway.delete(letter);
+      keepLetters();
       redraw();
       await letter.work.catch(() => {});
       const { draft, account } = letter;
@@ -275,6 +337,9 @@ export function initMailCompose(tab, allAccounts, changed) {
     else if (target.name) writing.draft[target.name] = target.value;
   });
   // A computer that loses its power loses at most a minute of writing.
+  older = prefs.mailLetters;
+  beforeEnd(keepAll);
+  addEventListener('pagehide', keepLetters);
   setInterval(() => {
     for (const { writing } of allTabs())
       if (writing && !writing.busy) save(writing).catch(() => {});
