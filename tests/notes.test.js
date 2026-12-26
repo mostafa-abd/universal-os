@@ -83,6 +83,11 @@ test('every word is looked for, also in lists', () => {
     [1],
   );
   assert.equal(findNotes(notes, ' MILK ').length, 2);
+  // Who deletes the word in a found note goes on writing in that note, and not in the next one.
+  const [{ id }] = notes;
+  const rest = notes.map((note) => (note.id === id ? { ...note, text: 'Bread' } : note));
+  assert.ok(findNotes(rest, 'milk', id).some((note) => note.id === id));
+  assert.ok(!findNotes(rest, 'milk').some((note) => note.id === id));
 });
 
 test('deleted notes stay thirty days, and their pictures as long as a note shows them', () => {

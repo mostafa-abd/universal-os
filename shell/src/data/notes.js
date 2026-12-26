@@ -34,9 +34,11 @@ export function notesIn(notes, place, folders) {
   return alive.filter((note) => (known.has(note.folder) ? note.folder : 0) === place);
 }
 
-export function findNotes(notes, wanted) {
+/** `held` is the note that somebody writes in. It stays when the words are not in it any more. */
+export function findNotes(notes, wanted, held = null) {
   const words = wanted.toLowerCase().split(/\s+/).filter(Boolean);
   return notes.filter((note) => {
+    if (note.id === held) return true;
     const text = plainLines(note).join('\n').toLowerCase();
     return words.every((word) => text.includes(word));
   });

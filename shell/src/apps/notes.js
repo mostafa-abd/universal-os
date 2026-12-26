@@ -62,8 +62,8 @@ import { navGroup, sidebarNav, toolGroup } from './ui.js';
 
 const APP = 'notes';
 const PICTURES = /\.(jpe?g|png|webp|gif|avif|bmp|svg)$/i;
-/** What a tab shows. */
-const fresh = (values) => ({ place: 'all', selected: null, query: '', ...values });
+/** What a tab shows. `held` is the note that somebody wrote in since the last search. */
+const fresh = (values) => ({ place: 'all', selected: null, query: '', held: null, ...values });
 const state = fresh();
 
 const draw = () => renderWindow(APP);
@@ -76,7 +76,7 @@ const placeTitle = ({ place, query } = state) =>
     : ({ all: 'All Notes', deleted: 'Recently Deleted' }[place] ?? folderName(place));
 const shown = () =>
   state.query
-    ? findNotes(notesIn(prefs.notes, 'all', folders()), state.query)
+    ? findNotes(notesIn(prefs.notes, 'all', folders()), state.query, state.held)
     : notesIn(prefs.notes, state.place, folders());
 
 function change(id, how) {
@@ -281,7 +281,7 @@ function leave() {
 function open(id) {
   if (Number(id) !== state.selected) {
     leave();
-    state.selected = Number(id);
+    Object.assign(state, { selected: Number(id), held: null });
     // The search of the system finds notes in every folder.
     if (!shown().some((note) => note.id === state.selected))
       Object.assign(state, { place: find(id)?.deleted ? 'deleted' : 'all', query: '' });
@@ -456,9 +456,11 @@ export const notes = {
         selected: find(note)?.id ?? null,
       }),
     });
-    startSheet((id, text) =>
-      find(id)?.locked ? write(id, text) : change(id, { text, format: 1, changed: Date.now() }),
-    );
+    startSheet((id, text) => {
+      state.held = id;
+      if (find(id)?.locked) write(id, text);
+      else change(id, { text, format: 1, changed: Date.now() });
+    });
     useFontPanel(APP, {
       title: 'For this whole note',
       ...{ least: 10, most: 48, size: NOTE_SIZE },
@@ -600,7 +602,7 @@ export const notes = {
     document.addEventListener('input', ({ target }) => {
       if (target.id !== 'notes-find') return;
       saveNow();
-      state.query = target.value.trimStart();
+      Object.assign(state, { query: target.value.trimStart(), held: null });
       draw();
     });
     initNoteLocks();
