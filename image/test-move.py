@@ -410,6 +410,11 @@ def shown_in_files(machine):
 # ---------- The last yes ----------
 
 
+# The links as they are shown, and the programs in whose view the drive of Windows is still open.
+WHO_HOLDS = r'''find /run/universal-os/old-windows -maxdepth 5 -type l -printf '%p -> %l\n' 2>&1 | head -20; pgrep -a ntfs-3g
+for one in $(grep -lE 'fuseblk /dev/sda2 ' /proc/[0-9]*/mountinfo 2>/dev/null); do cut -c1-160 "${one%mountinfo}cmdline" | tr '\0' ' '; echo; done | sort | uniq -c | sort -rn | head -20'''
+
+
 def remove_windows(machine, cut_after=0):
     before = int(machine.run("df --output=size -B1 / | tail -1"))
     text = machine.page('''
@@ -443,6 +448,7 @@ def remove_windows(machine, cut_after=0):
     machine.shot('windows-3')
     if 'Windows was removed' not in (text or ''):
         print(machine.run('journalctl -b --no-pager -o short-monotonic -u "universal-os-keeper*" -t universal-os-keeper | tail -n 60; lsblk; findmnt -l | tail -20', may_fail=True))
+        print(machine.run(WHO_HOLDS, may_fail=True))
     check('Windows is removed', bool(text) and 'Windows was removed' in text, text)
     after = int(machine.run("df --output=size -B1 / | tail -1"))
     print(f'  the system had {before / 1e9:.0f} GB and has {after / 1e9:.0f} GB')
