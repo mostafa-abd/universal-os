@@ -251,15 +251,35 @@ fn read_pinned(folder: &Path, history: &mut History) {
     }
 }
 
-/// Moves the picture of a thing between memory and the disk.
-fn move_picture(thing: &mut Thing, to: &Path) -> std::io::Result<()> {
-    let Some(old) = &thing.picture else { return Ok(()) };
+/// Copies the picture of a thing between memory and the disk. It is there for good before anybody
+/// counts on it.
+fn copy_picture(old: &Path, to: &Path) -> std::io::Result<PathBuf> {
     fs::DirBuilder::new().recursive(true).mode(0o700).create(to)?;
     let new = to.join(format!("{}-{}.png", std::process::id(), stamp()));
-    fs::copy(old, &new)?;
-    let _ = fs::remove_file(old);
-    thing.picture = Some(new);
-    Ok(())
+    let done = fs::copy(old, &new).and_then(|_| fs::File::open(&new)?.sync_all());
+    if done.is_err() {
+        let _ = fs::remove_file(&new);
+    }
+    done.map(|()| new)
+}
+
+/// Pins a thing or lets it go. When that cannot be written down, everything stays as it was.
+fn set_pinned(history: &mut History, id: u32, is_on: bool, shelf: &Path, memory: &Path) -> std::io::Result<()> {
+    let Some(at) = history.things.iter().position(|thing| thing.id == id && thing.pinned != is_on) else { return Ok(()) };
+    let old = history.things[at].picture.clone();
+    let new = old.as_ref().map(|old| copy_picture(old, if is_on { shelf } else { memory })).transpose()?;
+    history.things[at].picture = new.clone();
+    history.things[at].pinned = is_on;
+    let done = write_pinned(shelf, history);
+    let useless = if done.is_ok() {
+        old
+    } else {
+        history.things[at].picture = old;
+        history.things[at].pinned = !is_on;
+        new
+    };
+    let _ = useless.map(fs::remove_file);
+    done
 }
 
 fn stamp() -> u128 {
@@ -600,17 +620,13 @@ fn put_for_a_moment(board: &Board, thing: Thing, before: Option<Thing>, press: i
 }
 
 pub fn pin(id: u32, is_on: bool) -> Answer<Value> {
-    let failed = |error: std::io::Error| format!("It was not pinned: {error}");
     let mut state = board()?.state.lock().unwrap();
     let history = &mut state.history;
     if is_on && history.things.iter().filter(|thing| thing.pinned).count() >= MOST_PINNED {
         return Err("There are too many pinned items".into());
     }
     history.find(id)?;
-    let thing = history.things.iter_mut().find(|thing| thing.id == id).expect("it was found");
-    move_picture(thing, &if is_on { shelf() } else { memory() }).map_err(failed)?;
-    thing.pinned = is_on;
-    write_pinned(&shelf(), history).map_err(failed)?;
+    set_pinned(history, id, is_on, &shelf(), &memory()).map_err(|error| format!("It was not pinned: {error}"))?;
     Ok(history.view())
 }
 
@@ -723,6 +739,33 @@ mod tests {
         read_pinned(&folder, &mut bad);
         assert!(bad.things.is_empty(), "a broken file brings nothing");
         fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn a_thing_that_could_not_be_pinned_stays_as_it_was() {
+        let top = folder("refused");
+        let (shelf, memory) = (top.join("shelf"), top.join("memory"));
+        fs::create_dir_all(&memory).unwrap();
+        let picture = memory.join("one.png");
+        fs::write(&picture, b"\x89PNG").unwrap();
+        let mut history = History::default();
+        history.add(Thing { picture: Some(picture.clone()), ..Thing::default() });
+        let id = history.things[0].id;
+        // Nothing can be written under this name.
+        fs::create_dir_all(shelf.join("pinned.json/full")).unwrap();
+        assert!(set_pinned(&mut history, id, true, &shelf, &memory).is_err());
+        assert_eq!((history.things[0].pinned, history.things[0].picture.as_ref()), (false, Some(&picture)));
+        assert!(picture.is_file());
+        assert_eq!(fs::read_dir(&shelf).unwrap().count(), 1, "no picture stays that belongs to nothing");
+
+        fs::remove_dir_all(shelf.join("pinned.json")).unwrap();
+        set_pinned(&mut history, id, true, &shelf, &memory).unwrap();
+        let kept = history.things[0].picture.clone().unwrap();
+        assert!(history.things[0].pinned && kept.starts_with(&shelf) && kept.is_file() && !picture.exists());
+        set_pinned(&mut history, id, false, &shelf, &memory).unwrap();
+        assert!(!history.things[0].pinned && !kept.exists());
+        assert!(history.things[0].picture.as_ref().is_some_and(|now| now.starts_with(&memory) && now.is_file()));
+        fs::remove_dir_all(top).unwrap();
     }
 
     #[test]
