@@ -18,6 +18,7 @@ import {
   deleteOne,
   freshId,
   oneOf,
+  touched,
 } from '../core/series.js';
 import { system } from '../core/system.js';
 import {
@@ -247,16 +248,16 @@ async function edit(value) {
     const text = 'It was deleted in the meantime. Your version was saved as a new event.';
     notify('calendar', next.title, text);
   };
-  askEvent(event, {
+  const about = {
     isGuest: isGuestOf(found),
     mine: myAnswerTo(found),
-    save(fields) {
-      const next = { ...event, ...fields };
-      const single = { zone: event.zone, ...fields };
-      if (!isRow) return keep(() => changeSingle(ownEvents(), found.id, single), next);
+    save(all) {
+      const fields = touched(event, { zone: event.zone, ...all });
+      const single = () => changeSingle(ownEvents(), found.id, fields);
+      if (!isRow) return keep(single, { ...event, ...all });
       // A guest has only an own calendar and own reminders, and those are for the whole row.
-      if (isGuestOf(found))
-        return keep(() => changeSingle(ownEvents(), found.id, fields), next, { day: at });
+      if (isGuestOf(found)) return keep(single, { ...event, ...all }, { day: at });
+      const next = { ...oneOf(eventWith(id) ?? found, at), ...fields };
       const changes = { one: changeOne, following: changeFollowing, all: changeAll };
       askScope(
         'Change which events?',
@@ -266,7 +267,8 @@ async function edit(value) {
             day: next.date,
             scope,
           }),
-        { isFirst },
+        // Who does not want to choose still has everything that was typed.
+        { isFirst, back: () => askEvent({ ...event, ...all }, about) },
       );
     },
     remove() {
@@ -279,7 +281,8 @@ async function edit(value) {
         { isFirst },
       );
     },
-  });
+  };
+  askEvent(event, about);
 }
 
 async function askDelete(event) {

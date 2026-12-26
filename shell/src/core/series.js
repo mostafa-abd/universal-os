@@ -69,6 +69,25 @@ export function aligned(event) {
 const isEmptyRow = (row) =>
   !daysBetween(row, numberOfDay(row.date), numberOfDay(row.date) + 40_000, 1).length;
 
+/** What only makes sense together. */
+const TOGETHER = [
+  ['date', 'last', 'start', 'end', 'allDay', 'zone'],
+  ['repeat', 'every', 'days', 'until', 'count', 'rule'],
+];
+
+/**
+ * The fields of a dialog that are not as it showed them. A server can bring another version of the
+ * event while the dialog is open, and what nobody touched is not put back to the old one.
+ */
+export function touched(shown, fields) {
+  const plain = (event) => tidy({ ...event, every: event.every === 1 ? undefined : event.every });
+  const [before, after] = [plain(shown), plain(fields)];
+  const isOther = (key) =>
+    key in fields && JSON.stringify(before[key]) !== JSON.stringify(after[key]);
+  const partOf = (key) => TOGETHER.find((keys) => keys.includes(key)) ?? [key];
+  return Object.fromEntries(Object.entries(fields).filter(([key]) => partOf(key).some(isOther)));
+}
+
 /* ---------- Saving ---------- */
 
 export const addEvent = (events, event) => [...events, clean(aligned(event))];

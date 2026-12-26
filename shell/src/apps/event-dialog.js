@@ -290,13 +290,14 @@ export function submitEvent(form) {
 
 const scopes = { one: 'Only This Event', following: 'This and All Following', all: 'All Events' };
 let choose = () => {};
+let goBack = () => {};
 
-/** Asks which events of a row are meant. `use` gets one, following or all. */
-export function askScope(title, text, use, { isFirst = false } = {}) {
-  choose = use;
+/** Asks which events of a row are meant. `use` gets one, following or all, and `back` is for Cancel. */
+export function askScope(title, text, use, { isFirst = false, back = () => {} } = {}) {
+  [choose, goBack] = [use, back];
   const list = Object.entries(scopes).filter(([id]) => !(isFirst && id === 'following'));
   openLayer(
-    `<div class="dialog event-scope glass thick" role="alertdialog" aria-label="${title}"><h2>${title}</h2><p>${text}</p><div>${list.map(([id, name]) => `<button ${on('calendar:scope', id)}>${name}</button>`).join('')}<button ${on('layer:close')}>Cancel</button></div></div>`,
+    `<div class="dialog event-scope glass thick" role="alertdialog" aria-label="${title}"><h2>${title}</h2><p>${text}</p><div>${list.map(([id, name]) => `<button ${on('calendar:scope', id)}>${name}</button>`).join('')}<button ${on('calendar:scope-back')}>Cancel</button></div></div>`,
     { dim: true },
   );
 }
@@ -321,6 +322,10 @@ export function initEventDialog(answer) {
     'calendar:scope': (scope) => {
       closeLayer();
       choose(scope);
+    },
+    'calendar:scope-back': () => {
+      closeLayer();
+      goBack();
     },
     'calendar:answer': (id) => {
       const { event } = open;

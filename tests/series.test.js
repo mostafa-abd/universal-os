@@ -10,6 +10,7 @@ import {
   deleteFollowing,
   deleteOne,
   joined,
+  touched,
 } from '../shell/src/core/series.js';
 
 const row = {
@@ -113,4 +114,17 @@ test('rows of a file find their changed days', () => {
   assert.deepEqual(shown(events), ['2026-01-05 Row', '2026-01-06 Late']);
   assert.deepEqual(apart(events)[0].except, ['2026-01-07']);
   assert.equal(dayKey(new Date(2026, 0, 5)), '2026-01-05');
+});
+
+test('only what was touched in the dialog is changed', () => {
+  const shown = { ...row, place: 'Hall', zone: 'Europe/Berlin' };
+  // The dialog hands over every field, and an empty one is the same as none.
+  const all = { ...next(row.date), place: 'Hall', notes: '', every: undefined, zone: shown.zone };
+  assert.deepEqual(touched(shown, all), {});
+  assert.deepEqual(touched(shown, { ...all, notes: 'Bring it' }), { notes: 'Bring it' });
+  assert.ok('place' in touched(shown, { ...all, place: '' }), 'what was emptied is empty');
+  const later = touched(shown, { ...all, start: 630 });
+  assert.deepEqual([later.start, later.end, later.zone], [630, 660, shown.zone]);
+  assert.ok(!('title' in later || 'repeat' in later));
+  assert.ok('every' in touched({ ...shown, every: 2 }, all));
 });
