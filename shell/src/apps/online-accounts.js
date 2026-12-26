@@ -175,6 +175,8 @@ async function visit(form) {
     await ask('visit', { provider, address, name });
     return true;
   });
+  // Who pressed Cancel meanwhile does not want to sign in.
+  if (done && !form.isConnected) return ask('leave').catch(() => {});
   if (done) showWaiting(form);
 }
 

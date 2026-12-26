@@ -5,7 +5,7 @@ import { system } from '../core/system.js';
 import { symbol } from '../art/icons.js';
 import { findByPath, folderPath, folders, placeAt, refreshFolders } from '../data/folders.js';
 import { pageAddress, typedPath, writtenPath } from '../data/typed-path.js';
-import { closeLayer, openLayer } from '../shell/overlays.js';
+import { closeDialog, closeLayer, openLayer } from '../shell/overlays.js';
 
 const MOST = 8;
 let current = () => 'home';
@@ -77,13 +77,16 @@ async function go(text) {
 
 /** Opens a folder at a path, or shows a file in its folder. */
 async function openAt(typed) {
+  const dialog = $('[data-form="go-to"]');
   const path = typed.replace(/\/$/, '');
   const ref = path ? await findByPath(path) : null;
   if (path && !ref && (system || !placeAt(path))) {
     const isTop = placeAt(path) && !path.replace(/^\/disk:\d+/, '');
     if (!isTop) return say('There is no folder with this name.');
   }
-  closeLayer();
+  // It was cancelled while this looked.
+  if (!dialog?.isConnected) return;
+  closeDialog(dialog);
   const place = placeAt(path);
   if (ref && !isFolder(ref)) return reveal(ref);
   if (place) runAction('files:go', place);
