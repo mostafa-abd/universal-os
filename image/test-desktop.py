@@ -1134,36 +1134,71 @@ def pdf(machine):
     wide = red[2] - red[0]
     middle = lambda box: ((box[0] + box[2]) / 2, (box[1] + box[3]) / 2)
 
-    # The field, which is beside the blue square.
+    look = lambda *words: machine.run(f"python3 {PLACE}/inside.py {HOME}/Trial/form.pdf {' '.join(words)}")
+
+    def tool(words, name):
+        """Takes a tool by its name."""
+        machine.step('key:ctrl-k')
+        time.sleep(1)
+        machine.types(words)
+        time.sleep(1)
+        machine.shot(f'pdf-{name}')
+        machine.step('key:ret')
+        time.sleep(2)
+
+    # The field, which is beside the blue square. It is saved while the caret is still in it.
     x, y = middle(blue)
     machine.step(f'click:{x + wide * 2},{y}')
     time.sleep(1)
     machine.types('mona')
     time.sleep(1)
     machine.shot('pdf-2')
-    # A text beside the red square, with a tool that is found by its name.
-    machine.step('key:esc')
-    machine.step('key:ctrl-k')
-    time.sleep(1)
-    machine.types('add a text box')
-    time.sleep(1)
-    machine.shot('pdf-3')
-    machine.step('key:ret')
-    time.sleep(1)
-    x, y = middle(red)
-    machine.step(f'click:{x + wide * 2},{y}')
-    time.sleep(1)
-    machine.shot('pdf-4')
-    machine.types('hello')
-    time.sleep(1)
-    machine.shot('pdf-5')
-    machine.step('key:esc')
     machine.step('key:ctrl-s')
     time.sleep(4)
+    machine.shot('pdf-3')
+    found = look('mona', 'trial')
+    check('a field that is still being filled in is saved', "'mona': True" in found, found)
+    machine.step('key:tab')
+    time.sleep(1)
+
+    # A text beside the red square. The page is smaller by then.
+    tool('add a text box', '4')
+    places = places_of(machine, 'pdf-5')
+    red = places.get('red', red)
+    wide = red[2] - red[0]
+    x, y = middle(red)
+    x += wide * 4
+    machine.step(f'click:{x},{y}')
+    time.sleep(1)
+    machine.types('hello')
+    time.sleep(1)
     machine.shot('pdf-6')
-    look = lambda *words: machine.run(f"python3 {PLACE}/inside.py {HOME}/Trial/form.pdf {' '.join(words)}; ls -la {HOME}/Trial")
-    print(look('mona', 'hello', 'trial'))
-    print(machine.page("return call('windows.list')"))
+    machine.step(f'click:{x + 39},{y + 138}')
+    time.sleep(1)
+    machine.shot('pdf-7')
+    machine.step('key:ctrl-s')
+    time.sleep(4)
+    machine.shot('pdf-8')
+    found = look('mona', 'hello', 'trial')
+    check('a text on the page is saved', "'mona': True" in found and "'hello': True" in found, found)
+
+    # A signature.
+    tool('fill & sign: sign', '9')
+    machine.shot('pdf-10')
+    machine.types('Mona')
+    time.sleep(1)
+    machine.shot('pdf-11')
+    machine.step('key:ret')
+    time.sleep(2)
+    machine.shot('pdf-12')
+    machine.step(f'click:{x},{y + 300}')
+    time.sleep(2)
+    machine.shot('pdf-13')
+    # Closed without saving, it has to ask.
+    machine.page(f"return call('windows.act', {window['id']}, 'close')")
+    time.sleep(3)
+    machine.shot('pdf-14')
+    print(look('mona', 'hello', 'trial'), machine.page("return call('windows.list')"))
 
 
 def arabic(machine):
