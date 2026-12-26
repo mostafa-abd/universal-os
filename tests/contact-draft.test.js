@@ -28,16 +28,18 @@ globalThis.document = {
 };
 const card = (first) =>
   `BEGIN:VCARD\r\nVERSION:3.0\r\nUID:${first}\r\nFN:${first}\r\nN:;${first};;;\r\nEND:VCARD\r\n`;
+let saving = (text) => void (kept = text);
 let kept = card('Amal') + card('Basem');
 Object.assign(answers, {
   'contacts.load': () => kept,
-  'contacts.save': (text) => void (kept = text),
+  'contacts.save': (text) => saving(text),
   'online.books': () => [],
 });
 
 const { contacts } = await import('../shell/src/apps/contacts.js');
 const { runAction } = await import('../shell/src/core/actions.js');
 const { setAppRenderer } = await import('../shell/src/shell/windows.js');
+const { saveAll } = await import('../shell/src/core/prefs.js');
 const { contacts: people } = await import('../shell/src/data/contacts.js');
 setAppRenderer(() => contacts.render());
 contacts.init();
@@ -65,4 +67,34 @@ test('a contact that comes from another app does not throw away the one that is 
   assert.ok(contacts.render().body.includes('value="Emad"'));
   assert.ok(idOf('Dina'));
   assert.match(kept, /Dina/);
+});
+
+test('a card that is refused late does not take the place of the next one', async () => {
+  runAction('contacts:cancel');
+  const works = saving;
+  saving = () => rest().then(() => Promise.reject(new Error('The disk is full')));
+  runAction('contacts:new');
+  type('first', 'Farid');
+  runAction('contacts:new');
+  type('first', 'Ghada');
+  await rest();
+  await rest();
+  assert.ok(contacts.render().body.includes('value="Ghada"'));
+  saving = works;
+  runAction('contacts:save');
+  await rest();
+  assert.ok(idOf('Ghada'));
+  // Now the other one is there again, with all that was typed.
+  assert.ok(contacts.render().body.includes('value="Farid"'));
+  runAction('contacts:save');
+  await rest();
+  assert.ok(idOf('Farid'));
+  assert.ok(!contacts.render().body.includes('contact-form'));
+});
+
+test('a card that is being written is kept when the computer turns off', async () => {
+  runAction('contacts:new');
+  type('first', 'Hala');
+  await saveAll();
+  assert.match(kept, /Hala/);
 });

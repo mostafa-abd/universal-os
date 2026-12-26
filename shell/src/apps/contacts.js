@@ -2,6 +2,7 @@
 import { inRow } from '../core/language.js';
 import { registerActions, runAction } from '../core/actions.js';
 import { $, esc, on } from '../core/dom.js';
+import { beforeEnd } from '../core/prefs.js';
 import { dateText } from '../core/region.js';
 import { call, system } from '../core/system.js';
 import {
@@ -50,6 +51,8 @@ const state = {
   selected: null,
   /** The card that is being changed, or null. */
   draft: null,
+  /** Cards that could not be saved while another one was written. */
+  refused: [],
 };
 /** The side of a kept picture, in pixels. */
 const PICTURE = 360;
@@ -332,13 +335,25 @@ function save() {
   if (isBlank(person)) return $('.contact-form [data-contact="first"]')?.focus();
   const { draft } = state;
   Object.assign(state, { draft: null, selected: person.id });
-  keepContacts([...people().filter(({ id }) => id !== draft.id), person]).catch((error) => {
-    // What was typed is not lost.
-    state.draft = draft;
-    draw();
-    fail('The contact was not saved')(error);
-  });
+  const kept = keepContacts([...people().filter(({ id }) => id !== draft.id), person]);
+  kept
+    .catch((error) => {
+      // What was typed is not lost. Another card can be written by now, and that one comes first.
+      state.refused.push(draft);
+      fail('The contact was not saved')(error);
+    })
+    .then(() => {
+      if (state.draft || !state.refused.length) return;
+      nextRefused();
+      draw();
+    });
   draw();
+  return kept;
+}
+
+/** The next card that could not be saved is there again, or none. */
+function nextRefused() {
+  state.draft = state.refused.shift() ?? null;
 }
 
 function remove(id = state.draft?.id ?? state.selected) {
@@ -638,7 +653,7 @@ export const contacts = {
         }, fail('The contact was not saved')),
       'contacts:edit': () => current() && !isFixedPerson(current()) && edit(current()),
       'contacts:cancel': () => {
-        state.draft = null;
+        nextRefused();
         state.selected ??= shown()[0]?.id ?? null;
         draw();
       },
@@ -683,6 +698,7 @@ export const contacts = {
       'contacts:join': joinSame,
     });
     onContacts(draw);
+    beforeEnd(() => state.draft && save());
     guardClose('contacts', () => {
       leaveDraft();
       return false;
