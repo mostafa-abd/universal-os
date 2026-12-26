@@ -34,6 +34,8 @@ export const formatBytes = (bytes) => {
 };
 
 const join = (folder, name) => (folder ? `${folder}/${name}` : name);
+/** The path of the folder around an item, which is "" for the home folder. */
+const folderOf = (path) => path.slice(0, Math.max(0, path.lastIndexOf('/')));
 
 /** The end of a name, such as "PDF", with nothing in it that markup could notice. */
 export const endOf = (name) => name.match(/.\.([A-Za-z0-9]{1,5})$/)?.[1].toUpperCase() ?? '';
@@ -380,7 +382,7 @@ export function homeFiles() {
     async transfer(kind, items, to, choices, job, batch) {
       const paths = items.map(({ path }) => path);
       const wish = { job, kind, paths, to: folders[to].path, choices };
-      const holderOf = (path) => byPath.get(path.slice(0, Math.max(0, path.lastIndexOf('/'))));
+      const holderOf = (path) => byPath.get(folderOf(path));
       let done;
       try {
         done = await call('files.transfer', wish);
@@ -393,8 +395,7 @@ export function homeFiles() {
           if (path && holderOf(path)) batch.places.add(holderOf(path));
         if (step.kind === 'trashed') batch.places.add('trash');
         if (step.kind !== 'moved') continue;
-        if (byPath.has(step.from))
-          moveFolder(step.from, step.to, reach(step.to.slice(0, step.to.lastIndexOf('/'))));
+        if (byPath.has(step.from)) moveFolder(step.from, step.to, reach(folderOf(step.to)));
         tellMoved(step.from, step.to);
       }
       for (const name of done.made) madeIn(batch, to, name);

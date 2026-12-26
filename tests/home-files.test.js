@@ -308,3 +308,24 @@ test('many files are found by their paths with one look at each folder', async (
   );
   does['files.list'] = list;
 });
+
+test('a folder that was moved into Home has Home around it', async () => {
+  disk.set('Documents/Trip', 'folder');
+  await files.refreshFolders('home', 'documents');
+  const place = findItem(refTo('documents', 'Trip')).target;
+  does['files.transfer'] = ({ paths, to }) => {
+    const [from] = paths;
+    put(from, join(to, nameOf(from)));
+    return {
+      made: [nameOf(from)],
+      steps: [{ kind: 'moved', from, to: nameOf(from) }],
+      problems: [],
+    };
+  };
+  const batch = files.newBatch();
+  await files.carryFiles('move', [refTo('documents', 'Trip')], 'home', {}, 1, batch);
+  await files.finishBatch(batch);
+  assert.equal(folders[place].path, 'Trip');
+  assert.equal(files.parentOf(place), 'home');
+  assert.equal(findItem(refTo('home', 'Trip')).target, place);
+});
