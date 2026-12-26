@@ -32,13 +32,20 @@ export function pictureOf({ app, icon }) {
   return icon ? imageIcon(esc(fileUrl(icon)), true) : iconFor('');
 }
 
-/** Opens a file with the app that is set for its kind, or with the one that was chosen. */
-export async function openPath(path, id = '') {
+async function start(path, id) {
   await beforeOpening(path);
   const answer = await throughDoor(() => call('files.open', path, id));
-  noteOpened(path);
   if (answer?.own) openInShell(answer.own, path);
 }
+
+/** Opens a file with the app that is set for its kind, or with the one that was chosen. */
+export async function openPath(path, id = '') {
+  await start(path, id);
+  noteOpened(path);
+}
+
+/** Opens a copy that the computer made, so it does not belong into Recents. */
+export const openCopy = (path) => start(path, '');
 
 /** A double click. Installers have a way of their own, and no app is needed to see a film. */
 export async function openFile(ref) {

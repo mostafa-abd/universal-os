@@ -13,6 +13,7 @@ import { item as menuItem } from '../shell/menu.js';
 import { notify } from '../shell/notifications.js';
 import { layerIsOpen } from '../shell/overlays.js';
 import { getActive, onWindowsChange, openWindow, renderWindow, windows } from '../shell/windows.js';
+import { openCopy } from './open-with.js';
 import { smallPicture } from './previews.js';
 import { heading } from './settings-rows.js';
 import { toolGroup } from './ui.js';
@@ -176,8 +177,7 @@ async function look() {
   const path = state.file ?? (state.chosen && pathOf(state.chosen));
   if (!path) return;
   try {
-    const copy = await call('past.look', state.time, path);
-    await call('files.open', copy, '');
+    await openCopy(await call('past.look', state.time, path));
   } catch ({ message }) {
     notify(APP, nameOf(path), message);
   }
