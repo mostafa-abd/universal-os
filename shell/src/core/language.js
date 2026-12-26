@@ -49,6 +49,13 @@ export function makeDictionary(id, words) {
       whole.set(text, translation);
       continue;
     }
+    // The hole at the end can be a button, and then the sentence stands alone in front of it.
+    if (
+      /^[^{}]+[.?!:] \{\}$/.test(text) &&
+      /^[^{}]+ \{1?\}$/.test(translation) &&
+      !words[text.slice(0, -3)]
+    )
+      whole.set(text.slice(0, -3), translation.replace(/ \{1?\}$/, ''));
     const pattern = {
       shape: new RegExp(`^${text.split(HOLE).map(escaped).join('(.+?)')}$`, 's'),
       turns: [...text.matchAll(/\{(t?)\}/g)].map(([, turn]) => Boolean(turn)),

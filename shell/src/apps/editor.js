@@ -6,6 +6,7 @@
 import { registerActions, runAction } from '../core/actions.js';
 import { $, esc, on } from '../core/dom.js';
 import { prefs, setPref } from '../core/prefs.js';
+import { inRow, t } from '../core/language.js';
 import { numberText } from '../core/region.js';
 import { onSystem, system } from '../core/system.js';
 import { count, difference, History, readText, withEnd, writeText } from '../core/text.js';
@@ -452,9 +453,9 @@ function holdWindow() {
 
 /* ---------- Drawing ---------- */
 
-const number = (value, name) => `${numberText(value)} ${name}${value === 1 ? '' : 's'}`;
+const number = (value, name) => t(`${numberText(value)} ${name}${value === 1 ? '' : 's'}`);
 const countText = ({ counts: { lines, words } }) =>
-  `${number(lines, 'line')}, ${number(words, 'word')}`;
+  inRow([number(lines, 'line'), number(words, 'word')]);
 const endNames = { LF: '', CRLF: 'Windows line ends', CR: 'Old Mac line ends' };
 
 function render() {
@@ -619,7 +620,8 @@ export const editor = {
     useTabs(APP, {
       state,
       fresh: () => ({ doc: blank() }),
-      title: ({ doc }) => doc.name + (isEdited(doc) ? ' — Edited' : ''),
+      title: ({ doc }) =>
+        (doc.path ? doc.name : t(doc.name)) + (isEdited(doc) ? ` — ${t('Edited')}` : ''),
       ready: focusText,
       holds: holdTab,
     });

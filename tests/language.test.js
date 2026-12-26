@@ -46,6 +46,13 @@ test('a text is found whole, with holes, and in parts', () => {
   assert.equal(look('مرحبا'), null);
 });
 
+test('a sentence in front of a button is found without the button', () => {
+  const look = makeDictionary('ar', { 'It is off. {}': 'إنه متوقف. {}', 'Open {}': 'فتح {}' });
+  assert.equal(look('It is off.'), 'إنه متوقف.');
+  assert.equal(look('It is off. Now'), 'إنه متوقف. Now');
+  assert.equal(look('Open'), null);
+});
+
 test('half a sentence is not translated', () => {
   const look = makeDictionary('ar', {
     '{} items': '{} عنصر',

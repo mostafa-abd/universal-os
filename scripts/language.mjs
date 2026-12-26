@@ -27,9 +27,17 @@ const isText = (text) =>
   !/^[A-Z][a-zA-Z]*[A-Z_]\w*$|^[\w{}-]+[/:.=]\S+$|[<>=]|^\W*$|;$|px|--|var\(|^M\d/.test(text) &&
   !/^(Arrow|Key|Digit|Numpad)\w+$/.test(text);
 
+/** How a sentence goes on after a bold word or a key in it: "<b>Bluetooth</b>. Leave that page open." */
+const GOES_ON = /<\/?(?:b|i|em|strong|kbd|a|code|u)\b[^<>]*>([^<>]+)/g;
+const isRest = (text) =>
+  /[a-z]{2}/.test(text.replace(/\{\}/g, '')) &&
+  !/[<>=]|;$|px|--|var\(|^[\w{}-]+[/:.=]\S+$/.test(text);
+
 function textsOf(text) {
   const inTags = [...text.matchAll(ATTRIBUTES)].map(([, value]) => value);
-  return [...text.replace(/<[^<>]*>/g, '\n').split('\n'), ...inTags].map(plain).filter(isText);
+  const rests = [...text.matchAll(GOES_ON)].map(([, rest]) => plain(rest)).filter(isRest);
+  const whole = [...text.replace(/<[^<>]*>/g, '\n').split('\n'), ...inTags].map(plain);
+  return [...whole.filter(isText), ...rests];
 }
 
 function* literals(node) {
