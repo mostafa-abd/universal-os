@@ -35,10 +35,14 @@ export class Steps {
     return this.done.findLast(({ tool }) => tool === 'crop')?.area ?? [0, 0, width, height];
   }
   get isChanged() {
-    return (this.done.at(-1) ?? null) !== this.saved;
+    return this.last !== this.saved;
   }
-  keep() {
-    this.saved = this.done.at(-1) ?? null;
+  /** The last step of what a file has now. More can have been drawn while it was written. */
+  get last() {
+    return this.done.at(-1) ?? null;
+  }
+  keep(last = this.last) {
+    this.saved = last;
   }
 }
 

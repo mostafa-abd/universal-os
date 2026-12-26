@@ -69,6 +69,7 @@ async function read(path) {
 }
 
 async function show(path) {
+  if (open) finishText();
   if (open?.steps.isChanged && !(await mayLeave())) return;
   open = null;
   problem = '';
@@ -99,14 +100,16 @@ async function pack() {
 }
 
 async function save() {
+  finishText();
   const mine = open;
+  const { last } = mine.steps;
   try {
     const picture = await pack();
     if (mine.path === SAMPLE) return notify(APP, mine.name, 'The sample cannot be saved.');
     await call('capture.save', mine.path, picture);
-    mine.steps.keep();
+    mine.steps.keep(last);
     renderWindow(APP);
-    return true;
+    return !mine.steps.isChanged;
   } catch (error) {
     fail(error);
   }
@@ -156,6 +159,7 @@ async function mayLeave() {
 }
 
 function holdWindow() {
+  if (open) finishText();
   if (!open?.steps.isChanged) return false;
   mayLeave().then((may) => {
     if (!may) return;
