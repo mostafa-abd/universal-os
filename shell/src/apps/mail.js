@@ -158,7 +158,10 @@ function begin() {
   const inbox = accounts()
     .map(({ id }) => [id, boxFor(id, 'inbox')])
     .find(([, box]) => box);
-  if (!state.place && inbox) show({ account: inbox[0], box: inbox[1].name });
+  if (state.place || !inbox) return;
+  // A letter that is being written there stays open.
+  Object.assign(state, placed({ account: inbox[0], box: inbox[1].name }));
+  reload();
 }
 
 async function loadBoxes(account) {
