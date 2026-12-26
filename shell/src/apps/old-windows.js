@@ -206,7 +206,7 @@ const askErase = () =>
 const askBack = () =>
   openForm('old-windows-back', {
     title: 'Go back to Windows?',
-    text: 'The computer restarts and starts Windows. All files of Windows are kept. Everything that was created or changed in Universal OS is deleted, so copy new files to another drive first. Enter your password.',
+    text: 'The computer restarts and starts Windows. All files of Windows are kept. Everything that was created or changed in Universal OS is deleted, so copy new files to another drive first. The drive of Windows remains smaller than before until you start the installation medium and choose Go Back to Windows there as well. Enter your password.',
     fields: secret('old-windows-password', 'Password'),
     go: 'Go Back to Windows',
   });
