@@ -198,6 +198,24 @@ async function throwAway(paths) {
   look();
 }
 
+/** Whether a file is still the one that was compared. */
+async function isAsCompared({ path, name, size, time }) {
+  const items = await call('files.list', path.slice(0, -name.length - 1)).catch(() => []);
+  const now = items.find((item) => item.name === name);
+  return now?.bytes === size && Math.floor(now.modified / 1000) === time;
+}
+
+/** The list can be old. Without the first file, all that is left of it would go to the Trash. */
+async function keepFirst(files) {
+  const same = await Promise.all(files.map(isAsCompared));
+  if (same.every(Boolean)) return throwAway(files.slice(1).map(({ path }) => path));
+  notify(
+    'settings',
+    'Nothing was moved to the Trash',
+    'Some of these files were changed or deleted after the search. Search for duplicate files again.',
+  );
+}
+
 async function findTwins() {
   Object.assign(state, { percent: 0, error: '' });
   draw();
@@ -229,8 +247,7 @@ export function initStoragePane() {
     'storage:trash': (path) => throwAway([path]),
     'storage:twins': findTwins,
     'storage:stop': () => call('storage.stop').catch(() => {}),
-    'storage:keep-one': (at) =>
-      throwAway(state.twins[Number(at)].files.slice(1).map(({ path }) => path)),
+    'storage:keep-one': (at) => keepFirst(state.twins[Number(at)].files),
   });
   document.addEventListener('change', ({ target }) => {
     if (!('storageWay' in target.dataset)) return;
