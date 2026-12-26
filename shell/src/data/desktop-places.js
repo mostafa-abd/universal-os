@@ -45,21 +45,25 @@ export const keepInside = ([x, y], area, cell) => [
 ];
 
 /**
- * Gives every icon in `keys` its place: the one it had, or the next free cell. Returns an object
- * with the place of each.
+ * Gives every icon in `keys` its place: the one it had, or the next free cell. One of `back`, such as
+ * a disk that was away, only gets its old place when nothing else lies there by now. Returns an
+ * object with the place of each.
  */
-export function layOut(keys, places, area, cell) {
+export function layOut(keys, places, area, cell, back = []) {
   const result = {};
   const taken = [];
   const put = (key, place) => {
     result[key] = place;
     taken.push(place);
   };
-  for (const key of keys) if (places[key]) put(key, keepInside(places[key], area, cell));
+  const known = (key) => keepInside(places[key], area, cell);
+  for (const key of keys) if (places[key] && !back.includes(key)) put(key, known(key));
+  for (const key of keys)
+    if (places[key] && back.includes(key) && isFree(known(key), taken, cell)) put(key, known(key));
   const all = cells(area, cell);
   let next = 0;
   for (const key of keys) {
-    if (places[key]) continue;
+    if (result[key]) continue;
     while (next < all.length && !isFree(all[next], taken, cell)) next++;
     // When the screen is full, the others lie on the last cell, each a bit further.
     const over = Object.keys(result).length % 6;

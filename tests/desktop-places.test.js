@@ -26,6 +26,12 @@ test('an icon stays where it was put, and new ones go around it', () => {
   assert.deepEqual(places, { a: [400, 130], b: [390, 40], c: [400, 230] });
 });
 
+test('a disk that comes back lies on no file that took its place', () => {
+  const known = { disk: [400, 30], file: [400, 30], stick: [400, 130] };
+  const places = layOut(['disk', 'stick', 'file'], known, area, cell, ['disk', 'stick']);
+  assert.deepEqual(places, { file: [400, 30], stick: [400, 130], disk: [400, 230] });
+});
+
 test('an icon outside of the screen comes back into view', () => {
   const places = layOut(['a', 'b'], { a: [4000, -50], b: [-10, 900] }, area, cell);
   assert.deepEqual(places, { a: [400, 30], b: [0, 230] });

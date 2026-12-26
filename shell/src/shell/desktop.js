@@ -125,7 +125,8 @@ export function renderDesktopIcons() {
   const old = { ...known() };
   followNames(list, old);
   const isSorted = prefs.desktopSort !== 'none';
-  places = layOut(keys, isSorted ? {} : old, area(), cell());
+  const back = keys.filter((key) => key.startsWith('disk:') && !places[key]);
+  places = layOut(keys, isSorted ? {} : old, area(), cell(), back);
   // Before the folder was read, its files would seem to be gone.
   if (isLoaded('desktop') && !isSorted) keep({ ...disksAway(old, keys), ...places });
   const size = prefs.desktopIconSize;
