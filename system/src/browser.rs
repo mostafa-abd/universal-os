@@ -204,6 +204,11 @@ impl Browser {
         } else {
             self.send_to("", "Browser.grantPermissions", json!({ "permissions": wanted }));
         }
+        // Both take this along. Without it, the browser asks a question of its own over the desktop
+        // when a copy takes longer than a click counts.
+        for name in ["clipboard-read", "clipboard-write"] {
+            self.send_to("", "Browser.setPermission", json!({ "permission": { "name": name }, "setting": "granted" }));
+        }
     }
 
     /// Reads messages until the browser ends. Calls of the page go to `on_call`.
@@ -300,6 +305,7 @@ impl Browser {
             *session = params["sessionId"].as_str().unwrap_or_default().to_owned();
         }
         *self.target.lock().unwrap() = params["targetInfo"]["targetId"].as_str().unwrap_or_default().to_owned();
+        self.allow(false, false);
         self.send("Page.enable", json!({}));
         self.send("Target.setAutoAttach", json!({ "autoAttach": true, "waitForDebuggerOnStart": false, "flatten": true }));
         // Without this, the page gets the binding too late and its calls are not reported.
