@@ -209,12 +209,19 @@ fn show_first_locked() -> Answer<()> {
     Ok(())
 }
 
+/// Each start counts for the limit in the unit, also this one, which somebody wants. After a few in a
+/// minute the desktop would not come back.
+fn begin_again(unit: &str, systemctl: impl Fn(&[&str]) -> Answer<()>) -> Answer<()> {
+    let _ = systemctl(&["reset-failed", unit]);
+    systemctl(&["restart", "--no-block", unit])
+}
+
 /// Ends the desktop of a person with all apps in it, and asks who is next.
 pub fn leave(person: &Person) -> Answer<()> {
     if person.uid == FIRST {
         write(&people::locked_file(FIRST))?;
         remove(&used_file(FIRST))?;
-        return run("systemctl", &["restart", "--no-block", &unit(person)], 20).map(drop);
+        return begin_again(&unit(person), |args| run("systemctl", args, 20).map(drop));
     }
     show_first_locked()?;
     end(person)
@@ -281,6 +288,17 @@ mod tests {
         assert_eq!((unit(&person("mona", FIRST)), unit(&person("lina-2", 1001))), ("universal-os.service".into(), "universal-os-user@lina-2.service".into()));
         assert_eq!(settings_of(&person("lina", 1001)), "[Service]\nTTYPath=/dev/tty3\nUtmpIdentifier=tty3\nBindReadOnlyPaths=-/etc/universal-os/family/lina.json:/etc/brave/policies/managed/family.json\n");
         assert!(settings_of(&person("guest", GUEST)).starts_with("[Unit]\nRequires=home-guest.mount\n"));
+    }
+
+    #[test]
+    fn signing_out_is_no_failure() {
+        // As systemd counts: "reset-failed" begins anew, and the sixth start in a minute is refused.
+        let starts = std::cell::Cell::new(1);
+        let systemctl = |args: &[&str]| {
+            starts.set(if args[0] == "reset-failed" { 0 } else { starts.get() + 1 });
+            if starts.get() > 5 { Err("start-limit-hit".into()) } else { Ok(()) }
+        };
+        assert!((0..20).all(|_| begin_again("universal-os.service", systemctl).is_ok()));
     }
 
     #[test]
