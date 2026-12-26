@@ -54,3 +54,16 @@ test('a list of networks or passwords that failed is not called empty', async ()
   assert.ok(vpnPane().includes('No VPN yet') && knownPane().includes('No networks yet'));
   assert.ok(passwordsPane().includes('No password is saved yet'));
 });
+
+test('a clipboard that does not answer is not called empty', async () => {
+  const { textPane, openTextPane } = await import('../shell/src/apps/text-pane.js');
+  answers['clipboard.list'] = refuse('The clipboard does not answer');
+  await openTextPane();
+  assert.ok(
+    textPane(() => '').includes('The clipboard does not answer') &&
+      !textPane(() => '').includes('Empty'),
+  );
+  answers['clipboard.list'] = () => [];
+  await openTextPane();
+  assert.ok(textPane(() => '').includes('Empty'));
+});

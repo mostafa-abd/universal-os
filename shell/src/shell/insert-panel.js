@@ -29,6 +29,7 @@ const tabs = { emoji: 'Emoji', faces: 'Faces', symbols: 'Symbols', copies: 'Clip
 
 let tab = 'emoji';
 let list = [];
+let problem = '';
 let chosen = 0;
 
 /* ---------- Finding ---------- */
@@ -138,6 +139,7 @@ function drawCopies(query) {
   const shown = shownCopies(query);
   chosen = Math.max(0, Math.min(chosen, shown.length - 1));
   if (shown.length) return shown.map(copyRow).join('');
+  if (problem) return `<p class="empty">${esc(problem)}</p>`;
   if (query) return '<p class="empty">No copied item matches your search</p>';
   return prefs.clipboardHistory
     ? '<p class="empty">Copied items appear here.<br>Passwords from password managers are left out.</p>'
@@ -195,10 +197,20 @@ async function show(next) {
   await change(next);
 }
 
+/** A list that did not come is not an empty one. */
+const look = () =>
+  copies().then(
+    (next) => ([list, problem] = [next, '']),
+    ({ message }) => (problem = message),
+  );
+
 async function change(next) {
   tab = next;
   chosen = 0;
-  if (tab === 'copies') list = await copies().catch(() => []);
+  if (tab === 'copies') {
+    list = [];
+    await look();
+  }
   draw();
   $('.insert-list')?.scrollTo(0, 0);
   $('#insert-words')?.focus();
@@ -228,7 +240,7 @@ async function useCopy(id, plain) {
 
 async function edit(work) {
   await work.catch(({ message }) => notify('settings', 'The clipboard was not changed', message));
-  list = await copies().catch(() => list);
+  await look();
   draw();
 }
 
@@ -289,7 +301,7 @@ export function initInsertPanel() {
   });
   onClipboard(async () => {
     if (tab !== 'copies' || !$('.insert-panel')) return;
-    list = await copies().catch(() => list);
+    await look();
     draw();
   });
   document.addEventListener('input', ({ target }) => target.id === 'insert-words' && draw());

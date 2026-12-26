@@ -8,6 +8,7 @@ import { clearCopies, copies, onClipboard } from '../data/clipboard.js';
 import { goodRules } from '../data/replacements.js';
 import { spellLanguages, withoutSpelling } from '../data/spelling.js';
 import { chosenLayouts, layoutName } from '../shell/input.js';
+import { notify } from '../shell/notifications.js';
 import { addOwnWord, newDictionary, spellingProblem } from '../shell/spelling.js';
 import { renderWindow } from '../shell/windows.js';
 import {
@@ -23,6 +24,8 @@ import {
 } from './settings-rows.js';
 
 let count = null;
+/** Why it is not known how many there are. */
+let unread = '';
 /** The rows that are being written, also those that are not complete. */
 let rows = null;
 /** Whether something was typed in them that is not kept yet. */
@@ -32,7 +35,7 @@ const TONES = ['', '🏻', '🏼', '🏽', '🏾', '🏿'];
 
 const historyRows = (keys) => {
   const things = count === 1 ? '1 item' : `${count} items`;
-  const text = count ? things : 'Empty';
+  const text = esc(unread) || (count ? things : 'Empty');
   return group(
     toggle(
       'clipboardHistory',
@@ -44,7 +47,7 @@ const historyRows = (keys) => {
           row('Open it', keys + button('insert:copies', '', 'Show')),
           row(
             'Currently kept',
-            `<span class="value nowrap">${text}</span>${button('text:clear', '', 'Clear', !count)}`,
+            `<span class="value nowrap">${text}</span>${button('text:clear', '', 'Clear', !count && !unread)}`,
             'Pinned items stay. Passwords from password managers are never kept',
           ),
         ]
@@ -204,9 +207,12 @@ export async function openTextPane() {
 }
 
 async function showCount() {
-  const next = (await copies().catch(() => [])).length;
-  if (next === count) return;
-  count = next;
+  const [next, reason] = await copies().then(
+    ({ length }) => [length, ''],
+    ({ message }) => [count, message],
+  );
+  if (next === count && reason === unread) return;
+  [count, unread] = [next, reason];
   renderWindow('settings');
 }
 
@@ -219,7 +225,10 @@ const keepTyped = () => isTyped && keepRules();
 
 export function initTextPane() {
   registerActions({
-    'text:clear': () => clearCopies().catch(() => {}),
+    'text:clear': () =>
+      clearCopies().catch(({ message }) =>
+        notify('settings', 'The clipboard was not changed', message),
+      ),
     'text:tone': (tone) => {
       setPref('skinTone', Number(tone));
       renderWindow('settings');
