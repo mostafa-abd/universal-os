@@ -854,15 +854,33 @@ fn place_windows(package: &Package, stock: &Stock, program: &Program, on_bytes: 
                 folders.push(to);
             }
         }
-        found = Some(came.end()?);
+        let came = came.end()?;
+        // Before it counts as a program: what did not come is only known here.
+        note_came(package, &program.id, &came, None)?;
+        found = Some(came);
         let waits = program.parts.iter().any(|part| is_later(package, part));
         Ok(wine::Brought { folders, registry: registry::join(&files, &places), waits })
     })?;
     match found {
         Some(came) => Ok(came),
-        // The space was ready before a power cut. What had to come from a drive may not be there.
-        None => again(package, stock, program, &program.parts.iter().filter(|part| part.inside.is_none() && !is_later(package, part)).map(|part| part.from.clone()).collect::<Vec<_>>(), on_bytes),
+        // The space was ready before a power cut, or before the disk was full.
+        None => {
+            let item = read()["items"][&program.id].take();
+            // Without a note, such as for a newer package, every part is compared.
+            let all = || program.parts.iter().filter(|part| part.kind != "registry" && !is_later(package, part)).map(|part| (part.from.clone(), String::new())).collect();
+            let before = if item["missing"].is_null() { all() } else { missing_of(&item) };
+            bring_missing(package, stock, program, &before, on_bytes)
+        }
     }
+}
+
+/// Looks once more for what was missing before, and says what is missing now.
+fn bring_missing(package: &Package, stock: &Stock, program: &Program, before: &[(String, String)], on_bytes: &mut dyn FnMut(u64) -> bool) -> Answer<Came> {
+    let only: Vec<String> = before.iter().map(|(from, _)| from.clone()).collect();
+    let mut came = again(package, stock, program, &only, on_bytes)?;
+    // No drive has these in another form.
+    came.missing.extend(before.iter().filter(|(_, why)| why == DAMAGED_SETTINGS).cloned());
+    Ok(came)
 }
 
 /// Looks once more for what was on no drive before.
@@ -949,10 +967,7 @@ fn complete(package: &Package, stock: &Stock, program: &Program, before: &[(Stri
     if is_open(program) {
         return Ok(());
     }
-    let only: Vec<String> = before.iter().map(|(from, _)| from.clone()).collect();
-    let mut came = again(package, stock, program, &only, &mut go_on(&program.id))?;
-    // No drive has these in another form.
-    came.missing.extend(before.iter().filter(|(_, why)| why == DAMAGED_SETTINGS).cloned());
+    let came = bring_missing(package, stock, program, before, &mut go_on(&program.id))?;
     let item = note_came(package, &program.id, &came, None)?;
     // What the person has said about the program counts until something is different.
     if came.missing != before {
@@ -1126,6 +1141,16 @@ fn wait_for_room(package: Package, needed: u64, round: u64) {
     }
 }
 
+/// A program that is brought once more. When its space `is_there` already, only what was missing comes
+/// again, so that has to stay known.
+fn anew(before: &Value, is_there: bool) -> Value {
+    let mut item = json!({ "state": "waiting", "why": "", "look": false, "opened": before["opened"] });
+    for key in ["missing", "links", "shortened"].into_iter().filter(|key| is_there && !before[key].is_null()) {
+        item[key] = before[key].clone();
+    }
+    item
+}
+
 /// Works in the background. Says at once when it cannot begin.
 pub fn start(package: Package, again: &[String]) -> Answer<Value> {
     // What matters more goes first. The parts from other drives go on where they were after that.
@@ -1147,8 +1172,7 @@ pub fn start(package: Package, again: &[String]) -> Answer<Value> {
                 if !later_of(&all["items"][id]).is_empty() {
                     continue;
                 }
-                let opened = all["items"][id]["opened"].take();
-                all["items"][id] = json!({ "state": "waiting", "why": "", "look": false, "opened": opened });
+                all["items"][id] = anew(&all["items"][id], wine::adopted(id).is_some());
             }
         })
     });
@@ -1570,6 +1594,38 @@ mod tests {
         drives.round(1000);
         assert_eq!(fs::read_to_string(home.join("Large/one")).unwrap(), "opened with the password");
         assert_eq!(home.join("Large/two").metadata().unwrap().len(), 40);
+    }
+
+    #[test]
+    fn what_a_windows_program_misses_stays_known_after_a_power_cut() {
+        let drives = Drives::new("cut");
+        let list = json!({ "version": 1, "from": { "drive": "C", "serial": "AABB-CCDD", "user": "C:\\Users\\Sam" }, "programs": [
+            { "id": "npp", "name": "Notes", "keep": true, "data": true, "way": "wine", "parts": [{ "kind": "program", "from": "C:\\Npp", "to": null, "in": "data/npp/1" }] }] });
+        let made = Made::new("cut-npp", &list, &[("data/npp/1/npp.exe", "x"), ("data/npp/1/notes.db", "notes")]);
+        let package = Package::open(&made.package()).unwrap();
+        let program = &package.programs[0];
+        // The package is damaged, and the old drive does not have the file.
+        fs::write(made.package().join("data/npp/1/notes.db"), "other").unwrap();
+        let stock = Stock { sums: package.sums().unwrap(), copies: Copies::default() };
+        let space = drives.made.home().join(".local/share/universal-os/windows/moved-npp");
+        fs::create_dir_all(space.join("wine/drive_c/users/live")).unwrap();
+        let about = json!({ "programs": [{ "id": "win-moved-npp", "name": "Notes", "exe": "C:\\Npp\\npp.exe", "folder": "Npp", "args": [] }] });
+        fs::write(space.join("about.json"), about.to_string()).unwrap();
+        let notes = "C:\\Npp\\notes.db";
+        let known = json!({ "state": "waiting", "missing": [{ "from": notes, "why": "w" }, { "from": "HKCU\\Npp", "why": DAMAGED_SETTINGS }] });
+        change(|all| all["items"]["npp"] = known).unwrap();
+        let names = || place_windows(&package, &stock, program, &mut |_| true).unwrap().missing.into_iter().map(|(from, _)| from).collect::<Vec<_>>();
+        assert_eq!(names(), [notes, "HKCU\\Npp"]);
+        // Also when the person asks for it once more.
+        change(|all| all["items"]["npp"] = anew(&all["items"]["npp"], wine::adopted("npp").is_some())).unwrap();
+        assert_eq!(names(), [notes, "HKCU\\Npp"]);
+        // Nothing is known about it, so everything is compared, and what is not there comes.
+        change(|all| all["items"]["npp"] = Value::Null).unwrap();
+        assert_eq!(names(), ["C:\\Npp"]);
+        fs::write(made.package().join("data/npp/1/notes.db"), "notes").unwrap();
+        assert!(names().is_empty());
+        assert_eq!(fs::read_to_string(space.join("wine/drive_c/Npp/notes.db")).unwrap(), "notes");
+        assert_eq!(anew(&json!({ "opened": true, "missing": [1] }), false), json!({ "state": "waiting", "why": "", "look": false, "opened": true }));
     }
 
     #[test]
