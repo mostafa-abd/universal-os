@@ -278,7 +278,7 @@ async function edit(value) {
       );
     },
     remove(leave) {
-      if (!isRow) return askDelete(found);
+      if (!isRow) return askDelete(found, leave);
       const ways = { one: deleteOne, following: deleteFollowing, all: deleteAll };
       askScope(
         'Delete which events?',
@@ -293,7 +293,8 @@ async function edit(value) {
   });
 }
 
-async function askDelete(event) {
+/** The dialog of the event waits below, so Cancel goes back to what was typed in it. */
+async function askDelete(event, leave) {
   const answer = await ask(
     `Delete “${event.title}”?`,
     'It will be removed from the calendar.',
@@ -303,8 +304,11 @@ async function askDelete(event) {
     ],
     '',
     'calendar',
+    { above: true },
   );
-  if (answer === 'yes') finish(deleteAll(ownEvents(), event.id), event.date);
+  if (answer !== 'yes') return;
+  leave();
+  finish(deleteAll(ownEvents(), event.id), event.date);
 }
 
 /* ---------- Calendars ---------- */

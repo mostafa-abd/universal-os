@@ -14,8 +14,8 @@ const answer = (value, dialog = $('#layer > .dialog')) => answers.get(dialog)?.(
 const cancel = `<button type="button" ${on('layer:close')}>Cancel</button>`;
 
 /** Shows a dialog and waits for the answer. It is null when the dialog closes in another way. */
-function show(html) {
-  const dialog = openLayer(html, { dim: true });
+function show(html, more) {
+  const dialog = openLayer(html, { dim: true, ...more });
   $('[autofocus]', dialog)?.focus();
   return new Promise((resolve) => {
     const watcher = new MutationObserver(() => dialog.isConnected || done(null));
@@ -28,14 +28,18 @@ function show(html) {
   });
 }
 
-/** `buttons` holds [answer, label] pairs. The last one is the suggested one. */
-export function ask(title, text, buttons, more = '', icon = 'archives') {
+/**
+ * `buttons` holds [answer, label] pairs. The last one is the suggested one. With `above` the dialog
+ * that is open comes back after it.
+ */
+export function ask(title, text, buttons, more = '', icon = 'archives', { above = false } = {}) {
   const row = buttons.map(
     ([value, label], i) =>
       `<button type="button" ${i === buttons.length - 1 ? 'class="primary" autofocus' : ''} ${on('archives:answer', value)}>${label}</button>`,
   );
   return show(
     `<div class="dialog archive-dialog glass thick" role="alertdialog" aria-label="${esc(title)}">${iconFor(icon)}<h2 dir="auto" data-ours>${esc(title)}</h2><p>${esc(text)}</p>${more}<div ${buttons.length > 2 ? 'class="many"' : ''}>${row.join('')}</div></div>`,
+    { above },
   );
 }
 

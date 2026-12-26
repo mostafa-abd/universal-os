@@ -2,13 +2,15 @@
 import './pretend-home.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { found, node } from './pretend-page.js';
+import { found, heard, node } from './pretend-page.js';
 
 const { runAction } = await import('../shell/src/core/actions.js');
 const { prefs, setPref } = await import('../shell/src/core/prefs.js');
 const { calendar } = await import('../shell/src/apps/calendar.js');
 const { submitEvent } = await import('../shell/src/apps/event-dialog.js');
+const { initArchiveDialogs } = await import('../shell/src/apps/archive-dialogs.js');
 calendar.init();
+initArchiveDialogs();
 
 const field = (value) => ({ value, checked: false });
 found['.event-form'] = node({ elements: { allDay: field('') } });
@@ -89,5 +91,24 @@ test('the event waits below the question which days are meant', async () => {
   await runAction('calendar:scope', 'one');
   assert.ok(!overlays.layerIsOpen());
   assert.ok(prefs.events.some(({ title }) => title === 'New title'));
+
+  // The same for the question whether a single event is deleted.
+  setPref('events', [{ ...event, repeat: 'never', calendar: 'Home' }]);
+  await runAction('calendar:edit', '5');
+  const [single] = page;
+  single.getAttribute = () => 'Event';
+  found['.event-form'] = single;
+  overlays.initOverlays();
+  for (const value of ['no', 'yes']) {
+    assert.equal(page[0], single);
+    // As after a click on the button in it.
+    heard.submit.forEach((listen) => listen({ target: single, preventDefault() {} }));
+    runAction('calendar:delete');
+    assert.match(page[0].html, /Delete “Old”/);
+    runAction('archives:answer', value);
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    assert.equal(prefs.events.length, value === 'no' ? 1 : 0);
+  }
+  assert.ok(!overlays.layerIsOpen());
   globalThis.document.createElement = createElement;
 });
