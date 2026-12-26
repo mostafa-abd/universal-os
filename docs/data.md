@@ -85,7 +85,7 @@ Each part has a number that goes up with every change. At the start, the higher 
 | Icons of files, folders, aliases and disks                                      | `~/.local/share/universal-os/looks/`, `~/.local/share/universal-os/alias-icons.json`             |
 | The browser, with what web apps keep                                            | `~/.config/BraveSoftware/Brave-Browser/`                                                         |
 | Apps from the Store, and their data                                             | `~/.local/share/flatpak/`, `~/.var/app/`                                                         |
-| Windows apps, each with its own drive                                           | `~/.local/share/universal-os/windows/`                                                           |
+| Windows apps, each with its own drive. `brought.json` has the sums of what came | `~/.local/share/universal-os/windows/`. An update leaves what the person has changed since       |
 | Helpers that are downloaded at first use                                        | `~/.local/share/universal-os/{rar,player,store,screen-text}/`                                    |
 | Android apps and their data                                                     | `/home/.universal-os-android/`                                                                   |
 | Choices for the backup, and its password                                        | `~/.config/universal-os/backup/`, readable only for the user and never shown in Files            |

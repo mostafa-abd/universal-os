@@ -26,6 +26,7 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 mod given;
+mod portable;
 pub use given::{open, ENTRY};
 
 const WINE: &str = "org.winehq.Wine";
@@ -34,6 +35,8 @@ const BRANCH: &str = "stable-26.08";
 const RUNTIME: &str = "runtime/org.freedesktop.Platform/x86_64/26.08";
 /// Where the file that the user opened is kept inside its space.
 const APP: &str = "App";
+/// The same for an installer that comes into a space with a program. "App" can hold files of a person.
+const SETUP: &str = "Setup";
 /// What a new space takes, about.
 pub const SPACE_SIZE: u64 = 400_000_000;
 
@@ -1243,12 +1246,19 @@ fn install(space: &Space, full: &Path, name: &str, whole: bool, quiet: Option<&L
         step("prepare");
         space.prepare()?;
     }
-    let own = Path::new(APP).join(plain_name(name));
     let drive = space.drive().ok_or("Wine could not create a space for this program")?;
-    let copied = if whole { copy_beside(full, &drive, Path::new(APP)) } else { Ok(()) };
-    copied.and_then(|()| drive.put_in(full, &own)).map_err(|error| error.to_string())?;
+    let source = File::open(full).map_err(|error| error.to_string())?;
+    let installer = quiet.map_or_else(|| is_installer(name, source), |program| !program.is_portable);
+    let app = Path::new(if installer && quiet.is_some() { SETUP } else { APP });
+    let own = app.join(plain_name(name));
+    if installer {
+        let copied = if whole { copy_beside(full, &drive, app) } else { Ok(()) };
+        copied.and_then(|()| drive.put_in(full, &own))
+    } else {
+        portable::bring(&space.folder(), &drive, full, &own, whole)
+    }
+    .map_err(|error| error.to_string())?;
     let open = || drive.file(&own).ok_or("The space of this program is damaged");
-    let installer = quiet.map_or(is_installer(name, open()?), |program| !program.is_portable);
     let file = windows_path(&own);
 
     if !installer {
@@ -1276,7 +1286,7 @@ fn install(space: &Space, full: &Path, name: &str, whole: bool, quiet: Option<&L
     };
     command.extend(quiet.map(|program| split_arguments(&program.args)).unwrap_or_default());
     step("install");
-    let mut child = space.start(Some(Path::new(APP)), &command)?;
+    let mut child = space.start(Some(app), &command)?;
     if quiet.is_some() {
         wait_quietly(space, &mut child)?;
     } else {
@@ -1291,8 +1301,8 @@ fn install(space: &Space, full: &Path, name: &str, whole: bool, quiet: Option<&L
         return Err("Nothing was installed. The installer was closed, or Wine cannot run it".into());
     }
     // The installer is not needed any more. The user still has the first copy of it.
-    if whole && !found.iter().any(|program| program.is_inside(Path::new(APP))) {
-        drive.delete_folder(APP);
+    if whole && !found.iter().any(|program| program.is_inside(app)) {
+        drive.delete_folder(&app.to_string_lossy());
     } else {
         drive.delete(&own);
     }

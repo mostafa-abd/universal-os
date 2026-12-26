@@ -1,0 +1,149 @@
+//! Programs that need no installer lie in the folder "App" of their space, and keep their settings
+//! and often what people save beside their own files. A newer version comes into the same folder, so
+//! brought.json knows what the maker has put there: { path: [sums] }. Everything else is of the person.
+
+use super::*;
+use crate::files::names;
+use ring::digest::{Context, SHA256};
+use std::collections::HashMap;
+use std::io;
+
+const BROUGHT: &str = "brought.json";
+/// Parts of the program itself. They only work together, so they always become the new ones.
+const PARTS: [&str; 6] = ["exe", "dll", "ocx", "sys", "drv", "cpl"];
+
+type Sums = HashMap<String, Vec<String>>;
+
+fn sum_of(mut file: File) -> io::Result<String> {
+    let (mut sum, mut bytes) = (Context::new(&SHA256), vec![0; 1 << 20]);
+    loop {
+        match file.read(&mut bytes)? {
+            0 => return Ok(sum.finish().as_ref().iter().map(|byte| format!("{byte:02x}")).collect()),
+            length => sum.update(&bytes[..length]),
+        }
+    }
+}
+
+impl Drive {
+    /// Gives a file another name in its folder, one that is free.
+    fn set_aside(&self, path: &Path) -> io::Result<()> {
+        let folder = path.parent().and_then(|folder| self.at(folder)).ok_or(io::ErrorKind::NotFound)?;
+        let name = path.file_name().unwrap_or_default().to_string_lossy();
+        let (stem, end) = name.rsplit_once('.').filter(|(stem, _)| !stem.is_empty()).map_or((&*name, String::new()), |(stem, end)| (stem, format!(".{end}")));
+        let old = std::ffi::CString::new(path.file_name().unwrap_or_default().as_bytes())?;
+        for name in names(&format!("{stem} (before the update){end}")) {
+            let new = std::ffi::CString::new(name)?;
+            if unsafe { libc::renameat2(folder.as_raw_fd(), old.as_ptr(), folder.as_raw_fd(), new.as_ptr(), libc::RENAME_NOREPLACE) } == 0 {
+                return Ok(());
+            }
+            let error = io::Error::last_os_error();
+            if error.kind() != io::ErrorKind::AlreadyExists {
+                return Err(error);
+            }
+        }
+        unreachable!("there is always another number")
+    }
+}
+
+/// Puts a program and, with `whole`, the files next to it into "App". What somebody has changed there
+/// stays as it is. `space` is the folder with the notes, which the program cannot reach.
+pub(super) fn bring(space: &Path, drive: &Drive, full: &Path, own: &Path, whole: bool) -> io::Result<()> {
+    let mut files = vec![(full.to_owned(), own.to_owned())];
+    if whole {
+        let from = full.parent().unwrap_or(full);
+        walk(from, 0, &mut |path, _| {
+            if let Some(place) = path.strip_prefix(from).ok().filter(|_| path != full) {
+                files.push((path.to_owned(), Path::new(APP).join(place)));
+            }
+            true
+        });
+    }
+    let notes = space.join(BROUGHT);
+    let known: Option<Sums> = safe::json(&notes).and_then(|value| serde_json::from_value(value).ok());
+    let key = |place: &Path| place.to_string_lossy().into_owned();
+    let write = |sums: &Sums| safe::write(&notes, json!(sums).to_string().as_bytes(), 0o600);
+    let mut new = Sums::new();
+    for (from, place) in &files {
+        new.insert(key(place), vec![sum_of(File::open(from)?)?]);
+    }
+    // When this is stopped in the middle, both the old and the new ones are of the maker.
+    if let Some(known) = &known {
+        let mut both = known.clone();
+        for (place, sums) in &new {
+            both.entry(place.clone()).or_default().extend(sums.clone());
+        }
+        write(&both)?;
+    }
+    for (from, place) in &files {
+        let is_part = place.extension().is_some_and(|end| PARTS.contains(&&*end.to_string_lossy().to_lowercase()));
+        if let Some(here) = drive.file(place).filter(|_| place != own && !is_part) {
+            let sum = sum_of(here)?;
+            if new[&key(place)].contains(&sum) {
+                continue;
+            }
+            match &known {
+                Some(known) if known.get(&key(place)).is_some_and(|sums| sums.contains(&sum)) => {}
+                Some(_) => continue,
+                // It came before there were notes, so nobody knows whose it is.
+                None => drive.set_aside(place)?,
+            }
+        }
+        drive.put_in(from, place)?;
+    }
+    write(&new)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_update_keeps_what_the_person_changed() {
+        let base = std::env::temp_dir().join(format!("uos-portable-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&base);
+        let (wine, loaded) = (base.join("wine"), base.join("loaded"));
+        let app = wine.join("drive_c").join(APP);
+        fs::create_dir_all(&app).unwrap();
+        fs::create_dir_all(loaded.join("lang")).unwrap();
+        let drive = Drive::open(&wine).unwrap();
+        let (exe, own) = (loaded.join("pad.exe"), Path::new(APP).join("pad.exe"));
+        let version = |number: &str| {
+            for file in ["pad.exe", "core.dll", "pad.ini", "lang/en.txt"] {
+                fs::write(loaded.join(file), format!("{file} {number}")).unwrap();
+            }
+        };
+        let read = |file: &str| fs::read_to_string(app.join(file)).unwrap();
+
+        // It is there from a version without notes.
+        fs::write(app.join("pad.ini"), "mine").unwrap();
+        version("1");
+        bring(&base, &drive, &exe, &own, true).unwrap();
+        assert_eq!((&*read("pad (before the update).ini"), &*read("pad.ini")), ("mine", "pad.ini 1"));
+
+        fs::write(app.join("pad.ini"), "font=big").unwrap();
+        fs::write(app.join("Letter.txt"), "Dear").unwrap();
+        fs::write(app.join("core.dll"), "renewed by itself").unwrap();
+        for number in ["2", "3"] {
+            version(number);
+            bring(&base, &drive, &exe, &own, true).unwrap();
+            assert_eq!(read("pad.ini"), "font=big");
+            assert_eq!(read("Letter.txt"), "Dear");
+            for file in ["pad.exe", "core.dll", "lang/en.txt"] {
+                assert_eq!(read(file), format!("{file} {number}"));
+            }
+        }
+        // The power went in the middle of the last one: some files are new, and the notes know both.
+        let old = safe::json(&base.join(BROUGHT)).unwrap();
+        version("4");
+        bring(&base, &drive, &exe, &own, true).unwrap();
+        let mut both: Sums = serde_json::from_value(old).unwrap();
+        let new: Sums = serde_json::from_value(safe::json(&base.join(BROUGHT)).unwrap()).unwrap();
+        new.into_iter().for_each(|(place, sums)| both.get_mut(&place).unwrap().extend(sums));
+        fs::write(base.join(BROUGHT), json!(both).to_string()).unwrap();
+        version("5");
+        bring(&base, &drive, &exe, &own, true).unwrap();
+        assert_eq!((&*read("lang/en.txt"), &*read("pad.ini")), ("lang/en.txt 5", "font=big"));
+        assert_eq!(fs::read_dir(&app).unwrap().count(), 6);
+        fs::remove_dir_all(base).unwrap();
+    }
+}
