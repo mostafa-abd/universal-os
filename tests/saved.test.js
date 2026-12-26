@@ -205,3 +205,16 @@ test('changes are written soon, not with every letter, and again when it failed'
   await pause(80);
   assert.deepEqual([sent.at(-1), results.at(-1)], ['calendar', true]);
 });
+
+test('turning off waits for a change that is still on its way', async () => {
+  let arrive;
+  const writer = makeWriter(() => new Promise((resolve) => (arrive = resolve)), { pause: 1 });
+  writer.soon('notes');
+  await new Promise((resolve) => setTimeout(resolve, 15));
+  let isDone = false;
+  const all = writer.flush().then(() => (isDone = true));
+  await new Promise((resolve) => setTimeout(resolve, 15));
+  assert.equal(isDone, false);
+  arrive();
+  await all;
+});

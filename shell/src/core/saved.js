@@ -120,18 +120,15 @@ export const takePart = (all, part) => splitUp(all)[part];
  */
 export function makeWriter(send, { onResult = () => {}, pause = 1500, retry = 30000 } = {}) {
   const due = new Set();
+  /** What was sent and has no answer yet. Who waits for `flush` waits for that too. */
+  const sent = new Set();
   let timer = null;
   let last = 0;
   const plan = (time) => {
     clearTimeout(timer);
     timer = setTimeout(flush, time);
   };
-  async function flush() {
-    clearTimeout(timer);
-    timer = null;
-    last = Date.now();
-    const now = [...due];
-    due.clear();
+  async function give(now) {
     const done = await Promise.all(
       now.map((part) =>
         send(part).then(
@@ -145,6 +142,18 @@ export function makeWriter(send, { onResult = () => {}, pause = 1500, retry = 30
     );
     if (now.length) onResult(done.every(Boolean));
     if (done.includes(false) && !timer) plan(retry);
+  }
+  async function flush() {
+    clearTimeout(timer);
+    timer = null;
+    last = Date.now();
+    const now = [...due];
+    due.clear();
+    const before = [...sent];
+    const mine = give(now);
+    sent.add(mine);
+    await Promise.all([...before, mine]);
+    sent.delete(mine);
   }
   return {
     soon(part) {
