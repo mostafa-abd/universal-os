@@ -39,6 +39,16 @@ export function timeName(minutes) {
   return `${hour % 12 || 12}${rest} ${t(hour % 24 < 12 ? 'AM' : 'PM')}`;
 }
 
+/**
+ * The end of an event whose beginning was moved from one day and time to another one. It keeps its
+ * distance, or a meeting that is put on two o'clock would last until late in the evening.
+ */
+export function movedEnd({ last, end }, before, now) {
+  const minutes = ({ date, start }) => numberOfDay(date) * 1440 + fromClock(start);
+  const all = numberOfDay(last) * 1440 + fromClock(end) + minutes(now) - minutes(before);
+  return { last: keyOfDay(Math.floor(all / 1440)), end: toClock(((all % 1440) + 1440) % 1440) };
+}
+
 /* ---------- When ---------- */
 
 /** So long before an event is told, in minutes, when nobody chose something else. */

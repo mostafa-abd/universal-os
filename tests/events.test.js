@@ -7,6 +7,7 @@ import {
   eventsOn,
   fromClock,
   layOut,
+  movedEnd,
   shortDay,
   timeName,
   toClock,
@@ -150,4 +151,17 @@ test('very many events at the same time are laid out quickly', () => {
   const list = layOut(Array.from({ length: 4000 }, (_, id) => event({ id, start: 0, end: 60 })));
   assert.equal(list.at(-1).columns, 4000);
   assert.ok(performance.now() - start < 4000);
+});
+
+test('the end of an event goes along with its beginning', () => {
+  const at = (date, start) => ({ date, start });
+  const old = at('2026-12-26', '22:00');
+  const end = { last: '2026-12-26', end: '23:00' };
+  assert.deepEqual(movedEnd(end, old, at('2026-12-26', '14:00')), { ...end, end: '15:00' });
+  const late = movedEnd(end, old, at('2026-12-26', '23:30'));
+  assert.deepEqual(late, { last: '2026-12-27', end: '00:30' });
+  // Every digit that is typed is a change, and the last one counts.
+  assert.deepEqual(movedEnd(late, at('2026-12-26', '23:30'), old), end);
+  const other = movedEnd(end, old, at('2027-01-02', '22:00'));
+  assert.deepEqual(other, { last: '2027-01-02', end: '23:00' });
 });

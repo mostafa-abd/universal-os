@@ -1,7 +1,7 @@
 /** The dialog of one event, and the question which days of a row are meant. */
 import { registerActions } from '../core/actions.js';
 import { $, $$, esc, on } from '../core/dom.js';
-import { alertsOf, fromClock, repeats, toClock } from '../core/events.js';
+import { alertsOf, fromClock, movedEnd, repeats, toClock } from '../core/events.js';
 import { ownZone } from '../core/event-zones.js';
 import { dateText, firstDay } from '../core/region.js';
 import { addDays, doesRepeat, numberOfDay, weekdayOfKey } from '../core/repeats.js';
@@ -343,16 +343,19 @@ export function initEventDialog(answer) {
       if (!target.checked && !open.alerts.length) open.alerts = [...alertsOf({})];
       if (!target.checked && elements.start.value === elements.end.value)
         [elements.start.value, elements.end.value] = ['09:00', '10:00'];
+      elements.start.dataset.was = elements.start.value;
       redrawAlerts();
     }
-    // The end keeps its distance from the start.
-    if (target.name === 'date' && target.value) {
-      const before = target.dataset.was ?? target.defaultValue;
-      if (before && elements.last.value)
-        elements.last.value = addDays(
-          elements.last.value,
-          numberOfDay(target.value) - numberOfDay(before),
-        );
+    // The end keeps its distance from the start. A year that is half typed is a year long ago.
+    if (['date', 'start'].includes(target.name) && target.value && elements.date.value > '1900') {
+      const { date, start, last, end } = elements;
+      const was = (field) => field.dataset.was ?? field.defaultValue;
+      if (date.value && start.value && last.value && end.value && was(date) && was(start)) {
+        const before = { date: was(date), start: was(start) };
+        const now = { date: date.value, start: start.value };
+        const next = movedEnd({ last: last.value, end: end.value }, before, now);
+        [last.value, end.value] = [next.last, next.end];
+      }
       target.dataset.was = target.value;
     }
     fit();
