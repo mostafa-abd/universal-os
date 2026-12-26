@@ -589,7 +589,10 @@ function accountGroup({ id, address }) {
       count: count || undefined,
       selected: isShown(id, box.name, flagged),
     });
-    const own = entry(boxName(box), roles[box.role] ?? 'documents', box.unread, false);
+    const own = {
+      ...entry(boxName(box), roles[box.role] ?? 'documents', box.unread, false),
+      isOwn: !box.role,
+    };
     return box.role === 'inbox' ? [own, entry('Flagged', 'flag', 0, true)] : [own];
   });
   const problem = shared.problems[id]
@@ -625,7 +628,7 @@ function middle() {
       : !items.length && !loading
         ? `<p class="empty" data-key="end">${find ? 'Nothing found' : 'No messages'}</p>`
         : '';
-  return `<header class="bar"><div class="title"><b>${esc(name)}</b><small>${about}</small></div><span class="grow"></span>${toolGroup([{ action: 'mail:compose', label: 'New message', icon: 'compose' }])}</header><form class="search-field" data-form="mail-find">${symbol('search', 2)}<input type="search" id="mail-find" value="${esc(search)}" placeholder="Search" aria-label="Search in this mailbox" autocomplete="off" maxlength="200"></form><div class="column-list" data-scroll="middle">${items.map(row).join('')}${end}</div>`;
+  return `<header class="bar"><div class="title"><b ${box && !box.role && !place.flagged ? 'translate="no"' : ''}>${esc(name)}</b><small>${about}</small></div><span class="grow"></span>${toolGroup([{ action: 'mail:compose', label: 'New message', icon: 'compose' }])}</header><form class="search-field" data-form="mail-find">${symbol('search', 2)}<input type="search" id="mail-find" value="${esc(search)}" placeholder="Search" aria-label="Search in this mailbox" autocomplete="off" maxlength="200"></form><div class="column-list" data-scroll="middle">${items.map(row).join('')}${end}</div>`;
 }
 
 const textWithLinks = (text) =>
@@ -813,6 +816,7 @@ function menus() {
               {
                 keys: `⌘${i + 1}`,
                 checked: isShown(account, box.name),
+                isOwn: !box.role,
               },
             ),
           )

@@ -82,12 +82,11 @@ export function sendRows(paths) {
   const value = (to) => JSON.stringify({ to, files: paths });
   const near = phones().filter((phone) => linkFor(phone, 'files'));
   const devices = near.map((phone) => {
-    const isBlue = linkFor(phone, 'files').bluetooth;
     return item(
-      `${esc(phone.name)}${isBlue ? ' (Bluetooth)' : ''}`,
+      `${esc(phone.name)}${linkFor(phone, 'files').bluetooth ? ' (Bluetooth)' : ''}`,
       'phone:send',
       value(`device ${phone.id}`),
-      { icon: phone.kind === 'phone' ? 'phone' : 'laptop' },
+      { icon: phone.kind === 'phone' ? 'phone' : 'laptop', isOwn: true },
     );
   });
   return (

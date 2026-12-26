@@ -76,3 +76,47 @@ test('a name that a person gave is not translated in a menu', async () => {
   // Our own words in the same menu are.
   assert.match(playlistMenu(['a.mp3']), /<span>New Playlist…</);
 });
+
+test('so are phones, mailboxes and desktops that somebody named', async () => {
+  const own = (html, name) => html.includes(`<span translate="no">${name}<`);
+  const { app } = await import('../shell/src/apps/phone-state.js');
+  const { sendRows } = await import('../shell/src/apps/phone-share.js');
+  const link = { id: 'p', name: 'Home', kind: 'phone', linked: true, near: true };
+  app.data = {
+    ...{ asks: [], moves: [] },
+    devices: [{ ...link, bluetooth: false, off: [], can: ['files'], battery: null, talk: {} }],
+  };
+  assert.ok(own(sendRows(['a.txt']), 'Home'));
+
+  const { nameSpace, spaces } = await import('../shell/src/shell/spaces.js');
+  const { deskItems } = await import('../shell/src/shell/snap.js');
+  assert.ok(!own(deskItems('files'), 'Desktop 1'), 'this one is ours');
+  nameSpace(spaces[0].id, 'Work');
+  assert.ok(own(deskItems('files'), 'Work'));
+
+  const { mail } = await import('../shell/src/apps/mail.js');
+  const box = { unread: 0, delimiter: '/' };
+  Object.assign(answers, {
+    'mail.accounts': () => [{ id: 'a@example.org', address: 'a@example.org', name: 'A' }],
+    'mail.boxes': () => [
+      { ...box, name: 'INBOX', role: 'inbox', title: 'INBOX' },
+      { ...box, name: 'Family', role: null, title: 'Family' },
+    ],
+    'mail.list': () => ({ items: [], count: 0, more: false }),
+  });
+  globalThis.window ??= globalThis;
+  // Mail looks for new letters now and then, which must not keep the test waiting.
+  const { setInterval, setTimeout } = globalThis;
+  globalThis.setInterval = () => 0;
+  globalThis.setTimeout = (...about) => setTimeout(...about).unref();
+  mail.init();
+  await runAction('mail:box', JSON.stringify({ account: 'a@example.org', box: 'Family' }));
+  await runAction('mail:refresh');
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  const { Mailbox } = mail.menus().afterView;
+  assert.ok(own(Mailbox, 'Family') && !own(Mailbox, 'Inbox'));
+  const { sidebar } = mail.render();
+  assert.match(sidebar, /<span dir="auto">Family</);
+  assert.match(sidebar, /<span>Inbox</);
+  Object.assign(globalThis, { setInterval, setTimeout });
+});

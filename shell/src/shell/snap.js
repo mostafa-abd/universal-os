@@ -19,7 +19,15 @@ import {
   realWindows,
   sendRealWindow,
 } from './real-windows.js';
-import { addSpace, currentSpace, isDesktop, MAX_SPACES, spaceName, spaces } from './spaces.js';
+import {
+  addSpace,
+  currentSpace,
+  hasOwnName,
+  isDesktop,
+  MAX_SPACES,
+  spaceName,
+  spaces,
+} from './spaces.js';
 import { layouts, nextZone, restBeside, zones } from './tiling.js';
 import {
   deleteSpace,
@@ -188,6 +196,7 @@ export const deskItems = (id) => {
         item(esc(spaceName(space, appName)), 'snap:send', `${id}=${space.id}`, {
           checked: isHere(space),
           disabled: isHere(space),
+          isOwn: hasOwnName(space),
         }),
       )
       .join('') +

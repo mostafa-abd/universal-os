@@ -35,6 +35,9 @@ export function nameSpace(id, name) {
   if (space) space.name = name.trim().slice(0, 30);
 }
 
+/** Whether a person gave the name. */
+export const hasOwnName = ({ app, name }) => !app && Boolean(name);
+
 export function spaceName(space, appName) {
   if (space.app) return appName(space.app);
   if (space.name) return space.name;
