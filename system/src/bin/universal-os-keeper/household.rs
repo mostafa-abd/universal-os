@@ -5,7 +5,7 @@ use crate::pin::Pins;
 use crate::people::{self, Person, FIRST, GUEST, GUEST_USER, STANDARD, STANDARD_ID};
 use crate::run::{run, run_with, Answer};
 use crate::choices::{read as choices_now, turn, write_whole, FILE as CHOICES};
-use crate::{account, family, luks, reset, secrets, sessions, Facts};
+use crate::{account, family, luks, reset, safe, secrets, sessions, Facts};
 use serde_json::{json, Value};
 use std::fs;
 use std::os::unix::fs::{chown, DirBuilderExt, MetadataExt};
@@ -108,7 +108,7 @@ fn owners(home: &Path) -> Vec<u32> {
 }
 
 pub fn ask_at_start(ask: bool) -> Answer<()> {
-    let done = if ask { fs::write(ASK_AT_START, ASK_TEXT) } else { fs::remove_file(ASK_AT_START) };
+    let done = if ask { safe::write(Path::new(ASK_AT_START), ASK_TEXT.as_bytes(), 0o644) } else { fs::remove_file(ASK_AT_START) };
     match done {
         Err(error) if error.kind() != std::io::ErrorKind::NotFound => Err(error.to_string()),
         _ => Ok(()),

@@ -2,7 +2,7 @@
 //! systemd runs it. Several can be open at the same time. Only one is shown, and the others are
 //! locked. The first account has "universal-os.service", which also starts with the computer.
 
-use crate::{family, slow_keys};
+use crate::{family, safe, slow_keys};
 use crate::people::{self, Person, FIRST, GUEST};
 use crate::run::{run, Answer};
 use std::fs;
@@ -135,7 +135,7 @@ fn prepare(person: &Person) -> Answer<()> {
     if fs::read_to_string(&file).is_ok_and(|old| old == text) {
         return Ok(());
     }
-    fs::create_dir_all(&folder).and_then(|()| fs::write(&file, text)).map_err(|error| error.to_string())?;
+    fs::create_dir_all(&folder).and_then(|()| safe::write(&file, text.as_bytes(), 0o644)).map_err(|error| error.to_string())?;
     run("systemctl", &["daemon-reload"], 60).map(drop)
 }
 

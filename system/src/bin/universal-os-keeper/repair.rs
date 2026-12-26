@@ -6,7 +6,7 @@ use crate::drivers::{parts, remedies, Part, Remedy, State};
 use crate::hardware::{has_secure_boot, Computer, Notes, NOTES};
 use crate::run::{run, run_with, words_of, Answer};
 use crate::update::{self, Server};
-use crate::{base, trial};
+use crate::{base, safe, trial};
 use serde_json::{json, Value};
 use std::fs;
 use std::io::Read;
@@ -227,7 +227,7 @@ pub fn follow_base(base: &str) -> Answer<()> {
 }
 
 fn write_or_remove(file: &str, text: &str) -> Answer<()> {
-    let result = if text.is_empty() { fs::remove_file(file) } else { fs::write(file, text) };
+    let result = if text.is_empty() { fs::remove_file(file) } else { safe::write(Path::new(file), text.as_bytes(), 0o644) };
     match result {
         Err(error) if error.kind() != std::io::ErrorKind::NotFound => Err(format!("{file}: {error}")),
         _ => Ok(()),

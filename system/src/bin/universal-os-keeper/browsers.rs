@@ -2,7 +2,7 @@
 //! and are checked with the key of the maker, whose number is written here. Updates then come with those
 //! of the system. Other browsers are in the image or in the Store.
 
-use crate::base64;
+use crate::{base64, safe};
 use crate::run::{run, Answer};
 use crate::update::{self, Server};
 use serde_json::{json, Value};
@@ -263,7 +263,7 @@ fn install(maker: &Maker) -> Answer<()> {
         return Err(format!("The server of {} did not respond, or it could not be trusted", maker.name));
     }
     if let Some((file, content)) = maker.settings {
-        fs::write(file, content).map_err(|error| error.to_string())?;
+        safe::write(Path::new(file), content.as_bytes(), 0o644).map_err(|error| error.to_string())?;
     }
     install_packages(maker.name, &[maker.package], &update::options(&[Server::Debian, maker.server])?)
 }
