@@ -27,7 +27,7 @@ const NOTES: &str = "/var/lib/universal-os/windows";
 /// Where the person and the part that moves the files can read it. Nobody can write there.
 const PLACE: &str = "/run/universal-os/old-windows";
 /// The content of files is compared for so long right before the end. Every name, size and time is
-/// always looked at.
+/// always looked at, and what can have changed since the comparison before is compared in any case.
 const LAST_LOOK: Duration = Duration::from_secs(90);
 const LINUX: &str = "0FC63DAF-8483-4772-8E79-3D69D8477DE4";
 /// Only a small partition can be the one that starts Windows.
@@ -229,11 +229,11 @@ fn words(look: &kept::Look) -> Value {
     json!({ "files": look.files, "compared": look.compared, "changed": look.changed, "problems": look.problems })
 }
 
-fn look(note: &Value, asker: &Person, end: Option<Instant>, tell: &mut dyn FnMut(u64, u64) -> bool) -> Answer<kept::Look> {
+fn look(note: &Value, asker: &Person, last: Option<(u64, Instant)>, tell: &mut dyn FnMut(u64, u64) -> bool) -> Answer<kept::Look> {
     let list = fs::read_to_string(notes().join("move.json")).ok().and_then(|text| serde_json::from_str::<Value>(&text).ok());
     let list = list.filter(|list| list["version"] == 1 && list["files"].is_array()).ok_or("The list of what you keep could not be read, so Windows remains")?;
     open(asker, true)?;
-    Ok(kept::look(&list, Path::new(PLACE), Path::new(&asker.home), asker.uid, note["serial"].as_str().unwrap_or_default(), end, tell))
+    Ok(kept::look(&list, Path::new(PLACE), Path::new(&asker.home), asker.uid, note["serial"].as_str().unwrap_or_default(), last, tell))
 }
 
 /// Compares the content of every file, however long it takes. "state" tells how far it is.
@@ -367,8 +367,8 @@ pub fn erase(facts: &Facts, asker: &Person, request: &Value) -> Answer<Value> {
             }
             // Everything that can fail comes before the first change.
             start_image_knows_it(facts)?;
-            let end = Instant::now() + LAST_LOOK;
-            let look = look(&note, asker, Some(end), &mut |_, _| true)?;
+            let last = (compared()["at"].as_u64().unwrap_or_default(), Instant::now() + LAST_LOOK);
+            let look = look(&note, asker, Some(last), &mut |_, _| true)?;
             seen = words(&look);
             if !look.problems.is_empty() {
                 // What was compared before is not true any more.

@@ -36,6 +36,8 @@ const LONGEST_LIST: u64 = 1 << 30;
 const NAMED: usize = 5;
 /// So many items on the list of what is still open.
 const NAMED_OPEN: usize = 100;
+/// The clocks of the two systems can differ by so many seconds.
+const CLOCKS: i64 = 24 * 60 * 60;
 
 /// All reading of Windows goes through these two, so that a test can let it fail.
 fn list(folder: &Path) -> io::Result<fs::ReadDir> {
@@ -514,8 +516,10 @@ struct Pair {
     old: PathBuf,
     new: PathBuf,
     sum: String,
-    /// Size and time are the same on both sides.
+    /// Whether the new one is compared too. One that the person has changed here is not.
     is_same: bool,
+    /// Nothing shows a change since the comparison before, so that one still counts.
+    is_proven: bool,
 }
 
 /// What the moving part has written about this very partition, finished or not.
@@ -574,9 +578,11 @@ impl Why {
 }
 
 /// Compares the old partition, open at `root`, with the home folder. `list` is move.json, `serial` the
-/// number of the partition. Every file is looked at. Their content is compared until `end`, in an order
-/// that nobody knows before. `tell` hears how many are done, of how many, and can stop it.
-pub fn look(list: &Value, root: &Path, home: &Path, owner: u32, serial: &str, end: Option<Instant>, tell: &mut dyn FnMut(u64, u64) -> bool) -> Look {
+/// number of the partition. Every file is looked at, and the content of every file is compared.
+/// `last` is for a short look: the time of a comparison of every file, in seconds since 1970, and when
+/// to end. Then what can have changed since is compared first and always, and the rest until the end,
+/// in an order that nobody knows before. `tell` hears how many are done, of how many, and can stop it.
+pub fn look(list: &Value, root: &Path, home: &Path, owner: u32, serial: &str, last: Option<(u64, Instant)>, tell: &mut dyn FnMut(u64, u64) -> bool) -> Look {
     let mut result = Look::default();
     let drive = list["from"]["drive"].as_str().unwrap_or("C");
     let Some((note, sums)) = notes(&home.join(NOTES), serial, drive, owner) else {
@@ -594,6 +600,8 @@ pub fn look(list: &Value, root: &Path, home: &Path, owner: u32, serial: &str, en
         })
         .collect();
 
+    // Windows notes every change of a file, also when a program puts an old time back.
+    let since = last.map_or(i64::MIN, |(at, _)| i64::try_from(at).unwrap_or(i64::MAX).saturating_sub(CLOCKS));
     let is_given = |path: &[String]| nearest(&given, path).is_some();
 
     let (mut pairs, mut missing, mut unclear) = (Vec::new(), Vec::new(), Unclear::default());
@@ -630,7 +638,8 @@ pub fn look(list: &Value, root: &Path, home: &Path, owner: u32, serial: &str, en
             let is_newer = now.len() > 0 && time(&now) > time(about);
             (is_same || is_newer || now.len() == about.len()).then(|| {
                 result.changed += u64::from(!is_same && is_newer);
-                Pair { old: old.to_owned(), new, sum, is_same: is_same || !is_newer }
+                let is_proven = (is_same || is_newer) && about.ctime() < since;
+                Pair { old: old.to_owned(), new, sum, is_same: is_same || !is_newer, is_proven }
             })
         };
         match pair() {
@@ -642,10 +651,10 @@ pub fn look(list: &Value, root: &Path, home: &Path, owner: u32, serial: &str, en
     // Nobody can tell which files a short look will compare.
     let mut order = std::hash::RandomState::new();
     let by = &mut order;
-    pairs.sort_by_cached_key(|pair| std::hash::BuildHasher::hash_one(by, &pair.new));
+    pairs.sort_by_cached_key(|pair| (pair.is_proven, std::hash::BuildHasher::hash_one(by, &pair.new)));
     let all = pairs.len() as u64;
     for (done, pair) in pairs.iter().enumerate() {
-        if end.is_some_and(|end| Instant::now() > end) || !tell(done as u64, all) {
+        if pair.is_proven && last.is_some_and(|(_, end)| Instant::now() > end) || !tell(done as u64, all) {
             break;
         }
         let is_right = sum_of(&pair.old).as_ref() == Some(&pair.sum) && (!pair.is_same || sum_of(&pair.new).as_ref() == Some(&pair.sum));
@@ -797,6 +806,27 @@ pub mod tests {
             fs::write(old.join(format!("{number}")), "x").unwrap();
         }
         assert_eq!(moved.look().problems.last().unwrap(), "The same or a similar problem applies to 5 more files or folders");
+    }
+
+    #[test]
+    fn a_short_look_compares_all_that_changed_since_the_last_one() {
+        let moved = Moved::new("since");
+        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs();
+        let short = |at: u64| look(&moved.list, &moved.windows.0, &moved.home.0, unsafe { libc::geteuid() }, SERIAL, Some((at, Instant::now())), &mut |_, _| true);
+        let later = now + 2 * CLOCKS as u64;
+        assert_eq!(short(later), Look { files: 3, compared: 0, changed: 0, problems: vec![] }, "nothing has changed, and there is no time");
+        for at in [0, now] {
+            assert_eq!(short(at).compared, 3, "these can have changed since");
+        }
+        // Changed in Windows, with the same length.
+        let old = moved.windows.0.join("users/Mona/Videos/a.mp4");
+        let was = old.metadata().unwrap().modified().unwrap();
+        let set = |time| fs::File::options().write(true).open(&old).unwrap().set_modified(time).unwrap();
+        fs::write(&old, "0123456789").unwrap();
+        set(was + std::time::Duration::from_secs(60));
+        assert_eq!(short(later).problems.len(), 1, "with its new time");
+        set(was);
+        assert_eq!(short(now).problems.len(), 1, "with the old time again");
     }
 
     const CLOUD: &str = "unsupported reparse tag 0x9000601a";
@@ -1038,7 +1068,7 @@ pub mod tests {
     fn a_short_look_says_what_it_did_not_compare() {
         let moved = Moved::new("short");
         let me = unsafe { libc::geteuid() };
-        let now = look(&moved.list, &moved.windows.0, &moved.home.0, me, SERIAL, Some(Instant::now() - std::time::Duration::from_secs(1)), &mut |_, _| true);
+        let now = look(&moved.list, &moved.windows.0, &moved.home.0, me, SERIAL, Some((u64::MAX, Instant::now() - std::time::Duration::from_secs(1))), &mut |_, _| true);
         assert_eq!((now.files, now.compared, now.problems.len()), (3, 0, 0));
         let stopped = look(&moved.list, &moved.windows.0, &moved.home.0, me, SERIAL, None, &mut |done, all| {
             assert_eq!(all, 3);
