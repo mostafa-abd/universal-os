@@ -24,7 +24,14 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
-      - shell: powershell
+      # The same disk as long as nothing that makes it has changed.
+      - id: cache
+        uses: actions/cache@v5
+        with:
+          path: ${{ runner.temp }}/disk
+          key: move-disk-${{ hashFiles('image/move-prepare.ps1', 'migration/**') }}
+      - if: steps.cache.outputs.cache-hit != 'true'
+        shell: powershell
         run: ./image/move-prepare.ps1 -Out "$env:RUNNER_TEMP\disk"
       - uses: actions/upload-artifact@v7
         with:

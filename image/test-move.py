@@ -73,7 +73,7 @@ class Machine(desktop.Machine):
         for option in options:
             value = next(options) if option in ('-drive', '-global', '-machine') else None
             if value is None:
-                kept.append(option.replace('virtio-blk-pci,drive=disk', 'ide-hd,drive=disk'))
+                kept.append(option.replace('virtio-blk-pci,drive=disk', 'ide-hd,bus=ide.1,drive=disk').replace('ide-cd,', 'ide-cd,bus=ide.0,'))
             elif option == '-machine':
                 kept += ['-machine', 'q35']
             elif 'pflash' not in value:
