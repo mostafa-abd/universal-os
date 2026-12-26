@@ -1,5 +1,5 @@
 /** Draws a message the way it is shown, for real apps and for the shell alike. */
-import { shorten, toLines } from '../core/lines.js';
+import { isRightToLeft, shorten, toLines } from '../core/lines.js';
 import { t } from '../core/language.js';
 import { isDark, prefs } from '../core/prefs.js';
 import { lookOf } from './notice-rules.js';
@@ -81,7 +81,9 @@ export async function drawNotice(notice, settings = prefs) {
   await drawIcon(ink, notice, size.pad, size.pad + (inner - size.icon) / 2, size.icon);
   let y = size.pad + (inner - words) / 2 + size.line / 2;
   const title = shorten(notice.title || notice.appName || 'Message', room - sideWidth, titles);
-  write(ink, title, [left, y, room - sideWidth], { size: size.title, weight: 600, color: text });
+  // An Arabic word at the end of the row stands at its left.
+  const from = isRightToLeft(side) ? left + sideWidth : left;
+  write(ink, title, [from, y, room - sideWidth], { size: size.title, weight: 600, color: text });
   if (sideWidth) write(ink, side, [left, y, room], { size: 11, color: soft, align: 'end' });
   for (const line of lines) {
     y += size.line;
