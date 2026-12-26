@@ -27,6 +27,8 @@ check, say = keep.check, keep.say
 SIZE = 256060514304
 PASSWORD = 'second word 2'
 HOME = '/home/mona'
+# What the system knows about the removal of Windows.
+NOTE = '/var/lib/universal-os/windows/windows.json'
 # In sectors of the made-up disk, as an old computer has them.
 SECTOR = 512
 
@@ -415,7 +417,7 @@ WHO_HOLDS = r'''find /run/universal-os/old-windows -maxdepth 5 -type l -printf '
 for one in $(grep -lE 'fuseblk /dev/sda2 ' /proc/[0-9]*/mountinfo 2>/dev/null); do cut -c1-160 "${one%mountinfo}cmdline" | tr '\0' ' '; echo; done | sort | uniq -c | sort -rn | head -20'''
 
 
-def remove_windows(machine, cut_after=0):
+def remove_windows(machine, cut=False):
     before = int(machine.run("df --output=size -B1 / | tail -1"))
     text = machine.page('''
       act('window:open', 'old-windows');
@@ -425,6 +427,8 @@ def remove_windows(machine, cut_after=0):
     ''')
     machine.shot('windows-1')
     print('  | ' + text.replace('\n', '\n  | '))
+    if 'There is no previous Windows' in text:
+        return False
     if one_compare(machine):
         machine.shot('windows-2')
     machine.page(f'''
@@ -432,11 +436,11 @@ def remove_windows(machine, cut_after=0):
       const ask = await until(() => form('old-windows-erase'));
       fill(ask.querySelector('input'), {json.dumps(PASSWORD)});
       ask.requestSubmit();
-      await wait(1000);
     ''')
-    if cut_after:
-        time.sleep(cut_after)
-        return
+    if cut:
+        # Its last look at the files is over, and the disk is being changed.
+        machine.run(f'for round in $(seq 3000); do grep -q erasing {NOTE} && exit 0; sleep .1; done; exit 1', 320)
+        return True
     text = machine.page('''
       return await until(() => {
         const ask = form('old-windows-erase');
@@ -453,6 +457,7 @@ def remove_windows(machine, cut_after=0):
     after = int(machine.run("df --output=size -B1 / | tail -1"))
     print(f'  the system had {before / 1e9:.0f} GB and has {after / 1e9:.0f} GB')
     check('its space belongs to the system', after > before, (before, after))
+    return True
 
 
 def one_compare(machine):
@@ -522,7 +527,8 @@ def main():
             keep.restart(machine, 'second')
             door(machine, name='second-door')
         say('Removing Windows')
-        remove_windows(machine, 3 if cuts else 0)
+        size = int(machine.run('df --output=size -B1 / | tail -1'))
+        remove_windows(machine, cuts)
         if cuts:
             machine.process.kill()
         else:
@@ -533,8 +539,10 @@ def main():
     say('The start without Windows')
     with Machine(work, results) as machine:
         start(machine, encrypted, 'last')
-        if cuts:
-            remove_windows(machine)
+        if cuts and not remove_windows(machine):
+            # It was faster than the hand at the plug.
+            now = int(machine.run('df --output=size -B1 / | tail -1'))
+            check('the removal was complete when the power went', now > size, (size, now))
         shown_in_files(machine)
         compare(machine, truth, package, 'after a new start')
         state = machine.page("return call('windows-old.state')", 60)
