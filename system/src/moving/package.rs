@@ -17,6 +17,7 @@ use std::path::{Component, Path, PathBuf};
 pub const FOLDER: &str = "Universal OS Move";
 const LIST: &str = "move.json";
 const SUMS: &str = "files.sha256";
+const LATER: &str = "later.json";
 /// Far more than any list of programs and folders takes.
 const LARGEST_LIST: u64 = 64 << 20;
 const LARGEST_SUMS: u64 = 2 << 30;
@@ -367,7 +368,12 @@ fn only_choices(choices: Value) -> Answer<Package> {
 /// Where this program itself writes down what is still to come from other drives. The package can be on
 /// the partition of Windows, and goes with it.
 fn rest_place() -> PathBuf {
-    super::kept::folder().join("later.json")
+    super::kept::folder().join(LATER)
+}
+
+/// The folder with such a list. That of the Windows whose things come right now goes first.
+fn rest_folder() -> Option<PathBuf> {
+    super::kept::folders().into_iter().find(|folder| folder.join(LATER).exists())
 }
 
 /// Writes down these programs, or forgets the list when there are none.
@@ -392,16 +398,10 @@ pub fn save_rest(package: &Package, programs: &[&Program]) -> Answer<()> {
     crate::safe::write(&place, list.to_string().as_bytes(), 0o600).map_err(why)
 }
 
-pub fn has_rest() -> bool {
-    rest_place().exists()
-}
-
 /// What is still to come after the package went away together with Windows.
 pub fn rest() -> Answer<Option<Package>> {
-    if !has_rest() {
-        return Ok(None);
-    }
-    let mut package = parse(&super::kept::folder(), json_of(&read_small(&rest_place(), LARGEST_LIST)?)?)?;
+    let Some(folder) = rest_folder() else { return Ok(None) };
+    let mut package = parse(&folder, json_of(&read_small(&folder.join(LATER), LARGEST_LIST)?)?)?;
     (package.is_alone, package.is_rest) = (true, true);
     Ok(Some(package))
 }
@@ -765,17 +765,18 @@ pub fn places(mounts: &str) -> Vec<PathBuf> {
 /// The folder of a package below one of these places. The first good one counts.
 #[cfg(test)]
 fn look(places: impl IntoIterator<Item = PathBuf>) -> Answer<Option<Package>> {
-    look_with(places, None)
+    look_with(places, None, |_| true)
 }
 
-fn look_with(places: impl IntoIterator<Item = PathBuf>, choices: Option<&Value>) -> Answer<Option<Package>> {
+fn look_with(places: impl IntoIterator<Item = PathBuf>, choices: Option<&Value>, is_wanted: impl Fn(&Package) -> bool) -> Answer<Option<Package>> {
     let mut problem = None;
     for root in places.into_iter().map(|place| place.join(FOLDER)) {
         if root.join(LIST).symlink_metadata().is_err() {
             continue;
         }
         match Package::open_with(&root, choices) {
-            Ok(package) => return Ok(Some(package)),
+            Ok(package) if is_wanted(&package) => return Ok(Some(package)),
+            Ok(_) => {}
             Err(reason) => problem = Some(reason),
         }
     }
@@ -786,11 +787,20 @@ pub fn find() -> Answer<Option<Package>> {
     let outside = disks::roots().into_iter().map(|(_, place)| place);
     let mounts = places(&fs::read_to_string("/proc/self/mountinfo").unwrap_or_default());
     let choices = choices_at(&choices_place());
-    let all = [super::kept::old_place(), home(), home().join("Downloads")].into_iter().chain(outside).chain(mounts);
-    match look_with(all, choices.as_ref())? {
-        None => choices.map(only_choices).map_or_else(rest, |alone| alone.map(Some)),
-        found => Ok(found),
+    let all: Vec<PathBuf> = [super::kept::old_place(), home(), home().join("Downloads")].into_iter().chain(outside).chain(mounts).collect();
+    find_in(&all, choices)
+}
+
+/// While a Windows waits on this computer, its own things go first. The package of another computer has
+/// its turn when they are here.
+fn find_in(places: &[PathBuf], choices: Option<Value>) -> Answer<Option<Package>> {
+    let any = || look_with(places.iter().cloned(), choices.as_ref(), |_| true);
+    let Some(own) = choices.as_ref().map(serial_of) else { return any()?.map_or_else(rest, |found| Ok(Some(found))) };
+    if let Some(found) = look_with(places.iter().cloned(), choices.as_ref(), |package| package.serial == own)? {
+        return Ok(Some(found));
     }
+    let other = if super::kept::is_done(&own) { any()? } else { None };
+    other.map_or_else(|| choices.clone().map(only_choices).transpose(), |found| Ok(Some(found)))
 }
 
 /// Whether the installer has written down that Windows is still there.
@@ -986,6 +996,31 @@ pub mod tests {
         choices["made"] = all["made"].clone();
         assert!(!kept(&choices, "Work") && !kept(&choices, "Films\\New\\x"));
         assert_eq!(Package::open_with(&made.package(), Some(&choices)).unwrap().programs[0].id, "obs");
+    }
+
+    #[test]
+    fn the_windows_on_this_computer_goes_before_the_package_of_another_one() {
+        let of = |made_at: &str, serial: &str| {
+            let mut all = list();
+            (all["made"], all["from"]["serial"]) = (made_at.into(), serial.into());
+            all
+        };
+        let (own, other) = (Made::new("turn-own", &of("1", "aabb-ccdd"), &[]), Made::new("turn-other", &of("2", "1111-2222"), &[]));
+        crate::files::HOME.set(Some(own.home()));
+        let choices = json!({ "version": 1, "from": { "drive": "C", "serial": "01D7AAAAAABBCCDD" }, "files": [], "programs": [] });
+        let found = |places: &[&Made], choices: Option<&Value>| find_in(&places.iter().map(|made| made.0.clone()).collect::<Vec<_>>(), choices.cloned()).unwrap().map(|package| (package.serial, package.is_alone));
+        let is = |serial: &str, is_alone: bool| Some((serial.to_owned(), is_alone));
+        assert_eq!(found(&[&other, &own], Some(&choices)), is("AABBCCDD", false));
+        assert_eq!(found(&[&other], Some(&choices)), is("AABBCCDD", true), "its things are still in Windows");
+        assert_eq!(found(&[&other, &own], None), is("11112222", false));
+        // All of its things are here.
+        let folder = super::super::kept::folder();
+        fs::create_dir_all(&folder).unwrap();
+        fs::write(folder.join("kept.json"), json!({ "partition": { "serial": "AABBCCDD" }, "complete": true }).to_string()).unwrap();
+        assert_eq!(found(&[&other], Some(&choices)), is("11112222", false));
+        assert_eq!(found(&[&other, &own], Some(&choices)), is("AABBCCDD", false));
+        assert_eq!(found(&[], Some(&choices)), is("AABBCCDD", true));
+        crate::files::HOME.set(None);
     }
 
     #[test]

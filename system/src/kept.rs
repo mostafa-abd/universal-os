@@ -570,6 +570,13 @@ fn note_of(folder: &Path, serial: &str, drive: &str, owner: u32) -> Option<Value
     good.then_some(note)
 }
 
+/// The notes about this partition. While the things of another Windows come, they lie beside those.
+fn notes_folder(home: &Path, serial: &str, drive: &str, owner: u32) -> PathBuf {
+    let own = home.join(NOTES);
+    let end = serial.len().checked_sub(8).and_then(|start| serial.get(start..)).unwrap_or_default();
+    if note_of(&own, serial, drive, owner).is_some() { own } else { home.join(format!("{NOTES}-{}", end.to_ascii_uppercase())) }
+}
+
 /// The same, when it says that everything is there.
 fn notes(folder: &Path, serial: &str, drive: &str, owner: u32) -> Option<(Value, HashMap<String, String>)> {
     let note = note_of(folder, serial, drive, owner).filter(|note| note["complete"] == true)?;
@@ -586,13 +593,13 @@ fn notes(folder: &Path, serial: &str, drive: &str, owner: u32) -> Option<(Value,
 
 /// Whether the moving part says that everything is there. It is only for the page.
 pub fn is_moved(home: &Path, owner: u32, serial: &str, drive: &str) -> bool {
-    notes(&home.join(NOTES), serial, drive, owner).is_some()
+    notes(&notes_folder(home, serial, drive, owner), serial, drive, owner).is_some()
 }
 
 /// The programs, sign-ins and files that are not in place yet, with the reason, for the page. The
 /// first ones are named, and the number says how many there are.
 pub fn open_items(home: &Path, owner: u32, serial: &str, drive: &str) -> (Vec<Value>, usize) {
-    let note = note_of(&home.join(NOTES), serial, drive, owner).unwrap_or_default();
+    let note = note_of(&notes_folder(home, serial, drive, owner), serial, drive, owner).unwrap_or_default();
     let left = note["left"].as_array().cloned().unwrap_or_default();
     let named = left.iter().take(NAMED_OPEN).map(|item| json!({ "from": item["from"], "why": item["why"] })).collect();
     (named, left.len())
@@ -675,7 +682,7 @@ fn with_paths(list: &Value, note: &Value, drive: &str) -> Value {
 pub fn look(list: &Value, root: &Path, home: &Path, owner: u32, serial: &str, last: Option<(u64, Instant)>, tell: &mut dyn FnMut(u64, u64) -> bool) -> Look {
     let mut result = Look::default();
     let drive = list["from"]["drive"].as_str().unwrap_or("C");
-    let Some((note, sums)) = notes(&home.join(NOTES), serial, drive, owner) else {
+    let Some((note, sums)) = notes(&notes_folder(home, serial, drive, owner), serial, drive, owner) else {
         result.problems.push("The files and programs that you keep have not all been transferred yet".into());
         return result;
     };
@@ -926,6 +933,17 @@ pub mod tests {
         // The moving part has left it out as well.
         moved.note(|note| note["known"] = json!([{ "from": r"c:\users\Mona\Videos\trip", "why": "" }]));
         assert_eq!(moved.look().problems, [r"C:\film.mkv is missing at its new location, or is different there"]);
+    }
+
+    #[test]
+    fn the_notes_are_found_while_another_windows_has_its_turn() {
+        let moved = Moved::new("aside");
+        fs::rename(moved.notes(), moved.notes().with_file_name("move-AABBCCDD")).unwrap();
+        assert_eq!(numbers(moved.look()), (3, 3, 0, vec![]));
+        fs::create_dir_all(moved.notes()).unwrap();
+        moved.note(|note| note["partition"]["serial"] = "11112222".into());
+        assert_eq!(numbers(moved.look()), (3, 3, 0, vec![]));
+        assert!(is_moved(&moved.home.0, unsafe { libc::geteuid() }, SERIAL, "C"));
     }
 
     #[test]

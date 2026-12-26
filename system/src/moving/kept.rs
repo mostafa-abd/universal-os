@@ -60,8 +60,74 @@ fn is_open(place: &PathBuf) -> bool {
     super::package::places(&fs::read_to_string("/proc/self/mountinfo").unwrap_or_default()).contains(place)
 }
 
+/// The notes about the Windows whose things come right now.
 pub fn folder() -> PathBuf {
     home().join(".local/share/universal-os/move")
+}
+
+/// Where those about another Windows wait meanwhile. The keeper looks there too.
+fn folder_of(serial: &str) -> PathBuf {
+    folder().with_file_name(format!("move-{}", if serial.is_empty() { "none" } else { serial }))
+}
+
+fn read_in(folder: &Path, name: &str) -> Value {
+    fs::read_to_string(folder.join(name)).ok().and_then(|text| serde_json::from_str(&text).ok()).unwrap_or_default()
+}
+
+/// Which Windows the notes in this folder are about, if there are any.
+fn serial_in(folder: &Path) -> Option<String> {
+    let state = read_in(folder, "state.json");
+    let own = read_in(folder, "kept.json")["partition"]["serial"].as_str().map(str::to_owned);
+    let own = own.or_else(|| state["of"].as_str().map(|of| of.split(' ').next().unwrap_or_default().to_owned()));
+    own.filter(|serial| serial.bytes().all(|letter| letter.is_ascii_hexdigit())).or_else(|| (!state["mark"].is_null()).then(String::new))
+}
+
+pub fn is_about(package: &Package) -> bool {
+    serial_in(&folder()).is_none_or(|serial| serial == package.serial)
+}
+
+/// Takes the notes about the Windows of this package, and sets those about another one aside. They say
+/// what is here already and what is still to come, so they are never written over.
+pub fn take_up(package: &Package) -> Answer<()> {
+    let (own, next) = (folder(), folder_of(&package.serial));
+    let before = serial_in(&own);
+    if before.as_ref() == Some(&package.serial) || before.is_none() && !next.exists() {
+        return Ok(());
+    }
+    // What was seen and deleted is known by the name of each package, so it goes along.
+    let (known, mut new) = (read_in(&own, "state.json"), read_in(&next, "state.json"));
+    if new["version"] != 1 {
+        new = json!({ "version": 1, "items": {}, "sites": {}, "running": false });
+    }
+    new["seen"] = known["seen"].clone();
+    for (mark, files) in known["forgotten"].as_object().into_iter().flatten() {
+        new["forgotten"][mark] = files.clone();
+    }
+    fs::create_dir_all(&next).map_err(why)?;
+    crate::safe::write(&next.join("state.json"), new.to_string().as_bytes(), 0o600).map_err(why)?;
+    match before {
+        Some(serial) => fs::rename(&own, folder_of(&serial)).map_err(why)?,
+        // The power went between the two steps, and nothing is known here yet.
+        None if own.exists() => {
+            let _ = fs::remove_file(own.join("state.json"));
+            fs::remove_dir(&own).map_err(why)?;
+        }
+        None => {}
+    }
+    fs::rename(&next, &own).map_err(why)
+}
+
+/// Whether everything from this Windows is here.
+pub fn is_done(serial: &str) -> bool {
+    [folder(), folder_of(serial)].iter().map(|folder| read_in(folder, "kept.json")).any(|note| note["partition"]["serial"] == serial && note["complete"] == true)
+}
+
+/// This folder, and those that wait.
+pub fn folders() -> Vec<PathBuf> {
+    let all = fs::read_dir(folder().parent().unwrap_or(Path::new("/"))).into_iter().flatten().flatten();
+    let mut others: Vec<PathBuf> = all.filter(|entry| entry.file_name().to_string_lossy().starts_with("move-")).map(|entry| entry.path()).collect();
+    others.sort();
+    std::iter::once(folder()).chain(others).collect()
 }
 
 /// Windows itself, not files of a person. Everything else is asked about. The keeper has the same list,

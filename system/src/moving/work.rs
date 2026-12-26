@@ -356,8 +356,18 @@ pub fn state() -> Value {
     all
 }
 
+/// The notes about another Windows are set aside first.
+fn take_up(package: &Package) -> Answer<()> {
+    let _one = ONE.lock().unwrap();
+    kept::take_up(package)
+}
+
 /// Another package than the last one begins anew.
 fn begin_with(package: &Package, runs: bool) -> Answer<Value> {
+    if !runs && BUSY.load(Ordering::Relaxed) && !kept::is_about(package) {
+        return Err("The transfer is still in progress".into());
+    }
+    take_up(package)?;
     change(|all| {
         if all["mark"] != package.mark().as_str() {
             // The accounts of one computer stay apart from each other, also when a newer package comes.
@@ -1219,7 +1229,7 @@ pub fn start(package: Package, again: &[String]) -> Answer<Value> {
     STOP.store(false, Ordering::Relaxed);
     // After Windows is gone, that everything was moved stays true.
     let is_over = super::package::is_over(&package);
-    let opened = if is_over { Ok(()) } else { kept::reopen() };
+    let opened = take_up(&package).and_then(|()| if is_over { Ok(()) } else { kept::reopen() });
     let begun = opened.and_then(|()| begin_with(&package, true)).and_then(|_| {
         change(|all| {
             // What only waits for another drive is not done anew.
@@ -1779,6 +1789,42 @@ mod tests {
         change(|all| all["profiles"] = chosen.clone()).unwrap();
         assert_eq!(known("2", "AABB-CCDD"), chosen);
         assert_eq!(known("3", "1111-2222"), Value::Null);
+    }
+
+    #[test]
+    fn a_package_of_another_computer_leaves_the_notes_about_this_windows() {
+        let drives = Drives::new("two");
+        begin_with(&drives.package, false).unwrap();
+        drives.round(50);
+        let own = drives.package.serial.clone();
+        change(|all| all["seen"] = "own".into()).unwrap();
+        change(|all| all["forgotten"]["other"] = json!(["signin/x"])).unwrap();
+        let known = || (kept::state(), read()["items"].clone(), fs::read_to_string(kept::folder().join("kept.sha256")).unwrap(), fs::read_to_string(kept::folder().join("later.json")).unwrap());
+        let before = known();
+        assert!(before.0["complete"] == true && before.2.contains("Docs/plan"));
+
+        let list = json!({ "version": 1, "made": "9", "from": { "drive": "C", "serial": "1111-2222", "user": "C:\\Users\\Eve" }, "files": [], "programs": [] });
+        let made = Made::new("two-other", &list, &[]);
+        let other = Package::open(&made.package()).unwrap();
+        for _ in 0..2 {
+            begin_with(&other, false).unwrap();
+            assert!(kept::is_about(&other) && kept::state().is_null() && read()["items"] == json!({}));
+            assert!(read()["seen"] == "own" && forgotten("other") == [PathBuf::from("signin/x")]);
+            save_rest(&other).unwrap();
+            // The rest of the first one is not forgotten, and neither is that everything else is here.
+            let rest = super::super::package::rest().unwrap().unwrap();
+            assert_eq!((rest.serial.as_str(), rest.mark()), (own.as_str(), drives.package.mark()));
+            assert!(kept::is_done(&own) && !kept::is_done(&other.serial));
+            begin_with(&rest, false).unwrap();
+            assert_eq!(known(), before);
+        }
+        // The power goes between the two steps.
+        begin_with(&other, false).unwrap();
+        fs::rename(kept::folder(), kept::folder().with_file_name("move-11112222")).unwrap();
+        assert!(kept::is_done(&own));
+        seen("later").unwrap();
+        begin_with(&drives.package, false).unwrap();
+        assert_eq!((known(), read()["seen"].clone()), (before, "later".into()));
     }
 
     #[test]
