@@ -33,11 +33,27 @@ export function cards(draw) {
 }
 export const cardFolder = (id) => `${diskPath(id)}/${CARD}`;
 
-/** What is on the card and not here yet. The same name and size on the same day is the same. */
+const QUARTER = 15 * 60_000;
+/**
+ * A copy keeps the time of its picture. A card has no time zone, so in another country its times
+ * are some hours off, and some cards only know every second second.
+ */
+function isSameTime(one, other) {
+  const apart = Math.abs(one - other);
+  const rest = apart % QUARTER;
+  return apart < 27 * 4 * QUARTER && Math.min(rest, QUARTER - rest) <= 2000;
+}
+
+/**
+ * What is on the card and not here yet. Cameras begin again with 1, and pictures of some have all
+ * the same size, so the time counts too. A picture too many is better than one that is missing.
+ */
 export function news(found, here) {
   const mark = ({ path, bytes }) => `${path.slice(path.lastIndexOf('/') + 1)} ${bytes}`;
-  const old = new Set(here.map(mark));
-  return found.filter((item) => !old.has(mark(item)));
+  const old = Map.groupBy(here, mark);
+  return found.filter(
+    (item) => !old.get(mark(item))?.some(({ modified }) => isSameTime(modified, item.modified)),
+  );
 }
 
 async function folderFor(top, name, made) {

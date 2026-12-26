@@ -48,14 +48,22 @@ test('clicks choose one picture, more, or everything between two', () => {
 });
 
 test('only pictures that are not here yet count as new on a card', () => {
+  const modified = Date.UTC(2026, 11, 1, 10, 0, 1);
+  const hour = 3_600_000;
   const card = [
-    { path: '/disk:1/DCIM/100/IMG_1.jpg', bytes: 10 },
-    { path: '/disk:1/DCIM/100/IMG_2.jpg', bytes: 20 },
+    { path: '/disk:1/DCIM/100/IMG_1.jpg', bytes: 10, modified },
+    { path: '/disk:1/DCIM/100/IMG_2.jpg', bytes: 20, modified },
+    { path: '/disk:1/DCIM/100/IMG_3.raw', bytes: 30, modified },
+    { path: '/disk:1/DCIM/100/IMG_4.jpg', bytes: 40, modified },
   ];
   const here = [
-    { path: 'Pictures/Imported 2026-12-01/IMG_1.jpg', bytes: 10 },
+    { path: 'Pictures/Imported 2026-12-01/IMG_1.jpg', bytes: 10, modified },
     // The same name with another size is another picture: cameras begin again with 1.
-    { path: 'Pictures/IMG_2.jpg', bytes: 21 },
+    { path: 'Pictures/IMG_2.jpg', bytes: 21, modified },
+    // So is one of another time, because all raw pictures of a camera can have the same size.
+    { path: 'Pictures/IMG_3.raw', bytes: 30, modified: modified - 400 * 24 * hour },
+    // It came in before the summer time began.
+    { path: 'Pictures/IMG_4.jpg', bytes: 40, modified: modified - hour + 1000 },
   ];
-  assert.deepEqual(news(card, here), [card[1]]);
+  assert.deepEqual(news(card, here), [card[1], card[2]]);
 });
