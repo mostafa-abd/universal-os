@@ -197,3 +197,25 @@ test('a drawing whose folder was locked while it was open is named before the en
   await saveAll();
   assert.deepEqual(lostAtEnd(), ['The changes to “Boat.png” are not saved, and will be lost.']);
 });
+
+test('at the end a drawing is kept as it is then, also while it is being written', async () => {
+  answers['vault.list'] = () => ({ here: true, folders: [], work: null });
+  await loadVaults();
+  let written;
+  const kept = () => calls.filter(([name]) => name === 'drawing.keep').map((all) => all[2].layers);
+  answers['drawing.keep'] = () => new Promise((resolve) => (written = resolve));
+  runAction('drawing:layer-copy');
+  const first = saveAll();
+  await rest();
+  const before = kept().length;
+  // Somebody goes on, and only then turns the computer off.
+  runAction('drawing:layer-copy');
+  const end = saveAll();
+  await rest();
+  answers['drawing.keep'] = () => null;
+  written(null);
+  await Promise.all([first, end]);
+  assert.equal(kept().length, before + 1);
+  assert.equal(kept().at(-1).length, kept().at(-2).length + 1);
+  assert.deepEqual(lostAtEnd(), []);
+});

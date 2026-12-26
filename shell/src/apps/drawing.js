@@ -185,11 +185,26 @@ function keepSoon() {
   one.timer = setTimeout(() => keep(one), Math.max(PAUSE, (one.rest ?? APART) - since));
 }
 
-/** Writes the layers that changed. A large picture takes longer, and then has longer pauses. */
-async function keep(one) {
+function keep(one) {
   if (one !== doc) return;
   if (hand || one.isKeeping) return keepSoon();
   if (one.picture.past.mark === one.saved) return forget(one);
+  one.keeping = writeKept(one);
+  return one.keeping;
+}
+
+/** The computer turns off. What is still being moved or written is a part of the picture then. */
+async function keepNow() {
+  const one = doc;
+  if (!system || !one) return;
+  finishAll();
+  // A large picture may just be on its way, without the last lines.
+  await one.keeping;
+  await keep(one);
+}
+
+/** Writes the layers that changed. A large picture takes longer, and then has longer pauses. */
+async function writeKept(one) {
   one.isKeeping = true;
   one.isKept = true;
   finished.delete(one.number);
@@ -1205,7 +1220,7 @@ export const drawing = {
     guardClose(APP, holdWindow);
     onWindowsChange(onWindows);
     listen();
-    beforeEnd(() => system && doc && isEdited() && keep(doc));
+    beforeEnd(keepNow);
     beforeLoss(lostDrawing);
     restore();
     onSystem('vault', ({ opened }) => {
