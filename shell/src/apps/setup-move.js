@@ -406,6 +406,9 @@ export function initMove(change, chosen, again) {
   [draw, disk, refresh] = [change, chosen, again];
   registerActions({
     'move:windows': (number) => {
+      if (Number(number) === move.windows) return;
+      // Folders of the other one can have the same names, and are still being counted.
+      round += 1;
       Object.assign(move, {
         windows: Number(number),
         files: {},
