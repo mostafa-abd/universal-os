@@ -504,7 +504,7 @@ export function closeWindow(id) {
   if (win.full) {
     leavingSpaces.push(win.space);
     // The window fades where it is, and its desktop is already behind it.
-    enterSpace(isDesktop(win.home) ? win.home : nearestDesktop());
+    if (currentSpace() === win.space) enterSpace(isDesktop(win.home) ? win.home : nearestDesktop());
     finishSpaceSlide();
   }
   focusNext();
