@@ -167,14 +167,14 @@ fn is_plain(text: &str) -> bool {
 }
 
 fn parse_versions(text: &str) -> Vec<Version> {
+    // Each new one is written at the end. Their names do not tell the order: they are times, and the
+    // clock may have been wrong, or the person has moved to another time zone.
     let mut found = Vec::new();
     for line in text.lines() {
         if let Some((name, kernel)) = line.split_once(' ').filter(|(name, kernel)| is_plain(name) && is_plain(kernel)) {
             found.push(Version { name: name.into(), kernel: kernel.into() });
         }
     }
-    // Names are times, so this is their order.
-    found.sort_by(|one, other| one.name.cmp(&other.name));
     found
 }
 
@@ -1146,12 +1146,22 @@ mod tests {
     }
 
     #[test]
-    fn versions_are_read_in_order_and_checked() {
-        let text = "2026-12-23_10-00-00 6.12.9+deb13-amd64\n../../etc 6.12\n2026-12-20_10-00-00 6.12.8\nx y z\n-x 6\nalone\n";
+    fn versions_are_read_and_checked() {
+        let text = "2026-12-20_10-00-00 6.12.8\n../../etc 6.12\n2026-12-23_10-00-00 6.12.9+deb13-amd64\nx y z\n-x 6\nalone\n";
         let found = parse_versions(text);
         let names: Vec<&str> = found.iter().map(|version| version.name.as_str()).collect();
         assert_eq!(names, ["2026-12-20_10-00-00", "2026-12-23_10-00-00"]);
         assert_eq!(found[1].kernel, "6.12.9+deb13-amd64");
+    }
+
+    #[test]
+    fn a_version_from_a_wrong_clock_does_not_count_as_the_newest() {
+        let text = "2036-01-01_00-00-00 6\n2026-12-20_10-00-00 6\n2026-12-23_12-00-00 6\n2026-12-23_09-00-00 6\n";
+        let (old, stay) = divided(parse_versions(text), None);
+        let names = |all: &[Version]| all.iter().map(|version| version.name.clone()).collect::<Vec<_>>();
+        assert_eq!(names(&old), ["2036-01-01_00-00-00"]);
+        // The last one is what a failed update goes back to.
+        assert_eq!(names(&stay).last().unwrap(), "2026-12-23_09-00-00");
     }
 
     #[test]
