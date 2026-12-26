@@ -45,6 +45,18 @@ function patchByKey(old, before, after) {
 
 const FIELDS = 'input, textarea, select, [contenteditable]';
 
+/**
+ * The field of Settings in which somebody writes. Settings reads those when they are left, and draws
+ * itself again meanwhile: the battery loses a percent, or the keyboard changes from English to Arabic.
+ */
+let written = null;
+globalThis.document?.addEventListener(
+  'input',
+  ({ target }) => (written = target.matches?.('.setting-field') ? target : null),
+  true,
+);
+globalThis.document?.addEventListener('change', () => (written = null), true);
+
 function patchElement(old, next) {
   // Equal markup needs no work, unless it holds something a person may have typed.
   if (old.isEqualNode(next) && !next.matches(FIELDS) && !next.querySelector(FIELDS)) return;
@@ -54,6 +66,7 @@ function patchElement(old, next) {
     if (old.getAttribute(name) !== value) old.setAttribute(name, value);
   patchChildren(old, next);
   // What a person typed or picked is not in the markup, so it is set by hand.
+  if (old === written && old === document.activeElement) return;
   if (old.matches('input')) {
     old.value = next.value;
     old.checked = next.checked;
