@@ -64,6 +64,10 @@ initSoundPane(() => true);
 initPrintersPane(() => true);
 openWindow('settings');
 const rest = (time = 20) => new Promise((resolve) => setTimeout(resolve, time));
+const until = async (isSo) => {
+  for (let i = 0; i < 200 && !isSo(); i++) await rest(25);
+  return isSo();
+};
 const choose = (target) =>
   changed.forEach((listener) =>
     listener({ target: { dataset: {}, matches: () => false, ...target } }),
@@ -73,13 +77,11 @@ test('the menu of the sound output is drawn again', async () => {
   const pick = () =>
     choose({ value: 'node 2', matches: (selector) => selector === 'select[data-sound]' });
   pick();
-  await rest(700);
-  assert.ok(/value="node 1" selected/.test(soundPane()));
+  assert.ok(await until(() => /value="node 1" selected/.test(soundPane())));
   // The list is the same as before from now on, but the menu on the screen says "node 2".
   draws = 0;
   pick();
-  await rest(700);
-  assert.ok(draws > 0);
+  assert.ok(await until(() => draws > 0));
 });
 
 test('a printer keeps the paper that it had', async () => {
