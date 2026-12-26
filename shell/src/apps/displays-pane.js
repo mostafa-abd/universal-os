@@ -335,7 +335,11 @@ async function chooseProfile(path) {
   else draw();
 }
 
-const sendMonitor = limited(({ name, percent }) => call('display.monitor', name, percent));
+const sendMonitor = limited(async ({ name, percent }) => {
+  if (await attempt('The display was not changed', 'display.monitor', name, percent)) return;
+  monitors = await call('display.monitors').catch(() => monitors);
+  draw();
+});
 function moveMonitor(input) {
   const { monitor: name } = input.dataset;
   const percent = Number(input.value);

@@ -2,6 +2,7 @@
 import { onPrefChange, prefs, setPref } from '../core/prefs.js';
 import { limited } from '../core/limited.js';
 import { call, system } from '../core/system.js';
+import { follow } from '../shell/follow.js';
 import { notify } from '../shell/notifications.js';
 import { renderWindow } from '../shell/windows.js';
 import { mouseButtonsPart } from './mouse-buttons.js';
@@ -139,9 +140,10 @@ export const initPointerMenus = () =>
 const sendWeb = () => call('web.swipe', Boolean(prefs.swipeBackWeb)).catch(() => {});
 
 export function initPointerPane() {
+  const changeWeb = follow(['swipeBackWeb'], 'The setting was not changed', 'web.swipe');
   onPrefChange((key) => {
     if (key === 'leftHanded' || /^(mouse|touchpad)[A-Z]/.test(key)) send();
-    if (key === 'swipeBackWeb') sendWeb();
+    if (system) changeWeb(key);
   });
   send();
   if (system) sendWeb();

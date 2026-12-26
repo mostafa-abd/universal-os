@@ -1,9 +1,9 @@
 /** Power & Lock: when the display turns off, when the screen locks, the power button, the lid. */
 import { runAction } from '../core/actions.js';
-import { onPrefChange, prefs, setPref } from '../core/prefs.js';
+import { onPrefChange, prefs } from '../core/prefs.js';
 import { call, installed, system } from '../core/system.js';
 import { idleTimes } from '../data/energy.js';
-import { attempt } from '../shell/device.js';
+import { follow } from '../shell/follow.js';
 import { onKeyFromSystem } from '../shell/real-windows.js';
 import { renderWindow } from '../shell/windows.js';
 import { lockNoteRow } from './look-pane.js';
@@ -87,26 +87,6 @@ const TIMES = [
   ...['screenOff', 'screenOffBattery', 'lockAfter', 'sleepAfter', 'sleepBattery'],
   ...['keepAwake', 'saverAfter'],
 ];
-
-/**
- * Tells the system what was chosen in some settings. When it refuses, they show again what it
- * does, and not a choice that has no effect.
- */
-function follow(keys, title, name, args) {
-  const read = () => Object.fromEntries(keys.map((key) => [key, prefs[key]]));
-  let done = read();
-  let isGoingBack = false;
-  return async (key) => {
-    if (!keys.includes(key) || isGoingBack) return;
-    const wish = read();
-    if (await attempt(title, name, ...args())) return (done = wish);
-    // Something else was chosen in the meantime, and its own answer comes.
-    if (keys.some((one) => prefs[one] !== wish[one])) return;
-    isGoingBack = true;
-    for (const one of keys) if (prefs[one] !== done[one]) setPref(one, done[one]);
-    isGoingBack = false;
-  };
-}
 
 export async function openPowerPane() {
   connected = await call('buttons.list').catch(() => connected);

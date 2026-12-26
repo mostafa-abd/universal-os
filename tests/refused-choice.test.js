@@ -4,7 +4,14 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 const node = () => ({
-  ...{ style: {}, dataset: {}, hidden: false, childNodes: [], attributes: [], isConnected: true },
+  ...{
+    style: { setProperty() {}, removeProperty() {} },
+    dataset: {},
+    hidden: false,
+    childNodes: [],
+    attributes: [],
+    isConnected: true,
+  },
   classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
   ...{ append() {}, remove() {}, addEventListener() {}, setAttribute() {}, closest: () => null },
   ...{ focus() {}, select() {}, animate: () => ({}), getAnimations: () => [] },
@@ -158,4 +165,75 @@ test('a microphone, a shared screen and a VPN say what did not work', async () =
   await loadConnections();
   await runAction('vpn:turn', 'work');
   assert.ok(isTold('The VPN is still connected'));
+});
+
+test('a switch that the system refused goes back, and says why', async () => {
+  const { prefs, setPref } = await import('../shell/src/core/prefs.js');
+  const { initPicture } = await import('../shell/src/shell/picture.js');
+  const { initPointerPane } = await import('../shell/src/apps/pointer-pane.js');
+  const { initPlaces } = await import('../shell/src/apps/places-pane.js');
+  const { initInsertPanel } = await import('../shell/src/shell/insert-panel.js');
+  const { initAssist } = await import('../shell/src/shell/assist.js');
+  Object.assign(prefs, { textLook: 'soft', swipeBackWeb: true, sortDownloads: false });
+  Object.assign(prefs, { clipboardHistory: true, stickyKeys: false, dwellClick: false });
+  for (const name of ['web.swipe', 'clipboard.keep', 'access.set', 'pointer.set', 'places.state'])
+    answers[name] = () => null;
+  // Nothing goes on after the test.
+  const every = globalThis.setInterval;
+  globalThis.setInterval = () => 0;
+  initPicture(() => {});
+  initPointerPane();
+  initPlaces();
+  initInsertPanel();
+  initAssist();
+  globalThis.setInterval = every;
+  await rest();
+  for (const name of [
+    'display.text',
+    'web.swipe',
+    'places.sort',
+    'clipboard.keep',
+    'access.set',
+    'access.dwell',
+  ])
+    answers[name] = refuse;
+  drawn.length = 0;
+  setPref('textLook', 'sharp');
+  setPref('swipeBackWeb', false);
+  setPref('sortDownloads', true);
+  setPref('clipboardHistory', false);
+  setPref('stickyKeys', true);
+  setPref('dwellClick', true);
+  await rest();
+  assert.deepEqual(
+    [prefs.textLook, prefs.swipeBackWeb, prefs.sortDownloads, prefs.clipboardHistory],
+    ['soft', true, false, true],
+  );
+  assert.ok(!prefs.stickyKeys && !prefs.dwellClick);
+  assert.ok(drawn.some((html) => html.includes('The setting was not changed')));
+});
+
+test('a search for printers that failed does not say that there is none', async () => {
+  const { printersPane } = await import('../shell/src/apps/printers-pane.js');
+  pane = printersPane;
+  answers['print.look'] = refuse;
+  await openPrintersPane();
+  await runAction('printers:look');
+  assert.ok(drawn.some((html) => html.includes('The search for printers failed')));
+  assert.ok(!printersPane().includes('No printer found'));
+});
+
+test('no airplane sign while every radio is still on', async () => {
+  const { prefs } = await import('../shell/src/core/prefs.js');
+  const { initAirplane } = await import('../shell/src/shell/airplane.js');
+  const { refreshStatus } = await import('../shell/src/core/system.js');
+  answers.status = () => ({
+    network: { adapter: true, wifi: true },
+    bluetooth: { adapter: true, on: false },
+  });
+  answers['radios.set'] = refuse;
+  await refreshStatus();
+  initAirplane();
+  await runAction('airplane:toggle');
+  assert.equal(prefs.airplane, null);
 });

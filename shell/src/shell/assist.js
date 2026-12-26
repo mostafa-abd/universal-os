@@ -11,6 +11,7 @@ import { call, onSystem, system } from '../core/system.js';
 import { setTextLook } from '../core/text-look.js';
 import { filterMatrix, requestFor, shakeWatcher } from '../data/access.js';
 import { showContextMenu } from './context-menu.js';
+import { follow } from './follow.js';
 import { item, line } from './menu.js';
 import { notify } from './notifications.js';
 import { closeLayer, openLayer } from './overlays.js';
@@ -73,13 +74,6 @@ function watchPointer() {
 
 /* ---------- The bridge ---------- */
 
-const send = limited(
-  () =>
-    call('access.set', requestFor(prefs)).catch(({ message }) =>
-      notify('settings', 'Accessibility was not changed', message),
-    ),
-  400,
-);
 const TOLD = new Set([
   'zoomLens',
   'zoomStart',
@@ -98,6 +92,14 @@ const TOLD = new Set([
   'bounceKeys',
   'bounceTime',
 ]);
+const send = limited(
+  follow([...TOLD], 'Accessibility was not changed', 'access.set', () => [requestFor(prefs)]),
+  400,
+);
+const sendAll = () =>
+  call('access.set', requestFor(prefs)).catch(({ message }) =>
+    notify('settings', 'Accessibility was not changed', message),
+  );
 
 function showKeyboard() {
   if (!system) {
@@ -120,6 +122,13 @@ function rest(kind = 'left') {
     notify('settings', 'The pointer does not click automatically', message),
   );
 }
+
+const changeRest = follow(
+  ['dwellClick', 'dwellTime'],
+  'The pointer does not click automatically',
+  'access.dwell',
+  () => [prefs.dwellClick ? prefs.dwellTime : null, (next = 'left')],
+);
 
 const zoom = () =>
   system
@@ -217,9 +226,9 @@ function onChange(key) {
   if (key === 'colorFilter' || key === 'invertColors') useFilter();
   if (key === 'shakePointer') watchPointer();
   if (key === 'screenKeyboard') showKeyboard();
-  if (key === 'dwellClick' || key === 'dwellTime') rest();
+  if (system) changeRest(key);
   if (['menuAccess', 'dwellClick', 'screenKeyboard'].includes(key)) drawButton();
-  if (system && TOLD.has(key)) send();
+  if (system && TOLD.has(key)) send(key);
   if (isOpen()) redraw();
 }
 
@@ -243,7 +252,7 @@ export function initAssist() {
   if (!system) return;
   // It has a button of its own to close it.
   onSystem('screen-keyboard', () => setPref('screenKeyboard', false));
-  send();
+  sendAll();
   if (prefs.dwellClick) rest();
   if (prefs.screenKeyboard) showKeyboard();
 }

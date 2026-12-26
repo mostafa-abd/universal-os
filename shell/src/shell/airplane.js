@@ -2,7 +2,7 @@
 import { registerActions } from '../core/actions.js';
 import { $ } from '../core/dom.js';
 import { onPrefChange, prefs, setPref } from '../core/prefs.js';
-import { call, onStatus, status, system } from '../core/system.js';
+import { call, onStatus, refreshStatus, status, system } from '../core/system.js';
 import { symbol } from '../art/icons.js';
 import { byHand, hasRadios, land, radiosOn, strays, takeOff } from '../data/airplane.js';
 import { notify } from './notifications.js';
@@ -50,7 +50,11 @@ async function toggle() {
     const { flight, change: off } = takeOff(on);
     // Written first: whatever happens next, it is known what was on.
     setPref('airplane', flight);
-    await change(off);
+    if (!(await change(off)) && system) {
+      await refreshStatus();
+      // Nothing was turned off, so this is no flight.
+      if (on.every((name) => radiosOn(now()).includes(name))) setPref('airplane', null);
+    }
   }
   isBusy = false;
 }

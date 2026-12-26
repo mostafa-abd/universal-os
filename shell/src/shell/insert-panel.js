@@ -17,6 +17,7 @@ import {
 import { groups } from '../data/emoji.js';
 import { faceGroups, symbolGroups } from '../data/symbols.js';
 import { symbol } from '../art/icons.js';
+import { follow } from './follow.js';
 import { item } from './menu.js';
 import { notify } from './notifications.js';
 import { closeLayer, closePopovers, layerIsOpen, openLayer } from './overlays.js';
@@ -268,7 +269,7 @@ export const writingRows = () =>
   item('Emoji &amp; Symbols', 'insert:emoji', '', { keys: '⌃⌘Space' });
 
 export function initInsertPanel() {
-  initClipboard();
+  initClipboard(follow(['clipboardHistory'], 'The setting was not changed', 'clipboard.keep'));
   registerActions({
     'insert:emoji': () => show('emoji'),
     'insert:copies': () => show('copies'),

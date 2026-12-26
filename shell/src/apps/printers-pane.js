@@ -12,6 +12,7 @@ import {
   sortedPapers,
 } from '../data/printing.js';
 import { attempt } from '../shell/device.js';
+import { notify } from '../shell/notifications.js';
 import { renderWindow, windows } from '../shell/windows.js';
 import { choice, openForm, say, send } from './password-dialog.js';
 import { initPrintDialog } from './print-dialog.js';
@@ -242,7 +243,11 @@ async function chooseOption(wish) {
 async function look() {
   view.looking = true;
   draw();
-  view.found = await call('print.look').catch(() => []);
+  view.found = await call('print.look').catch(({ message }) => {
+    // This is not the same as no printer.
+    notify('settings', 'The search for printers failed', message);
+    return null;
+  });
   view.looking = false;
   draw();
 }

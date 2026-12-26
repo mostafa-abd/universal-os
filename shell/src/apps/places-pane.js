@@ -14,6 +14,7 @@ import {
   usualPlace,
 } from '../data/places.js';
 import { symbol } from '../art/icons.js';
+import { follow } from '../shell/follow.js';
 import { notify } from '../shell/notifications.js';
 import { renderWindow, windows } from '../shell/windows.js';
 import { chooseFolder } from './file-dialog.js';
@@ -167,6 +168,6 @@ export function initPlaces() {
   });
   startPlaces().then((asks) => asks && system && tellNews(), fail);
   if (!system) return;
-  onPrefChange((key) => key === 'sortDownloads' && sendSorting());
+  onPrefChange(follow(['sortDownloads'], 'The setting was not changed', 'places.sort'));
   if (prefs.sortDownloads) sendSorting();
 }

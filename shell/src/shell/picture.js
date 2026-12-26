@@ -10,6 +10,7 @@ import {
   toneOf,
   warmthAt,
 } from '../data/picture.js';
+import { follow } from './follow.js';
 
 /** Null until the graphics have said whether they can change the picture. */
 let can = null;
@@ -58,6 +59,7 @@ export function initPicture(listener) {
   onSystem('displays', onDisplays);
   call('displays.list').then(onDisplays, () => {});
   onStatus(update);
+  const sendText = follow(['textLook', 'textOrder'], 'The setting was not changed', 'display.text');
   onPrefChange((key) => {
     // Other times begin anew.
     if (['nightLight', 'nightFrom', 'nightTo'].includes(key) && prefs.nightTurned)
@@ -66,8 +68,7 @@ export function initPicture(listener) {
       setPref('brightness', FULL);
     if (key === 'brightness' || key.startsWith('night') || key in pictureDefaults) update();
     if (key === 'invertColors') update();
-    if (key === 'textLook' || key === 'textOrder')
-      call('display.text', prefs.textLook, prefs.textOrder).catch(() => {});
+    sendText(key);
   });
   setInterval(update, 60_000);
 }

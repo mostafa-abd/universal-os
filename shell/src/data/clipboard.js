@@ -39,15 +39,16 @@ export const removeCopy = (id) => ask('remove', id);
 export const clearCopies = () => ask('clear');
 export const textOf = (id) => own.find((one) => one.id === id)?.text ?? '';
 
-const keep = () => {
-  if (!prefs.clipboardHistory) pretend.clear();
-  if (system) call('clipboard.keep', prefs.clipboardHistory).catch(() => {});
-};
-
-export function initClipboard() {
+/** `tell` hears of changed settings, and tells the system about them. */
+export function initClipboard(tell = () => {}) {
   onSystem('clipboard', changed);
-  onPrefChange((key) => key === 'clipboardHistory' && (keep(), changed()));
-  keep();
+  onPrefChange((key) => {
+    if (key !== 'clipboardHistory') return;
+    if (!prefs.clipboardHistory) pretend.clear();
+    if (system) tell(key);
+    changed();
+  });
+  if (system) call('clipboard.keep', prefs.clipboardHistory).catch(() => {});
   if (system) return;
   for (const kind of ['copy', 'cut'])
     document.addEventListener(kind, ({ target }) => {

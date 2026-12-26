@@ -3,6 +3,7 @@ import { esc } from '../core/dom.js';
 import { onPrefChange, prefs } from '../core/prefs.js';
 import { dateText, timeText } from '../core/region.js';
 import { call, installed, onSystem } from '../core/system.js';
+import { follow } from '../shell/follow.js';
 import { renderWindow } from '../shell/windows.js';
 import { group, toggle } from './settings-rows.js';
 
@@ -45,11 +46,10 @@ export async function openAppUpdates() {
 
 export function initAppUpdates() {
   if (!installed) return;
-  const tell = () => call('apps.automatic', prefs.autoUpdates).catch(() => {});
-  onPrefChange((key) => key === 'autoUpdates' && tell());
+  onPrefChange(follow(['autoUpdates'], 'The setting was not changed', 'apps.automatic'));
   onSystem('updated', (state) => {
     known = state;
     renderWindow('settings');
   });
-  tell();
+  call('apps.automatic', prefs.autoUpdates).catch(() => {});
 }
