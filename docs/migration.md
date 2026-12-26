@@ -137,15 +137,15 @@ These claims come from the makers' pages and source code, and some from forums. 
 
 ## Cases to handle
 
-| Case                                 | What happens                                                                                                                |
-| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
-| BitLocker is on                      | You save the recovery key first. The partition is not resized until Windows has unlocked it or suspended the protection     |
-| Links, folders that cannot be opened | They are not followed or copied. The last page and `move.json` name them, at most 300 for each folder or file that you keep |
-| OneDrive files that are only online  | The scanner counts them apart. Download them in Windows first, or they stay in OneDrive                                     |
-| The disk is full                     | The files go to another drive, or you free some space. The scanner uses 40 GB for the system, which is a first estimate     |
-| MBR disks                            | The installer replaces the table with a GPT, and saves the old one. "Go Back to Windows" restores it                        |
-| Windows is asleep, not shut down     | Fast Startup leaves the partition in use. It needs a full shutdown before the copy                                          |
-| Other users of the computer          | The scanner sees only the user who runs it. Each person needs a plan                                                        |
+| Case                                 | What happens                                                                                                                                                                                                          |
+| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| BitLocker is on                      | You save the recovery key first. The partition is not resized until Windows has unlocked it or suspended the protection                                                                                               |
+| Links, folders that cannot be opened | They are not followed or copied. The last page and `move.json` name them, at most 300 for each folder or file that you keep                                                                                           |
+| OneDrive files                       | What is on the drive is transferred like any other file: `system/ntfs/cloud.c` lets ntfs-3g read it. Files that are only online are counted apart and named. Download them in Windows first, or they stay in OneDrive |
+| The disk is full                     | The files go to another drive, or you free some space. The scanner uses 40 GB for the system, which is a first estimate                                                                                               |
+| MBR disks                            | The installer replaces the table with a GPT, and saves the old one. "Go Back to Windows" restores it                                                                                                                  |
+| Windows is asleep, not shut down     | Fast Startup leaves the partition in use. It needs a full shutdown before the copy                                                                                                                                    |
+| Other users of the computer          | The scanner sees only the user who runs it. Each person needs a plan                                                                                                                                                  |
 
 ## What cannot move
 
