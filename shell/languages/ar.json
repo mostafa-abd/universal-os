@@ -9402,6 +9402,7 @@
     "The drive of Windows could not be opened": "تعذّر فتح محرك أقراص Windows",
     "The drive of Windows is in use. Close the windows that show its files, and try again": "محرك أقراص Windows قيد الاستخدام. أغلق النوافذ التي تعرض ملفاته، ثم حاول مجددًا",
     "The list of what you keep could not be read, so Windows remains": "تعذّرت قراءة قائمة ما تحتفظ به، لذلك يبقى Windows",
+    "The drive of Windows was closed during the comparison. Compare the files again": "أُغلق محرك أقراص Windows أثناء المقارنة. قارن الملفات مجددًا",
     "The comparison stopped unexpectedly": "توقفت المقارنة على نحو غير متوقع",
     "The partition of Windows is not the one that was shown. Open this page again": "قسم Windows ليس القسم الذي عُرض. افتح هذه الصفحة مجددًا",
     "Windows can only be removed after every file was compared without a problem. Compare the files first": "لا يمكن إزالة Windows إلا بعد مقارنة كل الملفات دون أي مشكلة. قارن الملفات أولًا",

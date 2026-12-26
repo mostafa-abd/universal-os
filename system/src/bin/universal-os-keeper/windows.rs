@@ -18,7 +18,8 @@ use crate::{account, asleep, has_windows, joined, kept, safe, Facts};
 use serde_json::{json, Value};
 use std::fs::{self, OpenOptions};
 use std::io::Read;
-use std::os::unix::fs::OpenOptionsExt;
+use std::os::fd::AsRawFd;
+use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
@@ -41,6 +42,7 @@ const COMPARE_FIRST: &str = "Windows can only be removed after every file was co
 const HIBERNATED: &str = "Windows is in hibernation, so its newest files may not be visible here. Fast Startup has the same effect. Start Windows, hold the Shift key while you choose Shut down, and then compare the files again";
 const UNCLEAN: &str = "Windows was not shut down properly, so its newest files may not be visible here. Start Windows, hold the Shift key while you choose Shut down, and then compare the files again";
 const WANTS_CHECK: &str = "Windows must check its drive first, because some of its files may not be visible here. Start Windows, wait until the check is complete, hold the Shift key while you choose Shut down, and then compare the files again";
+const CLOSED: &str = "The drive of Windows was closed during the comparison. Compare the files again";
 const GONE: &str = "The partition of Windows is no longer on this disk";
 
 /* ---------- What is known ---------- */
@@ -270,15 +272,37 @@ fn is_accepted(compare: &Value, start: &Value) -> bool {
     !start.is_null() && compare["accepted"] == *start
 }
 
+/// The folder, and which opening of its drive it belongs to. The number of one that is held is not used again.
+fn which(folder: &fs::File) -> std::io::Result<(u64, String)> {
+    let about = fs::read_to_string(format!("/proc/self/fdinfo/{}", folder.as_raw_fd()))?;
+    let opening = about.lines().find(|line| line.starts_with("mnt_id:")).unwrap_or_default().to_owned();
+    Ok((folder.metadata()?.ino(), opening))
+}
+
+/// Looks at a drive that has to stay open meanwhile. An empty folder in its place would look like a drive
+/// on which nothing is missing. An open folder keeps others from closing it, and it is asked before and
+/// after whether it is there.
+fn while_open<T>(place: &Path, is_open: impl Fn() -> bool, look: impl FnOnce() -> T) -> Answer<T> {
+    let holds = fs::File::open(place).map_err(|error| format!("The drive of Windows could not be opened ({error})"))?;
+    if !is_open() {
+        return Err(CLOSED.into());
+    }
+    let found = look();
+    let is_same = fs::File::open(place).and_then(|now| Ok(which(&now)? == which(&holds)?));
+    if is_open() && is_same.unwrap_or(false) { Ok(found) } else { Err(CLOSED.into()) }
+}
+
 /// With `accepted`, also when Windows has not let go of its drive.
 fn look(note: &Value, asker: &Person, last: Option<(u64, Instant)>, accepted: bool, tell: &mut dyn FnMut(u64, u64) -> bool) -> Answer<kept::Look> {
     let list = fs::read_to_string(notes().join("move.json")).ok().and_then(|text| serde_json::from_str::<Value>(&text).ok());
     let list = list.filter(|list| list["version"] == 1 && list["files"].is_array()).ok_or("The list of what you keep could not be read, so Windows remains")?;
-    if let Some(reason) = hidden(asleep::code(&windows_here(note)?)?).filter(|_| !accepted) {
+    let part = windows_here(note)?;
+    if let Some(reason) = hidden(asleep::code(&part)?).filter(|_| !accepted) {
         return Err(reason.into());
     }
     open(asker, true)?;
-    Ok(kept::look(&list, Path::new(PLACE), Path::new(&asker.home), asker.uid, note["serial"].as_str().unwrap_or_default(), last, tell))
+    let is_open = || places(&part).iter().any(|place| place == PLACE);
+    while_open(Path::new(PLACE), is_open, || kept::look(&list, Path::new(PLACE), Path::new(&asker.home), asker.uid, note["serial"].as_str().unwrap_or_default(), last, tell))
 }
 
 /// Compares the content of every file, however long it takes. "state" tells how far it is.
@@ -766,6 +790,23 @@ mod tests {
             bad[key] = value;
             assert!(!is_whole(&bad, "01D7AAAAAABBCCDD"), "{key}");
         }
+    }
+
+    #[test]
+    fn a_drive_that_was_closed_is_never_a_drive_without_problems() {
+        let place = std::env::temp_dir().join(format!("uos-open-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&place);
+        fs::create_dir_all(&place).unwrap();
+        assert_eq!(while_open(&place, || true, || 7), Ok(7));
+        assert_eq!(while_open(&place, || false, || panic!("nothing is there to look at")), Err::<(), _>(CLOSED.into()));
+        let is_open = std::cell::Cell::new(true);
+        assert_eq!(while_open(&place, || is_open.get(), || is_open.set(false)), Err(CLOSED.into()));
+        // Closed and opened again meanwhile.
+        let other = place.with_extension("other");
+        assert_eq!(while_open(&place, || true, || fs::rename(&place, &other).and_then(|()| fs::create_dir(&place)).unwrap()), Err(CLOSED.into()));
+        fs::remove_dir_all(&other).unwrap();
+        fs::remove_dir_all(&place).unwrap();
+        assert!(while_open(&place, || true, || ()).is_err());
     }
 
     #[test]
