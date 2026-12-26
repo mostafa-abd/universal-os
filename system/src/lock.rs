@@ -179,13 +179,15 @@ fn note() -> PathBuf {
 const LONGEST_NOTE: usize = 120;
 
 pub fn keep_note(text: &str) -> Answer<Value> {
+    keep_note_in(&note(), text).map(|()| Value::Null).map_err(|error| format!("The message was not saved: {error}"))
+}
+
+fn keep_note_in(path: &Path, text: &str) -> std::io::Result<()> {
     let text: String = text.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(LONGEST_NOTE).collect();
-    let path = note();
-    let done = match text.is_empty() {
-        true => fs::remove_file(&path).or_else(|error| if path.exists() { Err(error) } else { Ok(()) }),
-        false => fs::create_dir_all(path.parent().unwrap_or(&path)).and_then(|()| fs::write(&path, &text)),
-    };
-    done.map(|()| Value::Null).map_err(|error| format!("The message was not saved: {error}"))
+    match text.is_empty() {
+        true => fs::remove_file(path).or_else(|error| if path.exists() { Err(error) } else { Ok(()) }),
+        false => write(path, text.as_bytes()),
+    }
 }
 
 /// Returns true when it ended because the screen was unlocked.
@@ -301,6 +303,24 @@ mod tests {
         for bad in ["", "AAAA", "AQABAA==", "not base 64"] {
             assert!(keep_picture(bad).is_err(), "{bad}");
         }
+    }
+
+    #[test]
+    fn a_note_is_replaced_in_one_step() {
+        let folder = std::env::temp_dir().join(format!("uos-lock-note-{}", std::process::id()));
+        let path = folder.join("lock-note");
+        keep_note_in(&path, "Please call  Mona\n0100").unwrap();
+        // The old one stays whole for whoever has it open, and on the disk until the new one is there.
+        let mut old = fs::File::open(&path).unwrap();
+        keep_note_in(&path, "Lina").unwrap();
+        let mut text = String::new();
+        old.read_to_string(&mut text).unwrap();
+        assert_eq!((text.as_str(), fs::read_to_string(&path).unwrap().as_str()), ("Please call Mona 0100", "Lina"));
+        for _ in 0..2 {
+            keep_note_in(&path, " ").unwrap();
+            assert!(!path.exists());
+        }
+        fs::remove_dir_all(folder).unwrap();
     }
 
     #[test]
