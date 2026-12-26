@@ -75,6 +75,13 @@ function Get-ProfileName([string] $UserData) {
     return $names
 }
 
+# A short mark out of a name, the same in every package. A number out of the order of the list would give
+# a program the place that another one got from an earlier package.
+function Get-NameMark([string] $Name) {
+    $bytes = New-Object IO.MemoryStream (, [Text.Encoding]::UTF8.GetBytes($Name))
+    return (Get-StreamHash $bytes).Substring(0, 8)
+}
+
 # Every program with what comes along. One entry for one id, also when Windows lists it twice.
 function Get-MoveProgram($Map) {
     $services = @(Get-ServicePath)
@@ -84,14 +91,15 @@ function Get-MoveProgram($Map) {
         $bundle = Get-Bundle $known $services
         $rule = $known.Rule
         $id = $bundle.Id
-        if ($id -notmatch '^[a-z0-9][a-z0-9-]*$') { $id = "app-$($items.Count + 1)" }
+        if ($id -notmatch '^[a-z0-9][a-z0-9-]*$') { $id = "app-$(Get-NameMark $bundle.Name)" }
         if ($items.Contains($id)) {
             # The same program in another version. Its data is already in the list.
             if ($rule -and $rule.way -ne 'wine') {
                 $items[$id].Folders += @($bundle.InstallFolder | Where-Object { $_ })
                 continue
             }
-            $id = "$id-$($items.Count + 1)"
+            $id = "$id-$(Get-NameMark $bundle.Name)"
+            if ($items.Contains($id)) { $id = "$id-$($items.Count + 1)" }
         }
         # The Windows version comes along only when it is what will run there.
         $runs = $bundle.Way -in 'wine', 'unknown' -and -not (Get-RuleText $rule 'installer')

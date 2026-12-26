@@ -255,6 +255,10 @@ test('a trial copies what was chosen, and nothing else', options, () => {
   );
   assert.ok(!names.some((name) => name.includes('talk.jsonl')));
   assert.ok(move.programs.find(({ id }) => id === 'big-game').parts[0].in);
+  // A name in Arabic letters gives the same id in every package, whatever else is on the list.
+  const arabic = 'سن';
+  const mark = createHash('sha256').update(arabic).digest('hex').slice(0, 8);
+  assert.equal(move.programs.find(({ name }) => name === arabic).id, `app-${mark}`);
 });
 
 test('what opens an account is in the package only in a locked form', options, () => {
