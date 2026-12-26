@@ -55,3 +55,7 @@ test(
 test('a cache in a very full folder is counted once', options, () => {
   assert.deepEqual(look().Full, [202, 1]);
 });
+
+test('a folder that cannot be opened stays in the list, also with a program in it', options, () => {
+  assert.deepEqual(look().Closed, ['Closed']);
+});

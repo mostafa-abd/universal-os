@@ -61,4 +61,8 @@ Set-Decision $row.Children[0] $false
 $choice = @(Get-FileChoice @($row) @{} @())
 $result.Full = $choice.Count, @(Get-TemporaryNode $choice ([pscustomobject]@{ Nodes = @() })).Count
 
+# A folder that cannot be opened, with a program in it. Without rights it looks like one that is gone.
+$row = New-FileNode "$Root\Closed" $true 'files' '~/Closed' $null
+$result.Closed = @(Get-FileChoice @($row) @{ "$Root\Closed\App" = 'App' } @() | ForEach-Object { $_.Name })
+
 [Console]::Out.Write((ConvertTo-Json $result -Depth 4))

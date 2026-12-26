@@ -40,6 +40,9 @@ function Get-Entry([string] $Path) {
     try { $folder.GetFileSystemInfos() | Sort-Object { $_ -isnot [IO.DirectoryInfo] }, Name } catch { return }
 }
 
+# An empty folder and one that cannot be opened look the same in Get-Entry.
+function Test-Readable([string] $Path) { try { [void] (New-Object IO.DirectoryInfo $Path).GetFileSystemInfos(); $true } catch { $false } }
+
 function Join-To([string] $To, [string] $Name) { if ($To) { "$To/$Name" } else { '' } }
 
 # Where a file outside the personal folders goes: C:\Old\a -> ~/From Windows/Drive C/Old/a.
@@ -98,7 +101,7 @@ function Get-SettingRow($Item, $Claim, $Temporary, [int] $Depth = 0) {
     # folder around the profiles of a browser is.
     $isBrowser = $isFolder -and $inner.Count -and [IO.Directory]::Exists("$path\User Data")
     if ($isStore -or $isBrowser -or $owners.Count) { $owners += $inner }
-    if (-not $owners.Count -and $inner.Count -and $Depth -lt 3) {
+    if (-not $owners.Count -and $inner.Count -and $Depth -lt 3 -and (Test-Readable $path)) {
         foreach ($child in Get-Entry $path) { Get-SettingRow $child $Claim $Temporary ($Depth + 1) }
         return
     }
@@ -250,6 +253,8 @@ function Get-FileChoice($Rows, $Owned, [string[]] $Personal) {
                 $row.Children = @(foreach ($child in $row.Children) { if ($old[$child.Path]) { $old[$child.Path] } else { $child } })
             }
             Open-FileNode $row $Owned $Personal 0
+            # Nobody can look into the folder of another account, so it stays one row.
+            if (-not $row.Children.Count -and -not (Test-Readable $row.Path)) { $row; continue }
             Get-FileChoice $row.Children $Owned $Personal
             continue
         }
