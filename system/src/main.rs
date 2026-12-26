@@ -85,6 +85,7 @@ mod hardware;
 mod history;
 mod icons;
 mod idle;
+mod junction;
 mod key_light;
 mod keyboard;
 mod keys;

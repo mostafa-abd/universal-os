@@ -107,6 +107,8 @@ mod household;
 #[path = "../../joined.rs"]
 #[allow(dead_code)]
 mod joined;
+#[path = "../../junction.rs"]
+mod junction;
 #[path = "../../kept.rs"]
 #[allow(dead_code)]
 mod kept;

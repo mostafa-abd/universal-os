@@ -15,6 +15,7 @@
 //! An error is never taken for "there is nothing". What cannot be read, or leads to an unknown place,
 //! keeps Windows as well as a file that is missing.
 
+use crate::junction;
 use crate::long_name::fit_path;
 use crate::undo::UNDO;
 use ring::digest::{Context, SHA256};
@@ -253,7 +254,13 @@ fn target(root: &Path, link: &Path, path: &[String], drive: &str) -> Target {
     let Some(to) = fs::read_link(link).ok().filter(|to| !to.to_string_lossy().starts_with(UNKNOWN_KIND)) else { return Target::Unknown };
     let (mut names, rest) = match to.strip_prefix(root) {
         Ok(rest) => (Vec::new(), rest),
-        Err(_) if to.is_absolute() => return Target::Unknown,
+        Err(_) if to.is_absolute() => {
+            return match junction::target(link) {
+                Some((letter, names)) if drive.eq_ignore_ascii_case(&letter.to_string()) => Target::Here(names),
+                Some(_) => Target::Away,
+                None => Target::Unknown,
+            };
+        }
         Err(_) => (path[..path.len().saturating_sub(1)].to_vec(), to.as_path()),
     };
     for name in rest.components() {

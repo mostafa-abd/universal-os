@@ -20,7 +20,7 @@ use super::package::{is_in, open_plain, windows_parts, Kept, Package};
 use super::place::{self, Windows};
 use super::shared::Copies;
 use crate::files::{home, why};
-use crate::long_name;
+use crate::{junction, long_name};
 use crate::run::Answer;
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -314,7 +314,13 @@ impl<'a> Links<'a> {
         let Some(to) = fs::read_link(link).ok().filter(|to| !to.to_string_lossy().starts_with(UNKNOWN_KIND)) else { return Target::Unknown };
         let (mut names, rest) = match to.strip_prefix(self.root) {
             Ok(rest) => (Vec::new(), rest),
-            Err(_) if to.is_absolute() => return Target::Unknown,
+            Err(_) if to.is_absolute() => {
+                return match junction::target(link) {
+                    Some((letter, names)) if self.drive.eq_ignore_ascii_case(&letter) => Target::Here(names),
+                    Some(_) => Target::Away,
+                    None => Target::Unknown,
+                };
+            }
             Err(_) => (link.parent().map(|folder| self.below(folder)).unwrap_or_default(), to.as_path()),
         };
         for part in rest.components() {
