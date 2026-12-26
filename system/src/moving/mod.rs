@@ -192,9 +192,13 @@ fn hand(from: &str, to: &str, at: usize, language: &str) -> Answer<Value> {
     hand::add(to, &hand::Turn { from, file: &file, profile: &profile, name: &one.profile, at, count: program.sign_ins.len() }, language)
 }
 
-/// The person says that the page of the extension is done. The next profile follows, if there is one.
-fn handed(language: &str) -> Answer<Value> {
+/// The person says that the page of the extension is done with the profile `of`. The next one follows,
+/// if there is one. A second click is still about the first profile, and says nothing about the next.
+fn handed(language: &str, of: Option<u64>) -> Answer<Value> {
     let now = hand::now();
+    if now["way"] == "add" && now["at"].as_u64() != of {
+        return Ok(now);
+    }
     let (from, to) = (now["from"].as_str().unwrap_or_default(), now["browser"].as_str().unwrap_or_default());
     let (at, count) = (now["at"].as_u64().unwrap_or(0) as usize + 1, now["count"].as_u64().unwrap_or(0) as usize);
     if now["way"] != "add" || at >= count {
@@ -309,7 +313,7 @@ pub fn call(name: &str, args: &[Value]) -> Answer<Value> {
             passwords::gate()?;
             hand(text(0), text(1), 0, text(2))
         }
-        "move.handed" => handed(text(0)),
+        "move.handed" => handed(text(0), value(1).as_u64()),
         "move.handEnd" => hand::end().map(|()| Value::Null),
         "move.saver" => {
             passwords::gate()?;
@@ -354,6 +358,21 @@ mod tests {
     }
 
     #[test]
+    fn a_second_click_does_not_skip_a_profile() {
+        let made = package::tests::Made::new("handed", &json!({ "version": 1 }), &[]);
+        crate::files::HOME.set(Some(made.home()));
+        let folder = made.home().join("Sign-Ins to Add");
+        std::fs::create_dir_all(&folder).unwrap();
+        // The first click has led from the first profile to the second and last one.
+        let note = json!({ "way": "add", "from": "edge", "browser": "chrome", "at": 1, "count": 2 });
+        std::fs::write(folder.join("about.json"), note.to_string()).unwrap();
+        let answer = call("move.handed", &["en".into(), 0.into()]);
+        let now = hand::now();
+        crate::files::HOME.set(None);
+        assert_eq!((answer, &now), (Ok(note.clone()), &note));
+    }
+
+    #[test]
     fn sign_ins_that_were_not_wanted_yet_still_wait() {
         let wanted = |sign_ins: bool| browsers::Parts::read(&json!({ "signins": sign_ins, "bookmarks": true, "history": true }));
         assert_eq!(said_after(wanted(false)), None);
@@ -381,10 +400,10 @@ mod tests {
             let files = std::fs::read_dir(&folder).unwrap().count();
             println!("{} of {}: {} “{}”, {files} files, known after a new start: {}", now["at"], now["count"], now["profile"], now["name"], hand::now() == now);
             std::thread::sleep(std::time::Duration::from_secs(6));
-            println!("while it is open: {:?}", handed("en").map(|_| ()));
+            println!("while it is open: {:?}", handed("en", now["at"].as_u64()).map(|_| ()));
             crate::run::run("pkill", &["-f", "mh-chrome"], 5).ok();
             std::thread::sleep(std::time::Duration::from_secs(3));
-            now = handed("en").unwrap();
+            now = handed("en", now["at"].as_u64()).unwrap();
         }
         println!("folder left: {}, known: {}", folder.exists(), hand::now());
         println!("state: {}", work::state()["items"]["edge"]);

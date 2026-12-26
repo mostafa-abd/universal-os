@@ -497,8 +497,8 @@ function askSave() {
 /** After the last step: the next profile, or the file that was saved. */
 async function handed() {
   if (!state.look?.hand) return;
-  const { way, from } = state.look.hand;
-  const next = await call('move.handed', language()).catch(({ message }) => {
+  const { way, from, at } = state.look.hand;
+  const next = await call('move.handed', language(), at).catch(({ message }) => {
     state.problem = message;
     return false;
   });
