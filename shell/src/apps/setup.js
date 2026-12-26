@@ -12,6 +12,7 @@ import { call, installed, onStatus, onSystem, status, system } from '../core/sys
 import { iconFor } from '../data/apps.js';
 import {
   canReplace,
+  choiceAfter,
   describeDisk,
   describeNetwork,
   hasWindows,
@@ -480,10 +481,8 @@ async function loadDisks() {
   } catch (error) {
     state.problem = error.message;
   }
-  if (!chosenDisk() || chosenDisk().problem) answers.disk = null;
+  Object.assign(answers, choiceAfter(chosenDisk(), answers.mode));
   const disk = chosenDisk();
-  if (disk && !(answers.mode === 'replace' ? canReplace(disk) : disk.beside.free))
-    answers.mode = 'whole';
   // The partitions can be others than before.
   if (answers.mode === 'replace' && disk) lookAtWindows();
   else forgetMove();
