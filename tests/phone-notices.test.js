@@ -4,8 +4,12 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { heard } from './pretend-page.js';
 
+const { lostAtEnd, prefs, saveAll } = await import('../shell/src/core/prefs.js');
+const texts = await import('../shell/src/apps/texts.js');
 const { app } = await import('../shell/src/apps/phone-state.js');
 const talk = await import('../shell/src/apps/phone-talk.js');
+prefs.notices = false;
+texts.initTexts({ onShow() {}, onPhone() {} });
 talk.initPhoneTalk();
 
 const phone = (id) => ({
@@ -52,4 +56,57 @@ test('a phone that answers late does not show its notifications as those of anot
   field.value = 'No';
   heard.submit.forEach((listen) => listen({ target }));
   assert.equal(calls.findLast(([name]) => name === 'phone.reply')[1].device, 'one');
+  field.value = '';
+  heard.input.forEach((listen) => listen({ target: field }));
+});
+
+test('an answer that is typed under a notification is kept for its conversation, or named before the end', async () => {
+  Object.assign(app, { page: 'device', device: 'one', tab: 'notices' });
+  talk.loadNotices();
+  const people = [{ number: '0171', name: 'Ada' }];
+  waiting.one([
+    { ...notice('Ada'), texts: true, people },
+    { ...notice('Bo'), id: '2' },
+  ]);
+  await rest();
+  const keys = [...page('one').matchAll(/data-draft="([^"]*)"/g)].map(([, key]) => key);
+  const type = (key, value) =>
+    heard.input.forEach((listen) => listen({ target: { dataset: { draft: key }, value } }));
+  const send = (id, field) =>
+    heard.submit.forEach((listen) =>
+      listen({
+        target: { dataset: { form: 'phone-reply', notice: id }, querySelector: () => field },
+      }),
+    );
+  const kept = () => prefs.textDrafts.map(({ to, text, sending }) => [to.join(), text, sending]);
+  type(keys[0], 'On my way');
+  assert.deepEqual(lostAtEnd(), []);
+  await saveAll();
+  assert.deepEqual(kept(), [['0171', 'On my way', '']]);
+  type(keys[1], 'Soon');
+  assert.deepEqual(lostAtEnd(), ['Your answer to “Bo” is not sent, and will be lost.']);
+
+  // On its way it may arrive or not, and afterwards it does not come back.
+  let sent;
+  answers['phone.reply'] = () => new Promise((resolve) => (sent = resolve));
+  send('1', { value: 'On my way' });
+  await saveAll();
+  assert.deepEqual(kept(), [['0171', '', 'On my way']]);
+  sent(null);
+  await rest();
+  await saveAll();
+  assert.deepEqual(kept(), []);
+  answers['phone.reply'] = () => {
+    throw new Error('The phone is away');
+  };
+  type(keys[0], 'Hello');
+  send('1', { value: 'Hello' });
+  await rest();
+  assert.match(page('one'), />Hello</);
+  await saveAll();
+  assert.deepEqual(kept(), [['0171', 'Hello', '']]);
+  type(keys[0], '');
+  type(keys[1], '');
+  await saveAll();
+  assert.deepEqual([kept(), lostAtEnd()], [[], []]);
 });

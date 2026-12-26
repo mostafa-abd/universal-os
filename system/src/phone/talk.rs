@@ -186,6 +186,18 @@ impl Talk {
         Some(about)
     }
 
+    /// The notifications, the newest first. One about a text says whom it is from, where that is known.
+    fn notices(&self) -> Value {
+        self.notices.iter().rev().map(|notice| {
+            let mut notice = notice.clone();
+            if notice["texts"] == true {
+                let last = self.thread_of_notice(&notice).and_then(|id| self.threads.get(&id)?.values().next_back());
+                notice["people"] = last.map(|last| self.people_of(last)).into();
+            }
+            notice
+        }).collect()
+    }
+
     /// Forgets the conversation that has been quiet for the longest time, if it is older than this.
     fn leave_oldest(&mut self, date: u64) -> bool {
         let newest = |thread: &BTreeMap<(u64, u64), Value>| thread.keys().next_back().map_or(0, |(date, _)| *date);
@@ -599,7 +611,7 @@ impl Hub {
 
     pub fn notices(&self, id: &str) -> Answer<Value> {
         self.linked(id).ok_or("This device is not linked")?;
-        Ok(self.with_talk(id, |talk| talk.notices.iter().rev().cloned().collect()))
+        Ok(self.with_talk(id, |talk| talk.notices()))
     }
 
     fn notice(&self, id: &str, name: &str) -> Answer<Value> {
@@ -769,6 +781,9 @@ mod tests {
         assert_eq!((&about["thread"], &about["notice"], &about["title"], &about["text"]), (&json!("1"), &json!(id), &json!("Ana"), &json!("Ok, fine")));
         talk.add_notice(&notice("Somebody", "Something else"), true);
         assert_eq!(talk.text_behind("note", id).unwrap()["thread"], Value::Null);
+        assert_eq!(talk.notices()[0]["people"], Value::Null);
+        talk.add_notice(&notice("Ana", "Ok, fine"), true);
+        assert_eq!(talk.notices()[0]["people"], json!([{ "number": "+49 171 234567", "name": "Ana" }]));
         let about = talk.text_behind("sms", "2").unwrap();
         assert_eq!((&about["people"][0]["number"], &about["text"], &about["notice"]), (&json!("+49 30 99"), &json!("Ok"), &Value::Null));
         assert_eq!(talk.text_behind("call", "1"), None);

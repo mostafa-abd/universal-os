@@ -179,30 +179,43 @@ const threadWith = (numbers) =>
 const PAUSE = 1000;
 let timer = null;
 
+/** Answers in dialogs, as [{ to, name, text, isGoing }]. */
+const inDialogs = () =>
+  $$('.text-reply').map((form) => ({
+    to: answers.get(form)?.to,
+    text: $('textarea', form)?.value.trim(),
+    isGoing: $('.primary', form).disabled,
+  }));
+const elsewhere = [inDialogs];
+/** `look` answers with a list like that, of what is typed to somebody in another place. */
+export const alsoTyped = (look) => elsewhere.push(look);
+
 function keepDrafts() {
   clearTimeout(timer);
   let list = state.drafts;
-  // An answer without the app is in its dialog until it is sent, and goes to its conversation.
-  for (const form of $$('.text-reply')) {
-    const { to } = answers.get(form) ?? {};
-    const text = $('textarea', form)?.value.trim();
+  // An answer without the app is in its place until it is sent, and goes to its conversation.
+  for (const { to, name = '', text, isGoing } of elsewhere.flatMap((look) => look())) {
     if (!to?.length || !text) continue;
     const old = draftFor(list, to);
-    const isGoing = $('.primary', form).disabled;
-    list = withDraft(
-      list,
-      to,
-      isGoing ? { sending: together(old?.sending, text) } : { text: together(old?.text, text) },
-    );
+    list = withDraft(list, to, {
+      name: old?.name || name,
+      ...(isGoing
+        ? { sending: together(old?.sending, text) }
+        : { text: together(old?.text, text) }),
+    });
   }
   const next = structuredClone(list);
   if (JSON.stringify(next) !== JSON.stringify(prefs.textDrafts)) setPref('textDrafts', next);
 }
 
-function draft(to, change) {
-  state.drafts = withDraft(state.drafts, to, change);
+export function draftsSoon() {
   clearTimeout(timer);
   timer = setTimeout(keepDrafts, PAUSE);
+}
+
+function draft(to, change) {
+  state.drafts = withDraft(state.drafts, to, change);
+  draftsSoon();
 }
 
 /** The field itself says who gets its text, as the list is away while the phone changes its link. */
