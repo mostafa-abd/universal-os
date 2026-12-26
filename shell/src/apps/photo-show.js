@@ -1,5 +1,6 @@
 /** A slideshow over the whole screen. */
 import { $, esc } from '../core/dom.js';
+import { along } from '../core/language.js';
 import { prefs, reducedMotion, setPref } from '../core/prefs.js';
 import { fileUrl } from '../data/home-files.js';
 import { symbol } from '../art/icons.js';
@@ -39,11 +40,11 @@ export function startShow(paths, at = 0, done = () => {}) {
 }
 
 const keys = {
-  ...{ Escape: 'end', ' ': 'play', ArrowRight: 'next', ArrowLeft: 'back', Enter: 'next' },
+  ...{ Escape: 'end', ' ': 'play', Enter: 'next' },
   ...{ ArrowDown: 'next', ArrowUp: 'back', PageDown: 'next', PageUp: 'back' },
 };
 function onKey(event) {
-  const wanted = keys[event.key];
+  const wanted = keys[event.key] ?? { 1: 'next', '-1': 'back' }[along(event.key)];
   if (!wanted || event.metaKey || event.ctrlKey || event.altKey) return;
   event.preventDefault();
   event.stopPropagation();

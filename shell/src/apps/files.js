@@ -1,6 +1,7 @@
 import { registerActions, runAction } from '../core/actions.js';
 import { $, $$, esc, on } from '../core/dom.js';
 import { exactKeysOf, keysOf, signOf } from '../core/keys.js';
+import { along } from '../core/language.js';
 import { patch } from '../core/patch.js';
 import { onPrefChange, prefs, setPref } from '../core/prefs.js';
 import { keysFor } from '../core/shortcuts.js';
@@ -89,7 +90,15 @@ import {
 import { lookFor } from './file-looks.js';
 import { initGoTo } from './file-path.js';
 import { drawSidebar, initSidebar, isInSidebar } from './file-sidebar.js';
-import { canUnfold, drawnPane, initViews, neighbour, orderOf, placesOf } from './file-views.js';
+import {
+  canUnfold,
+  drawnPane,
+  initViews,
+  nearest,
+  neighbour,
+  orderOf,
+  placesOf,
+} from './file-views.js';
 import { initFacts, refreshFacts } from './file-facts.js';
 import { iconRow, initIcons } from './file-icons.js';
 import {
@@ -658,7 +667,7 @@ function stepSelection(key, range) {
   const node = nodes.find((one) => one.dataset.ref === lead());
   if (!node) return;
   if (inFiles && here().view === 'list' && !range && foldWithKey(key)) return;
-  const next = neighbour(nodes, node, key);
+  const next = inFiles ? neighbour(nodes, node, key) : nearest(nodes, node, key);
   if (!next) return;
   const { ref } = next.dataset;
   choose(click(state.chosen, ref, { range }, orderAround(placeOf(ref))));
@@ -677,13 +686,13 @@ function unfold(place, isOpen = !state.open.has(place)) {
   if (isOpen) refreshFolders(place);
 }
 
-/** In the list, the arrow to the right opens a folder in its place and the left one closes it. */
+/** In the list, the arrow to where a text goes on opens a folder in its place. The other closes it. */
 function foldWithKey(key) {
-  if (key !== 'ArrowRight' && key !== 'ArrowLeft') return false;
+  const way = along(key);
+  if (!way) return false;
   const item = findItem(lead());
-  if (canUnfold(item) && state.open.has(item.target) !== (key === 'ArrowRight'))
-    unfold(item.target, key === 'ArrowRight');
-  else if (key === 'ArrowLeft' && placeOf(lead()) !== state.current) {
+  if (canUnfold(item) && state.open.has(item.target) !== way > 0) unfold(item.target, way > 0);
+  else if (way < 0 && placeOf(lead()) !== state.current) {
     const above = orderOf(paneOf(state)).find((ref) => findItem(ref)?.target === placeOf(lead()));
     if (above) choose(only(above));
   }

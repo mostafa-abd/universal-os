@@ -1,6 +1,7 @@
 /** Shows the pictures in the Pictures folder of the user. The samples are in photos.js. */
 import { runAction } from '../core/actions.js';
 import { $, esc, on } from '../core/dom.js';
+import { along } from '../core/language.js';
 import { prefs, setPref } from '../core/prefs.js';
 import { dateText } from '../core/region.js';
 import { call } from '../core/system.js';
@@ -749,7 +750,7 @@ export function homePhotos() {
       return;
     if (event.ctrlKey || event.altKey || event.metaKey || event.target.closest('input, .dialog'))
       return;
-    const direction = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
+    const direction = along(event.key);
     if (state.open && direction) step(direction);
     else if (state.open && event.key === 'Escape') show(null);
     else if (state.chosen.size && event.key === 'Escape') letGo();

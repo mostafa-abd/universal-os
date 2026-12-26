@@ -4,6 +4,7 @@
  * shows below them.
  */
 import { esc, on } from '../core/dom.js';
+import { along } from '../core/language.js';
 import { prefs } from '../core/prefs.js';
 import { symbol } from '../art/icons.js';
 import { columns, columnTracks, groupFiles, sayDate } from '../data/file-order.js';
@@ -208,12 +209,33 @@ function drawFiles(pane) {
 
 /* ---------- Moving with the keys ---------- */
 
+/** The nearest icon in the direction of an arrow key. On the desktop they can lie anywhere. */
+export function nearest(nodes, from, key) {
+  const [x, y] = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[
+    key
+  ];
+  const middle = (node) => {
+    const { left, top, width, height } = node.getBoundingClientRect();
+    return [left + width / 2, top + height / 2];
+  };
+  const here = middle(from);
+  let best = null;
+  for (const node of nodes) {
+    const there = middle(node);
+    const [dx, dy] = [there[0] - here[0], there[1] - here[1]];
+    const ahead = dx * x + dy * y;
+    const far = ahead + 2 * Math.abs(dx * y + dy * x);
+    if (ahead > 2 && (!best || far < best.far)) best = { node, far };
+  }
+  return best?.node ?? null;
+}
+
 /** The file beside another one on the page, for an arrow key. Rows can be of any length. */
 export function neighbour(nodes, from, key) {
   const boxes = nodes.map((node) => node.getBoundingClientRect());
   const index = nodes.indexOf(from);
   if (index < 0) return null;
-  const side = { ArrowLeft: -1, ArrowRight: 1 }[key];
+  const side = along(key);
   if (side) return nodes[index + side] ?? null;
   const here = boxes[index];
   const way = key === 'ArrowUp' ? -1 : 1;

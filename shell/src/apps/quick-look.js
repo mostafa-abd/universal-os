@@ -1,5 +1,6 @@
 import { registerActions, runAction } from '../core/actions.js';
 import { $, $$, esc, on } from '../core/dom.js';
+import { along } from '../core/language.js';
 import { timings } from '../core/motion.js';
 import { reducedMotion } from '../core/prefs.js';
 import { call, system } from '../core/system.js';
@@ -288,7 +289,7 @@ export function quickLookKey(event) {
   // The keys of a film belong to the film.
   if (event.target.closest?.('#quick-look video, #quick-look audio') && key !== 'Escape')
     return false;
-  const way = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[key];
+  const way = { ArrowUp: -1, ArrowDown: 1 }[key] ?? along(key);
   if (key === 'F11' || key.toLowerCase() === 'f') widen();
   else if (key === 'Enter' && isHeld) toggleSheet();
   else if (key === '+' || key === '=') zoomBy(1.25);

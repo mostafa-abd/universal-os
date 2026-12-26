@@ -139,6 +139,13 @@ let look = null;
 let dir = 'ltr';
 /** Everything begins at the right side. */
 export const isTurned = () => dir === 'rtl';
+/** Where an arrow key leads in a row: 1 to the next one, -1 to the one before, else 0. */
+export const along = (key) =>
+  key === 'ArrowLeft' || key === 'ArrowRight'
+    ? (key === 'ArrowRight') === isTurned()
+      ? -1
+      : 1
+    : 0;
 
 /** For what is not on the page, such as drawings and lists that are searched. */
 export const t = (text) => look?.(text) ?? text;

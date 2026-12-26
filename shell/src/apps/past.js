@@ -5,6 +5,7 @@
 import { fileIcon, folderIcon } from '../art/icons.js';
 import { registerActions, runAction } from '../core/actions.js';
 import { $, esc, on } from '../core/dom.js';
+import { along } from '../core/language.js';
 import { call, installed } from '../core/system.js';
 import { refreshFolders } from '../data/folders.js';
 import { endOf, fileUrl, findHome, formatBytes } from '../data/home-files.js';
@@ -311,8 +312,9 @@ function onKey(event) {
   if (getActive() !== APP || layerIsOpen() || event.altKey || event.ctrlKey || event.metaKey)
     return;
   if (event.target.closest?.('input, select, textarea') || !state.times?.length) return;
-  if (event.key === 'ArrowLeft') step(1);
-  else if (event.key === 'ArrowRight') step(-1);
+  // The later one comes after the earlier one, as in a text.
+  const way = along(event.key);
+  if (way) step(-way);
   else if (['ArrowDown', 'ArrowUp'].includes(event.key) && state.items?.length && !state.file) {
     const at = state.items.findIndex(({ name }) => name === state.chosen);
     const next = state.items[Math.max(0, at + (event.key === 'ArrowDown' ? 1 : -1))];

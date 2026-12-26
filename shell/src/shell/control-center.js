@@ -1,6 +1,7 @@
 /** Control Center: its tiles, the page behind the one for sound, and changing which there are. */
 import { registerActions, runAction } from '../core/actions.js';
 import { $, $$, on } from '../core/dom.js';
+import { along } from '../core/language.js';
 import { onPrefChange, prefs, setPref } from '../core/prefs.js';
 import { refreshStatus, system } from '../core/system.js';
 import { symbol } from '../art/icons.js';
@@ -119,7 +120,7 @@ function drop() {
 function onKey(event) {
   const { tile } = event.target.dataset;
   if (!tile) return;
-  const step = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[event.key];
+  const step = { ArrowUp: -1, ArrowDown: 1 }[event.key] ?? along(event.key);
   if (step) move(tile, step);
   else if (event.key === 'Delete') runAction('controls:remove', tile);
   else return;

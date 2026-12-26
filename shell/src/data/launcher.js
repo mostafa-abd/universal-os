@@ -1,5 +1,5 @@
 /** What the list of apps shows. Nothing here touches the page. */
-import { t } from '../core/language.js';
+import { along, t } from '../core/language.js';
 import { prefs } from '../core/prefs.js';
 import { appArt } from '../art/app-art.js';
 import { appName, firstName } from './apps.js';
@@ -62,8 +62,8 @@ export const storesFor = (kind, query) =>
 export function step(places, from, key) {
   if (!places.length) return -1;
   if (from < 0) return key === 'ArrowDown' ? 0 : -1;
-  if (key === 'ArrowRight') return Math.min(from + 1, places.length - 1);
-  if (key === 'ArrowLeft') return Math.max(from - 1, 0);
+  const next = along(key);
+  if (next) return Math.max(0, Math.min(from + next, places.length - 1));
   if (key === 'Home') return 0;
   if (key === 'End') return places.length - 1;
   const way = key === 'ArrowDown' ? 1 : -1;

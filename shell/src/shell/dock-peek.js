@@ -5,7 +5,7 @@
  */
 import { registerActions, runAction } from '../core/actions.js';
 import { $, $$, esc, isSmallScreen, on } from '../core/dom.js';
-import { turnNow } from '../core/language.js';
+import { along, turnNow } from '../core/language.js';
 import { patch } from '../core/patch.js';
 import { prefs, reducedMotion } from '../core/prefs.js';
 import { symbol } from '../art/icons.js';
@@ -118,7 +118,7 @@ function onKey(event) {
   const { target, key } = event;
   if (panel().contains(target)) {
     const all = $$('button', panel());
-    const step = { ArrowRight: 1, ArrowLeft: -1 }[key];
+    const step = along(key);
     if (step) all[(all.indexOf(target) + step + all.length) % all.length].focus();
     else if (key === 'ArrowDown' || key === 'Escape') {
       hide();

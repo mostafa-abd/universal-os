@@ -4,6 +4,7 @@
  */
 import { registerActions } from '../core/actions.js';
 import { $, $$, esc, on } from '../core/dom.js';
+import { along } from '../core/language.js';
 import { prefs, setPref } from '../core/prefs.js';
 import {
   clearCopies,
@@ -253,12 +254,8 @@ function onKey(event) {
     return signs[0] && queryNow() ? take(signs[0].dataset.value) : undefined;
   }
   const columns = signs.filter((one) => one.offsetTop === (signs[Math.max(at, 0)]?.offsetTop ?? 0));
-  const step = {
-    ArrowRight: 1,
-    ArrowLeft: -1,
-    ArrowDown: columns.length,
-    ArrowUp: -columns.length,
-  }[event.key];
+  const step =
+    { ArrowDown: columns.length, ArrowUp: -columns.length }[event.key] ?? along(event.key);
   if (!step || (at < 0 && event.key !== 'ArrowDown')) return;
   event.preventDefault();
   const next = at < 0 ? 0 : at + step;
