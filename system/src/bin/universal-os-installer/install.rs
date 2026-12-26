@@ -482,13 +482,18 @@ fn change_windows(plan: &Plan, swap: &swap::Swap, request: &Request, tell: Tell)
     swap.make_room(tell)?;
     tell("divide", 3);
     let stage = Stage::build(&plan.disk.path, &swap.ends, Path::new(FOLDER))?;
-    let paths = divide_stage(plan, swap, &stage)?;
-    fill(plan, &stage.disk, &paths, request, tell)?;
-    let news = if request.updates { updates::bring(TARGET, tell) } else { "off" };
-    tell("finish", 98);
-    swap.leave_notes(Path::new(TARGET))?;
-    let efi = plan::number_of(&paths.efi, &stage.disk).ok_or("The EFI partition is no longer available")?;
+    let filled = divide_stage(plan, swap, &stage).and_then(|paths| {
+        fill(plan, &stage.disk, &paths, request, tell)?;
+        let news = if request.updates { updates::bring(TARGET, tell) } else { "off" };
+        tell("finish", 98);
+        swap.leave_notes(Path::new(TARGET))?;
+        let efi = plan::number_of(&paths.efi, &stage.disk).ok_or("The EFI partition is no longer available")?;
+        Ok((news, efi))
+    });
+    // Also after an error, and before the stage goes: with something open on it, it stays and holds the
+    // disk, and Windows cannot get its space back.
     clean_up();
+    let (news, efi) = filled?;
     let new = stage.finish(&swap.ends)?;
     swap.take_over(&new)?;
     tell_firmware(plan, &crate::replace::node(&plan.disk.path, efi.parse().unwrap_or(0)), &plan.disk.path)?;
@@ -576,5 +581,28 @@ mod tests {
         assert_eq!(short_id("12ab34cd-0000-0000-0000-000000000000"), "12AB-34CD");
         let (first, second) = (new_uuid(), new_uuid());
         assert!(first != second && first.len() == 36);
+    }
+
+    /// The installation fails while its partitions are open. UOS_DISK is a disk that a script has made.
+    #[test]
+    #[ignore = "changes the disk that UOS_DISK names"]
+    fn trial_of_a_failure() {
+        fs::create_dir_all(FOLDER).unwrap();
+        let path = std::env::var("UOS_DISK").unwrap();
+        assert!(path.starts_with("/dev/loop"), "never a real disk");
+        let disk = disks::made_up(&path).unwrap();
+        let mut value = crate::request::tests::sample();
+        (value["mode"], value["windows"], value["encrypt"]) = ("replace".into(), 2.into(), true.into());
+        value["moving"] = json!({ "files": [] });
+        let request = Request::read(&value, &[]).unwrap();
+        let looked = swap::check(&request, &disk, &[]).unwrap();
+        let ids = Ids { root: new_uuid(), luks: new_uuid(), boot: new_uuid(), efi: short_id(&new_uuid()) };
+        let (parts, efi) = (looked.parts().to_vec(), plan::efi(Mode::Whole, false, false).unwrap());
+        // There is no system to copy.
+        let plan = Plan { disk, before: Value::Null, parts, efi, ids, squashfs: "/none".into(), windows: true, swap: Some(looked) };
+        let swap = plan.swap.as_ref().unwrap();
+        println!("{}", change_windows(&plan, swap, &request, &|step, _| println!("{step}")).unwrap_err());
+        clean_up();
+        swap.give_back().unwrap();
     }
 }
