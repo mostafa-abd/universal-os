@@ -3,6 +3,7 @@ import { registerActions, runAction } from '../core/actions.js';
 import { $, esc, on } from '../core/dom.js';
 import { call, onSystem, system } from '../core/system.js';
 import { symbol } from '../art/icons.js';
+import { notify } from '../shell/notifications.js';
 import { closeLayer } from '../shell/overlays.js';
 import { renderWindow, windows } from '../shell/windows.js';
 import { chooseFolder } from './file-dialog.js';
@@ -243,7 +244,11 @@ const start = (wish) =>
   });
 
 async function stop() {
-  accept(await call('remote.stop').catch(() => ({ ...screen, on: false })));
+  await call('remote.stop').then(accept, async ({ message }) => {
+    notify('settings', 'The sharing of the screen did not end', message);
+    // It says what is true, and the access is closed in any case.
+    await loadScreen();
+  });
   askComputer('The access is still open', 'turn', { what: 'screen', on: false });
 }
 
@@ -314,6 +319,9 @@ export function initSharingPane() {
         ),
       );
     if ('remoteControl' in target.dataset)
-      call('remote.start', { control: target.value === 'yes' }).then(accept, loadScreen);
+      call('remote.start', { control: target.value === 'yes' }).then(accept, ({ message }) => {
+        notify('settings', 'The setting was not changed', message);
+        loadScreen();
+      });
   });
 }

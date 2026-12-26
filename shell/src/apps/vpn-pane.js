@@ -56,7 +56,7 @@ async function turn(id) {
   if (!vpn || busy) return;
   busy = id;
   draw();
-  if (vpn.on) await attempt('The VPN was not removed', 'net.leave', id);
+  if (vpn.on) await attempt('The VPN is still connected', 'net.leave', id);
   else
     await call('net.vpn-on', id).catch(({ message }) => {
       if (/password|secret/i.test(message)) askWho(vpn);

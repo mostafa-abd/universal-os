@@ -5833,7 +5833,6 @@
     "The Start menu": "قائمة ابدأ",
     "The Store tells the truth before you install.": "يقول المتجر الحقيقة قبل التثبيت.",
     "The Trash": "سلة المهملات",
-    "The VPN was not removed": "ما زال الـVPN مفعّلًا",
     "The VPN was not added": "لم يُضف الـVPN",
     "The Wi-Fi menu": "قائمة Wi-Fi",
     "The Wi-Fi of this computer can only join networks. It cannot create its own network.": "يمكن لـWi-Fi هذا الحاسوب الانضمام إلى الشبكات فقط، ولا يمكنه إنشاء شبكة خاصة به.",
@@ -9941,6 +9940,9 @@
     "Open Again": "فتح من جديد",
     "An app was closed": "أُغلق أحد التطبيقات",
     "{} was closed": "أُغلق {}",
-    "The memory of this computer was full. Anything in that app that was not saved may be lost.": "امتلأت ذاكرة هذا الحاسوب. قد يُفقد ما لم يُحفظ في ذلك التطبيق."
+    "The memory of this computer was full. Anything in that app that was not saved may be lost.": "امتلأت ذاكرة هذا الحاسوب. قد يُفقد ما لم يُحفظ في ذلك التطبيق.",
+    "The VPN is still connected": "ما زال الـVPN متصلًا",
+    "The input volume was not changed": "لم يتغير مستوى الدخل",
+    "The sharing of the screen did not end": "لم تنتهِ مشاركة الشاشة"
   }
 }

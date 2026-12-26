@@ -198,11 +198,14 @@ pub fn start(wish: &Value) -> Answer<Value> {
         }
     }
     stop_now();
-    run_it(&choices)?;
     choices["on"] = true.into();
-    write("choices.json", &choices.to_string())?;
+    let made = run_it(&choices).and_then(|()| write("choices.json", &choices.to_string()));
+    // Nobody may see the screen while the page says that it is not shared.
+    if made.is_err() {
+        stop_now();
+    }
     tell();
-    Ok(state())
+    made.map(|()| state())
 }
 
 fn stop_now() {
@@ -214,10 +217,10 @@ fn stop_now() {
 
 pub fn stop() -> Answer<Value> {
     stop_now();
+    tell();
     let mut choices = read();
     choices["on"] = false.into();
     write("choices.json", &choices.to_string())?;
-    tell();
     Ok(state())
 }
 

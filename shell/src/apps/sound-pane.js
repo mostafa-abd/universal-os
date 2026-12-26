@@ -128,9 +128,10 @@ async function choose(key) {
   setTimeout(load, 600, { anew: true });
 }
 
-const sendInput = limited((percent) =>
-  call('sound.input', percent).then(() => setTimeout(load, 200)),
-);
+const sendInput = limited(async (percent) => {
+  const isDone = await attempt('The input volume was not changed', 'sound.input', percent);
+  setTimeout(load, 200, { anew: !isDone });
+});
 
 export function openSoundPane() {
   clearTimeout(timer);

@@ -1,5 +1,5 @@
 /** A choice in System Settings that did not work: the page goes back to what is true. */
-import { answers } from './pretend-home.js';
+import { answers, calls } from './pretend-home.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
@@ -10,6 +10,14 @@ const node = () => ({
   ...{ focus() {}, select() {}, animate: () => ({}), getAnimations: () => [] },
   ...{ matches: () => false, content: { childNodes: [] }, insertBefore() {}, after() {} },
   ...{ querySelector: () => node(), querySelectorAll: () => [], value: '' },
+});
+/** All that was drawn. The Notification Center is open, so every message is in here. */
+const drawn = [];
+const made = () => ({
+  ...node(),
+  set innerHTML(html) {
+    drawn.push(html);
+  },
 });
 class Watcher {
   observe() {}
@@ -23,7 +31,7 @@ Object.assign(globalThis, {
   getComputedStyle: () => ({ height: '0', transform: 'none', getPropertyValue: () => '' }),
 });
 globalThis.document = {
-  ...{ ...node(), body: node(), documentElement: node(), createElement: node },
+  ...{ ...node(), body: node(), documentElement: node(), createElement: made },
   // Nothing is held by the mouse.
   querySelector: (selector) => (selector.includes(':active') ? null : node()),
   addEventListener: (event, listener) => event === 'change' && changed.push(listener),
@@ -98,4 +106,56 @@ test('a printer keeps the paper that it had', async () => {
   });
   await rest();
   assert.ok(/value="A4" selected/.test(printerPane()));
+});
+
+test('a time or a button that the system refused is not shown as chosen', async () => {
+  const { initPowerPane } = await import('../shell/src/apps/power-pane.js');
+  const { prefs, setPref } = await import('../shell/src/core/prefs.js');
+  Object.assign(prefs, { screenOff: '10', sleepAfter: '30', powerButton: 'off' });
+  Object.assign(answers, { 'idle.set': () => null, 'buttons.set': refuse });
+  initPowerPane();
+  setPref('screenOff', '5');
+  await rest();
+  answers['idle.set'] = refuse;
+  setPref('screenOff', '20');
+  setPref('powerButton', 'ask');
+  await rest();
+  assert.deepEqual([prefs.screenOff, prefs.sleepAfter, prefs.powerButton], ['5', '30', 'off']);
+  // The answer to an older choice says nothing about a newer one.
+  let answer;
+  answers['idle.set'] = () => new Promise((resolve, reject) => (answer = reject));
+  setPref('screenOff', '2');
+  answers['idle.set'] = () => null;
+  setPref('screenOff', '30');
+  answer(new Error('It does not answer.'));
+  await rest();
+  assert.equal(prefs.screenOff, '30');
+});
+
+test('a microphone, a shared screen and a VPN say what did not work', async () => {
+  const { setPref } = await import('../shell/src/core/prefs.js');
+  const { initSharingPane, loadScreen, screenState } =
+    await import('../shell/src/apps/sharing-pane.js');
+  const { initVpnPane } = await import('../shell/src/apps/vpn-pane.js');
+  const { loadConnections } = await import('../shell/src/apps/connection-pane.js');
+  const isTold = (title) => drawn.some((html) => html.includes(title));
+  Object.assign(answers, {
+    ...{ 'sound.input': refuse, 'remote.stop': refuse, 'net.leave': refuse },
+    'remote.state': () => ({ on: true, viewers: 1, control: true }),
+    'computer.state': () => null,
+    'computer.ask': () => null,
+    'net.list': () => [{ id: 'work', name: 'Work', kind: 'vpn', on: true }],
+  });
+  setPref('inputVolume', 40);
+  assert.ok(await until(() => isTold('The input volume was not changed')));
+  initSharingPane();
+  initVpnPane();
+  await loadScreen();
+  await runAction('remote:switch');
+  assert.ok(isTold('The sharing of the screen did not end'));
+  assert.ok(screenState().on, 'it is not shown as off');
+  assert.ok(calls.some(([name, what, about]) => what === 'turn' && about.on === false && name));
+  await loadConnections();
+  await runAction('vpn:turn', 'work');
+  assert.ok(isTold('The VPN is still connected'));
 });
