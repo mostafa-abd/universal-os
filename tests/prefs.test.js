@@ -37,6 +37,9 @@ test('a reset puts back the settings and keeps what the user wrote', async () =>
   first.setPref('notes', [{ id: 7, text: 'Keep me' }]);
   first.setPref('events', [{ title: 'Exam' }]);
   first.setPref('installed', ['wa']);
+  first.setPref('automations', [{ id: 9, name: 'Mine', steps: [], when: { on: 'hand' } }]);
+  first.setPref('replacements', [{ from: 'adr', to: 'My long address' }]);
+  first.setPref('ownWords', ['Zamalek']);
   first.setPref('theme', 'dark');
   first.setPref('dockSize', 80);
   first.resetPrefs();
@@ -45,6 +48,9 @@ test('a reset puts back the settings and keeps what the user wrote', async () =>
   assert.deepEqual(prefs.notes, [{ id: 7, text: 'Keep me' }]);
   assert.deepEqual(prefs.events, [{ title: 'Exam' }]);
   assert.deepEqual(prefs.installed, ['wa']);
+  assert.equal(prefs.automations[0].name, 'Mine');
+  assert.equal(prefs.replacements[0].to, 'My long address');
+  assert.deepEqual(prefs.ownWords, ['Zamalek']);
   assert.equal(prefs.theme, defaults.theme);
   assert.equal(prefs.dockSize, defaults.dockSize);
 });

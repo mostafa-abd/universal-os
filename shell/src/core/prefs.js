@@ -527,29 +527,17 @@ if (writer) {
 
 export const onPrefChange = (listener) => listeners.push(listener);
 
-/** What the user made or installed. It is saved with the settings, but it is none. */
+/**
+ * What the user made or installed. It is saved with the settings, but it is none. What has a file of
+ * its own, such as notes, events and automations, is not in this list, because all of it is kept.
+ */
 const CONTENT = [
-  'notes',
-  'noteFolders',
-  'noteLinks',
-  'stickies',
   'mapPlaces',
-  'reminders',
-  'reminderLists',
-  'events',
-  'calendars',
-  'hiddenCalendars',
-  'installed',
-  'liveApps',
+  'weatherPlaces',
   'appLooks',
   'diskLooks',
-  'connected',
-  'favourites',
   'favoritePhotos',
   'photoAlbums',
-  'playlists',
-  'songMarks',
-  'playRegistered',
   'savedSearches',
   'alarms',
   'timers',
@@ -558,7 +546,10 @@ const CONTENT = [
   'calcHistory',
   'signature',
   'contacts',
+  'replacements',
+  'ownWords',
 ];
+const isContent = (key) => partOf(key) !== 'settings' || CONTENT.includes(key);
 
 /**
  * Opens the page anew. The bridge does it, because the files that a page begins with are read before
@@ -571,9 +562,7 @@ async function openAgain() {
 
 /** Puts back the settings and nothing else. */
 export async function resetPrefs() {
-  const kept = Object.fromEntries(
-    CONTENT.filter((key) => key in prefs).map((key) => [key, prefs[key]]),
-  );
+  const kept = Object.fromEntries(Object.entries(prefs).filter(([key]) => isContent(key)));
   if (writer) await writer.flush();
   numbers.settings += 1;
   if (writer) await host.call('saved.write', 'settings', fileOf('settings', kept)).catch(() => {});
