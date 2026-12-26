@@ -177,6 +177,38 @@ export function storagePane() {
   )}${system ? big() + twins() : ''}`;
 }
 
+const CHANGED = 'It was changed after the files were compared.';
+
+/** Whether a file has the size and the time that it had when all of them were compared. */
+async function isAsBefore({ path, size, time }) {
+  const at = path.lastIndexOf('/');
+  const list = await call('files.list', path.slice(0, Math.max(at, 0)), true);
+  const now = list.find(({ name }) => name === path.slice(at + 1));
+  return now?.bytes === size && Math.floor(now.modified / 1000) === time;
+}
+
+/** The list can be hours old. Only what is the same as the first one still may go. */
+async function keepFirst({ files: [first, ...others] }) {
+  const [equal, other] = [[], []];
+  let reason = CHANGED;
+  for (const file of others) {
+    const isSame = await call('files.same', first.path, file.path)
+      // Very large files are not read again.
+      .then(async (same) => same ?? ((await isAsBefore(first)) && (await isAsBefore(file))))
+      .catch(({ message }) => ((reason = message), false));
+    (isSame ? equal : other).push(file.path);
+  }
+  await throwAway(equal);
+  if (!other.length) return;
+  notify('settings', 'Not everything was moved to the Trash', reason);
+  const isOther = new Set(other);
+  state.twins =
+    state.twins
+      ?.map((one) => ({ ...one, files: one.files.filter(({ path }) => !isOther.has(path)) }))
+      .filter(({ files }) => files.length > 1) ?? null;
+  draw();
+}
+
 /** Moves files to the Trash. What did not work is said once. */
 async function throwAway(paths) {
   const gone = new Set();
@@ -196,24 +228,6 @@ async function throwAway(paths) {
       .filter(({ files }) => files.length > 1) ?? null;
   draw();
   look();
-}
-
-/** Whether a file is still the one that was compared. */
-async function isAsCompared({ path, name, size, time }) {
-  const items = await call('files.list', path.slice(0, -name.length - 1)).catch(() => []);
-  const now = items.find((item) => item.name === name);
-  return now?.bytes === size && Math.floor(now.modified / 1000) === time;
-}
-
-/** The list can be old. Without the first file, all that is left of it would go to the Trash. */
-async function keepFirst(files) {
-  const same = await Promise.all(files.map(isAsCompared));
-  if (same.every(Boolean)) return throwAway(files.slice(1).map(({ path }) => path));
-  notify(
-    'settings',
-    'Nothing was moved to the Trash',
-    'Some of these files were changed or deleted after the search. Search for duplicate files again.',
-  );
 }
 
 async function findTwins() {
@@ -247,7 +261,7 @@ export function initStoragePane() {
     'storage:trash': (path) => throwAway([path]),
     'storage:twins': findTwins,
     'storage:stop': () => call('storage.stop').catch(() => {}),
-    'storage:keep-one': (at) => keepFirst(state.twins[Number(at)].files),
+    'storage:keep-one': (at) => keepFirst(state.twins[Number(at)]),
   });
   document.addEventListener('change', ({ target }) => {
     if (!('storageWay' in target.dataset)) return;
