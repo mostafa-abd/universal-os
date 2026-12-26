@@ -2,6 +2,7 @@
 //! It knows only groups of processes, so here the group gets back the name of its app.
 
 use super::listen;
+use crate::attributes;
 use std::collections::BTreeMap;
 use std::io::{BufRead, BufReader};
 use std::process::{Command, Stdio};
@@ -34,6 +35,31 @@ fn app_of(path: &str, user: u32, known: &BTreeMap<String, String>) -> Option<Str
     }
     let unit = path.rsplit('/').next().unwrap_or_default();
     Some(known.get(&format!("/{path}")).cloned().or_else(|| listen::app_in(unit)).unwrap_or_default())
+}
+
+/// systemd-oomd reads this at a group. It never closes one that has it.
+const NEVER: &str = "user.oomd_omit";
+
+/// The browser that shows the desktop moves itself to the groups of the apps, soon after it starts.
+/// It must not be closed as one of them. The mark can go when systemd changes something at the group.
+pub fn keep_open(desktop: u32) {
+    let mut last = String::new();
+    for round in 0u32.. {
+        let path = crate::cgroup::path_of(desktop);
+        if path.is_empty() {
+            return;
+        }
+        let folder = crate::cgroup::folder(&path);
+        if path.contains("/app.slice/") && attributes::read(&folder, NEVER).as_deref() != Some("1") {
+            if let Err(reason) = attributes::write(&folder, NEVER, "1") {
+                if path != last {
+                    eprintln!("The group of the desktop is not protected: {reason}");
+                }
+            }
+            last = path;
+        }
+        std::thread::sleep(Duration::from_secs(if round < 60 { 1 } else { 30 }));
+    }
 }
 
 /// `tell` gets the name of each app that was closed because the memory was full.

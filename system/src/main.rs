@@ -1034,6 +1034,8 @@ fn main() {
             exit(1);
         }
     };
+    let desktop = child.id();
+    std::thread::spawn(move || rest::full::keep_open(desktop));
     let system = Arc::new(System { browser, windows: OnceLock::new(), displays, idle: OnceLock::new() });
     let later = Arc::clone(&system);
     lock::on_later(move || later.browser.event("key", &"alarm-later".into()));
