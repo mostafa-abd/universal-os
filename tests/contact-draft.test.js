@@ -98,3 +98,18 @@ test('a card that is being written is kept when the computer turns off', async (
   await saveAll();
   assert.match(kept, /Hala/);
 });
+
+test('a card that was refused is tried once more before the computer turns off', async () => {
+  const works = saving;
+  saving = () => rest().then(() => Promise.reject(new Error('Not connected')));
+  runAction('contacts:new');
+  type('first', 'Iman');
+  runAction('contacts:new');
+  type('first', 'Jamal');
+  await rest();
+  await rest();
+  saving = works;
+  await saveAll();
+  assert.match(kept, /Iman/);
+  assert.match(kept, /Jamal/);
+});

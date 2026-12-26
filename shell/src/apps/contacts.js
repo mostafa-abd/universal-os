@@ -365,6 +365,18 @@ function nextRefused() {
   state.draft = state.refused.shift() ?? null;
 }
 
+/** Before the end: the card that is written, and once more each one that could not be saved. */
+async function saveAllCards() {
+  for (let left = state.refused.length + (state.draft ? 1 : 0); left > 0; left -= 1) {
+    if (!state.draft) nextRefused();
+    const { draft } = state;
+    if (!draft) return;
+    await save()?.catch(() => {});
+    // An empty card is not worth keeping.
+    if (state.draft === draft) state.draft = null;
+  }
+}
+
 function remove(id = state.draft?.id ?? state.selected) {
   const person = byId(id);
   if (!person || isFixedPerson(person)) return;
@@ -707,7 +719,7 @@ export const contacts = {
       'contacts:join': joinSame,
     });
     onContacts(draw);
-    beforeEnd(() => state.draft && save());
+    beforeEnd(saveAllCards);
     guardClose('contacts', () => {
       leaveDraft();
       return false;
