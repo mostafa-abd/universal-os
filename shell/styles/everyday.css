@@ -409,6 +409,7 @@
 }
 .voice-times {
   display: flex;
+  direction: ltr;
   justify-content: space-between;
   width: 100%;
   margin-bottom: auto;

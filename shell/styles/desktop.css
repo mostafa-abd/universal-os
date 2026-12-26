@@ -745,6 +745,8 @@
 }
 #apps-behind img {
   position: absolute;
+  top: 0;
+  left: 0;
 }
 
 /* An app that sleeps, see shell/rest.js. */
