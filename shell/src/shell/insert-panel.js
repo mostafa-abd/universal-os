@@ -172,12 +172,13 @@ function foot() {
 
 /* ---------- Doing ---------- */
 
+/** What was taken with Shift. It goes in with the last one, or when somebody closes the panel. */
 let several = '';
 let isShift = false;
 
 async function show(next) {
   if (layerIsOpen() && $('.insert-panel')) {
-    if (tab === next) return closeLayer();
+    if (tab === next) return several ? write(several) : closeLayer();
     return change(next);
   }
   closePopovers();
@@ -223,6 +224,7 @@ async function change(next) {
 const failed = ({ message }) => notify('settings', 'Nothing was entered', message);
 
 async function write(text) {
+  several = '';
   closeLayer();
   if (await writeText(text).catch((error) => (failed(error), true))) return;
   await navigator.clipboard?.writeText(text).catch(() => {});
@@ -250,6 +252,10 @@ async function edit(work) {
 
 function onKey(event) {
   if (!event.target.closest?.('.insert-panel')) return;
+  if (event.key === 'Escape' && several) {
+    event.preventDefault();
+    return write(several);
+  }
   if (tab === 'copies' && event.target.id === 'insert-words') {
     const way = { ArrowDown: 1, ArrowUp: -1 }[event.key];
     const now = shownCopies(queryNow())[chosen];
@@ -310,5 +316,15 @@ export function initInsertPanel() {
   });
   document.addEventListener('input', ({ target }) => target.id === 'insert-words' && draw());
   document.addEventListener('keydown', onKey);
-  document.addEventListener('click', ({ shiftKey }) => (isShift = shiftKey), true);
+  document.addEventListener(
+    'click',
+    (event) => {
+      isShift = event.shiftKey;
+      if (event.target.id !== 'layer' || !several || !$('.insert-panel')) return;
+      // The click beside the panel is used up, or it would also close a dialog that waited below.
+      event.stopPropagation();
+      write(several);
+    },
+    true,
+  );
 }

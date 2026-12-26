@@ -51,3 +51,49 @@ test('the mark of the clipboard stays on its item when another one is copied', a
   await rest();
   assert.equal(calls.findLast(([name]) => name === 'clipboard.paste')[1], 1);
 });
+
+test('what was taken with Shift goes in when the panel is closed, and only once', async () => {
+  const written = [];
+  const field = node({ selectionStart: 0, selectionEnd: 0 });
+  field.closest = (selector) => (selector.startsWith('textarea') ? field : null);
+  globalThis.getSelection = () => ({ rangeCount: 0 });
+  Object.assign(globalThis.document, {
+    activeElement: field,
+    execCommand: (name, _, text) => written.push(text),
+  });
+  const layer = (found['#layer'] = node({ hidden: true }));
+  const click = (target, shiftKey = false) => {
+    const event = { target, shiftKey, stopPropagation: () => (event.isTaken = true) };
+    heard.click.forEach((listen) => listen(event));
+    return event;
+  };
+  const take = (sign) => {
+    click(words, true);
+    runAction('insert:sign', sign);
+  };
+  const open = async () => {
+    layer.hidden = true;
+    await runAction('insert:emoji');
+    layer.hidden = false;
+  };
+  await open();
+  assert.ok(!press('Escape').isTaken, 'with nothing taken, it only closes');
+  await open();
+  take('🍕');
+  take('🍋');
+  assert.deepEqual(written, []);
+  assert.ok(press('Escape').isTaken);
+  assert.deepEqual(written, ['🍕🍋']);
+  await open();
+  take('🍎');
+  layer.id = 'layer';
+  assert.ok(click(layer).isTaken);
+  assert.deepEqual(written, ['🍕🍋', '🍎']);
+  await open();
+  take('🍓');
+  runAction('insert:emoji');
+  assert.deepEqual(written, ['🍕🍋', '🍎', '🍓']);
+  await open();
+  assert.ok(!click(layer).isTaken);
+  assert.equal(written.length, 3);
+});
