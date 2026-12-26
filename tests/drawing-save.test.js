@@ -1,0 +1,117 @@
+/** Drawing and a picture whose file was deleted while it was open. */
+import { answers, at, names } from './pretend-home.js';
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+const heard = {};
+/** A canvas whose brush takes everything and paints nothing. */
+const ink = () =>
+  new Proxy(
+    { getImageData: (x, y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4), width: w }) },
+    { get: (own, key) => own[key] ?? (() => ({})), set: () => true },
+  );
+const node = () => ({
+  ...{ style: {}, dataset: {}, hidden: true, childNodes: [], attributes: [], isConnected: true },
+  classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
+  ...{ append() {}, remove() {}, addEventListener() {}, setAttribute() {}, removeAttribute() {} },
+  ...{ focus() {}, blur() {}, select() {}, animate: () => ({}), getAnimations: () => [] },
+  ...{ matches: () => false, content: { childNodes: [] }, insertBefore() {}, after() {} },
+  ...{ toggleAttribute() {}, contains: () => false, closest: () => null, scrollTo() {} },
+  ...{ querySelector: () => node(), querySelectorAll: () => [], value: '', children: [] },
+  ...{ setSelectionRange() {}, replaceChildren() {}, prepend() {}, width: 8, height: 8 },
+  getBoundingClientRect: () => ({ x: 0, y: 0, left: 0, top: 0, width: 100, height: 100 }),
+  getContext: ink,
+  toBlob: (give, type) => give(new Blob([new Uint8Array(4)], { type })),
+});
+let dialog = '';
+const layer = {
+  ...node(),
+  set innerHTML(html) {
+    dialog = html;
+  },
+};
+const fileName = node();
+const frame = {
+  ...node(),
+  querySelector: (selector) => (selector === '[name="name"]' ? fileName : node()),
+};
+class Watcher {
+  observe() {}
+  disconnect() {}
+}
+class Sheet {
+  constructor(width, height) {
+    Object.assign(this, { width, height });
+  }
+  getContext = () => (this.ink ??= ink());
+  convertToBlob = async ({ type } = {}) => new Blob([new Uint8Array(4)], { type });
+}
+class Reader {
+  readAsDataURL() {
+    this.result = 'data:,AAAA';
+    queueMicrotask(this.onload);
+  }
+}
+Object.assign(globalThis, {
+  FileReader: Reader,
+  OffscreenCanvas: Sheet,
+  ...{ ResizeObserver: Watcher, MutationObserver: Watcher, IntersectionObserver: Watcher },
+  ...{ CSS: { supports: () => false }, innerWidth: 1200, innerHeight: 800 },
+  matchMedia: () => ({ matches: false, addEventListener() {} }),
+  addEventListener() {},
+  getComputedStyle: () => ({ height: '0', transform: 'none', getPropertyValue: () => '' }),
+  createImageBitmap: async () => ({ ...node(), close() {} }),
+  requestAnimationFrame: () => 0,
+  cancelAnimationFrame() {},
+});
+globalThis.document = {
+  ...{ ...node(), body: node(), documentElement: node(), createElement: node },
+  querySelector: (selector) =>
+    // Nobody writes a text into the picture.
+    selector === '.draw-field'
+      ? null
+      : ({ '#layer': layer, '.file-dialog': frame }[selector] ?? node()),
+  addEventListener: (event, listener) => (heard[event] ??= []).push(listener),
+};
+
+const missing = (path) => {
+  if (!at(path)) throw new Error('This item no longer exists');
+};
+Object.assign(answers, {
+  'files.picture': () => 'AAAA',
+  'pictures.mark': (path) => (missing(path), 'a mark'),
+  'pictures.save': (path) => (missing(path), 'a mark'),
+  'pictures.add': (folder, name) => {
+    at(folder).items[`${name}.png`] = { bytes: 4 };
+    return `${folder}/${name}.png`;
+  },
+  'drawing.kept': () => [],
+  'drawing.keep': () => null,
+  'drawing.forget': () => null,
+});
+at('Pictures').items['Boat.png'] = { bytes: 4 };
+
+const { drawing } = await import('../shell/src/apps/drawing.js');
+const { initFileDialog } = await import('../shell/src/apps/file-dialog.js');
+const { runAction } = await import('../shell/src/core/actions.js');
+const { setAppRenderer } = await import('../shell/src/shell/windows.js');
+// Nobody looks at it, so nothing is painted.
+setAppRenderer(() => ({ ...drawing.render(), ready() {} }));
+drawing.init();
+initFileDialog();
+const rest = () => new Promise((resolve) => setTimeout(resolve, 40));
+
+test('a picture whose file was deleted can be saved under the same name', async () => {
+  runAction('drawing:open', 'Pictures/Boat.png');
+  await rest();
+  assert.match(drawing.render().heading, /Boat\.png/);
+  delete at('Pictures').items['Boat.png'];
+  runAction('drawing:save-as');
+  await rest();
+  assert.match(dialog, /Save As:/);
+  fileName.value = 'Boat.png';
+  const target = { dataset: { form: 'file-dialog' } };
+  heard.submit.forEach((listener) => listener({ target, preventDefault() {} }));
+  await rest();
+  assert.deepEqual(names('Pictures'), ['Boat.png']);
+});

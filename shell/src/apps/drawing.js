@@ -454,7 +454,8 @@ async function store(one, asksWhere) {
   );
   if (!target) return false;
   try {
-    const isSame = target.path === one.path;
+    // When its file is gone, it is made anew under this name.
+    const isSame = target.path === one.path && target.replaces;
     // Whoever chooses the same name wants to replace the file, whatever is in it now.
     const fileMark = isSame && (await overwritePicture(one.path, picture.flat().canvas));
     const path = isSame ? one.path : await createPicture(target, picture.flat().canvas);
