@@ -274,7 +274,13 @@ async function chooseDriver({ name, address, model }) {
     );
   // The first words of a model are its maker and series, which is how drivers are listed.
   const words = (model || name).split(' ').slice(0, 3).join(' ');
-  const drivers = await call('computer.ask', 'printer-drivers', { text: words }).catch(() => []);
+  let drivers;
+  try {
+    drivers = await call('computer.ask', 'printer-drivers', { text: words });
+  } catch ({ message }) {
+    // This is not the same as no driver.
+    return say(esc(name), `The list of drivers could not be read: ${esc(message)}`);
+  }
   if (!drivers.length)
     return say(
       esc(name),

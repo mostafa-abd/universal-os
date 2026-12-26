@@ -126,9 +126,14 @@ pub fn ways() -> Answer<Value> {
 }
 
 fn driver_list(text: &str) -> Answer<Vec<(String, String)>> {
-    let args: &[&str] = if text.is_empty() { &["-m"] } else { &["--make-and-model", text, "-m"] };
-    let list = run("lpinfo", args, 60)?;
+    let all = || run("lpinfo", &["-m"], 60);
+    let list = if text.is_empty() { all()? } else { matching(run("lpinfo", &["--make-and-model", text, "-m"], 60), all)? };
     Ok(list.lines().filter_map(|line| line.split_once(' ')).filter(|(id, _)| !id.starts_with("driverless") && *id != "everywhere").map(|(id, name)| (id.to_owned(), name.trim().to_owned())).collect())
+}
+
+/// CUPS calls it an error too when no name fits. The list of all drivers tells whether it works.
+fn matching(found: Answer<String>, all: impl FnOnce() -> Answer<String>) -> Answer<String> {
+    found.or_else(|_| all().map(|_| String::new()))
 }
 
 /// Drivers whose name has these words, the best ones first.
@@ -144,6 +149,13 @@ pub fn drivers(text: &str) -> Answer<Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn no_driver_is_not_the_same_as_no_answer() {
+        assert_eq!(matching(Err("client-error-not-found".into()), || Ok("drv:///one.ppd One".into())), Ok(String::new()));
+        assert!(matching(Err("Bad file descriptor".into()), || Err("Bad file descriptor".into())).is_err());
+        assert_eq!(matching(Ok("a A".into()), || unreachable!()), Ok("a A".into()));
+    }
 
     #[test]
     fn names_become_queues() {

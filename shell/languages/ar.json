@@ -6198,6 +6198,7 @@
     "The link was copied. It works in this network.": "نُسخ الرابط. يعمل على هذه الشبكة.",
     "The link could not be created": "لم يُنشأ الرابط",
     "The link was not opened": "لم يُفتح الرابط",
+    "The list of drivers could not be read: {t}": "تعذّرت قراءة قائمة برامج التشغيل: {}",
     "The list of limits is damaged": "قائمة الحدود تالفة",
     "The list of new firmware could not be loaded ({t})": "تعذّر تحميل قائمة البرامج الثابتة الجديدة ({})",
     "The list of programs could not be read": "تعذّرت قراءة قائمة البرامج",
