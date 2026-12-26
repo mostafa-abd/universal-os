@@ -2,7 +2,7 @@
 import { joined, t } from '../core/language.js';
 import { registerActions, runAction } from '../core/actions.js';
 import { $, esc, on } from '../core/dom.js';
-import { prefs } from '../core/prefs.js';
+import { prefs, saveAll } from '../core/prefs.js';
 import { call, installed } from '../core/system.js';
 import { problemWithPassword, suggestUser } from '../data/setup.js';
 import { avatar } from '../art/icons.js';
@@ -343,8 +343,9 @@ export function initPeople() {
     'people:sign': (sign) => afterFace(useSign(sign)).then(askFace),
     'people:photo': choosePhoto,
     'people:ask-leave': askLeave,
-    'people:leave': () => {
+    'people:leave': async () => {
       closeLayer();
+      await saveAll();
       call('people.leave').catch(({ message }) =>
         notify('settings', 'You are still signed in', message),
       );

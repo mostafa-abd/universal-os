@@ -1,6 +1,6 @@
 import { registerActions } from '../core/actions.js';
 import { $, on } from '../core/dom.js';
-import { reducedMotion, saveNow } from '../core/prefs.js';
+import { reducedMotion, saveAll } from '../core/prefs.js';
 import { call, installed, onSystem, system } from '../core/system.js';
 import { knownFacts } from './device.js';
 import { closeOverview } from './mission-control.js';
@@ -83,7 +83,7 @@ async function paintBlack(black) {
 async function ask(what, title) {
   await goDark();
   try {
-    await saveNow();
+    await saveAll();
     await call(`power.${what}`);
     return true;
   } catch (error) {

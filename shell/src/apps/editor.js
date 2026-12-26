@@ -5,7 +5,7 @@
  */
 import { registerActions, runAction } from '../core/actions.js';
 import { $, esc, on } from '../core/dom.js';
-import { prefs, setPref } from '../core/prefs.js';
+import { beforeEnd, prefs, setPref } from '../core/prefs.js';
 import { inRow, t } from '../core/language.js';
 import { numberText } from '../core/region.js';
 import { onSystem, system } from '../core/system.js';
@@ -198,6 +198,16 @@ function keep(doc) {
         keepFails = true;
       },
     );
+}
+
+/** The computer turns off, and what was typed in the last seconds waits for its turn. */
+function keepAll() {
+  const docs = windows.has(APP) ? tabStates(APP).map((tab) => tab.state.doc) : [];
+  for (const doc of docs.filter(({ waits }) => waits)) {
+    clearTimeout(doc.timer);
+    keep(doc);
+  }
+  return Promise.all(docs.map((doc) => doc.keeping));
 }
 
 function forget(doc) {
@@ -684,6 +694,7 @@ export const editor = {
       },
     });
     listen();
+    beforeEnd(keepAll);
     onWindowsChange(onWindows);
     restore();
     onSystem('vault', ({ opened }) => {

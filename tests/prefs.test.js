@@ -112,6 +112,20 @@ test('on the system the files are the second home', async (t) => {
   assert.equal(JSON.parse(store.get('universal-os')).saved.numbers.notes, 8);
 });
 
+test('before the end every app writes what it has put off, and then the settings follow', async () => {
+  const { beforeEnd, saveAll } = await import('../shell/src/core/prefs.js');
+  const done = [];
+  beforeEnd(() => {
+    throw new Error('The disk is full');
+  });
+  beforeEnd(async () => void done.push('text'));
+  await saveAll();
+  assert.deepEqual(done, ['text']);
+  // A disk that does not answer does not keep the computer on.
+  beforeEnd(() => new Promise(() => {}));
+  await saveAll(10);
+});
+
 test('settings from a file take the place of the present ones, and those are put aside', async () => {
   const store = new Map();
   const calls = [];

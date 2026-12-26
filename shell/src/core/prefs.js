@@ -460,8 +460,22 @@ const fileOf = (part, all = prefs) =>
 const writer = files
   ? makeWriter((part) => host.call('saved.write', part, fileOf(part)), { onResult: tellResult })
   : null;
-/** Before the computer turns off. */
 export const saveNow = () => writer?.flush();
+
+const lastWorks = [];
+/** `work` is what an app puts off for a while, such as keeping a text that is not saved yet. */
+export const beforeEnd = (work) => lastWorks.push(work);
+
+/** Before the computer turns off or the user signs out. A disk that hangs does not hold it up. */
+export async function saveAll(most = 5000) {
+  let timer;
+  await Promise.race([
+    Promise.allSettled(lastWorks.map(async (work) => work())),
+    new Promise((resolve) => (timer = setTimeout(resolve, most))),
+  ]);
+  clearTimeout(timer);
+  await saveNow();
+}
 
 export function setPref(key, value) {
   prefs[key] = value;

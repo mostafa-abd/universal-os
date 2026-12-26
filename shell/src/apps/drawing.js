@@ -8,7 +8,7 @@ import { $, esc, on } from '../core/dom.js';
 import { whyNoSize } from '../core/drawing.js';
 import { isSolid, makeSheet, Picture, settleInk, versionOf } from '../core/drawing-picture.js';
 import { t } from '../core/language.js';
-import { prefs, setPref } from '../core/prefs.js';
+import { beforeEnd, prefs, setPref } from '../core/prefs.js';
 import { numberText } from '../core/region.js';
 import { call, onSystem, system } from '../core/system.js';
 import {
@@ -1174,6 +1174,7 @@ export const drawing = {
     guardClose(APP, holdWindow);
     onWindowsChange(onWindows);
     listen();
+    beforeEnd(() => system && doc && isEdited() && keep(doc));
     restore();
     onSystem('vault', ({ opened }) => {
       if (!opened) return;
