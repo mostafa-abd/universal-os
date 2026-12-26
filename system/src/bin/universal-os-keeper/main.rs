@@ -398,6 +398,7 @@ fn main() {
         Some("--keys") => exit(slow_keys::main()),
         _ => {}
     }
+    windows::settle_erasing();
     std::thread::spawn(windows::settle_clock);
     let served = socket::serve(
         Duration::from_secs(60),

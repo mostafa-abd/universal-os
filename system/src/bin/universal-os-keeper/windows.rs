@@ -17,6 +17,7 @@ use crate::undo::{self, Ends, To, Undo};
 use crate::{account, has_windows, joined, kept, safe, Facts};
 use serde_json::{json, Value};
 use std::fs::{self, OpenOptions};
+use std::io::Read;
 use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -284,6 +285,30 @@ fn remember(mut result: Value, note: &Value, is_stopped: bool) {
 
 /* ---------- The last yes ---------- */
 
+/// Erasing was only written down: the disk was in use, or the power went right then. Windows can still
+/// start and get new files, so nothing that was seen before counts, and everything is asked again.
+fn is_untouched(table: &Value, note: &Value, is_whole: impl FnOnce(&str) -> bool) -> bool {
+    let is_old = note["state"] == "erasing" && by_name(table, &note["new"]).is_none();
+    is_old && noted(table, &note["windows"]).and_then(|entry| entry["node"].as_str()).is_some_and(is_whole)
+}
+
+/// The mark of its file system is the first thing that goes.
+fn has_mark(part: &str) -> bool {
+    let mut start = [0; 11];
+    fs::File::open(part).and_then(|mut file| file.read_exact(&mut start)).is_ok() && start.ends_with(b"NTFS    ")
+}
+
+/// Not while Windows is being erased: before the first request, and after an error.
+pub fn settle_erasing() {
+    let Some(mut note) = read_note().filter(|note| note["state"] == "erasing") else { return };
+    if Disk::find().is_ok_and(|disk| is_untouched(&disk.table, &note, has_mark)) {
+        note["state"] = "waiting".into();
+        if let Err(reason) = write_note(&note) {
+            eprintln!("Windows is still there, and its note says otherwise: {reason}");
+        }
+    }
+}
+
 /// The room of Windows, and of the small partition right before it, as one partition.
 #[derive(Debug, PartialEq)]
 struct Plan {
@@ -388,8 +413,12 @@ pub fn erase(facts: &Facts, asker: &Person, request: &Value) -> Answer<Value> {
         Some("erasing") => {}
         _ => return Err("The computer goes back to Windows at its next start".into()),
     }
-    let key = facts.luks.is_some().then(|| joined::key("/dev/mapper/system")).transpose()?;
-    finish(&Disk::find()?, &note, "/", key.as_deref(), &work_folder()?)?;
+    let key = || facts.luks.is_some().then(|| joined::key("/dev/mapper/system")).transpose();
+    let finished = key().and_then(|key| finish(&Disk::find()?, &note, "/", key.as_deref(), &work_folder()?));
+    if finished.is_err() {
+        settle_erasing();
+    }
+    finished?;
     note["state"] = "done".into();
     write_note(&note)?;
     for name in ["undo", "compared.json"] {
@@ -651,6 +680,28 @@ mod tests {
     #[test]
     fn windows_is_erased_before_what_starts_it() {
         assert_eq!(nodes_of(&table(), &plan(&table(), &note(), 512).unwrap().gone), ["/dev/sda2", "/dev/sda1"]);
+    }
+
+    #[test]
+    fn a_windows_that_was_not_touched_yet_is_asked_about_again() {
+        let folder = std::env::temp_dir().join(format!("uos-mark-{}", std::process::id()));
+        fs::write(&folder, b"\xebR\x90NTFS    \0\x02").unwrap();
+        let part = folder.to_string_lossy().into_owned();
+        assert!(has_mark(&part));
+        assert!(is_untouched(&table(), &note(), |node| node == "/dev/sda2" && has_mark(&part)));
+        // What wipefs leaves, and nothing at all.
+        for start in [&b"\xebR\x90\0\0\0\0\0\0\0\0\0\x02"[..], b"\xebR"] {
+            fs::write(&folder, start).unwrap();
+            assert!(!is_untouched(&table(), &note(), |_| has_mark(&part)));
+        }
+        fs::remove_file(&folder).unwrap();
+        assert!(!has_mark(&part));
+        // The new partition is there, or the old one is not, or erasing was never written down.
+        for (at, to) in [("new", json!("d")), ("windows", Value::Null), ("state", "waiting".into()), ("state", "done".into())] {
+            let mut note = note();
+            note[at] = to;
+            assert!(!is_untouched(&table(), &note, |_| true), "{at}");
+        }
     }
 
     #[test]
