@@ -51,6 +51,8 @@ let only = null;
 let shownSpace = 1;
 /** Transform of every window on screen, by app id. */
 let layout = new Map();
+/** The windows that were there when they got their places. */
+let placed = [];
 
 /** Picks the grid that keeps windows as large as possible. */
 export function overviewLayout(boxes, width, height, gap = 36) {
@@ -162,6 +164,7 @@ function openReal(card) {
 
 function arrange() {
   shownSpace = currentSpace();
+  placed = visibleWindows().map(([id]) => id);
   const shown = visibleWindows()
     .filter(([id]) => !only || appOf(id) === only)
     .sort((a, b) => a[1].element.offsetLeft - b[1].element.offsetLeft);
@@ -349,8 +352,13 @@ export function initMissionControl() {
     },
   });
   // Moving to another desktop keeps the view open and shows the windows of that one.
-  onWindowsChange(() => {
-    if (!open || shownSpace === currentSpace()) return;
+  onWindowsChange((id) => {
+    if (!open) return;
+    if (shownSpace === currentSpace()) {
+      // One that was opened from the dock or with a key would cover the others in its full size.
+      if (id && !placed.includes(id)) closeOverview();
+      return;
+    }
     finishSpaceSlide();
     refresh();
   });
