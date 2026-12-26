@@ -172,7 +172,7 @@ function showFound({ files, found }) {
 
 async function trash(path, button) {
   try {
-    await call('files.trash', [path]);
+    await call('files.trash', path);
     button.closest('.pick-row').remove();
     if (!document.querySelector('.found-bad .pick-row')) closeLayer();
   } catch ({ message }) {

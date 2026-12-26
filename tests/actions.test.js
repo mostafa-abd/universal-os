@@ -34,3 +34,19 @@ test('whatever is asked for exists', () => {
       if (!owners.has(one ?? other)) missing.push(`${one ?? other} in ${file}`);
   assert.deepEqual(missing, []);
 });
+
+test('the bridge takes a list or an object where the page sends one', () => {
+  const bridge = readFileSync(new URL('../system/src/main.rs', import.meta.url), 'utf8');
+  // Each request there has a line of its own, and a text that is none counts as an empty one.
+  const takesText = new Set(
+    [...bridge.matchAll(/^ {12}"([a-z-]+\.[A-Za-z-]+)" => .*\btext\(0\)/gm)].map(
+      ([, name]) => name,
+    ),
+  );
+  assert.ok(takesText.has('files.trash'));
+  const wrong = [];
+  for (const [file, text] of sources)
+    for (const [, name] of text.matchAll(/\bcall\(\s*'([^']+)',\s*[[{]/g))
+      if (takesText.has(name)) wrong.push(`${name} in ${file}`);
+  assert.deepEqual(wrong, []);
+});
