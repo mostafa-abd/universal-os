@@ -24,7 +24,7 @@ import {
   renameFile,
   saveFile,
   startFolders,
-  throwAway,
+  replacing,
 } from '../data/text-files.js';
 import { lookStyle } from '../data/font-look.js';
 import { placeOfKind } from '../data/places.js';
@@ -389,15 +389,15 @@ async function storeAs(doc, { isGone = false } = {}) {
   const target = await chooseTarget(folderFor(doc), withEnd(doc.name), KINDS);
   setTimeout(focusText);
   if (!target) return false;
-  const { folder, name, path, replaces } = target;
+  const { folder, name, path } = target;
   if (path === doc.path && !doc.readOnly && !isGone) return store(doc);
   const other = tabOf(path);
   if (other && other.state.doc !== doc)
     return failed(doc, { message: `“${name}” is open in another tab.` });
   const { text } = doc;
   try {
-    if (replaces) await throwAway(path);
-    return saved(doc, text, await createFile(folder, name, writeText(text, doc)));
+    const make = () => createFile(folder, name, writeText(text, doc));
+    return saved(doc, text, await replacing(target, make));
   } catch (error) {
     return failed(doc, error);
   }

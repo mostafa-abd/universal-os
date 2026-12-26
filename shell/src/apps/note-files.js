@@ -20,9 +20,8 @@ import {
   listFolder,
   nameOf,
   openFile,
-  pathIn,
   startFolders,
-  throwAway,
+  replacing,
 } from '../data/text-files.js';
 import { item, submenu } from '../shell/menu.js';
 import { notify } from '../shell/notifications.js';
@@ -94,8 +93,8 @@ async function saveFiles(notes, kind, name) {
     ]);
     if (!target) return null;
     // The dialog has asked already whether the old file is replaced.
-    if (target.replaces) await throwAway(pathIn(target.folder, target.name));
-    return (await createFile(target.folder, target.name, file.text)).path;
+    const make = () => createFile(target.folder, target.name, file.text);
+    return (await replacing(target, make)).path;
   }
   if (!system) throw new Error('Several files can be saved on the computer, but not in this demo.');
   const folder = await chooseFolder(startPlace(), 'Save Here');

@@ -178,6 +178,24 @@ export async function throwAway(path) {
   if (answer?.noTrash)
     throw new Error('This disk has no Trash for the older file. Choose another name.');
   showChange(folderOf(path));
+  return answer;
+}
+
+/**
+ * Makes a file with `make`. When the user wants it in the place of an older one, that goes to the
+ * Trash first, and comes back when the new one cannot be written, such as on a full disk.
+ */
+export async function replacing({ replaces, path }, make) {
+  const old = replaces ? await throwAway(path) : null;
+  try {
+    return await make();
+  } catch (error) {
+    if (old?.name) {
+      await call('files.putBack', old.name, old.disk).catch(() => {});
+      showChange(folderOf(path));
+    }
+    throw error;
+  }
 }
 
 /* ---------- Text that was not saved yet ---------- */

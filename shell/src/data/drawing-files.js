@@ -16,7 +16,7 @@ import {
   readPicture,
   savePicture,
 } from './picture-files.js';
-import { pathIn, showChange, throwAway } from './text-files.js';
+import { pathIn, showChange, replacing } from './text-files.js';
 
 /** Path → file, for the prototype. */
 const samples = new Map();
@@ -36,9 +36,12 @@ export async function overwritePicture(path, canvas, mark) {
 }
 
 /** Makes a new picture and answers with its path. */
-export async function createPicture({ folder, name, path, replaces }, canvas) {
-  const file = await fileOf(canvas, formatOf(name));
-  if (replaces) await throwAway(path);
+export async function createPicture(target, canvas) {
+  const file = await fileOf(canvas, formatOf(target.name));
+  return replacing(target, () => create(target, file));
+}
+
+async function create({ folder, name, path }, file) {
   if (!system) {
     samples.set(path, file);
     const about = { id: `drawing-${Date.now()}`, name, kind: 'picture', scene: 'bloom' };

@@ -16,7 +16,7 @@ import {
 } from '../data/calendars.js';
 import { eventsFrom, readCalendar, writeCalendar } from '../data/event-files.js';
 import { placeOfKind } from '../data/places.js';
-import { createFile, pathIn, startFolders, throwAway } from '../data/text-files.js';
+import { createFile, startFolders, replacing } from '../data/text-files.js';
 import { symbol } from '../art/icons.js';
 import { notify } from '../shell/notifications.js';
 import { closeLayer, openLayer } from '../shell/overlays.js';
@@ -134,8 +134,8 @@ async function save(events, name, about = {}) {
   );
   if (!target) return;
   try {
-    if (target.replaces) await throwAway(pathIn(target.folder, target.name));
-    const { path } = await createFile(target.folder, target.name, writeCalendar(events, about));
+    const text = writeCalendar(events, about);
+    const { path } = await replacing(target, () => createFile(target.folder, target.name, text));
     notify('calendar', 'The calendar file was saved', path, {
       actions: [['show', 'Show in Files']],
       act: () => runAction('files:show-path', path),

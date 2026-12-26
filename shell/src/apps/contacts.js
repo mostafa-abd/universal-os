@@ -35,7 +35,7 @@ import { item, line } from '../shell/menu.js';
 import { notify } from '../shell/notifications.js';
 import { layerIsOpen } from '../shell/overlays.js';
 import { getActive, guardClose, openWindow, renderWindow, windows } from '../shell/windows.js';
-import { throwAway } from '../data/text-files.js';
+import { replacing } from '../data/text-files.js';
 import { placeOfKind } from '../data/places.js';
 import { chooseFile, chooseTarget } from './file-dialog.js';
 import { navGroup, sidebarNav, toolGroup } from './ui.js';
@@ -454,11 +454,9 @@ async function exportCards(list, name) {
     isExact: true,
   });
   if (!target) return;
-  const write = async () => {
-    if (target.replaces) await throwAway(target.path);
-    return call('contacts.export', target.folder, target.name.slice(0, -4), writeCards(list));
-  };
-  write().then(
+  const write = () =>
+    call('contacts.export', target.folder, target.name.slice(0, -4), writeCards(list));
+  replacing(target, write).then(
     (path) =>
       notify('contacts', `${countText(list.length)} saved`, path, {
         actions: [['show', 'Show in Files']],

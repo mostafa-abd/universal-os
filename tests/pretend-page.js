@@ -7,7 +7,7 @@ export const found = {};
 /** The listeners of the page: heard.input and so on. */
 export const heard = {};
 
-export const node = (own = {}) => ({
+const plain = () => ({
   ...{ style: {}, dataset: {}, hidden: false, childNodes: [], attributes: [], isConnected: true },
   classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
   ...{ append() {}, remove() {}, addEventListener() {}, setAttribute() {}, removeAttribute() {} },
@@ -21,8 +21,10 @@ export const node = (own = {}) => ({
   set innerHTML(html) {
     drawn.push(html);
   },
-  ...own,
 });
+/** `own` can have getters and setters of its own. */
+export const node = (own = {}) =>
+  Object.defineProperties(plain(), Object.getOwnPropertyDescriptors(own));
 class Watcher {
   observe() {}
   disconnect() {}

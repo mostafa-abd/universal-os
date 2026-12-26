@@ -12,7 +12,7 @@ import {
   writeSettingsFile,
 } from '../data/settings-file.js';
 import { placeOfKind } from '../data/places.js';
-import { createFile, openFile, throwAway } from '../data/text-files.js';
+import { createFile, openFile, replacing } from '../data/text-files.js';
 import { setOwnWallpaper } from '../art/wallpapers.js';
 import { notify } from '../shell/notifications.js';
 import { ask as askWith } from './archive-dialogs.js';
@@ -66,9 +66,8 @@ async function save() {
   if (!target) return;
   try {
     const picture = await call('saved.wallpaper').catch(() => null);
-    if (target.replaces) await throwAway(target.path);
     const text = writeSettingsFile(partsNow(), picture && `data:image/jpeg;base64,${picture}`);
-    const { path } = await createFile(target.folder, target.name, text);
+    const { path } = await replacing(target, () => createFile(target.folder, target.name, text));
     notify('settings', 'All settings are in one file', `“${nameOf(path)}”`);
   } catch ({ message }) {
     notify('settings', 'The settings were not saved', message);
