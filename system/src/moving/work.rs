@@ -833,32 +833,66 @@ fn place_on_drive(package: &Package, stock: &Stock, program: &Program, (drive, u
     came.end()
 }
 
+/// Settings of a program out of the package, or nothing when they are damaged.
+fn settings_of(package: &Package, stock: &Stock, part: &Part) -> Option<Vec<u8>> {
+    let inside = part.inside.as_ref()?;
+    let bytes = fs::read(package.root.join(inside)).ok()?;
+    (stock.sums.get(inside) == super::package::sum_of(&bytes[..], |_| ()).ok().as_ref()).then_some(bytes)
+}
+
+/// The old and the new places of a program. The registry has to name each one as it is here.
+fn places_here(package: &Package, program: &Program, user: &str) -> Vec<(String, String)> {
+    let name = |path: &Path| format!("C:\\{}", path.to_string_lossy().replace('/', "\\"));
+    let parts = program.parts.iter().filter(|part| part.kind != "registry");
+    let places = parts.filter_map(|part| Some((part.from.clone(), name(&long_name::fit_path(&on_drive_c(&part.from, &package.user, user)?)))));
+    std::iter::once((package.user.clone(), format!("C:\\users\\{user}"))).chain(places).collect()
+}
+
+/// Adds the settings in `wanted` to a space that was there before this package. What the program knows
+/// by itself until now stays beside it.
+fn add_settings(package: &Package, stock: &Stock, program: &Program, wanted: &[(String, String)], came: &mut Came) {
+    let own: Vec<&Part> = program.parts.iter().filter(|part| part.kind == "registry" && wanted.iter().any(|(from, _)| *from == part.from)).collect();
+    // No drive has these in another form.
+    came.missing.extend(wanted.iter().filter(|(from, why)| why == DAMAGED_SETTINGS && !own.iter().any(|part| part.from == *from)).cloned());
+    let (good, damaged): (Vec<_>, Vec<_>) = own.into_iter().map(|part| (part, settings_of(package, stock, part))).partition(|(_, bytes)| bytes.is_some());
+    came.missing.extend(damaged.into_iter().map(|(part, _)| (part.from.clone(), DAMAGED_SETTINGS.into())));
+    let files: Vec<Vec<u8>> = good.iter().filter_map(|(_, bytes)| bytes.clone()).collect();
+    let add = || {
+        let (closed, drive, user) = wine::closed_drive(&program.id)?;
+        let Some(all) = registry::join(&files, &places_here(package, program, &user)) else { return Ok(()) };
+        for name in ["user.reg", "system.reg"] {
+            let now = drive.with_file_name(name);
+            if now.exists() {
+                place::put_file(&now, &drive.with_file_name(format!("{name}.before-move")), None, Windows { path: "", copies: &Copies::default() }, &mut |_| true)?;
+            }
+        }
+        drop(closed);
+        wine::add_settings(&program.id, &all)
+    };
+    if let Err(reason) = if files.is_empty() { Ok(()) } else { add() } {
+        came.missing.extend(good.into_iter().map(|(part, _)| (part.from.clone(), reason.clone())));
+    }
+}
+
 /// The space of a Windows program with everything that is not on another drive. It is a program when
 /// nothing more of it comes later.
 fn place_windows(package: &Package, stock: &Stock, program: &Program, on_bytes: &mut dyn FnMut(u64) -> bool) -> Answer<Came> {
     let mut found = None;
-    let name = |path: &Path| format!("C:\\{}", path.to_string_lossy().replace('/', "\\"));
     wine::adopt(&program.id, &program.name, |drive, user| {
         let (mut folders, mut files, mut came) = (Vec::new(), Vec::new(), Came::default());
-        let mut places = vec![(package.user.clone(), format!("C:\\users\\{user}"))];
         for part in &program.parts {
             if part.kind == "registry" {
-                let Some(inside) = &part.inside else { continue };
-                let bytes = fs::read(package.root.join(inside)).unwrap_or_default();
-                if stock.sums.get(inside) == super::package::sum_of(&bytes[..], |_| ()).ok().as_ref() {
-                    files.push(bytes);
-                } else {
-                    came.missing.push((part.from.clone(), DAMAGED_SETTINGS.into()));
+                match settings_of(package, stock, part) {
+                    Some(bytes) => files.push(bytes),
+                    None => came.missing.push((part.from.clone(), DAMAGED_SETTINGS.into())),
                 }
                 continue;
             }
-            // The registry has to name the place as it is here.
             let to = long_name::fit_path(&on_drive_c(&part.from, &package.user, user).ok_or("This place cannot be used")?);
             let is_later = is_later(package, part);
             if let Some(place) = place_for(drive, &to, part, &mut came).filter(|_| !is_later) {
                 bring_part(package, stock, part, &place, &mut came, on_bytes)?;
             }
-            places.push((part.from.clone(), name(&to)));
             if part.kind == "program" {
                 if let Some((from, why)) = came.missing.iter().find(|(from, _)| *from == part.from) {
                     return Err(format!("The files of the program are missing: {from}. {why}"));
@@ -874,15 +908,15 @@ fn place_windows(package: &Package, stock: &Stock, program: &Program, on_bytes: 
         note_came(package, &program.id, &came, None)?;
         found = Some(came);
         let waits = program.parts.iter().any(|part| is_later(package, part));
-        Ok(wine::Brought { folders, registry: registry::join(&files, &places), waits })
+        Ok(wine::Brought { folders, registry: registry::join(&files, &places_here(package, program, user)), waits })
     })?;
     match found {
         Some(came) => Ok(came),
         // The space was ready before a power cut, or before the disk was full.
         None => {
             let item = read()["items"][&program.id].take();
-            // Without a note, such as for a newer package, every part is compared.
-            let all = || program.parts.iter().filter(|part| part.kind != "registry" && !is_later(package, part)).map(|part| (part.from.clone(), String::new())).collect();
+            // Without a note, such as for a newer package, every part is compared, and its settings count.
+            let all = || program.parts.iter().filter(|part| !is_later(package, part)).map(|part| (part.from.clone(), String::new())).collect();
             let before = if item["missing"].is_null() { all() } else { missing_of(&item) };
             bring_missing(package, stock, program, &before, on_bytes)
         }
@@ -893,8 +927,7 @@ fn place_windows(package: &Package, stock: &Stock, program: &Program, on_bytes: 
 fn bring_missing(package: &Package, stock: &Stock, program: &Program, before: &[(String, String)], on_bytes: &mut dyn FnMut(u64) -> bool) -> Answer<Came> {
     let only: Vec<String> = before.iter().map(|(from, _)| from.clone()).collect();
     let mut came = again(package, stock, program, &only, on_bytes)?;
-    // No drive has these in another form.
-    came.missing.extend(before.iter().filter(|(_, why)| why == DAMAGED_SETTINGS).cloned());
+    add_settings(package, stock, program, before, &mut came);
     Ok(came)
 }
 
@@ -1648,6 +1681,43 @@ mod tests {
         assert_eq!(fs::read_to_string(home.join(".set/key")).unwrap(), "opened with the password");
     }
 
+    /// A finished space of a Windows program, as Wine leaves it.
+    fn space_of(home: &Path, id: &str) -> PathBuf {
+        let space = home.join(format!(".local/share/universal-os/windows/moved-{id}"));
+        fs::create_dir_all(space.join("wine/drive_c/users/live")).unwrap();
+        let about = json!({ "programs": [{ "id": format!("win-moved-{id}"), "name": "Notes", "exe": "C:\\Npp\\npp.exe", "folder": "Npp", "args": [] }] });
+        fs::write(space.join("about.json"), about.to_string()).unwrap();
+        space
+    }
+
+    #[test]
+    fn settings_that_were_not_added_are_named() {
+        let drives = Drives::new("settings");
+        let key = "HKCU\\Software\\Npp";
+        let list = json!({ "version": 1, "from": { "drive": "C", "serial": "AABB-CCDD", "user": "C:\\Users\\Sam" }, "programs": [
+            { "id": "notes", "name": "Notes", "keep": true, "data": true, "way": "wine", "parts": [
+                { "kind": "program", "from": "C:\\Npp", "to": null, "in": "data/notes/1" }, { "kind": "registry", "from": key, "to": null, "in": "data/notes/2/2.reg" }] }] });
+        let made = Made::new("settings-notes", &list, &[("data/notes/1/notes.exe", "x"), ("data/notes/2/2.reg", "[HKEY_CURRENT_USER\\Software\\Npp]\r\n\"a\"=\"b\"\r\n")]);
+        let package = Package::open(&made.package()).unwrap();
+        let program = &package.programs[0];
+        let stock = Stock { sums: package.sums().unwrap(), copies: Copies::default() };
+        // The program has its space from an earlier package, and nothing is known about this one.
+        space_of(&drives.made.home(), "notes");
+        let missing = || place_windows(&package, &stock, program, &mut |_| true).unwrap().missing;
+        // There is no Wine where the tests run.
+        let first = missing();
+        assert_eq!(first.iter().map(|(from, _)| from.as_str()).collect::<Vec<_>>(), [key]);
+        // It is tried again as long as it is on the list.
+        change(|all| all["items"]["notes"] = json!({ "missing": [{ "from": key, "why": first[0].1 }] })).unwrap();
+        assert_eq!(missing(), first);
+        // One that was brought before stays as the person has it now.
+        change(|all| all["items"]["notes"] = json!({ "missing": [] })).unwrap();
+        assert!(missing().is_empty());
+        fs::write(made.package().join("data/notes/2/2.reg"), "other").unwrap();
+        change(|all| all["items"]["notes"] = Value::Null).unwrap();
+        assert_eq!(missing(), [(key.to_owned(), DAMAGED_SETTINGS.to_owned())]);
+    }
+
     #[test]
     fn what_a_windows_program_misses_stays_known_after_a_power_cut() {
         let drives = Drives::new("cut");
@@ -1659,10 +1729,7 @@ mod tests {
         // The package is damaged, and the old drive does not have the file.
         fs::write(made.package().join("data/npp/1/notes.db"), "other").unwrap();
         let stock = Stock { sums: package.sums().unwrap(), copies: Copies::default() };
-        let space = drives.made.home().join(".local/share/universal-os/windows/moved-npp");
-        fs::create_dir_all(space.join("wine/drive_c/users/live")).unwrap();
-        let about = json!({ "programs": [{ "id": "win-moved-npp", "name": "Notes", "exe": "C:\\Npp\\npp.exe", "folder": "Npp", "args": [] }] });
-        fs::write(space.join("about.json"), about.to_string()).unwrap();
+        let space = space_of(&drives.made.home(), "npp");
         let notes = "C:\\Npp\\notes.db";
         let known = json!({ "state": "waiting", "missing": [{ "from": notes, "why": "w" }, { "from": "HKCU\\Npp", "why": DAMAGED_SETTINGS }] });
         change(|all| all["items"]["npp"] = known).unwrap();

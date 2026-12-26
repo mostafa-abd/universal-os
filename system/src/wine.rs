@@ -1118,6 +1118,13 @@ pub fn adopt(id: &str, name: &str, fill: impl FnOnce(&Path, &str) -> Answer<Brou
     first(&programs).map(Some).ok_or_else(|| "The program itself was not found in the transferred files. Please install it again".into())
 }
 
+/// Adds settings to a program that moved here before.
+pub fn add_settings(id: &str, registry: &[u8]) -> Answer<()> {
+    let (_closed, ..) = closed_drive(id)?;
+    let space = Space::new(&format!("moved-{id}"))?;
+    import(&space, &space.drive().ok_or(NOT_ADDED)?, registry)
+}
+
 const NOT_ADDED: &str = "The settings of this program could not be added. Please try again";
 
 /// Adds a file for regedit to the registry of a space where nothing else runs.
