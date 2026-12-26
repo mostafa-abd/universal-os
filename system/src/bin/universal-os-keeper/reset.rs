@@ -275,13 +275,24 @@ fn move_made(from: &Path, to: &Path, person: &Person, top: &str) -> Answer<()> {
     Ok(())
 }
 
+/// Takes away what an earlier reset has put aside, and notes when that is done. It can be a lot, and
+/// after a power cut in it the rest must not be taken for the settings of now: they would stay, and
+/// "undo" would put the old ones in their place.
+fn forget_earlier(place: &Path, note: &Path, request: &mut Value) -> Answer<()> {
+    if request["cleared"] != false {
+        return Ok(());
+    }
+    remove(place)?;
+    // First on the disk, then noted.
+    unsafe { libc::sync() };
+    request["cleared"] = true.into();
+    safe::write(note, request.to_string().as_bytes(), 0o600).map_err(say)
+}
+
 /// Puts everything aside whose name begins with a point. `top` is the place of all home folders. There
 /// is one Android on the computer. It belongs to the first account, so only that one takes it along.
-fn put_aside(top: &Path, person: &Person, start: &Path, is_first: bool, with_android: bool) -> Answer<()> {
+fn put_aside(top: &Path, person: &Person, start: &Path, with_android: bool) -> Answer<()> {
     let (home, place) = (top.join(&person.name), top.join(BEFORE).join(&person.name));
-    if is_first {
-        remove(&place)?;
-    }
     DirBuilder::new().recursive(true).mode(0o700).create(place.join("home")).map_err(say)?;
     if when_put_aside(&place).is_none() {
         safe::write(&place.join("time"), now().to_string().as_bytes(), 0o600).map_err(say)?;
@@ -374,6 +385,9 @@ pub fn run_reset(facts: &Facts) -> bool {
     }
     let mut next = request.clone();
     next["tries"] = (tries + 1).into();
+    if tries == 0 {
+        next["cleared"] = false.into();
+    }
     if safe::write(&note(), next.to_string().as_bytes(), 0o600).is_err() {
         return false;
     }
@@ -381,7 +395,10 @@ pub fn run_reset(facts: &Facts) -> bool {
     // Without a name it is from a version that knew only one person.
     let user = request["user"].as_str().unwrap_or(&facts.user);
     let done = match what {
-        "settings" => person(user).and_then(|person| put_aside(top, &person, start, tries == 0, person.user == FIRST)),
+        "settings" => person(user).and_then(|person| {
+            forget_earlier(&aside_of(&person.name), &note(), &mut next)?;
+            put_aside(top, &person, start, person.user == FIRST)
+        }),
         "undo" => person(user).and_then(|person| take_back(top, &person)),
         "everything" => fs::read_to_string("/etc/passwd").map_err(say).and_then(|passwd| {
             let earlier = past::forget_all_now();
@@ -464,10 +481,10 @@ mod tests {
         let mona = Person { name: "mona".into(), user: about.uid(), group: about.gid() };
         let start = top.join("skel");
 
-        put_aside(&top, &mona, &start, true, true).unwrap();
+        put_aside(&top, &mona, &start, true).unwrap();
         // The power went before the note was gone, so it is done once more.
         write("mona/.config/half", "half");
-        put_aside(&top, &mona, &start, false, true).unwrap();
+        put_aside(&top, &mona, &start, true).unwrap();
         assert_eq!(read("mona/Documents/Plan.txt").as_deref(), Some("plan"));
         assert_eq!(read("mona/.bashrc").as_deref(), Some("new"));
         assert_eq!(read("mona/.config/app"), None);
@@ -515,7 +532,7 @@ mod tests {
             let (top, omar) = neighbours("link");
             fs::remove_dir_all(top.join("omar").join(link)).unwrap();
             std::os::unix::fs::symlink(top.join("mona").join(link), top.join("omar").join(link)).unwrap();
-            put_aside(&top, &omar, &top.join("skel"), true, false).unwrap();
+            put_aside(&top, &omar, &top.join("skel"), false).unwrap();
             assert_eq!(fs::read_to_string(top.join("mona").join(NOTES)).unwrap(), "mona", "{link}");
             assert!(!top.join("omar").join(NOTES).exists(), "{link}");
             // The link is only a file of omar, so it is put aside and comes back.
@@ -531,7 +548,7 @@ mod tests {
         let (top, omar) = neighbours("plant");
         fs::remove_dir_all(top.join("omar/.config")).unwrap();
         std::os::unix::fs::symlink(top.join("mona/.config"), top.join("omar/.config")).unwrap();
-        put_aside(&top, &omar, &top.join("skel"), true, false).unwrap();
+        put_aside(&top, &omar, &top.join("skel"), false).unwrap();
         fs::create_dir_all(top.join("omar/.config/enchant")).unwrap();
         fs::write(top.join("omar/.config/enchant/en.dic"), "omar").unwrap();
         take_back(&top, &omar).unwrap();
@@ -556,6 +573,32 @@ mod tests {
         let names = |folder: &str| items(&top.join(folder)).into_iter().map(|(name, _)| name).collect::<Vec<_>>();
         assert_eq!((names("home"), names("home/mona")), (vec!["mona".to_owned()], vec![".bashrc".to_owned()]));
         assert_eq!(top.join("home/mona").metadata().unwrap().mode() & 0o777, 0o700);
+        fs::remove_dir_all(top).unwrap();
+    }
+
+    /// The power went while the old folders of an earlier reset were being deleted.
+    #[test]
+    fn the_rest_of_an_earlier_reset_is_not_taken_for_the_settings_of_now() {
+        let (top, omar) = neighbours("twice");
+        let (home, place, note) = (top.join("omar"), top.join(BEFORE).join("omar"), top.join("reset.json"));
+        fs::create_dir_all(place.join("home/.config")).unwrap();
+        fs::write(place.join("home/.config/app"), "a month ago").unwrap();
+        fs::write(home.join(".config/app"), "now").unwrap();
+        let mut request = json!({ "what": "settings", "user": "omar", "tries": 2, "cleared": false });
+        forget_earlier(&place, &note, &mut request).unwrap();
+        put_aside(&top, &omar, &top.join("skel"), false).unwrap();
+        assert_eq!(fs::read_to_string(place.join("home/.config/app")).unwrap(), "now");
+        // Another power cut: from now on, what is there is the only copy.
+        let mut request: Value = serde_json::from_slice(&fs::read(&note).unwrap()).unwrap();
+        forget_earlier(&place, &note, &mut request).unwrap();
+        put_aside(&top, &omar, &top.join("skel"), false).unwrap();
+        take_back(&top, &omar).unwrap();
+        assert_eq!(fs::read_to_string(home.join(".config/app")).unwrap(), "now");
+        // A version before this one has begun, and did not note it.
+        let mut request = json!({ "what": "settings", "user": "omar", "tries": 1 });
+        fs::create_dir_all(&place).unwrap();
+        forget_earlier(&place, &note, &mut request).unwrap();
+        assert!(place.exists());
         fs::remove_dir_all(top).unwrap();
     }
 
@@ -598,7 +641,7 @@ mod tests {
             fs::create_dir_all(home.join(name)).unwrap();
             fs::write(home.join(name).join("x"), "before").unwrap();
         }
-        put_aside(&top, &omar, &top.join("skel"), true, false).unwrap();
+        put_aside(&top, &omar, &top.join("skel"), false).unwrap();
         fs::create_dir_all(home.join(".config")).unwrap();
         fs::write(home.join(".config/user-dirs.dirs"), "new").unwrap();
         take_back(&top, &omar).unwrap();
