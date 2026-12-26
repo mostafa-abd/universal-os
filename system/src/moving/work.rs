@@ -595,7 +595,11 @@ fn bring_locked(package: &Package, locked: &Locked) {
     }
     note_items(package, locked, &results);
     for program in package.programs.iter().filter(|program| changed.contains(program.id.as_str()) && matches!(way(program), Way::Store(_) | Way::Wine)) {
-        set(&program.id, "ask", LOOK, true);
+        let item = read()["items"][&program.id].take();
+        // What is still missing or on its way matters more than looking at it.
+        let is_all = missing_of(&item).is_empty() && later_of(&item).is_empty();
+        let (state, reason, look) = if is_all { ("ask", LOOK.into(), true) } else { verdict(program, &item) };
+        set(&program.id, state, &reason, look);
     }
 }
 
@@ -1716,6 +1720,28 @@ mod tests {
         fs::write(made.package().join("data/notes/2/2.reg"), "other").unwrap();
         change(|all| all["items"]["notes"] = Value::Null).unwrap();
         assert_eq!(missing(), [(key.to_owned(), DAMAGED_SETTINGS.to_owned())]);
+    }
+
+    #[test]
+    fn protected_items_do_not_hide_what_is_missing() {
+        let drives = Drives::new("hide");
+        let list = json!({ "version": 1, "programs": [{ "id": "vlc", "name": "VLC", "keep": true, "data": true, "way": "linux" }] });
+        let made = Made::new("hide-vlc", &list, &[]);
+        let package = Package::open(&made.package()).unwrap();
+        let entry = locked::tests::entry("0001", "vlc", Some("~/.config/vlc/key"), b"key", json!({}));
+        let bring_with = |item: Value| {
+            change(|all| *all = json!({ "version": 1, "items": { "vlc": item }, "sites": {} })).unwrap();
+            let locked = locked::tests::folder(&made.0.join("locked"), &[(entry.clone(), b"key")]).unwrap();
+            bring_locked(&package, &locked);
+            assert!(has_item("0001") && drives.is_here(".var/app/org.videolan.VLC/config/vlc/key"));
+            read()["items"]["vlc"].take()
+        };
+        let item = bring_with(json!({ "state": "ask", "why": "w", "missing": [{ "from": "C:\\x", "why": "w" }] }));
+        assert!(item["look"] == false && item["why"].as_str().unwrap().contains("C:\\x"), "{item}");
+        let item = bring_with(json!({ "state": "waiting", "why": "w", "later": [{ "from": "D:\\x", "bytes": 5, "why": NEXT, "waits": true }] }));
+        assert!(item["state"] == "waiting" && item["look"] == false, "{item}");
+        let item = bring_with(json!({ "state": "ready", "why": "" }));
+        assert!(item["state"] == "ask" && item["look"] == true && item["why"] == LOOK, "{item}");
     }
 
     #[test]
