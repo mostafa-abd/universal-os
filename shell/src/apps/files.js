@@ -149,6 +149,8 @@ const fresh = () => ({
   forward: [],
   chosen: nothing,
   renaming: null,
+  /** The desktop can show the same file as the window. Only one of them has the field for its name. */
+  renamesOnDesktop: false,
   /** Folders whose content the list shows below them. */
   open: new Set(),
   /** The other pane: the same five values. `side` is 1 while the right one is in front. */
@@ -199,6 +201,9 @@ export const setPlacing = (place) => (placeOnDesktop = place);
 /** Puts an app into a folder. */
 export let addApp = () => {};
 
+/** The field for the new name. */
+const nameField = () => $(`[data-ref="${state.renaming}"] .rename`);
+
 /** What the views need to know of a pane. */
 const paneOf = ({ current, chosen, open: unfolded }, more) => ({
   place: stay(current),
@@ -230,9 +235,10 @@ export function fileButton(place, item, extra = '', start = '') {
   const ref = refOf(place, item);
   const pane = drawnPane();
   const { refs } = (pane ?? state).chosen;
-  const isRenaming = state.renaming === ref && !pane?.isBehind;
+  const isRenaming = state.renaming === ref && !pane?.isBehind && state.renamesOnDesktop === !pane;
+  // What was typed so far stays when something else draws the files again.
   const name = isRenaming
-    ? `<input class="rename" value="${esc(titleOf(item))}" aria-label="New name" autocomplete="off" spellcheck="false">`
+    ? `<input class="rename" value="${esc(nameField()?.value ?? titleOf(item))}" aria-label="New name" autocomplete="off" spellcheck="false">`
     : `<span>${tagDots(item)}${esc(titleOf(item))}</span>`;
   // A field inside a button cannot take a space, so a file that is being renamed is a plain box.
   const tag = isRenaming ? 'div' : 'button';
@@ -969,8 +975,13 @@ function startRename(ref) {
   const item = findItem(ref);
   if (!canRename(ref, item)) return;
   state.renaming = ref;
+  state.renamesOnDesktop = activeApp() !== APP;
   changed(only(ref));
-  const input = $('.rename');
+  if (!nameField()) {
+    state.renamesOnDesktop = !state.renamesOnDesktop;
+    changed(only(ref));
+  }
+  const input = nameField();
   if (!input) return void (state.renaming = null);
   input.focus();
   const title = titleOf(item);
@@ -981,7 +992,7 @@ function startRename(ref) {
 function endRename(save) {
   const ref = state.renaming;
   if (!ref) return;
-  const value = $('.rename')?.value ?? '';
+  const value = nameField()?.value ?? '';
   const item = findItem(ref);
   state.renaming = null;
   changed(only(ref));
