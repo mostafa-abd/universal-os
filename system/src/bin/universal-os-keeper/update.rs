@@ -72,11 +72,18 @@ pub fn note(changes: Value) {
 }
 
 pub fn note_in(file: &Path, changes: Value) -> std::io::Result<()> {
+    let folder = file.parent().unwrap();
+    fs::create_dir_all(folder)?;
+    // The keeper of the page and the update are two programs. Each would write back what the other has
+    // just changed. The file is a new one each time, so its folder is what one waits for.
+    let one = fs::File::open(folder)?;
+    if unsafe { libc::flock(std::os::fd::AsRawFd::as_raw_fd(&one), libc::LOCK_EX) } != 0 {
+        return Err(std::io::Error::last_os_error());
+    }
     let mut state = read_state_in(file);
     for (key, value) in changes.as_object().into_iter().flatten() {
         state[key] = value.clone();
     }
-    fs::create_dir_all(file.parent().unwrap())?;
     safe::write(file, state.to_string().as_bytes(), 0o644)
 }
 
@@ -1031,6 +1038,21 @@ mod tests {
         let text = "NOTE: This is only a simulation!\nInst brave-browser [1] (2 x)\nInst libc6 [1] (2 x)\nConf libc6 (2 x)\n";
         assert_eq!(count(text), 2);
         assert_eq!(count("0 upgraded, 0 newly installed\n"), 0);
+    }
+
+    #[test]
+    fn two_notes_at_once_are_both_kept() {
+        let folder = std::env::temp_dir().join(format!("uos-notes-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&folder);
+        let file = folder.join("update.json");
+        std::thread::scope(|scope| {
+            for one in 0..8 {
+                let file = &file;
+                scope.spawn(move || (0..20).for_each(|two| note_in(file, json!({ (format!("{one}-{two}")): true })).unwrap()));
+            }
+        });
+        assert_eq!(read_state_in(&file).as_object().unwrap().len(), 160);
+        fs::remove_dir_all(folder).unwrap();
     }
 
     #[test]
