@@ -4,6 +4,7 @@ import { $, esc, on } from '../core/dom.js';
 import {
   FormulaError,
   grouped,
+  latin,
   newFormula,
   pressFormula,
   preview,
@@ -187,9 +188,6 @@ const typed = {
   ...{ c: 'C', p: 'π', '²': '²', '³': '³' },
 };
 const direct = '0123456789.+=%()^!eE²³';
-/** Numbers are written in more ways than one. */
-const latin = (text) =>
-  text.replace(/[٠-٩]/g, (digit) => digit.charCodeAt(0) - 0x660).replace('٫', '.');
 
 /* ---------- Copy and paste ---------- */
 

@@ -187,3 +187,9 @@ test('dates are counted with their months', () => {
   assert.equal(addToDate('2024-02-29', { years: 1 }), '2025-02-28');
   assert.equal(addToDate('2026-01-15', { months: -1, days: -20 }), '2025-11-25');
 });
+
+test('numbers can be written with Arabic digits, as in the field of the converter', () => {
+  assert.equal(solve('٣'), 3);
+  assert.equal(solve('٣٫٥ × ٢٫٥'), 8.75);
+  assert.equal(solve('١٬٠٠٠ + 1'), 1001);
+});

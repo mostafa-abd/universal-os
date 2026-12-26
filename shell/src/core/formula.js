@@ -70,12 +70,19 @@ export function tokensOf(text) {
   return tokens;
 }
 
+/** Numbers are written in more ways than one: ٣٫٥ is 3.5, and ١٬٠٠٠ is 1000. */
+export const latin = (text) =>
+  text
+    .replace(/[٠-٩]/g, (digit) => digit.charCodeAt(0) - 0x660)
+    .replaceAll('٫', '.')
+    .replaceAll('٬', '');
+
 /**
  * The value of a formula, or a FormulaError with a reason to show. Brackets that are still open
  * are closed at the end. 200 + 10% is 220, as people mean it.
  */
 export function solve(text, { degrees = true } = {}) {
-  const tokens = tokensOf(text);
+  const tokens = tokensOf(latin(text));
   const turn = (x) => (degrees ? (x * Math.PI) / 180 : x);
   const back = (x) => (degrees ? (x * 180) / Math.PI : x);
   let at = 0;
