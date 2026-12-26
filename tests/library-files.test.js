@@ -1,5 +1,5 @@
 /** Photos and Music, and files that change in Files while their windows are open. */
-import { answers, at, names } from './pretend-home.js';
+import { answers, at, calls, names } from './pretend-home.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
@@ -161,4 +161,22 @@ test('Music shows a song that came while Files was in front', async () => {
   openWindow('music');
   await rest();
   assert.doesNotMatch(music.render().body, /No Music Yet/);
+});
+
+test('a picture can be saved as another size in its own place', async () => {
+  const { convert } = await import('../shell/src/apps/photo-export.js');
+  const { 'files.picture': read } = answers;
+  answers['files.picture'] = (path) => (missing(path), read(path));
+  const wish = { format: 'png', longest: 800, quality: 0.9 };
+  const place = { folder: 'Pictures', name: 'Cat', replaces: 'Pictures/Cat.png' };
+  await convert(['Pictures/Cat.png'], wish, place);
+  assert.ok(at('Pictures').items['Cat.png']);
+  // One that cannot be read leaves the file that it was to replace.
+  answers['files.picture'] = () => {
+    throw new Error('It cannot be read');
+  };
+  calls.length = 0;
+  await convert(['Pictures/Ferry.png'], wish, place);
+  assert.ok(at('Pictures').items['Cat.png']);
+  assert.ok(!calls.some(([name]) => name === 'files.trash'));
 });

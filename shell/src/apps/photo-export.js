@@ -102,8 +102,15 @@ async function convertOne(path, { format, longest, quality }) {
   return { file: await fileOf(canvas, format, quality), width, height };
 }
 
-/** `place` is { folder, name }. Several pictures keep their names, so it has none for them. */
-async function convert(paths, wish, { folder, name }) {
+/**
+ * `place` is { folder, name, replaces }. Several pictures keep their names, so it has none for them.
+ * The old file goes to the Trash when the new one is ready, because it can be the same picture.
+ */
+export async function convert(paths, wish, { folder, name, replaces }) {
+  const add = async (path, file) => {
+    if (replaces) await throwAway(replaces);
+    return addPicture(folder, name ?? baseOf(path), file);
+  };
   const saved = [];
   let problem = '';
   const pages = [];
@@ -115,15 +122,13 @@ async function convert(paths, wish, { folder, name }) {
         isPage ? { ...wish, format: 'jpg' } : wish,
       );
       if (isPage) pages.push({ bytes: new Uint8Array(await file.arrayBuffer()), width, height });
-      else {
-        saved.push(await addPicture(folder, name ?? baseOf(path), file));
-      }
+      else saved.push(await add(path, file));
     } catch ({ message }) {
       problem = `${nameOf(path)}: ${message}`;
     }
   }
   if (pages.length)
-    await addPicture(folder, name ?? baseOf(paths[0]), new Blob([pdfOf(pages)])).then(
+    await add(paths[0], new Blob([pdfOf(pages)])).then(
       (path) => saved.push(path),
       ({ message }) => (problem = message),
     );
@@ -154,12 +159,11 @@ async function save(paths, wish) {
   const kinds = [[end, null, formats[wish.format][0]]];
   const target = await chooseTarget(start, name, kinds, { isExact: true });
   if (!target) return;
-  try {
-    if (target.replaces) await throwAway(target.path);
-  } catch ({ message }) {
-    return notify('photos', 'The picture was not saved', message);
-  }
-  await convert(paths, wish, { folder: target.folder, name: target.name.slice(0, -end.length) });
+  await convert(paths, wish, {
+    folder: target.folder,
+    name: target.name.slice(0, -end.length),
+    replaces: target.replaces && target.path,
+  });
 }
 
 export function initExport() {
