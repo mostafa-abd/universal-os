@@ -34,6 +34,7 @@ $made = [ordered]@{
     "$me\AppData\Roaming\vlc\vlcrc" = 'settings'; "$me\AppData\Local\Microsoft\Office\UnsavedFiles\x" = 'x'
     "$me\AppData\Local\Microsoft\Somebody\y" = 'y'; "$c\ProgramData\Shared\z" = 'z'; "$me\AppData\LocalLow\Studio\save" = 'save'
     "$me\AppData\Roaming\Twice\a" = 'a'; "$me\AppData\Roaming\Thrice\b" = 'b'
+    "$me\OneDrive\cloud note.txt" = 'cloud'; "$me\OneDrive\Pictures\2025\cat.jpg" = 'cat'
 }
 foreach ($path in $made.Keys) {
     [void] [IO.Directory]::CreateDirectory((Split-Path $path))
@@ -93,7 +94,8 @@ $programs = @(Get-MoveProgram $map)
 $owned = @{}
 foreach ($item in $programs) { foreach ($folder in $item.Folders) { $owned[$folder] = $item.Name } }
 $personal = @(
-    [pscustomobject]@{ Name = 'Documents'; Path = "$me\Documents" }, [pscustomobject]@{ Name = 'Downloads'; Path = "$me\Downloads" }
+    [pscustomobject]@{ Name = 'Documents'; Path = "$me\Documents" }, [pscustomobject]@{ Name = 'Downloads'; Path = "$me\Downloads" },
+    [pscustomobject]@{ Name = 'Pictures'; Path = "$me\OneDrive\Pictures" }, [pscustomobject]@{ Name = 'OneDrive'; Path = "$me\OneDrive" }
 )
 $paths = @($personal | ForEach-Object { $_.Path })
 $temporary = New-Object Collections.Generic.List[object]
@@ -112,7 +114,7 @@ $stuff = & $row "$c\Old stuff"
 Open-FileNode $stuff $owned $paths
 Set-Decision ($stuff.Children | Where-Object { $_.Name -eq 'a.txt' }) $false
 Set-Decision ($stuff.Children | Where-Object { $_.Name -eq 'b.txt' }) $true
-Set-Decision (& $row "$c\holiday.mp4") $true
+foreach ($path in "$c\holiday.mp4", "$me\OneDrive", "$me\OneDrive\Pictures") { Set-Decision (& $row $path) $true }
 $files = @(Get-FileChoice $rows $owned $paths)
 foreach ($node in $files) { Measure-FileNode $node $paths { $false } }
 

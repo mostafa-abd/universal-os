@@ -344,10 +344,18 @@ function Get-CopyList($Move) {
     }
     # An exported file with passwords goes into the locked part only.
     $locked = @($Move.Passwords | Where-Object { $_ } | ForEach-Object { $_.File })
+    # A personal folder can lie in another one, like Documents in OneDrive. It has its own decision and
+    # its own place, so the folder around it does not bring it.
+    $tops = New-Object 'Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
+    foreach ($node in $Move.Files) {
+        for ($top = $node; $null -ne $top.Parent; $top = $top.Parent) { }
+        [void] $tops.Add($top.Path)
+    }
     foreach ($node in $Move.Files) {
         $copy = $Move.Trial -and $node.Kind -eq 'files' -and (Get-Decision $node) -eq $true -and $node.Path -notin $locked
         [pscustomobject]@{
-            Program = $null; Part = $null; File = $node; Path = $node.Path; Skip = $locked
+            Program = $null; Part = $null; File = $node; Path = $node.Path
+            Skip = $locked + @(if ($copy) { $tops | Where-Object { $_ -ne $node.Path -and (Test-Inside $_ $node.Path) } })
             Secret = -not $node.Folder -and (Get-SignInKind $node.Path) -eq 'locked'; Copy = $copy; All = $true
         }
     }
@@ -449,7 +457,8 @@ function Write-FileEntry($One, $Move, $Out, [scriptblock] $Each) {
     $found = Get-FileList $node.Path $true $true $One.Skip
     $before = $Out.Sums.Count
     $failed = Copy-Tree $node.Path $found.Files $Out.Folder $inside $Out.Sums $Each
-    # What is skipped here is an exported file with passwords, which is in the locked part.
+    # What is skipped here is an exported file with passwords, which is in the locked part, or a
+    # folder with an entry of its own.
     foreach ($lost in $found.LeftOut) { if ($One.Skip -notcontains $lost.From) { $Out.Left.Add($lost) } }
     $Out.Left.AddRange($failed)
     $entry.count = $Out.Sums.Count - $before

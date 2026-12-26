@@ -71,9 +71,12 @@ function checkPackage({ folder, move, names }) {
   }
   const paths = move.files.map(({ from }) => from);
   assert.equal(new Set(paths).size, paths.length);
-  // Only temporary files may lie inside of another entry.
-  const own = move.files.filter(({ temporary }) => !temporary).map(({ from }) => from);
-  for (const a of own) for (const b of own) assert.ok(!a.startsWith(`${b}\\`), `${a} is in ${b}`);
+  // Only temporary files and personal folders with a place of their own may lie inside of another entry.
+  const own = move.files.filter(({ temporary }) => !temporary);
+  for (const a of own)
+    for (const b of own)
+      if (a.from.startsWith(`${b.from}\\`))
+        assert.ok(a.to && !a.to.startsWith(`${b.to}/`), `${a.from} is in ${b.from}`);
   for (const { id, way, expect, why, parts } of move.programs) {
     assert.match(id, /^[a-z0-9][a-z0-9-]*$/);
     assert.ok(['linux', 'wine', 'web', 'alternative', 'unknown'].includes(way), id);
@@ -122,6 +125,8 @@ test('a real move: files stay in place, programs and sign-ins come along', optio
     'c/Users/Name/AppData/Roaming/vlc',
     'c/Users/Name/Documents',
     'c/Users/Name/Downloads',
+    'c/Users/Name/OneDrive',
+    'c/Users/Name/OneDrive/Pictures',
     'c/Users/Name/Work',
     'c/holiday.mp4',
     'e/Series',
@@ -233,9 +238,14 @@ test('a trial copies what was chosen, and nothing else', options, () => {
   assert.deepEqual(placed.map(({ from }) => short(from, root)).toSorted(), [
     'c/Old stuff/b.txt',
     'c/Users/Name/Documents',
+    'c/Users/Name/OneDrive',
+    'c/Users/Name/OneDrive/Pictures',
     'c/holiday.mp4',
   ]);
   for (const file of placed) assert.ok(existsSync(join(all.folder, file.in)), file.in);
+  // Pictures lie in OneDrive and are copied once, and nothing of them is called missing.
+  assert.equal(names.filter((name) => name.endsWith('/OneDrive/Pictures/2025/cat.jpg')).length, 1);
+  assert.ok(!move.left.some(({ from }) => from.includes('OneDrive')));
   assert.ok(names.some((name) => name.endsWith('/Documents/old/note.txt')));
   assert.equal(move.programs.find(({ id }) => id === 'edge').expect, 'ready');
   assert.equal(move.programs.find(({ id }) => id === 'github-cli').expect, 'ask');
