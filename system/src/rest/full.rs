@@ -2,12 +2,16 @@
 //! It knows only groups of processes, so here the group gets back the name of its app.
 
 use super::listen;
-use crate::attributes;
-use std::collections::BTreeMap;
-use std::io::{BufRead, BufReader};
+use crate::{attributes, cgroup};
+use std::collections::{BTreeMap, BTreeSet};
+use std::ffi::CString;
+use std::fs::{self, File};
+use std::io::{BufRead, BufReader, Read};
+use std::os::fd::FromRawFd;
+use std::os::unix::ffi::OsStrExt;
 use std::process::{Command, Stdio};
 use std::sync::Mutex;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 /// The groups that apps had, also a moment after they are gone.
 static GROUPS: Mutex<BTreeMap<String, String>> = Mutex::new(BTreeMap::new());
@@ -17,7 +21,7 @@ const MOST: usize = 500;
 pub fn remember(app: &str, groups: &[String]) {
     let mut known = GROUPS.lock().unwrap();
     if known.len() > MOST {
-        known.retain(|path, _| crate::cgroup::folder(path).exists());
+        known.retain(|path, _| cgroup::folder(path).exists());
     }
     known.extend(groups.iter().map(|path| (path.clone(), app.to_owned())));
 }
@@ -40,47 +44,130 @@ fn app_of(path: &str, user: u32, known: &BTreeMap<String, String>) -> Option<Str
 /// systemd-oomd reads this at a group. It never closes one that has it.
 const NEVER: &str = "user.oomd_omit";
 
-/// The browser that shows the desktop moves itself to the groups of the apps, soon after it starts.
-/// It must not be closed as one of them. The mark can go when systemd changes something at the group.
+/// The group of the desktop among those of the apps. The browser that shows it moves itself there, soon
+/// after it starts. `parents` are the processes with the one that started each of them.
+fn group_of_desktop(desktop: u32, parents: impl IntoIterator<Item = (u32, u32)>, group: impl Fn(u32) -> String) -> Option<String> {
+    let is_there = |path: &String| path.contains("/app.slice/");
+    let own = Some(group(desktop)).filter(is_there);
+    own.or_else(|| parents.into_iter().filter(|(_, parent)| *parent == desktop).map(|(number, _)| group(number)).find(is_there))
+}
+
+fn parents() -> impl Iterator<Item = (u32, u32)> {
+    let numbers = fs::read_dir("/proc").into_iter().flatten().flatten().filter_map(|entry| entry.file_name().to_str()?.parse::<u32>().ok());
+    numbers.filter_map(|number| {
+        let about = fs::read_to_string(format!("/proc/{number}/stat")).ok()?;
+        // The name before it can contain anything.
+        Some((number, about.rsplit_once(')')?.1.split_whitespace().nth(1)?.parse().ok()?))
+    })
+}
+
+/// The desktop must not be closed as one of the apps. The mark can go when systemd changes something
+/// at the group.
 pub fn keep_open(desktop: u32) {
     let mut last = String::new();
     for round in 0u32.. {
-        let path = crate::cgroup::path_of(desktop);
-        if path.is_empty() {
-            return;
-        }
-        let folder = crate::cgroup::folder(&path);
-        if path.contains("/app.slice/") && attributes::read(&folder, NEVER).as_deref() != Some("1") {
-            if let Err(reason) = attributes::write(&folder, NEVER, "1") {
-                if path != last {
-                    eprintln!("The group of the desktop is not protected: {reason}");
+        if let Some(path) = group_of_desktop(desktop, parents(), cgroup::path_of) {
+            let folder = cgroup::folder(&path);
+            if attributes::read(&folder, NEVER).as_deref() != Some("1") {
+                if let Err(reason) = attributes::write(&folder, NEVER, "1") {
+                    if path != last {
+                        eprintln!("The group of the desktop is not protected: {reason}");
+                    }
                 }
+                last = path;
             }
-            last = path;
         }
         std::thread::sleep(Duration::from_secs(if round < 60 { 1 } else { 30 }));
     }
 }
 
 /// `tell` gets the name of each app that was closed because the memory was full.
-pub fn listen(tell: impl Fn(&str)) {
-    let user = unsafe { libc::getuid() };
+pub fn listen(tell: impl Fn(&str) + Send + Sync + 'static) {
+    let tell = std::sync::Arc::new(move |path: &str| {
+        // The kernel and systemd-oomd can both have closed it.
+        static LAST: Mutex<Option<(String, Instant)>> = Mutex::new(None);
+        let mut last = LAST.lock().unwrap();
+        if last.as_ref().is_some_and(|(before, at)| before == path && at.elapsed() < Duration::from_secs(30)) {
+            return;
+        }
+        if let Some(app) = app_of(path, unsafe { libc::getuid() }, &GROUPS.lock().unwrap()) {
+            eprintln!("The memory was full, so this app was closed: {}", if app.is_empty() { path } else { &app });
+            tell(&app);
+        }
+        *last = Some((path.to_owned(), Instant::now()));
+    });
+    let other = std::sync::Arc::clone(&tell);
+    std::thread::spawn(move || listen_to_kernel(&*other));
     loop {
         let child = Command::new("gdbus")
             .args(["monitor", "--system", "--dest", "org.freedesktop.oom1", "--object-path", "/org/freedesktop/oom1"])
             .stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn();
         if let Ok(mut child) = child {
             for line in child.stdout.take().into_iter().flat_map(|output| BufReader::new(output).lines().map_while(Result::ok)) {
-                let app = closed(&line).and_then(|path| app_of(path, user, &GROUPS.lock().unwrap()));
-                if let Some(app) = app {
-                    eprintln!("The memory was full, so this app was closed: {}", if app.is_empty() { &line } else { &app });
-                    tell(&app);
+                if let Some(path) = closed(&line) {
+                    tell(path);
                 }
             }
             let _ = child.kill();
             let _ = child.wait();
         }
         std::thread::sleep(Duration::from_secs(10));
+    }
+}
+
+/* ---------- When the kernel was faster ---------- */
+
+/// How many processes the kernel has ended for memory in a group and those below it.
+fn kills_in(text: &str) -> u64 {
+    text.lines().find_map(|line| line.strip_prefix("oom_kill ")?.trim().parse().ok()).unwrap_or(0)
+}
+
+/// The groups that are gone since `before`. One that only lost a part of it, such as a page of the
+/// browser, is still there.
+fn gone(before: &BTreeSet<String>, now: &BTreeSet<String>) -> Vec<String> {
+    before.difference(now).cloned().collect()
+}
+
+/// An app can take the last memory within seconds. Then the kernel ends it before systemd-oomd looks.
+/// Nothing runs here until a group comes or goes, or the kernel has counted something.
+fn listen_to_kernel(tell: &dyn Fn(&str)) {
+    let user = unsafe { libc::getuid() };
+    let apps = format!("user.slice/user-{user}.slice/user@{user}.service/app.slice");
+    let folder = cgroup::folder(&apps);
+    let open = || {
+        let all = fs::read_dir(&folder).into_iter().flatten().flatten().filter_map(|entry| entry.file_name().into_string().ok());
+        // systemd takes an empty group away a moment later.
+        all.filter(|name| name.ends_with(".scope") && cgroup::read(&format!("{apps}/{name}"), "cgroup.events").contains("populated 1")).collect::<BTreeSet<_>>()
+    };
+    let kills = || kills_in(&cgroup::read(&apps, "memory.events"));
+    let file = unsafe { libc::inotify_init1(libc::IN_CLOEXEC) };
+    if file < 0 {
+        return;
+    }
+    let mut news = unsafe { File::from_raw_fd(file) };
+    for (path, signs) in [(folder.clone(), libc::IN_CREATE | libc::IN_DELETE), (folder.join("memory.events"), libc::IN_MODIFY)] {
+        let Ok(path) = CString::new(path.as_os_str().as_bytes()) else { return };
+        if unsafe { libc::inotify_add_watch(file, path.as_ptr(), signs) } < 0 {
+            return eprintln!("What the kernel closes is not known: {}", std::io::Error::last_os_error());
+        }
+    }
+    let (mut before, mut count) = (open(), kills());
+    let mut room = [0; 4096];
+    while let Ok(1..) = news.read(&mut room) {
+        if kills() == count {
+            // A new group is empty at first.
+            std::thread::sleep(Duration::from_millis(300));
+            if kills() == count {
+                before = open();
+                continue;
+            }
+        }
+        std::thread::sleep(Duration::from_secs(1));
+        let now = open();
+        for name in gone(&before, &now) {
+            tell(&format!("{apps}/{name}"));
+        }
+        (before, count) = (now, kills());
     }
 }
 
@@ -103,5 +190,23 @@ mod tests {
         assert_eq!(app_of("user.slice/user-1001.slice/user@1001.service/app.slice/uos-app-7-1-0.scope", 1000, &known), None, "the app of somebody else");
         assert_eq!(closed("The name org.freedesktop.oom1 is owned by :1.4"), None);
         assert_eq!(closed("/org/freedesktop/oom1: org.freedesktop.DBus.Properties.PropertiesChanged ('x', {}, [])"), None);
+    }
+
+    #[test]
+    fn the_desktop_is_found_between_the_apps() {
+        let group = |number: u32| if number == 7 { "/user.slice/app.slice/app-x-7.scope".to_owned() } else { "/user.slice/session-1.scope".to_owned() };
+        assert_eq!(group_of_desktop(7, [], group), Some(group(7)));
+        assert_eq!(group_of_desktop(3, [(5, 3), (7, 3)], group), Some(group(7)));
+        assert_eq!(group_of_desktop(3, [(7, 4)], group), None, "the browser of the person");
+        assert!(parents().any(|(number, _)| number == std::process::id()));
+    }
+
+    #[test]
+    fn an_app_that_the_kernel_ended_is_known() {
+        assert_eq!(kills_in("low 0\nmax 0\noom 0\noom_kill 3\noom_group_kill 1\n"), 3);
+        assert_eq!(kills_in(""), 0);
+        let set = |names: &[&str]| names.iter().map(|name| (*name).to_owned()).collect::<BTreeSet<_>>();
+        assert_eq!(gone(&set(&["a.scope", "b.scope"]), &set(&["b.scope", "c.scope"])), ["a.scope"]);
+        assert!(gone(&set(&["b.scope"]), &set(&["b.scope"])).is_empty(), "only a page of it");
     }
 }

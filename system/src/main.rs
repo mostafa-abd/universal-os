@@ -1121,7 +1121,7 @@ fn main() {
     let news = Arc::clone(&system);
     std::thread::spawn(move || rest::keep(move |value| news.browser.event("rest", &value)));
     let news = Arc::clone(&system);
-    std::thread::spawn(move || rest::full::listen(|app| news.browser.event("full", &app.into())));
+    std::thread::spawn(move || rest::full::listen(move |app| news.browser.event("full", &app.into())));
     let news = Arc::clone(&system);
     monitor::listen(move |value| news.browser.event("monitor", &value));
     // Data of web apps that were removed while the Browser was open.
