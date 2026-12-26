@@ -96,6 +96,14 @@ pub struct Kept {
     pub inside: Option<PathBuf>,
 }
 
+#[derive(Clone, Debug, Default)]
+pub struct Away {
+    /// The files with sign-ins, each with the program that it belongs to.
+    pub sign_ins: Vec<(String, PathBuf)>,
+    /// What needs the password from Windows.
+    pub is_locked: bool,
+}
+
 #[derive(Clone, Debug)]
 pub struct Package {
     pub root: PathBuf,
@@ -116,6 +124,8 @@ pub struct Package {
     pub letters: BTreeMap<String, String>,
     /// Only a list from the installer, without a folder of files.
     pub is_alone: bool,
+    /// What waits in a package that the installer has seen, on a disk that is not connected now.
+    pub away: Away,
     /// Only what is still to come from other drives, after Windows was removed.
     pub is_rest: bool,
 }
@@ -358,10 +368,14 @@ fn choices_at(path: &Path) -> Option<Value> {
 }
 
 /// Without a package, this list is the only one: everything is still on the partition of Windows.
-fn only_choices(choices: Value) -> Answer<Package> {
+pub fn only_choices(choices: Value) -> Answer<Package> {
     let nothing = json!({ "version": choices["version"], "made": choices["made"], "from": choices["from"], "left": choices["left"] });
     let mut package = parse(Path::new(CHOICES).parent().unwrap_or(Path::new("/")), with_choices(nothing, &choices))?;
     package.is_alone = true;
+    // Nothing of this can come from the partition of Windows.
+    let seen = parse(Path::new(CHOICES), choices.clone()).map(|seen| seen.programs).unwrap_or_default();
+    let sign_ins = seen.into_iter().flat_map(|program| program.sign_ins.into_iter().map(move |one| (program.id.clone(), one.inside)));
+    package.away = Away { sign_ins: sign_ins.collect(), is_locked: choices["locked"] == true };
     Ok(package)
 }
 
@@ -556,6 +570,7 @@ fn parse(root: &Path, all: Value) -> Answer<Package> {
         known,
         without,
         is_alone: false,
+        away: Away::default(),
         is_rest: false,
     })
 }

@@ -313,9 +313,10 @@ fn links_of(items: &Value) -> Vec<String> {
 fn unfinished(package: &Package, known: &Value) -> Vec<(String, String)> {
     let items = &known["items"];
     let mut all = Vec::new();
-    if locked::is_there(package) {
+    if locked::is_there(package) || package.away.is_locked {
+        let reason = if package.away.is_locked { super::GONE } else { NEEDS_PASSWORD };
         match known["locked"]["left"].as_array() {
-            None => all.push(("Protected items".to_owned(), NEEDS_PASSWORD.to_owned())),
+            None => all.push(("Protected items".to_owned(), reason.to_owned())),
             Some(left) => all.extend(left.iter().filter_map(|one| Some((one["from"].as_str()?.to_owned(), one["why"].as_str()?.to_owned())))),
         }
     }
@@ -330,6 +331,9 @@ fn unfinished(package: &Package, known: &Value) -> Vec<(String, String)> {
         if item["opened"] != true && program.sign_ins.iter().any(|one| package.root.join(&one.inside).exists()) {
             all.push((program.name.clone(), "The sign-ins of this program have not been opened yet".to_owned()));
         }
+        if item["opened"] != true && is_away(package, program) {
+            all.push((program.name.clone(), super::GONE.to_owned()));
+        }
         if item["reported"] == true {
             all.push((program.name.clone(), "You reported that something is missing".to_owned()));
         }
@@ -337,12 +341,23 @@ fn unfinished(package: &Package, known: &Value) -> Vec<(String, String)> {
     all
 }
 
+/// Whether its sign-ins are in a package that is not connected now. What the person has deleted there is
+/// no longer missing.
+fn is_away(package: &Package, program: &Program) -> bool {
+    let mut own = package.away.sign_ins.iter().filter(|(id, _)| *id == program.id).map(|(_, inside)| inside).peekable();
+    if own.peek().is_none() {
+        return false;
+    }
+    let forgotten = forgotten(&package.mark());
+    own.any(|inside| !forgotten.contains(inside))
+}
+
 /// The state of each program for `kept.json`.
 fn states(package: &Package, items: &Value) -> Value {
     let all = package.programs.iter().map(|program| {
         let item = &items[&program.id];
         let state = if is_settled(item) { item["state"].clone() } else { "waiting".into() };
-        let sign_ins = if program.sign_ins.is_empty() { "none" } else if item["opened"] == true { "ready" } else { "waiting" };
+        let sign_ins = if program.sign_ins.is_empty() && !is_away(package, program) { "none" } else if item["opened"] == true { "ready" } else { "waiting" };
         json!({ "id": program.id, "name": program.name, "state": state, "why": item["why"].as_str().unwrap_or_default(), "signins": sign_ins })
     });
     all.collect::<Vec<_>>().into()
@@ -1895,6 +1910,26 @@ mod tests {
         assert_eq!(unfinished(&package, &json!({ "items": items, "locked": { "left": [] } })), [("Git".to_owned(), "You reported that something is missing".to_owned())]);
         assert_eq!(states(&package, &items), json!([{ "id": "git", "name": "Git", "state": "ask", "why": "w", "signins": "none" }]));
         assert_eq!(states(&package, &Value::Null)[0]["state"], "waiting");
+    }
+
+    /// The installer has seen the package on a disk that is not connected now.
+    #[test]
+    fn sign_ins_in_a_package_that_is_not_connected_are_named() {
+        let list = |locked: bool| json!({ "version": 1, "made": "m", "from": { "drive": "C", "serial": "AABBCCDD" }, "locked": locked, "files": [], "programs": [
+            { "id": "edge", "name": "Edge", "keep": true, "data": true, "way": "linux", "parts": [], "signin": [{ "in": "signin/edge-1.uosmove", "folder": "Default" }] },
+            { "id": "git", "name": "Git", "keep": true, "data": true, "way": "linux", "parts": [], "signin": [] },
+            { "id": "chrome", "name": "Chrome", "keep": true, "data": false, "way": "linux", "parts": [], "signin": "signin/chrome-1.uosmove" }] });
+        let package = super::super::package::only_choices(list(true)).unwrap();
+        let ready = |edge: Value| json!({ "edge": edge, "git": { "state": "ready" }, "chrome": { "state": "ready" } });
+        let names = |package: &Package, known: Value| unfinished(package, &known).into_iter().map(|(name, _)| name).collect::<Vec<_>>();
+        assert_eq!(names(&package, json!({ "items": ready(json!({ "state": "ask" })) })), ["Protected items", "Edge"]);
+        assert_eq!(states(&package, &ready(json!({ "state": "ask" })))[0]["signins"], "waiting");
+        // It was connected before, and all of it is here.
+        assert!(names(&package, json!({ "items": ready(json!({ "state": "ask", "opened": true })), "locked": { "done": ["1"], "left": [] } })).is_empty());
+        let open = json!({ "items": ready(json!({ "state": "ask", "opened": true })), "locked": { "left": [{ "blob": "1", "from": "C:\\k", "why": "w" }] } });
+        assert_eq!(names(&package, open), ["C:\\k"]);
+        let package = super::super::package::only_choices(list(false)).unwrap();
+        assert_eq!(names(&package, json!({ "items": ready(json!({ "state": "ask" })) })), ["Edge"]);
     }
 
     #[test]

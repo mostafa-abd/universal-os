@@ -119,9 +119,14 @@ pub fn package(root: &Path) -> Result<Option<Value>, ()> {
     let good = path.symlink_metadata().is_ok_and(|about| about.is_file() && about.len() <= LONGEST_LIST);
     let text = fs::read_to_string(path).ok().filter(|_| good).ok_or(())?;
     // Windows PowerShell writes a mark at the start of a file.
-    let list: Value = serde_json::from_str(text.trim_start_matches('\u{feff}')).map_err(|_| ())?;
+    let mut list: Value = serde_json::from_str(text.trim_start_matches('\u{feff}')).map_err(|_| ())?;
     let good = list["version"] == 1 && list["files"].is_array() && list["programs"].is_array() && list["from"]["drive"].is_string();
-    if good { Ok(Some(list)) } else { Err(()) }
+    if !good {
+        return Err(());
+    }
+    // The disk with the package can be away later. Then only this list says that something waits in it.
+    list["locked"] = matches!(at(root, &[PACKAGE, "locked", "index"]), At::Is(_)).into();
+    Ok(Some(list))
 }
 
 /// Whether a package was made in the Windows on this partition. Windows shows the last 8 letters of
@@ -731,6 +736,11 @@ mod tests {
         assert!(put(r#"{"version":2,"files":[],"programs":[],"from":{"drive":"C"}}"#).is_err());
         assert!(put(r#"{"version":1,"files":[],"programs":[]}"#).is_err());
         assert!(put("\u{feff}{\"version\":1,\"files\":[],\"programs\":[],\"from\":{\"drive\":\"C\"}}").unwrap().is_some());
+        // Whether something waits for the password is known without the disk of the package later.
+        assert_eq!(package(&sample.0).unwrap().unwrap()["locked"], false);
+        fs::create_dir_all(sample.0.join(PACKAGE).join("locked")).unwrap();
+        fs::write(sample.0.join(PACKAGE).join("locked/index"), "x").unwrap();
+        assert_eq!(package(&sample.0).unwrap().unwrap()["locked"], true);
         fs::remove_file(sample.0.join(PACKAGE).join(LIST)).unwrap();
         assert_eq!(package(&sample.0), Ok(None));
     }
