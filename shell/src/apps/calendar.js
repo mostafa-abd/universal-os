@@ -211,7 +211,12 @@ function newEvent(date = dayKey(state.date), start = null) {
   const event = { title: '', date, start: from, end: from + 60, repeat: 'never' };
   askEvent(
     { ...event, calendar: calendar.id },
-    { save: (fields) => finish(addEvent(ownEvents(), { ...fields, id: freshId(ownEvents()) })) },
+    {
+      save(fields, leave) {
+        leave();
+        finish(addEvent(ownEvents(), { ...fields, id: freshId(ownEvents()) }));
+      },
+    },
   );
 }
 
@@ -249,12 +254,13 @@ async function edit(value) {
     const text = 'It was deleted in the meantime. Your version was saved as a new event.';
     notify('calendar', next.title, text, { theirs: ['title'] });
   };
-  const about = {
+  askEvent(event, {
     isGuest: isGuestOf(found),
     mine: myAnswerTo(found),
-    save(all) {
+    save(all, leave) {
       const fields = touched(event, { zone: event.zone, ...all });
       const single = () => changeSingle(ownEvents(), found.id, fields);
+      if (!isRow || isGuestOf(found)) leave();
       if (!isRow) return keep(single, { ...event, ...all });
       // A guest has only an own calendar and own reminders, and those are for the whole row.
       if (isGuestOf(found)) return keep(single, { ...event, ...all }, { day: at });
@@ -263,27 +269,28 @@ async function edit(value) {
       askScope(
         'Change which events?',
         'This event repeats.',
-        (scope) =>
-          keep(() => changes[scope](ownEvents(), found.id, at, next), next, {
-            day: next.date,
-            scope,
-          }),
-        // Who does not want to choose still has everything that was typed.
-        { isFirst, back: () => askEvent({ ...event, ...all }, about) },
+        (scope) => {
+          leave();
+          const change = () => changes[scope](ownEvents(), found.id, at, next);
+          keep(change, next, { day: next.date, scope });
+        },
+        { isFirst },
       );
     },
-    remove() {
+    remove(leave) {
       if (!isRow) return askDelete(found);
       const ways = { one: deleteOne, following: deleteFollowing, all: deleteAll };
       askScope(
         'Delete which events?',
         'This event repeats.',
-        (scope) => eventWith(found.id) && finish(ways[scope](ownEvents(), found.id, at), at),
+        (scope) => {
+          leave();
+          if (eventWith(found.id)) finish(ways[scope](ownEvents(), found.id, at), at);
+        },
         { isFirst },
       );
     },
-  };
-  askEvent(event, about);
+  });
 }
 
 async function askDelete(event) {
@@ -309,7 +316,7 @@ function askCalendar(id = '') {
   const colors = calendarColors.includes(color) ? calendarColors : [color, ...calendarColors];
   openLayer(
     `<form class="dialog event-dialog list-dialog glass thick" data-form="calendar" data-id="${esc(id)}" role="dialog" aria-label="Calendar"><h2>${known ? 'Change the Calendar' : 'New Calendar'}</h2><input name="name" value="${esc(known?.name ?? '')}" placeholder="Name" aria-label="Name" dir="auto" maxlength="80" autocomplete="off" required><div class="list-colors" role="radiogroup" aria-label="Color">${colors.map((one) => `<input type="radio" name="color" value="${esc(one)}" style="--color:${esc(one)}" aria-label="${esc(one)}" ${one === color ? 'checked' : ''}>`).join('')}</div><div><button type="button" ${on('layer:close')}>Cancel</button><button class="primary">${known ? 'Save' : 'Create'}</button></div></form>`,
-    { dim: true },
+    { dim: true, many: true },
   );
   $('.list-dialog [name=name]').focus();
 }

@@ -85,6 +85,7 @@ class Element {
   }
   setAttribute() {}
   addEventListener() {}
+  select() {}
   focus() {
     globalThis.document.activeElement = this;
   }
@@ -231,6 +232,52 @@ test('two dialogs wait below a third one, and the same question comes only once'
   assert.deepEqual(layer.childNodes, [dialog]);
   closeLayer();
   assert.ok(!layerIsOpen());
+});
+
+test('a second dialog of the same kind leaves the one in which somebody wrote', () => {
+  const { dialog } = typeInDialog();
+  const next = openLayer('<form class="dialog" aria-label="Event"></form>', { many: true });
+  assert.ok(next !== dialog && dialog.isConnected);
+  closeLayer();
+  assert.deepEqual(layer.childNodes, [dialog]);
+  closeLayer();
+});
+
+test('each name that is asked for goes to who asked', async () => {
+  const { askText } = await import('../shell/src/apps/ask-text.js');
+  const got = [];
+  const ask = async (who) => {
+    const answer = askText({ title: 'New Playlist' });
+    const dialog = layer.childNodes[0];
+    dialog.dataset.ask = '';
+    dialog.querySelector = () => ({ value: `for ${who}` });
+    answer.then((text) => got.push([who, text]));
+    happens('input', Object.assign(new Element(), { closest: () => dialog }));
+    return dialog;
+  };
+  const send = (dialog) =>
+    listeners.submit.forEach((listen) => listen({ target: dialog, preventDefault() {} }));
+  const first = await ask('the first');
+  send(await ask('the second'));
+  assert.deepEqual(layer.childNodes, [first]);
+  send(first);
+  await null;
+  assert.deepEqual(got, [
+    ['the second', 'for the second'],
+    ['the first', 'for the first'],
+  ]);
+  assert.ok(!layerIsOpen());
+});
+
+test('the next step of a form that is aside for Mission Control comes back', () => {
+  const { dialog } = typeInDialog();
+  const comeBack = putAside();
+  const next = openLayer('<form class="dialog" aria-label="Password"></form>', { instead: dialog });
+  assert.ok(!layerIsOpen());
+  comeBack();
+  assert.ok(layerIsOpen());
+  assert.deepEqual(layer.childNodes, [next]);
+  closeLayer();
 });
 
 test('the lock keeps what was written, but no password and no question', () => {

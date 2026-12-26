@@ -92,7 +92,8 @@ function putInstead(layer, html, isDim, at) {
   place.hidden = true;
   place.innerHTML = html;
   waiting[at].place.remove();
-  waiting[at] = { place, isDim, field: null };
+  // Whoever put it aside brings back what lies in its place now.
+  Object.assign(waiting[at], { place, isDim, field: null });
   showWaiting(layer);
   return place.querySelector('.dialog');
 }
@@ -101,9 +102,11 @@ function putInstead(layer, html, isDim, at) {
  * Shows something in front of everything, and returns its dialog. With `above`, a dialog that is
  * open already comes back after it: that is for what a key opens anywhere, and for what opens by
  * itself. A form that somebody fills in waits in any case, unless what opens is its answer.
- * `instead` is the dialog of which this is the next step.
+ * `instead` is the dialog of which this is the next step. With `many` a second dialog of the same
+ * kind does not take the place of one in which somebody wrote. That needs an app that knows of each
+ * of them what it is about.
  */
-export function openLayer(html, { dim = false, above = false, instead = null } = {}) {
+export function openLayer(html, { dim = false, above = false, instead = null, many } = {}) {
   const layer = $('#layer');
   const at = instead ? placeOf(instead) : -1;
   if (at >= 0) return putInstead(layer, html, dim, at);
@@ -112,9 +115,9 @@ export function openLayer(html, { dim = false, above = false, instead = null } =
   layer.innerHTML = html;
   const dialog = $('#layer > .dialog');
   // The same question a second time, such as from a key that was pressed twice.
-  const last = waiting.at(-1);
-  if (dialog && last && kindOf(last.place.querySelector('.dialog')) === kindOf(dialog))
-    waiting.pop();
+  const before = waiting.at(-1)?.place.querySelector('.dialog');
+  const isAgain = dialog && before && kindOf(before) === kindOf(dialog);
+  if (isAgain && !(many && written.has(before))) waiting.pop();
   showWaiting(layer);
   layer.classList.toggle('dim', dim);
   layer.removeAttribute('data-behind');
@@ -131,6 +134,8 @@ function bringBack(layer) {
   const { place, isDim, field } = waiting.pop();
   layer.classList.toggle('dim', isDim);
   layer.replaceChildren(...place.childNodes, ...waiting.map((one) => one.place));
+  // Its answer was not the end of it, so it is filled in again.
+  answered.delete($('#layer > form'));
   (layer.contains(field) ? field : $('#layer > .dialog')).focus({ preventScroll: true });
 }
 

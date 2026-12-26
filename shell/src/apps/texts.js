@@ -439,16 +439,16 @@ function sendAgain(text) {
 
 /* ---------- An answer without the app ---------- */
 
-/** Whom the open answer goes to: { device, notice } or { device, to }. */
-let answer = null;
+/** Whom the answer in each dialog goes to: { device, notice } or { device, to }. */
+const answers = new WeakMap();
 
 function askReply(device, { title, text, people, notice }) {
   const name = title || namesOf(people ?? []);
-  answer = { device, ...(notice ? { notice } : { to: numbersOf(people) }) };
-  openLayer(
+  const dialog = openLayer(
     `<form class="dialog text-reply glass thick" data-form="text-reply" role="dialog" aria-label="Reply"><h2 dir="auto">${esc(name)}</h2><blockquote dir="auto">${esc(text || t('Picture or file'))}</blockquote><textarea name="text" rows="3" placeholder="Reply" aria-label="Reply" maxlength="5000" dir="auto"></textarea><p class="problem" role="alert"></p><div><button type="button" ${on('layer:close')}>Cancel</button><button class="primary">Send</button></div></form>`,
-    { dim: true },
+    { dim: true, many: true },
   );
+  answers.set(dialog, { device, ...(notice ? { notice } : { to: numbersOf(people) }) });
   $('.text-reply textarea').focus();
 }
 
@@ -457,6 +457,7 @@ async function sendReply(form) {
   const go = $('.primary', form);
   if (!text || go.disabled) return;
   go.disabled = true;
+  const answer = answers.get(form);
   try {
     await ask(answer.notice ? 'reply' : 'text', { ...answer, text });
     closeDialog(form);

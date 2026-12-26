@@ -12,7 +12,7 @@ import { addressList } from '../data/mail.js';
 import { cityOf } from '../data/zones.js';
 import { symbol } from '../art/icons.js';
 import { notify } from '../shell/notifications.js';
-import { closeLayer, openLayer } from '../shell/overlays.js';
+import { closeDialog, closeLayer, openLayer } from '../shell/overlays.js';
 
 const MOST_ALERTS = 5;
 const timed = [
@@ -38,6 +38,9 @@ const units = { daily: 'days', weekly: 'weeks', monthly: 'months', yearly: 'year
 
 /** What the dialog is about: { event, isGuest, isPart, mine, alerts, people, save, remove } */
 let open = null;
+/** The same for each dialog. Another one can lie above it. */
+const abouts = new WeakMap();
+const goOnWith = (form) => (open = abouts.get(form) ?? open);
 
 const option = (value, label, chosen) =>
   `<option value="${esc(value)}" ${String(value) === String(chosen) ? 'selected' : ''}>${label}</option>`;
@@ -57,7 +60,9 @@ function alertName(before) {
 }
 
 function alertRows() {
-  const isDay = $('.event-form')?.elements.allDay.checked ?? open.event.allDay;
+  const form = $('.event-form');
+  // While a dialog is made, the page can still have the one of another event.
+  const isDay = abouts.get(form) === open ? form.elements.allDay.checked : open.event.allDay;
   const list = isDay ? daily : timed;
   const rows = open.alerts.map((before, i) => {
     const known = list.some(([value]) => value === before);
@@ -150,10 +155,11 @@ function draw(event, { isNew, isGuest, isPart, isFixed }) {
     : isNew
       ? `<button type="button" ${on('layer:close')}>Cancel</button>`
       : `<button type="button" ${on('calendar:delete')}>Delete…</button><button type="button" ${on('layer:close')}>Cancel</button>`;
-  openLayer(
+  const dialog = openLayer(
     `<form class="dialog event-form glass thick" data-form="event" role="dialog" aria-label="Event" ${isLocked ? 'data-guest' : ''}><section data-scroll="event"><fieldset ${isLocked ? 'disabled' : ''}><input class="event-title" name="title" dir="auto" value="${esc(event.title)}" placeholder="New Event" aria-label="Title" maxlength="200" autocomplete="off"><input name="place" dir="auto" value="${esc(event.place ?? '')}" placeholder="Place" aria-label="Place" maxlength="500" autocomplete="off">${when}${repeat}</fieldset>${isGuest ? answerRow() : ''}${isFixed ? row('Calendar', `<span dir="auto">${esc(calendarOf(event).name)}</span>`) : `<div class="event-row"><span>Reminder</span><span class="event-alerts">${alertRows()}</span></div>${row('Calendar', select('calendar', names, calendarOf(event).id, `aria-label="Calendar" ${isPart ? 'disabled' : ''}`))}`}<fieldset ${isLocked ? 'disabled' : ''}>${people || ''}<ul class="event-people">${peopleRows(isLocked)}</ul><input name="link" value="${esc(event.link ?? '')}" placeholder="Link" aria-label="Link" maxlength="2000" autocomplete="off" spellcheck="false"><textarea name="notes" rows="3" dir="auto" placeholder="Notes" aria-label="Notes" maxlength="20000">\n${esc(event.notes ?? '')}</textarea></fieldset>${go ? `<button type="button" class="link" ${on('calendar:link', go)}>Open the Link</button>` : ''}${isNew ? '' : `${open.people.length && !isLocked && !calendarOf(event).invites ? `<button type="button" class="link" ${on('calendar:send-again', event.id)}>${event.organizer ? 'Send Again…' : 'Send the Invitation…'}</button>` : ''}<button type="button" class="link" ${on('calendar:export-one', event.id)}>Export…</button>`}</section><p class="problem" role="alert"></p><div>${buttons}${isFixed ? '' : `<button class="primary">${isNew ? 'Add' : 'Save'}</button>`}</div></form>`,
-    { dim: true },
+    { dim: true, many: true },
   );
+  abouts.set(dialog, open);
   fit();
   if (isNew) $('.event-form [name="title"]').focus();
 }
@@ -192,8 +198,8 @@ const redrawAlerts = () => ($('.event-alerts').innerHTML = alertRows());
 const redrawPeople = () => ($('.event-people').innerHTML = peopleRows(false));
 
 /**
- * Opens the dialog. `save(next)` gets all fields, and `remove()` is called when the event is to go. A
- * guest can only answer (`mine` is the answer until now) and choose the own reminders. An event that
+ * Opens the dialog. `save(next, leave)` gets all fields and closes the dialog with `leave()`. `remove(leave)`
+ * is called when the event is to go. A guest can only answer (`mine` is the answer until now) and choose the own reminders. An event that
  * `isFixed` can only be looked at.
  */
 export function askEvent(event, { isGuest = false, isFixed = false, mine = '', save, remove }) {
@@ -274,6 +280,7 @@ function readAlerts(next) {
 }
 
 export function submitEvent(form) {
+  goOnWith(form);
   if (!open?.save) return;
   const { save, isGuest, event } = open;
   let next;
@@ -282,35 +289,38 @@ export function submitEvent(form) {
   if (typeof next === 'string') return void ($('.problem', form).textContent = next);
   next.alerts = readAlerts(next);
   if (isGuest) delete next.allDay;
-  closeLayer();
-  save(next);
+  save(next, () => closeDialog(form));
 }
 
 /* ---------- Which days ---------- */
 
 const scopes = { one: 'Only This Event', following: 'This and All Following', all: 'All Events' };
 let choose = () => {};
-let goBack = () => {};
 
-/** Asks which events of a row are meant. `use` gets one, following or all, and `back` is for Cancel. */
-export function askScope(title, text, use, { isFirst = false, back = () => {} } = {}) {
-  [choose, goBack] = [use, back];
+/**
+ * Asks which events of a row are meant. `use` gets one, following or all. The dialog of the event
+ * waits below, so who does not want to choose, or locks the screen, still has all that was typed.
+ */
+export function askScope(title, text, use, { isFirst = false } = {}) {
+  choose = use;
   const list = Object.entries(scopes).filter(([id]) => !(isFirst && id === 'following'));
   openLayer(
-    `<div class="dialog event-scope glass thick" role="alertdialog" aria-label="${title}"><h2>${title}</h2><p>${text}</p><div>${list.map(([id, name]) => `<button ${on('calendar:scope', id)}>${name}</button>`).join('')}<button ${on('calendar:scope-back')}>Cancel</button></div></div>`,
-    { dim: true },
+    `<div class="dialog event-scope glass thick" role="alertdialog" aria-label="${title}"><h2>${title}</h2><p>${text}</p><div>${list.map(([id, name]) => `<button ${on('calendar:scope', id)}>${name}</button>`).join('')}<button ${on('layer:close')}>Cancel</button></div></div>`,
+    { dim: true, above: true },
   );
 }
 
 export function initEventDialog(answer) {
   registerActions({
     'calendar:add-alert': () => {
+      goOnWith($('.event-form'));
       const list = $('.event-form').elements.allDay.checked ? daily : timed;
       const free = list.find(([value]) => value && !open.alerts.includes(value));
       open.alerts.push(open.alerts.length || !free ? (free?.[0] ?? 0) : list[0][0]);
       redrawAlerts();
     },
     'calendar:drop-person': (at) => {
+      goOnWith($('.event-form'));
       open.people.splice(Number(at), 1);
       redrawPeople();
     },
@@ -318,24 +328,23 @@ export function initEventDialog(answer) {
       call('web.open', link, false).catch(({ message }) =>
         notify('calendar', 'The page did not open', message),
       ),
-    'calendar:delete': () => open?.remove?.(),
+    'calendar:delete': () => {
+      const form = $('.event-form');
+      goOnWith(form)?.remove?.(() => closeDialog(form));
+    },
     'calendar:scope': (scope) => {
       closeLayer();
       choose(scope);
     },
-    'calendar:scope-back': () => {
-      closeLayer();
-      goBack();
-    },
     'calendar:answer': (id) => {
-      const { event } = open;
+      const { event } = goOnWith($('.event-form'));
       closeLayer();
       answer(event, id);
     },
   });
   document.addEventListener('change', ({ target }) => {
     const form = target.closest?.('.event-form');
-    if (!form || !open) return;
+    if (!form || !goOnWith(form)) return;
     const { elements } = form;
     if (target.name === 'alert') {
       const at = Number(target.dataset.at);

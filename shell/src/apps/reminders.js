@@ -175,7 +175,7 @@ function openEdit(id) {
       lists().map((list) => [list.id, list.name]),
       listOf(item).id,
     )}</label><label class="flag">Flag<input type="checkbox" name="flag" ${item.flag ? 'checked' : ''}></label><div><button type="button" ${on('reminders:delete', item.id)}>Delete</button><button type="button" ${on('layer:close')}>Cancel</button><button class="primary">Save</button></div></form>`,
-    { dim: true },
+    { dim: true, many: true },
   );
 }
 
@@ -210,7 +210,7 @@ function askList(id) {
   const color = list?.color ?? listColors[prefs.reminderLists.length % listColors.length];
   openLayer(
     `<form class="dialog event-dialog list-dialog glass thick" data-form="reminder-list" data-id="${list?.id ?? ''}" role="dialog" aria-label="List"><h2>${list ? 'Change the List' : 'New List'}</h2><input name="name" value="${esc(list?.name ?? '')}" placeholder="Name" aria-label="Name" dir="auto" maxlength="80" autocomplete="off" required><div class="list-colors" role="radiogroup" aria-label="Color">${listColors.map((one) => `<input type="radio" name="color" value="${one}" style="--color:${one}" aria-label="${one}" ${one === color ? 'checked' : ''}>`).join('')}</div><div><button type="button" ${on('layer:close')}>Cancel</button><button class="primary">${list ? 'Save' : 'Create'}</button></div></form>`,
-    { dim: true },
+    { dim: true, many: true },
   );
   $('.list-dialog [name=name]').focus();
 }
