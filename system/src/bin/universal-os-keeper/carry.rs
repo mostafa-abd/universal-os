@@ -5,8 +5,10 @@
 
 use crate::run::{run, Answer};
 use crate::{safe, update};
+use std::ffi::CString;
 use std::fs;
 use std::io::ErrorKind;
+use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::{chown, MetadataExt, PermissionsExt};
 use std::path::Path;
 
@@ -97,9 +99,33 @@ fn take(from: &Path, to: &Path) -> Answer<()> {
     let say = |error: std::io::Error| error.to_string();
     remove(&new).map_err(say)?;
     run("cp", &["--archive", "-T", &from.to_string_lossy(), &new.to_string_lossy()], 60)?;
-    // What was deleted since then has to be gone there too, so nothing is mixed.
-    remove(to).map_err(say)?;
-    fs::rename(&new, to).map_err(say)
+    settle(&new).map_err(say)?;
+    // What was deleted since then has to be gone there too, so nothing is mixed. The power can go here,
+    // and that version starts next, so there is always one of the two.
+    swap(&new, to).map_err(say)?;
+    remove(&new).map_err(say)
+}
+
+/// Puts `new` in the place of `to`. What was there has the name of `new` then.
+fn swap(new: &Path, to: &Path) -> std::io::Result<()> {
+    if !is_there(to) {
+        return fs::rename(new, to);
+    }
+    let name = |path: &Path| CString::new(path.as_os_str().as_bytes());
+    let (new, to) = (name(new)?, name(to)?);
+    match unsafe { libc::renameat2(libc::AT_FDCWD, new.as_ptr(), libc::AT_FDCWD, to.as_ptr(), libc::RENAME_EXCHANGE) } {
+        0 => Ok(()),
+        _ => Err(std::io::Error::last_os_error()),
+    }
+}
+
+/// Everything in there is on the disk after this.
+fn settle(path: &Path) -> std::io::Result<()> {
+    let kind = fs::symlink_metadata(path)?.file_type();
+    if kind.is_dir() {
+        fs::read_dir(path)?.try_for_each(|entry| settle(&entry?.path()))?;
+    }
+    if kind.is_dir() || kind.is_file() { fs::File::open(path)?.sync_all() } else { Ok(()) }
 }
 
 /* ---------- People ---------- */
@@ -318,6 +344,34 @@ mod tests {
         assert_eq!(names(&subgid), ["mona", "ali"]);
         // The same people: nothing changes.
         assert_eq!(merge(&now(), &now()), now());
+    }
+
+    /// The one who looks stands for the power: whenever it goes, the networks are there.
+    #[test]
+    fn there_are_networks_at_every_moment() {
+        use std::sync::atomic::{AtomicBool, Ordering};
+        let base = std::env::temp_dir().join(format!("uos-carry-cut-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&base);
+        let (from, to) = (base.join("now/networks"), base.join("then/networks"));
+        for folder in [&from, &to] {
+            fs::create_dir_all(folder).unwrap();
+            (0..300).for_each(|number| fs::write(folder.join(format!("{number}")), "x").unwrap());
+        }
+        let done = AtomicBool::new(false);
+        std::thread::scope(|scope| {
+            let look = scope.spawn(|| {
+                let mut missing = 0;
+                while !done.load(Ordering::Relaxed) {
+                    missing += usize::from(!to.join("0").exists());
+                }
+                missing
+            });
+            (0..10).for_each(|_| take(&from, &to).unwrap());
+            done.store(true, Ordering::Relaxed);
+            assert_eq!(look.join().unwrap(), 0);
+        });
+        assert_eq!(fs::read_dir(base.join("then")).unwrap().count(), 1);
+        fs::remove_dir_all(base).unwrap();
     }
 
     #[test]
