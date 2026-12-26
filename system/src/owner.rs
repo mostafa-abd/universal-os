@@ -258,8 +258,8 @@ pub fn key_works(name: &str) -> bool {
 }
 
 /// Locks the screen before the computer sleeps, also when only its lid was closed. The computer
-/// waits for this as long as "systemd-inhibit" holds it.
-pub fn lock_before_sleep() {
+/// waits for this as long as "systemd-inhibit" holds it. `woke` hears when it is awake again.
+pub fn lock_before_sleep(woke: impl Fn() + Clone + Send + 'static) {
     let command = [
         "--what=sleep", "--mode=delay", "--who=Universal OS", "--why=The screen is being locked", "gdbus", "monitor",
         "--system", "--dest", "org.freedesktop.login1", "--object-path", "/org/freedesktop/login1",
@@ -285,7 +285,8 @@ pub fn lock_before_sleep() {
             }
             // From here on the computer may sleep, and it may already be awake again a moment later.
             let before = time_asleep();
-            std::thread::spawn(move || after_sleep(before, time_asleep, || std::thread::sleep(Duration::from_secs(2)), crate::online::woke));
+            let woke = woke.clone();
+            std::thread::spawn(move || after_sleep(before, time_asleep, || std::thread::sleep(Duration::from_millis(500)), woke));
             let _ = child.kill();
             let _ = child.wait();
         }
@@ -308,7 +309,7 @@ fn time_asleep() -> Duration {
 /// Tells once that the computer slept. After a minute awake it will not sleep any more: something
 /// else held it back.
 fn after_sleep(before: Duration, asleep: impl Fn() -> Duration, rest: impl Fn(), tell: impl FnOnce()) {
-    for _ in 0..30 {
+    for _ in 0..120 {
         rest();
         if asleep() > before + Duration::from_secs(1) {
             return tell();
@@ -434,7 +435,7 @@ mod tests {
             (rests.get(), told.get())
         };
         assert_eq!(after(3), (3, 1));
-        assert_eq!(after(1000), (30, 1), "it did not sleep");
+        assert_eq!(after(1000), (120, 1), "it did not sleep");
     }
 
     #[test]

@@ -798,6 +798,15 @@ impl System {
         self.windows.get().filter(|_| window != 0).map(|windows| (windows, window as u32))
     }
 
+    /// The computer slept. The displays were often turned off before that, and opening the lid or the
+    /// key that woke it is no sign of life for the compositor: they would stay black.
+    fn woke(&self) {
+        if let Some(idle) = self.idle.get().filter(|_| owner::is_shown()) {
+            idle.wake();
+        }
+        online::woke();
+    }
+
     /// The compositor does not tell whether a window stays on top.
     fn moved(&self, result: Answer<Value>) -> Answer<Value> {
         if let Some(windows) = self.windows.get() {
@@ -1220,7 +1229,8 @@ fn main() {
     });
 
     if owner::is_installed() {
-        std::thread::spawn(owner::lock_before_sleep);
+        let system = Arc::clone(&system);
+        std::thread::spawn(move || owner::lock_before_sleep(move || system.woke()));
         std::thread::spawn(owner::follow_keeper);
     }
 
