@@ -58,7 +58,7 @@ pub fn prepare() {
     }
     let lines: String = BASES.iter().map(|(id, name)| format!("XDG_{id}_DIR=\"$HOME/{name}\"\n")).collect();
     let _ = fs::create_dir_all(home().join(".config"));
-    let _ = fs::write(file, format!("# Where apps find the folders of the user.\n{lines}"));
+    let _ = safe::write(&file, format!("# Where apps find the folders of the user.\n{lines}").as_bytes(), 0o644);
 }
 
 fn is_plain(path: &str) -> bool {

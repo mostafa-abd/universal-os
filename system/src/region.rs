@@ -82,7 +82,7 @@ fn get_far_font() -> Answer<Value> {
     if !target.is_file() {
         fs::create_dir_all(home().join(".local/share/fonts")).map_err(why)?;
         // One file with two names. A link would lead out of what Flatpak shows to apps.
-        fs::hard_link(&font, &target).or_else(|_| fs::copy(&font, &target).map(drop)).map_err(why)?;
+        fs::hard_link(&font, &target).or_else(|_| crate::safe::copy(&font, &target)).map_err(why)?;
     }
     Ok(Value::Null)
 }

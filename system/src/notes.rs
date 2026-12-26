@@ -10,6 +10,7 @@ use crate::safe;
 use serde_json::Value;
 use std::fs;
 use std::io::ErrorKind;
+use std::os::fd::AsRawFd;
 use std::path::{Path, PathBuf};
 
 pub fn store() -> PathBuf {
@@ -70,7 +71,12 @@ fn export(store: &Path, folder: &Path, name: &str, what: &Value) -> Answer<PathB
     let place = free(folder, good_name(name)?);
     fs::create_dir(&place).map_err(why)?;
     // Half of the notes would look like all of them.
-    fill(store, &place, what).inspect_err(|_| drop(fs::remove_dir_all(&place)))?;
+    // The disk is asked once for all of them, because there can be hundreds.
+    let arrives = || {
+        let folder = fs::File::open(&place)?;
+        if unsafe { libc::syncfs(folder.as_raw_fd()) } == 0 { Ok(()) } else { Err(std::io::Error::last_os_error()) }
+    };
+    fill(store, &place, what).and_then(|()| arrives().map_err(why)).inspect_err(|_| drop(fs::remove_dir_all(&place)))?;
     Ok(place)
 }
 

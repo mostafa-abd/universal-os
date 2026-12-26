@@ -191,7 +191,8 @@ pub fn make_launcher(app: &str, name: &str, folder: &str) -> Answer<Value> {
     let new = free(&files::folder_at_home(folder)?, &format!("{name}.desktop"));
     // Other desktops only start what may be run.
     let mut file = fs::OpenOptions::new().write(true).create_new(true).mode(0o755).open(&new).map_err(why)?;
-    file.write_all(launcher(app, name).as_bytes()).map_err(why)?;
+    let written = file.write_all(launcher(app, name).as_bytes()).and_then(|()| file.sync_all());
+    written.inspect_err(|_| drop(fs::remove_file(&new))).map_err(why)?;
     Ok(files::name_of(&new))
 }
 

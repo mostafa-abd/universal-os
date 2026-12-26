@@ -175,7 +175,7 @@ pub fn setup(google: bool, mut tell: impl FnMut(Value)) -> Answer<()> {
     forget_downloads();
     if let Err(reason) = result {
         // The Android from before still works if nothing of the new one replaced it.
-        if before.is_some() && !steps.unpacks && fs::write(CONFIG, old).is_ok() {
+        if before.is_some() && !steps.unpacks && put(&old).is_ok() {
             let _ = fs::remove_file(UNFINISHED);
         }
         return Err(reason);
@@ -186,6 +186,12 @@ pub fn setup(google: bool, mut tell: impl FnMut(Value)) -> Answer<()> {
     installed().map(|_| ()).ok_or_else(|| "Waydroid could not prepare Android".into())
 }
 
+/// Half of the settings after a power cut would be an Android that does not start.
+fn put(config: &[u8]) -> std::io::Result<()> {
+    let new = format!("{CONFIG}.new");
+    fs::write(&new, config).and_then(|()| fs::File::open(&new)?.sync_all()).and_then(|()| fs::rename(&new, CONFIG))
+}
+
 /// Writes our settings, and lets Waydroid make its own files out of them. Without the network.
 fn apply_settings(hardware: bool) -> Answer<()> {
     let config = fs::read_to_string(CONFIG).map_err(|error| error.to_string())?;
@@ -193,8 +199,7 @@ fn apply_settings(hardware: bool) -> Answer<()> {
     if wanted == config {
         return Ok(());
     }
-    let new = format!("{CONFIG}.new");
-    fs::write(&new, wanted).and_then(|()| fs::rename(&new, CONFIG)).map_err(|error| error.to_string())?;
+    put(wanted.as_bytes()).map_err(|error| error.to_string())?;
     run(WAYDROID, &["upgrade", "-o"], 120).map(|_| ()).map_err(|reason| plain_reason(&reason))
 }
 

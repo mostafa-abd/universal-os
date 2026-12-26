@@ -35,6 +35,18 @@ pub fn write(file: &Path, bytes: &[u8], mode: u32) -> Result<()> {
     Ok(())
 }
 
+/// The same for a copy of a file. Half of one never has the name of a whole one.
+pub fn copy(from: &Path, to: &Path) -> Result<()> {
+    let new = beside(to);
+    let done = fs::copy(from, &new).and_then(|_| File::open(&new)?.sync_all()).and_then(|()| fs::rename(&new, to));
+    if done.is_err() {
+        let _ = fs::remove_file(&new);
+        return done;
+    }
+    settle(to.parent().unwrap_or(to));
+    Ok(())
+}
+
 /// What this system has written into a file as JSON. When nobody can understand it any more, it goes
 /// to the side with the end ".damaged": the next one would take its place, and it may still be of use.
 pub fn json(file: &Path) -> Option<Value> {
@@ -70,6 +82,20 @@ mod tests {
         fs::write(&file, "[{\"address\": \"mona@").unwrap();
         assert_eq!(json(&file), None);
         assert!(!file.exists() && fs::read_to_string(folder.join("accounts.json.damaged")).unwrap().contains("mona@"));
+        fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn a_copy_that_fails_leaves_nothing_behind() {
+        let folder = std::env::temp_dir().join(format!("uos-copy-{}", std::process::id()));
+        fs::create_dir_all(folder.join("source")).unwrap();
+        fs::write(folder.join("a"), "one").unwrap();
+        copy(&folder.join("a"), &folder.join("b")).unwrap();
+        assert_eq!(fs::read_to_string(folder.join("b")).unwrap(), "one");
+        // A folder can be opened, and only fails later. The one from before stays.
+        assert!(copy(&folder.join("source"), &folder.join("b")).is_err());
+        assert_eq!(fs::read_to_string(folder.join("b")).unwrap(), "one");
+        assert_eq!(fs::read_dir(&folder).unwrap().count(), 3);
         fs::remove_dir_all(folder).unwrap();
     }
 

@@ -328,8 +328,7 @@ fn save(pdf: &Path, title: &str, folder: &str) -> Answer<PathBuf> {
     let name = name.trim_start_matches('.');
     let name = if name.to_lowercase().ends_with(".pdf") { name.to_owned() } else { format!("{name}.pdf") };
     let place = files::free(&folder, files::good_name(&name)?);
-    // Half a file on a full disk helps nobody.
-    std::fs::copy(pdf, &place).inspect_err(|_| drop(std::fs::remove_file(&place))).map_err(files::why)?;
+    crate::safe::copy(pdf, &place).map_err(files::why)?;
     Ok(place)
 }
 

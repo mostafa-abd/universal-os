@@ -200,7 +200,7 @@ pub fn settle() {
             eprintln!("Not everything from the backup is in its place: {reason}");
             return;
         }
-        let _ = fs::copy(home.join(APPS), home.join(WANTED));
+        let _ = safe::copy(&home.join(APPS), &home.join(WANTED));
         let _ = vault::twin::remove(&place.join("new"));
         let _ = fs::remove_file(place.join("ready"));
     }
