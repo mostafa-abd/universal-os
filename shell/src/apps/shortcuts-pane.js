@@ -99,7 +99,7 @@ export function shortcutRow({ id, name, above, app }, detail = '') {
   const note =
     recorded != null
       ? recorderNote(recorderId(id, recorded))
-      : esc(about.filter(Boolean).join('. '));
+      : esc(about.filter(Boolean).map(t).join('. '));
   const buttons = Array.from({ length: places }, (_, place) =>
     keysButton(recorderId(id, place), 'shortcut:record', recorderId(id, place), keys[place]),
   );

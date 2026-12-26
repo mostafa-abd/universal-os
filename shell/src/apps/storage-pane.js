@@ -1,6 +1,7 @@
 /** Storage: what takes the room, the big files, and files that are there twice. */
 import { registerActions } from '../core/actions.js';
 import { esc } from '../core/dom.js';
+import { t } from '../core/language.js';
 import { dateText } from '../core/region.js';
 import { call, installed, onSystem, system } from '../core/system.js';
 import { formatBytes } from '../data/home-files.js';
@@ -57,7 +58,7 @@ const dateOf = (time) => dateText(new Date(time * 1000), { month: 'short', year:
 function bar({ disk, room }, parts) {
   const pieces = parts.map(
     ({ name, color, part, size }) =>
-      `<i style="width:${part.toFixed(2)}%;background:${color}" title="${name}: ${formatBytes(size)}"></i>`,
+      `<i style="width:${part.toFixed(2)}%;background:${color}" title="${t(name)}: ${t(formatBytes(size))}"></i>`,
   );
   return `<div class="group storage"><p><b>${formatBytes(disk - room)} of ${formatBytes(disk)} in use</b><span>${formatBytes(room)} free</span></p><div class="storage-bar" role="img" aria-label="${formatBytes(room)} are free">${pieces.join('')}</div></div>`;
 }
