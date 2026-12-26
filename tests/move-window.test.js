@@ -276,7 +276,13 @@ test('the buttons lead from the choice to a finished package', options, async ()
     await save('chrome', 'Work');
     writeFileSync(join(root, 'passwords.csv'), 'name,url,username,password\na,b,c,made-up');
     const done = show('-Pack', root);
-    assert.deepEqual(done.Seen, ['less than 1 MB, kept', 'less than 1 MB, stays behind', 1]);
+    assert.deepEqual(done.Seen, [
+      'less than 1 MB, kept',
+      'less than 1 MB, stays behind',
+      1,
+      'This folder is empty.',
+      'This folder could not be opened. It is not known what it contains.',
+    ]);
     assert.deepEqual([done.Error, done.Files, done.Page], [null, 5, 'Summary']);
     // Each wrong file is refused with its reason.
     assert.deepEqual(

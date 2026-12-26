@@ -300,6 +300,14 @@ if ($Pack) {
         Push-Button $rows[1].Answer.Children[1]
         Push-Button $rows[1].Arrow
         $seen = @($rows[0].Under.Text, $rows[1].Under.Text, $rows[1].Inside.Children.Count)
+        # A folder that nobody can open is not called empty.
+        foreach ($name in 'empty', 'gone') {
+            if ($name -eq 'empty') { [void] [IO.Directory]::CreateDirectory("$Pack\$name") }
+            [void] (New-NodeRow (New-FileNode "$Pack\$name" $true 'files' "~/$name" $null) 0)
+            Push-Button $Views["$Pack\$name"].Arrow
+            $seen += @(Get-Words $Views["$Pack\$name"].Inside)
+            $Views.Remove("$Pack\$name")
+        }
         foreach ($page in 'Programs', 'Sign-ins', 'Summary') {
             Push-Button $Next
             if ($State.Page -ne $page) { throw "The page is $($State.Page) and not $page." }

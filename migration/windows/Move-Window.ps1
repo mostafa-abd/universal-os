@@ -375,7 +375,8 @@ function Show-Inside($View) {
         [void] $View.Inside.Children.Add((New-NodeRow $child ($View.Depth + 1)))
         if ($child.Bytes -lt 0 -and $child.Kind -ne 'program' -and $Shared) { $Shared.Urgent.Enqueue($child) }
     }
-    $note = $(if ($node.More) { T 'This folder contains more files. Your choice for the folder applies to them.' } elseif (-not $node.Children.Count) { T 'This folder is empty.' })
+    $note = $(if ($node.More) { T 'This folder contains more files. Your choice for the folder applies to them.' } elseif ($node.Children.Count) { '' }
+        elseif (Test-Readable $node.Path) { T 'This folder is empty.' } else { T 'This folder could not be opened. It is not known what it contains.' })
     if ($note) { [void] $View.Inside.Children.Add((New-Text $note 13 'soft' $false (Get-Edge (26 * ($View.Depth + 1) + 30) 4 0 4))) }
 }
 
