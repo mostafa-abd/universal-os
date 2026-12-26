@@ -112,28 +112,28 @@ export const tagSettings = () =>
 
 /* ---------- The dialog ---------- */
 
-/** The tag that is changed, and the files that get a new one. */
-let asked = { id: '', refs: [] };
+/** For each open dialog the tag that is changed, and the files that get a new one: { id, refs }. */
+const asked = new WeakMap();
 
 function openDialog(id, refs = []) {
   const tag = id ? tagOf(id) : { name: '', color: 'red' };
   if (!tag) return;
-  asked = { id, refs };
   const colors = Object.entries(tagColors)
     .map(
       ([color, [name, value]]) =>
         `<label title="${name}"><input type="radio" name="color" value="${color}" aria-label="${name}" ${color === tag.color ? 'checked' : ''}><i class="tag ${value ? '' : 'no-color'}" style="--color:${value || 'transparent'}"></i></label>`,
     )
     .join('');
-  openLayer(
+  const dialog = openLayer(
     `<form class="dialog tag-dialog glass thick" data-form="tag" role="dialog" aria-label="Tag"><h2>${id ? 'Edit the tag' : 'New tag'}</h2><input id="tag-name" class="text-field" name="name" value="${esc(tag.name)}" aria-label="Name" placeholder="Name" dir="auto" autocomplete="off" spellcheck="false" maxlength="40" required><fieldset class="tag-colors" aria-label="Color">${colors}</fieldset><p class="problem" role="alert" hidden></p><div><button type="button" ${on('layer:close')}>Cancel</button><button class="primary">${id ? 'Save' : 'Add'}</button></div></form>`,
-    { dim: true },
+    { dim: true, many: true },
   );
-  $('#tag-name').select();
+  asked.set(dialog, { id, refs });
+  $('[name=name]', dialog).select();
 }
 
 async function save(form) {
-  const { id, refs } = asked;
+  const { id, refs } = asked.get(form);
   const { name, color } = Object.fromEntries(new FormData(form));
   if (!name.trim()) return;
   try {

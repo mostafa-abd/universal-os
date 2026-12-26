@@ -6,10 +6,12 @@ import { prefs } from '../core/prefs.js';
 import { fields, goodRules, orders, smartSongs, wantsValue, ways } from '../data/playlists.js';
 import { library } from '../data/songs.js';
 import { sumOf } from '../data/tracks.js';
-import { closeLayer, openLayer } from '../shell/overlays.js';
+import { closeDialog, openLayer } from '../shell/overlays.js';
 
-let draft = null;
-let answer = null;
+/** What is chosen in each open dialog: { draft, answer }. Another one can lie above it. */
+const lists = new WeakMap();
+/** The one on top, whose buttons can be pressed. */
+const top = () => $('.music-rules');
 
 const option =
   (chosen) =>
@@ -26,22 +28,22 @@ function valueField({ field, how, value }, at) {
     : `<input name="value-${at}" type="number" min="0" max="9999" value="${esc(String(value ?? ''))}" aria-label="${fields[field].name}">`;
 }
 
-const ruleRow = (rule, at) =>
+const ruleRow = (rule, at, { length }) =>
   `<div class="rule">${choice(
     `field-${at}`,
     'What',
     Object.entries(fields).map(([id, { name }]) => [id, name]),
     rule.field,
-  )}${choice(`how-${at}`, 'How', Object.entries(ways[fields[rule.field].kind]), rule.how)}${valueField(rule, at)}<button type="button" ${on('music:rule-less', at)} aria-label="Remove this rule" title="Remove this rule" ${draft.rules.length === 1 ? 'disabled' : ''}>${symbol('minus', 2.2)}</button></div>`;
+  )}${choice(`how-${at}`, 'How', Object.entries(ways[fields[rule.field].kind]), rule.how)}${valueField(rule, at)}<button type="button" ${on('music:rule-less', at)} aria-label="Remove this rule" title="Remove this rule" ${length === 1 ? 'disabled' : ''}>${symbol('minus', 2.2)}</button></div>`;
 
-function draw() {
-  const { name, rules, every, sort, most, isNew } = draft;
+function draw(form) {
+  const { name, rules, every, sort, most, isNew } = lists.get(form).draft;
   const good = goodRules(rules);
   const found = good.length
     ? smartSongs({ rules: good, every, sort, most }, library.songs, prefs.songMarks)
     : [];
   patch(
-    $('.music-rules'),
+    form,
     `<h2>${isNew ? 'New Smart Playlist' : 'Edit Smart Playlist'}</h2><p>It is filled automatically with the songs that match, including those added later.</p><label class="line"><span>Name</span><input name="name" value="${esc(name)}" dir="auto" autocomplete="off" maxlength="80" required></label><label class="line"><span>Matching songs</span>${choice(
       'every',
       'Matching songs',
@@ -57,6 +59,7 @@ function draw() {
 /** Takes over what was typed. A new field begins with its own way to compare. */
 function read(form) {
   const { elements } = form;
+  const { draft } = lists.get(form);
   Object.assign(draft, {
     name: elements.name.value,
     every: elements.every.value === 'true',
@@ -79,42 +82,47 @@ function read(form) {
 
 /** Answers with { name, rules, every, sort, most }. Without an answer nothing happens. */
 export function askRules(list = {}) {
-  draft = {
+  const draft = {
     ...{ name: '', every: true, sort: 'name', most: 0, isNew: !list.id },
     ...structuredClone(list),
     rules: list.rules?.length ? structuredClone(list.rules) : [{ field: 'genre', how: 'has' }],
   };
-  openLayer(
+  const form = openLayer(
     '<form class="dialog music-rules glass thick" data-form="music-rules" role="dialog" aria-label="Smart playlist"></form>',
-    { dim: true },
+    { dim: true, many: true },
   );
-  draw();
-  $('.music-rules [name=name]').focus();
-  return new Promise((resolve) => (answer = resolve));
+  return new Promise((answer) => {
+    lists.set(form, { draft, answer });
+    draw(form);
+    $('[name=name]', form).focus();
+  });
 }
 
 export function submitRules(form) {
   read(form);
+  const { draft, answer } = lists.get(form);
   const { name, every, sort, most } = draft;
   const rules = goodRules(draft.rules);
-  if (!name.trim() || !rules.length) return $('.music-rules [name^=value]')?.focus();
-  closeLayer();
-  answer?.({ name: name.trim(), every, sort, most, rules });
-  answer = null;
+  if (!name.trim() || !rules.length) return $('[name^=value]', form)?.focus();
+  closeDialog(form);
+  answer({ name: name.trim(), every, sort, most, rules });
 }
 
 export function changeRules(how) {
-  read($('.music-rules'));
+  const form = top();
+  read(form);
+  const { draft } = lists.get(form);
   draft.rules = how(draft.rules);
-  draw();
+  draw(form);
 }
 export const moreRules = () =>
   changeRules((rules) => [...rules, { field: 'artist', how: 'has', value: '' }]);
 export const lessRules = (at) => changeRules((rules) => rules.toSpliced(Number(at), 1));
 
 document.addEventListener('input', ({ target }) => {
-  if (!target.closest('.music-rules')) return;
+  const form = target.closest('.music-rules');
+  if (!lists.has(form)) return;
   // Drawing again while somebody types a word would be work for nothing but the number below.
-  read($('.music-rules'));
-  draw();
+  read(form);
+  draw(form);
 });

@@ -416,3 +416,107 @@ test('an .apk whose dialog was cancelled is not offered after another way to set
   await new Promise((resolve) => setTimeout(resolve, 50));
   assert.match(layer.childNodes[0].html, /Install old game\.apk/);
 });
+
+test('two dialogs for printing, exporting, tags and rules each keep what they are about', async () => {
+  const { runAction } = await import('../shell/src/core/actions.js');
+  const { initPrintDialog, openPrint } = await import('../shell/src/apps/print-dialog.js');
+  const { askExport, initExport } = await import('../shell/src/apps/photo-export.js');
+  const { initTags } = await import('../shell/src/apps/file-tags.js');
+  const { askRules, submitRules } = await import('../shell/src/apps/music-dialogs.js');
+  initPrintDialog();
+  initExport();
+  const given = [];
+  initTags({ targets: (ref) => [ref], give: (refs) => given.push(...refs), changed() {} });
+  const sendTag = listeners.submit.at(-1);
+  const rest = () => new Promise((resolve) => setTimeout(resolve, 20));
+  const send = (dialog) =>
+    listeners.submit.forEach((listen) => listen({ target: dialog, preventDefault() {} }));
+  const field = (value) => ({ value, valueAsNumber: Number(value), focus() {} });
+  const listFields = (name) => ({
+    ...{ name: field(name), every: field('true'), sort: field('name'), most: field('') },
+    ...{ 'field-0': field('genre'), 'how-0': field('has'), 'value-0': field('Jazz') },
+  });
+  // What the parts of these dialogs are as long as nobody chose anything.
+  Object.assign(Element.prototype, {
+    ...{ elements: listFields('x'), content: { childNodes: [] } },
+    ...{ format: field('png'), size: field('0'), own: field('1200'), quality: field('90') },
+  });
+  /** Two of a kind. Somebody writes in the first one before the second one comes. */
+  const two = async (open) => {
+    const dialogs = [];
+    for (const which of [0, 1]) {
+      open(which);
+      await rest();
+      const [dialog] = layer.childNodes;
+      dialogs.push(dialog);
+      happens('input', Object.assign(new Element(), { closest: () => dialog }));
+    }
+    const [first, second] = dialogs;
+    assert.ok(first !== second && first.isConnected && second.isConnected);
+    return dialogs;
+  };
+
+  Object.assign(answers, {
+    'print.state': () => ({ printers: [{ id: 'P', name: 'P', first: true }] }),
+    'print.options': () => null,
+    'print.start': () => ({}),
+  });
+  const print = (which) =>
+    openPrint({ app: 'files', kind: 'text', title: ['One', 'Two'][which], html: 'x' });
+  const pages = await two(print);
+  for (const dialog of pages.toReversed()) {
+    send(dialog);
+    await rest();
+  }
+  const printed = calls.filter(([name]) => name === 'print.start').map(([, { title }]) => title);
+  assert.deepEqual(printed, ['Two', 'One']);
+  assert.ok(!layerIsOpen());
+
+  const pictures = await two((which) => askExport([['a.jpg', 'b.jpg'], ['c.jpg']][which]));
+  const [about, other] = pictures.map((dialog) => {
+    const status = new Element();
+    dialog.querySelector = (selector) => (selector === '[role=status]' ? status : new Element());
+    happens('input', Object.assign(new Element(), { closest: () => dialog }));
+    return status.textContent;
+  });
+  assert.match(about, /files stay/);
+  assert.match(other, /file stays/);
+  closeLayers();
+
+  answers['tags.save'] = (id, name) => [{ id: id || name, name, color: 'red' }];
+  const tags = await two((which) => runAction('tags:new', ['one.txt', 'two.txt'][which]));
+  const { FormData } = globalThis;
+  globalThis.FormData = class extends Map {
+    constructor() {
+      super([
+        ['name', 'Work'],
+        ['color', 'red'],
+      ]);
+    }
+  };
+  for (const dialog of tags.toReversed()) {
+    sendTag({
+      target: Object.assign(dialog, { dataset: { form: 'tag' } }),
+      preventDefault() {},
+    });
+    await rest();
+  }
+  globalThis.FormData = FormData;
+  assert.deepEqual(given, ['two.txt', 'one.txt']);
+
+  const got = [];
+  const rules = [{ field: 'genre', how: 'has', value: 'Jazz' }];
+  const lists = await two((which) =>
+    askRules({ id: which + 1, name: 'x', rules }).then(({ name }) => got.push([which, name])),
+  );
+  for (const [at, dialog] of [...lists.entries()].toReversed()) {
+    dialog.elements = listFields(`List ${at}`);
+    submitRules(dialog);
+    await rest();
+  }
+  assert.deepEqual(got, [
+    [1, 'List 1'],
+    [0, 'List 0'],
+  ]);
+  assert.ok(!layerIsOpen());
+});

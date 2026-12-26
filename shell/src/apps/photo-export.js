@@ -16,7 +16,7 @@ import {
 import { folderOf, renameFile, showChange, throwAway } from '../data/text-files.js';
 import { symbol } from '../art/icons.js';
 import { notify } from '../shell/notifications.js';
-import { closeLayer, openLayer } from '../shell/overlays.js';
+import { closeDialog, openLayer } from '../shell/overlays.js';
 import { chooseFolder, chooseTarget } from './file-dialog.js';
 
 /** The longest side in dots, or 0 for the size it has. */
@@ -35,7 +35,8 @@ export function sidesFor(width, height, longest) {
   return [width, height].map((side) => Math.max(1, Math.round(side * scale)));
 }
 
-let wanted = null;
+/** The pictures of each open dialog: { paths, sides }. Another one can lie above it. */
+const wanted = new WeakMap();
 let last = { format: 'jpg', size: '0', quality: 90 };
 
 const options = (list, chosen) =>
@@ -51,24 +52,23 @@ const select = (name, list, chosen) =>
 /** Asks how and where, and saves the new files. */
 export async function askExport(paths) {
   if (!paths.length) return;
-  wanted = { paths, sides: null };
-  const mine = wanted;
   const what = paths.length > 1 ? `${paths.length} Pictures` : nameOf(paths[0]);
   const list = Object.entries(formats).map(([id, [name]]) => [id, name]);
-  openLayer(
+  const form = openLayer(
     `<form class="dialog event-dialog export-dialog glass thick" data-form="export-pictures" role="dialog" aria-label="Save As"><h2 dir="auto" data-ours>Save ${esc(what)} As</h2><label>Format${select('format', list, last.format)}</label><label>Size${select('size', sizes, last.size)}</label><label data-own hidden>Longest side<input type="number" name="own" min="16" max="${MOST}" value="1200"></label><label data-quality>Quality<input type="range" name="quality" min="30" max="100" value="${last.quality}" style="--value:${((last.quality - 30) / 70) * 100}%"></label><p role="status"></p><div><button type="button" ${on('layer:close')}>Cancel</button><button class="primary">Continue</button></div></form>`,
-    { dim: true },
+    { dim: true, many: true },
   );
-  describe();
+  const mine = { paths, sides: null };
+  wanted.set(form, mine);
+  describe(form);
   if (paths.length > 1) return;
   const image = await readPicture(paths[0]).catch(() => null);
   mine.sides = image && [image.width, image.height];
   image?.close?.();
-  if (wanted === mine) describe();
+  if (form.isConnected) describe(form);
 }
 
-function chosen() {
-  const form = $('.export-dialog');
+function chosen(form) {
   const { format, size, own, quality } = form;
   const longest = size.value === 'own' ? own.valueAsNumber : Number(size.value);
   return {
@@ -79,13 +79,11 @@ function chosen() {
 }
 
 /** Shows only the questions that count, and what the result will be. */
-function describe() {
-  const form = $('.export-dialog');
-  if (!form) return;
-  const { format, longest } = chosen();
+function describe(form) {
+  const { format, longest } = chosen(form);
   $('[data-own]', form).hidden = form.size.value !== 'own';
   $('[data-quality]', form).hidden = format === 'png';
-  const { sides, paths } = wanted;
+  const { sides, paths } = wanted.get(form);
   const size = sides ? `${sidesFor(...sides, longest).join(' × ')} dots. ` : '';
   const together = format === 'pdf' && paths.length > 1 ? 'One file with one page for each. ' : '';
   $('[role=status]', form).textContent =
@@ -180,17 +178,18 @@ async function save(paths, wish) {
 }
 
 export function initExport() {
-  document.addEventListener(
-    'input',
-    ({ target }) => target.closest?.('.export-dialog') && describe(),
-  );
+  document.addEventListener('input', ({ target }) => {
+    const form = target.closest?.('.export-dialog');
+    if (wanted.has(form)) describe(form);
+  });
   document.addEventListener('submit', (event) => {
-    if (event.target.dataset.form !== 'export-pictures') return;
+    const form = event.target;
+    if (!wanted.has(form)) return;
     event.preventDefault();
-    const wish = chosen();
-    last = { format: wish.format, size: event.target.size.value, quality: wish.quality * 100 };
-    const { paths } = wanted;
-    closeLayer();
+    const wish = chosen(form);
+    last = { format: wish.format, size: form.size.value, quality: wish.quality * 100 };
+    const { paths } = wanted.get(form);
+    closeDialog(form);
     save(paths, wish);
   });
 }

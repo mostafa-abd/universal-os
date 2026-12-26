@@ -20,10 +20,13 @@ import { closeDialog, closeLayer, openLayer } from '../shell/overlays.js';
 import { chooseTarget } from './file-dialog.js';
 
 const plain = { papers: PDF_PAPERS, paper: 'A4', canColor: true, color: true, canBoth: false };
-let job = null;
+/** What each open dialog is about. Another one can lie above it. */
+const jobs = new WeakMap();
+/** The one that was asked for last. */
+let newest = null;
 
-const form = () => $('[data-form="print"]');
-const isPdf = () => job.printer === '';
+const formOf = ({ form }) => (form?.isConnected ? form : null);
+const isPdf = ({ printer }) => printer === '';
 
 const field = (label, control) =>
   `<label class="print-field"><span>${label}</span>${control}</label>`;
@@ -35,8 +38,7 @@ const check = (name, label, isOn, can = true) =>
     : '';
 
 /** What the first page looks like, near enough to see that it is the right one. */
-function sheet() {
-  const { source, picture, options, landscape } = job;
+function sheet({ source, picture, options, landscape }) {
   const shape = landscape ? 1 / paperShape(options.paper) : paperShape(options.paper);
   let inside = `<span class="print-empty">${symbol('documents', 1.2)}</span>`;
   if (picture) inside = `<img src="${esc(picture)}" alt="First page">`;
@@ -44,21 +46,21 @@ function sheet() {
   return `<div class="print-sheet ${source.kind === 'picture' ? 'is-photo' : ''} ${options.color ? '' : 'gray'}" style="--shape:${shape}">${inside}</div>`;
 }
 
-function controls() {
+function controls(job) {
   const { printers, options, printer, landscape, copies, pages, both, perSheet, count } = job;
   const list = [...printers.map(({ id, name }) => [id, name]), ['', 'Save as PDF']];
   return (
     field('Printer', menu('printer', list, printer)) +
-    (isPdf()
+    (isPdf(job)
       ? ''
       : field('Copies', `<input name="copies" type="number" min="1" max="99" value="${copies}">`)) +
-    (isPdf()
+    (isPdf(job)
       ? ''
       : field(
           'Pages',
           `<input name="pages" value="${esc(pages)}" placeholder="${count ? `All ${count}` : 'All'}" title="For example 1-3, 5" autocomplete="off" maxlength="60">`,
         )) +
-    (isPdf() && job.source.kind === 'pdf'
+    (isPdf(job) && job.source.kind === 'pdf'
       ? ''
       : field(
           'Paper',
@@ -81,7 +83,7 @@ function controls() {
             landscape ? 'yes' : '',
           ),
         )) +
-    (isPdf()
+    (isPdf(job)
       ? ''
       : field(
           'Pages per sheet',
@@ -91,37 +93,39 @@ function controls() {
             perSheet,
           ),
         )) +
-    check('both', 'Print on both sides', both, !isPdf() && options.canBoth) +
-    check('color', 'In color', options.color, !isPdf() && options.canColor) +
+    check('both', 'Print on both sides', both, !isPdf(job) && options.canBoth) +
+    check('color', 'In color', options.color, !isPdf(job) && options.canColor) +
     (printers.length
       ? ''
       : `<p class="print-note">No printer has been added yet. <button type="button" class="link" ${on('print:add')}>Add a printer…</button></p>`)
   );
 }
 
-function draw() {
-  const go = isPdf() ? 'Save' : 'Print';
+function draw(job) {
+  const go = isPdf(job) ? 'Save' : 'Print';
   const { title } = job.source;
-  if (form()) {
-    const { name } = document.activeElement?.form === form() ? document.activeElement : {};
-    $('.print-controls', form()).innerHTML = controls();
-    const field = name && form().elements[name];
+  const form = formOf(job);
+  if (form) {
+    const { name } = document.activeElement?.form === form ? document.activeElement : {};
+    $('.print-controls', form).innerHTML = controls(job);
+    const field = name && form.elements[name];
     if (field) field.focus();
     if (field?.type === 'text') field.setSelectionRange(field.value.length, field.value.length);
-    $('.print-page', form()).innerHTML = sheet();
-    $('.primary', form()).textContent = go;
+    $('.print-page', form).innerHTML = sheet(job);
+    $('.primary', form).textContent = go;
     return;
   }
-  openLayer(
-    `<form class="dialog print-dialog glass thick" data-form="print" role="dialog" aria-label="Print"><div class="print-page" aria-hidden="true">${sheet()}</div><div class="print-side"><h2>Print</h2><p role="status">${esc(title)}</p><div class="print-controls">${controls()}</div><div class="print-buttons"><button type="button" ${on('layer:close')}>Cancel</button><button class="primary">${go}</button></div></div></form>`,
-    { dim: true },
+  job.form = openLayer(
+    `<form class="dialog print-dialog glass thick" data-form="print" role="dialog" aria-label="Print"><div class="print-page" aria-hidden="true">${sheet(job)}</div><div class="print-side"><h2>Print</h2><p role="status">${esc(title)}</p><div class="print-controls">${controls(job)}</div><div class="print-buttons"><button type="button" ${on('layer:close')}>Cancel</button><button class="primary">${go}</button></div></div></form>`,
+    { dim: true, many: true },
   );
-  $('.primary', form()).focus();
+  jobs.set(job.form, job);
+  $('.primary', job.form).focus();
 }
 
 /** Keeps what was typed when the dialog is drawn again. */
-function read() {
-  const { elements } = form();
+function read(job) {
+  const { elements } = formOf(job);
   const text = (name, before) => elements[name]?.value ?? before;
   Object.assign(job, {
     printer: text('printer', job.printer),
@@ -138,30 +142,28 @@ function read() {
   };
 }
 
-async function usePrinter(id) {
-  const now = job;
+async function usePrinter(now, id) {
   now.printer = id;
   now.options = plain;
   const found = id ? await call('print.options', id).catch(() => null) : null;
   // Another printer was chosen before this one answered.
-  if (job !== now || now.printer !== id) return;
-  if (form()) read();
+  if (now.printer !== id) return;
+  if (formOf(now)) read(now);
   const { paper } = now.options;
   if (found?.papers.length)
     now.options =
       paper !== plain.paper && found.papers.includes(paper) ? { ...found, paper } : found;
   if (id) now.both = Boolean(found?.both);
-  if (form()) draw();
+  if (formOf(now)) draw(now);
 }
 
 /** Pages of a PDF are drawn by the programs that come with printing. */
-async function lookAtPdf() {
-  const now = job;
+async function lookAtPdf(now) {
   const found = await call('print.preview', { path: now.source.path }).catch(() => null);
-  if (!found || job !== now || !form()) return;
+  if (!found || !formOf(now)) return;
   Object.assign(now, { picture: found.picture, count: found.pages });
-  read();
-  draw();
+  read(now);
+  draw(now);
 }
 
 /**
@@ -171,7 +173,7 @@ async function lookAtPdf() {
 export async function openPrint(source) {
   if (!system)
     return notify(source.app, 'Print', 'Printing works on Universal OS, not in a browser.');
-  job = {
+  const now = {
     source,
     printers: [],
     printer: '',
@@ -183,23 +185,22 @@ export async function openPrint(source) {
     perSheet: '1',
     picture: source.kind === 'picture' ? fileUrl(source.path) : '',
   };
-  const now = job;
+  newest = now;
   const { printers } = await call('print.state').catch(() => ({ printers: [] }));
-  if (job !== now) return;
+  if (newest !== now) return;
   now.printers = printers;
   now.printer = (printers.find(({ first }) => first) ?? printers[0])?.id ?? '';
-  draw();
-  await usePrinter(now.printer);
-  if (source.kind === 'pdf') lookAtPdf();
+  draw(now);
+  await usePrinter(now, now.printer);
+  if (source.kind === 'pdf') lookAtPdf(now);
 }
 
 /** Asks where the PDF goes. The dialog for printing comes back when that is cancelled. */
-async function savePdf(wish) {
-  const now = job;
+async function savePdf(now, wish) {
   const { app } = now.source;
   const kinds = [['.pdf', null, 'PDF']];
   const target = await chooseTarget(placeOfKind('documents'), wish.name, kinds, { isExact: true });
-  if (!target) return job === now && draw();
+  if (!target) return draw(now);
   const { folder, name, path } = target;
   try {
     // The file itself was chosen, and it is this PDF already.
@@ -216,8 +217,8 @@ async function savePdf(wish) {
   }
 }
 
-async function print() {
-  read();
+async function print(job) {
+  read(job);
   const { source, printer, options, copies, pages, landscape, both, perSheet } = job;
   const wish = {
     title: source.title,
@@ -233,12 +234,12 @@ async function print() {
     color: options.canColor ? options.color : null,
     sheet: Number(perSheet),
   };
-  if (!printer) return savePdf(wish);
-  const button = $('.primary', form());
-  const status = $('[role="status"]', form());
+  if (!printer) return savePdf(job, wish);
+  const shown = formOf(job);
+  const button = $('.primary', shown);
+  const status = $('[role="status"]', shown);
   const label = button.textContent;
   Object.assign(button, { disabled: true, textContent: 'Sending…' });
-  const shown = form();
   try {
     await call('print.start', wish);
     closeDialog(shown);
@@ -276,13 +277,14 @@ export function initPrintDialog() {
     },
   });
   document.addEventListener('change', ({ target }) => {
-    if (target.form?.dataset.form !== 'print') return;
-    read();
-    if (target.name === 'printer') usePrinter(target.value);
+    const job = jobs.get(target.form);
+    if (!job) return;
+    read(job);
+    if (target.name === 'printer') usePrinter(job, target.value);
     else if (['paper', 'landscape', 'color'].includes(target.name))
-      $('.print-page', form()).innerHTML = sheet();
+      $('.print-page', target.form).innerHTML = sheet(job);
   });
   document.addEventListener('submit', ({ target }) => {
-    if (target.dataset.form === 'print') print();
+    if (jobs.has(target)) print(jobs.get(target));
   });
 }

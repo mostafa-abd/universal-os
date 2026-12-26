@@ -57,7 +57,7 @@ const send = () =>
 /** The dialog is on the page as soon as it was drawn. */
 let from = 0;
 let isOpen = false;
-Object.defineProperty(found, '[data-form="print"]', {
+Object.defineProperty(found, '#layer > .dialog', {
   get() {
     const html = drawn.slice(from).find((one) => one.includes('print-controls'));
     if (html && !isOpen) {
