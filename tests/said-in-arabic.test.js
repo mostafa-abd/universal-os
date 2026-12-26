@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { makeDictionary } from '../shell/src/core/language.js';
+import { birthdayText } from '../shell/src/apps/contacts.js';
 import { stepText } from '../shell/src/data/map-ask.js';
 import { describeEvent, describeFound } from '../shell/src/data/updates.js';
 
@@ -43,4 +44,9 @@ test('when an event is', () => {
     isSaid(time);
   for (const day of ['today', 'tomorrow', 'on الجمعة 3 مايو'])
     for (const text of [`Starts ${day} at 10:00.`, `All day ${day}.`]) isSaid(text);
+});
+
+test('how old somebody is', () => {
+  for (const year of [1990, 2016, 2024, 2025, 2026])
+    isSaid(birthdayText(`${year}-02-03`, new Date(2026, 11, 26)).split(' · ')[1]);
 });

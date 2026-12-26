@@ -168,13 +168,14 @@ export function birthdayText(birthday, now = new Date()) {
   const today = (now.getMonth() + 1) * 100 + now.getDate();
   const isLater = today < Number(month) * 100 + Number(day);
   const age = now.getFullYear() - year - (isLater ? 1 : 0);
-  return `${text}${age >= 0 && age < 130 ? ` · ${age} years old` : ''}`;
+  return `${text}${age >= 0 && age < 130 ? ` · ${age} ${age === 1 ? 'year' : 'years'} old` : ''}`;
 }
 
 const round = (action, value, icon, label) =>
   `<button ${on(action, value)} ${value ? '' : 'disabled'}><i>${symbol(icon, 1.9)}</i>${label}</button>`;
-const detail = (label, text, action, value, title) =>
-  `<div class="contact-line"><small>${esc(label)}</small>${action ? `<button dir="auto" ${on(action, value)} title="${title}">${esc(text)}</button>` : `<span dir="auto">${esc(text)}</span>`}<button class="contact-copy" ${on('contacts:copy', text)} aria-label="Copy" title="Copy">${symbol('copy', 1.9)}</button></div>`;
+/** `ours` is for a text that is not what the person wrote, such as an age. */
+const detail = (label, text, action, value, title, ours = '') =>
+  `<div class="contact-line"><small>${esc(label)}</small>${action ? `<button dir="auto" ${on(action, value)} title="${title}">${esc(text)}</button>` : `<span dir="auto" ${ours}>${esc(text)}</span>`}<button class="contact-copy" ${on('contacts:copy', text)} aria-label="Copy" title="Copy">${symbol('copy', 1.9)}</button></div>`;
 
 function card(person) {
   const name = nameOfPerson(person);
@@ -198,7 +199,9 @@ function card(person) {
     ...person.links.map(({ kind, value }) =>
       detail(kindName(kind), value, 'contacts:link', value, 'Open the page'),
     ),
-    person.birthday ? detail('Birthday', birthdayText(person.birthday)) : '',
+    person.birthday
+      ? detail('Birthday', birthdayText(person.birthday), '', '', '', 'data-ours')
+      : '',
     person.nick ? detail('Nickname', person.nick) : '',
     person.note ? detail('Note', person.note) : '',
   ];
