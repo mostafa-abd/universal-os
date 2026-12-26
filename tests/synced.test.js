@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { prefs } from '../shell/src/core/prefs.js';
+import { prefs, setPref } from '../shell/src/core/prefs.js';
 import { changeFollowing, changeOne, deleteAll } from '../shell/src/core/series.js';
 import {
   allCalendars,
@@ -151,4 +151,18 @@ test('servers are only reached over an encrypted connection', () => {
     assert.equal(serverFrom(text), null, text);
   assert.equal(plainPassword('abcd efgh ijkl mnop'), 'abcdefghijklmnop');
   assert.equal(plainPassword('my own word'), 'my own word');
+});
+
+test('what a server did not take is an event of its own here', async () => {
+  await loadSynced();
+  const [calendar] = allCalendars().filter(({ account }) => account);
+  const [there] = eventsIn(calendar.id);
+  setPref('events', []);
+  // The account is gone, and the calendar is not read again yet.
+  await ask('remove', { account: calendar.account });
+  keepEvents(ownEvents().map((one) => (one === there ? { ...one, title: 'Mine' } : one)));
+  await inTurn(() => {});
+  const [mine] = prefs.events;
+  assert.deepEqual([mine.title, mine.calendar], ['Mine', 'Home']);
+  assert.notEqual(mine.id, there.id, 'or who deletes one deletes the other one too');
 });

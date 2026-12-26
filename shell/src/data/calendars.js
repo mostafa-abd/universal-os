@@ -1,7 +1,7 @@
 /** The calendars and what is in them. An event belongs to one by its id. */
 import { t } from '../core/language.js';
 import { prefs, setPref } from '../core/prefs.js';
-import { freshUid } from '../core/series.js';
+import { freshId, freshUid } from '../core/series.js';
 import { system } from '../core/system.js';
 import { COLOR } from './birthdays.js';
 import { calendarEvents } from './demo.js';
@@ -61,6 +61,24 @@ export const shownEvents = () => {
 };
 export const eventWith = (id) => ownEvents().find((event) => String(event.id) === String(id));
 
+/**
+ * The server can still have an older version of the same event. With one number for both, who
+ * deletes the one here would delete the other one there too.
+ */
+function copies(lost, calendar) {
+  const all = [...ownEvents()];
+  const ids = new Map();
+  for (const { id } of lost) {
+    ids.set(id, freshId(all));
+    all.push({ id: ids.get(id) });
+  }
+  return lost.map((event) => ({
+    ...event,
+    ...{ calendar, id: ids.get(event.id) },
+    ...(event.of != null && { of: ids.get(event.of) ?? event.of }),
+  }));
+}
+
 let onFailure = () => {};
 /** Hears of events that a server did not take: (title, calendar, error). */
 export const onNotKept = (listener) => (onFailure = listener);
@@ -77,10 +95,7 @@ export function keepEvents(events) {
   if (!syncedCalendars().length) return;
   keepSynced(withUids(events.filter(isAway)), (lost, error) => {
     const { id: calendar, name } = localCalendars()[0];
-    const ids = new Set(lost.map(({ id }) => id));
-    const others = prefs.events.filter(({ id }) => !ids.has(id));
-    if (lost.length)
-      setPref('events', [...others, ...lost.map((event) => ({ ...event, calendar }))]);
+    if (lost.length) setPref('events', [...prefs.events, ...copies(lost, calendar)]);
     onFailure(lost[0]?.title, name, error);
   });
 }
