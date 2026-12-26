@@ -4,10 +4,11 @@
 //! a trial of 40 days. After that it needs a key that the user buys from the makers.
 
 use super::room::{run, Input, Output, Room};
-use super::{write_private, Watch};
+use super::Watch;
 use crate::extra::{self, Package};
 use crate::files::{existing, home, why};
 use crate::run::Answer;
+use crate::safe;
 use serde_json::{json, Value};
 use std::fs::{self, Permissions};
 use std::io::Read;
@@ -98,16 +99,28 @@ pub fn use_key(path: &str) -> Answer<Value> {
     if !folder().join("rar").is_file() {
         return Err("The program that makes RAR files is not installed yet".into());
     }
-    write_private(&place, &key)?;
-    let asked = enter(Room::new()).and_then(|room| {
-        run(Input::Nothing, vec![room.command(INSIDE, [""; 0])], Output::Text, &Arc::default(), &|_| ())
-    });
-    let says = asked.map(|done| String::from_utf8_lossy(&done.text).into_owned())?;
-    if says.contains("Trial version") || says.contains("Evaluation copy") || !says.contains("RAR ") {
-        let _ = fs::remove_file(place);
-        return Err("RAR does not accept this key".into());
-    }
+    try_key(&place, &key, || {
+        let done = run(Input::Nothing, vec![enter(Room::new())?.command(INSIDE, [""; 0])], Output::Text, &Arc::default(), &|_| ())?;
+        let says = String::from_utf8_lossy(&done.text);
+        Ok(says.contains("RAR ") && !says.contains("Trial version") && !says.contains("Evaluation copy"))
+    })?;
     Ok(state())
+}
+
+/// Puts a key in its place and asks whether it is good. If not, the one from before comes back:
+/// somebody has paid for it.
+fn try_key(place: &Path, key: &[u8], is_good: impl FnOnce() -> Answer<bool>) -> Answer<()> {
+    let before = fs::read(place).ok();
+    let write = |key: &[u8]| safe::write(place, key, 0o600).map_err(why);
+    write(key)?;
+    let result = is_good().and_then(|good| if good { Ok(()) } else { Err("RAR does not accept this key".into()) });
+    if result.is_err() {
+        match before {
+            Some(before) => write(&before)?,
+            None => drop(fs::remove_file(place)),
+        }
+    }
+    result
 }
 
 fn is_key(bytes: &[u8]) -> bool {
@@ -125,6 +138,19 @@ mod tests {
         assert_eq!(days_left(0, 40 * DAY), 0);
         assert_eq!(days_left(0, 400 * DAY), 0);
         assert_eq!(days_left(5 * DAY, 0), 40);
+    }
+
+    #[test]
+    fn a_wrong_key_does_not_take_the_place_of_a_good_one() {
+        let place = std::env::temp_dir().join(format!("uos-rar-key-{}", std::process::id()));
+        assert!(try_key(&place, b"wrong", || Ok(false)).is_err());
+        assert!(!place.exists());
+        try_key(&place, b"good", || Ok(true)).unwrap();
+        for answer in [Ok(false), Err("It did not start".to_owned())] {
+            assert!(try_key(&place, b"wrong", || answer).is_err());
+            assert_eq!(fs::read(&place).unwrap(), b"good");
+        }
+        fs::remove_file(place).unwrap();
     }
 
     #[test]

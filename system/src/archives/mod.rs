@@ -21,7 +21,7 @@ use serde_json::{json, Value};
 use std::collections::BTreeMap;
 use std::ffi::{CString, OsStr, OsString};
 use std::fs::{self, DirBuilder, File, Permissions};
-use std::io::{Read, Write};
+use std::io::Read;
 use std::os::unix::ffi::{OsStrExt, OsStringExt};
 use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
 use std::path::{Path, PathBuf};
@@ -577,11 +577,4 @@ pub fn prepare() {
         remove(&old);
         nests.into_iter().for_each(|path| drop(Nest { path }));
     });
-}
-
-/// Writes a file that only the user can read.
-fn write_private(path: &Path, bytes: &[u8]) -> Answer<()> {
-    use std::os::unix::fs::OpenOptionsExt;
-    let mut file = fs::OpenOptions::new().write(true).create(true).truncate(true).mode(0o600).open(path).map_err(why)?;
-    file.write_all(bytes).map_err(why)
 }
