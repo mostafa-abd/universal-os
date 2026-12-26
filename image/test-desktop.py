@@ -566,7 +566,8 @@ def music(machine):
             machine.put(f'{HOME}/Music/{number}.flac', file.read(), owner='live', mode='644')
     text = machine.page('''
       act('window:open', 'music');
-      await until(() => one('.window[data-window="music"]').innerText.includes('Mona'), 20000);
+      // The list fills step by step.
+      await until(() => ['Mona', 'مساء'].every((word) => one('.window[data-window="music"]').innerText.includes(word)), 20000);
       return one('.window[data-window="music"]').innerText;
     ''', 40)
     check('the albums have the names from the files', 'Mona' in text and 'مساء' in text, text[:400])
