@@ -9632,6 +9632,8 @@
     "It can be downloaded again": "يمكن تنزيله مجددًا",
     "Windows locked it for one computer. The sign-ins of a browser are transferred with its extension instead": "قفله Windows لحاسوب واحد. تُنقل تسجيلات الدخول في المتصفح باستخدام الإضافة بدلًا من ذلك",
     "Windows locked it for one computer. Please sign in once in this program": "قفله Windows لحاسوب واحد. يُرجى تسجيل الدخول في هذا البرنامج مرة واحدة",
+    "It did not hand over its sign-in. Please sign in there once": "لم يُسلّم هذا البرنامج بيانات تسجيل الدخول. يُرجى تسجيل الدخول فيه مرة واحدة",
+    "Windows could not read these settings of a program. Please set it up again here": "تعذّر على Windows قراءة هذه الإعدادات الخاصة بأحد البرامج. يُرجى ضبطه هنا من جديد",
     "This folder contains a link, and links are not followed: {}": "يحتوي هذا المجلد على رابط، ولا تُتبع الروابط: {}",
     "This file of the package is missing: {}": "هذا الملف مفقود من الحزمة: {}",
     "This file of the package is damaged: {}": "هذا الملف من الحزمة تالف: {}",

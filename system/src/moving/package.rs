@@ -444,6 +444,9 @@ fn why_not(from: &str, why: &str) -> Option<&'static str> {
         "was left out by your choice" => Some(LEFT_OUT),
         "can be downloaded again" => Some(AGAIN),
         "is locked by Windows for this computer" if from.contains("\\User Data\\") => Some("Windows locked it for one computer. The sign-ins of a browser are transferred with its extension instead"),
+        // No drive has these as a file that somebody could copy later.
+        "could not be read" if from.starts_with("HK") => Some("Windows could not read these settings of a program. Please set it up again here"),
+        "did not hand over its sign-in" => Some("It did not hand over its sign-in. Please sign in there once"),
         "is locked by Windows for this computer" => Some("Windows locked it for one computer. Please sign in once in this program"),
         _ => None,
     }
@@ -469,12 +472,13 @@ fn parse(root: &Path, all: Value) -> Answer<Package> {
     // the old drive to their place, if that is there.
     let (mut lost, mut known) = (Vec::new(), Vec::new());
     for value in all["left"].as_array().into_iter().flatten() {
-        let Some((from, parts)) = value["from"].as_str().and_then(|from| Some((from, windows_parts(from)?.1))) else { continue };
+        let Some(from) = value["from"].as_str() else { continue };
         // The person knows about these, so nobody fetches them or waits for them.
         if let Some(why) = why_not(from, &text(&value["why"])) {
             known.push((from.to_owned(), why));
             continue;
         }
+        let Some((_, parts)) = windows_parts(from) else { continue };
         let part = |to: PathBuf| Part { kind: "data".into(), from: from.to_owned(), to: Some(to), inside: None };
         if let Some(to) = value["to"].as_str() {
             let to = at_home(to).ok_or(NOT_SAFE)?;
@@ -850,7 +854,8 @@ pub mod tests {
         all["left"] = json!([
             { "from": "C:\\Users\\Sam\\old", "why": "was left out by your choice" }, { "from": "C:\\Users\\Sam\\Notes\\state", "why": "is locked by Windows for this computer" },
             { "from": "c:\\X\\in\\open.db", "why": "could not be read" }, { "from": "C:\\Users\\Sam\\Downloads\\big", "why": "could not be read" },
-            { "from": "C:\\x\\to", "why": "a link to another place" }, { "from": "HKCU\\Software\\X", "why": "could not be read" }
+            { "from": "C:\\x\\to", "why": "a link to another place" }, { "from": "HKCU\\Software\\X", "why": "could not be read" },
+            { "from": "GitHub CLI", "why": "did not hand over its sign-in" }
         ]);
         let made = Made::new("lost", &all, &[]);
         let package = Package::open(&made.package()).unwrap();
@@ -858,7 +863,7 @@ pub mod tests {
         assert_eq!((&package.programs[0].parts[1].to, &package.programs[0].parts[1].inside), (&Some(".config/vlc/in/open.db".into()), &None));
         assert_eq!(package.lost, ["C:\\Users\\Sam\\Downloads\\big"]);
         let known: Vec<_> = package.known.iter().map(|(from, _)| from.as_str()).collect();
-        assert_eq!(known, ["C:\\Users\\Sam\\old", "C:\\Users\\Sam\\Notes\\state"]);
+        assert_eq!(known, ["C:\\Users\\Sam\\old", "C:\\Users\\Sam\\Notes\\state", "HKCU\\Software\\X", "GitHub CLI"]);
         assert_eq!(package.view()["known"][1]["why"], "Windows locked it for one computer. Please sign in once in this program");
         assert!(why_not("C:\\Users\\Sam\\Edge\\User Data\\Default\\Cookies", "is locked by Windows for this computer").unwrap().contains("extension"));
         assert_eq!(why_not("C:\\x", "could not be read"), None);
