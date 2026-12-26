@@ -29,6 +29,8 @@ const PLACE: &str = "/run/universal-os/old-windows";
 /// The content of files is compared for so long right before the end. Every name, size and time is
 /// always looked at, and what can have changed since the comparison before is compared in any case.
 const LAST_LOOK: Duration = Duration::from_secs(90);
+/// The kernel takes the new partition as soon as nobody has the old ones open.
+const KERNEL_TIME: Duration = Duration::from_secs(40);
 const LINUX: &str = "0FC63DAF-8483-4772-8E79-3D69D8477DE4";
 /// Only a small partition can be the one that starts Windows.
 const MOST_START: u64 = 2 << 30;
@@ -481,15 +483,28 @@ fn sysfs(node: &str, what: &str) -> Option<u64> {
 fn tell_kernel(disk: &Disk, plan: &Plan, node: &str) -> Answer<()> {
     let units = disk.sector / 512;
     let is_known = || sysfs(node, "start") == Some(plan.start * units) && sysfs(node, "size") == Some(plan.size * units);
-    if !is_known() {
+    let settle = || drop(run("udevadm", &["settle", "--timeout=20"], 30));
+    let until = Instant::now() + KERNEL_TIME;
+    // Others look at a disk that was written to, and what they have open cannot go for that moment.
+    let mut reason = String::new();
+    while !is_known() && Instant::now() < until {
+        settle();
         for number in &plan.gone {
             // After a new start, some of them are not there any more.
             let _ = run("partx", &["--delete", "--nr", &number.to_string(), &disk.path], 30);
         }
-        run("partx", &["--add", "--nr", &plan.number.to_string(), &disk.path], 30)?;
+        match run("partx", &["--add", "--nr", &plan.number.to_string(), &disk.path], 30) {
+            Ok(_) => break,
+            Err(why) => reason = why,
+        }
+        std::thread::sleep(Duration::from_millis(300));
     }
-    let _ = run("udevadm", &["settle", "--timeout=20"], 30);
-    if is_known() { Ok(()) } else { Err("The new partition is not available yet. Restart the computer, and then continue here".into()) }
+    settle();
+    if is_known() {
+        return Ok(());
+    }
+    eprintln!("The kernel does not know the new partition: {reason}");
+    Err("The new partition is not available yet. Restart the computer, and then continue here".into())
 }
 
 /// The devices that a btrfs lies on, from "btrfs filesystem show --raw".
