@@ -106,7 +106,8 @@ const { initEditorDialogs } = await import('../shell/src/apps/editor-dialogs.js'
 const { initFileDialog } = await import('../shell/src/apps/file-dialog.js');
 const { runAction } = await import('../shell/src/core/actions.js');
 const { closeWindow, setAppRenderer } = await import('../shell/src/shell/windows.js');
-const { prefs } = await import('../shell/src/core/prefs.js');
+const { lostAtEnd, prefs, saveAll } = await import('../shell/src/core/prefs.js');
+const { loadVaults } = await import('../shell/src/data/vaults.js');
 prefs.notices = false;
 // Nobody looks at it, so nothing is painted.
 setAppRenderer(() => ({ ...drawing.render(), ready() {} }));
@@ -166,4 +167,33 @@ test('of two drawings that were not saved, the other one comes when the first is
 test('the copy of a layer is named like every other copy', () => {
   runAction('drawing:layer-copy');
   assert.match(drawing.render().body, /Copy of /);
+});
+
+test('a drawing whose folder was locked while it was open is named before the end', async () => {
+  const lock = (state) => {
+    answers['vault.list'] = () => ({
+      here: true,
+      folders: [{ path: 'Pictures', state }],
+      work: null,
+    });
+    return loadVaults();
+  };
+  runAction('editor:answer', 'drop');
+  runAction('drawing:open', 'Pictures/Boat.png');
+  await rest();
+  runAction('editor:answer', 'drop');
+  await rest();
+  assert.match(drawing.render().heading, /Boat/);
+  await lock('open');
+  runAction('drawing:layer-copy');
+  assert.deepEqual(lostAtEnd(), [], 'it is kept in its folder at the end');
+  await saveAll();
+  await lock('locked');
+  assert.deepEqual(lostAtEnd(), [], 'it was kept before');
+  answers['drawing.keep'] = () => {
+    throw new Error('This folder is locked');
+  };
+  runAction('drawing:layer-copy');
+  await saveAll();
+  assert.deepEqual(lostAtEnd(), ['The changes to “Boat.png” are not saved, and will be lost.']);
 });

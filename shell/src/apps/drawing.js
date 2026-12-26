@@ -8,7 +8,7 @@ import { $, esc, on } from '../core/dom.js';
 import { whyNoSize } from '../core/drawing.js';
 import { isSolid, makeSheet, Picture, settleInk, versionOf } from '../core/drawing-picture.js';
 import { t } from '../core/language.js';
-import { beforeEnd, prefs, setPref } from '../core/prefs.js';
+import { beforeEnd, beforeLoss, prefs, setPref } from '../core/prefs.js';
 import { numberText } from '../core/region.js';
 import { call, onSystem, system } from '../core/system.js';
 import {
@@ -32,6 +32,7 @@ import {
   packed,
 } from '../data/picture-files.js';
 import { folderName, folderOf, picturesFolder } from '../data/text-files.js';
+import { isLockedAt } from '../data/vaults.js';
 import { addContextMenu } from '../shell/context-menu.js';
 import { useFontPanel } from '../shell/font-panel.js';
 import { item, line } from '../shell/menu.js';
@@ -193,6 +194,7 @@ async function keep(one) {
   one.isKept = true;
   finished.delete(one.number);
   const started = performance.now();
+  const { mark } = one.picture.past;
   try {
     const { width, height, paper, active, layers } = one.picture;
     const files = {};
@@ -215,9 +217,11 @@ async function keep(one) {
     };
     await keepDrawing(one.number, about, files);
     one.there = list.map(({ file }) => file);
-    one.keptMark = one.picture.past.mark;
+    one.keptMark = mark;
+    one.fails = false;
     keepFails = false;
   } catch ({ message }) {
+    one.fails = true;
     if (!keepFails)
       notify(APP, 'Save your drawing soon', `It is not saved in case of a crash. ${message}`);
     keepFails = true;
@@ -229,6 +233,14 @@ async function keep(one) {
     if (one !== doc || one.picture.past.mark === one.saved) forget(one);
     else if (!keepFails && one.keptMark !== one.picture.past.mark) keepSoon();
   }
+}
+
+/** A drawing whose folder was locked meanwhile is not kept anywhere, nor on a full disk. */
+function lostDrawing() {
+  if (!isEdited() || doc.keptMark === doc.picture.past.mark) return '';
+  return doc.fails || isLockedAt(doc.path)
+    ? `The changes to “${titleOf(doc)}” are not saved, and will be lost.`
+    : '';
 }
 
 function forget(one) {
@@ -1194,6 +1206,7 @@ export const drawing = {
     onWindowsChange(onWindows);
     listen();
     beforeEnd(() => system && doc && isEdited() && keep(doc));
+    beforeLoss(lostDrawing);
     restore();
     onSystem('vault', ({ opened }) => {
       if (!opened) return;

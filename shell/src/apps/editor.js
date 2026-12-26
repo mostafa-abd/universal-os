@@ -5,7 +5,7 @@
  */
 import { registerActions, runAction } from '../core/actions.js';
 import { $, esc, on } from '../core/dom.js';
-import { beforeEnd, prefs, setPref } from '../core/prefs.js';
+import { beforeEnd, beforeLoss, prefs, setPref } from '../core/prefs.js';
 import { inRow, t } from '../core/language.js';
 import { numberText } from '../core/region.js';
 import { onSystem, system } from '../core/system.js';
@@ -28,6 +28,7 @@ import {
 } from '../data/text-files.js';
 import { lookStyle } from '../data/font-look.js';
 import { placeOfKind } from '../data/places.js';
+import { isLockedAt } from '../data/vaults.js';
 import { useFontPanel } from '../shell/font-panel.js';
 import { item, line } from '../shell/menu.js';
 import { shareMenu } from './share.js';
@@ -191,8 +192,12 @@ function keep(doc) {
   doc.keeping = Promise.resolve(doc.keeping)
     .then(() => keepText(id, { id, path, name, text, mark, end, hasMark, readOnly }))
     .then(
-      () => (keepFails = false),
+      () => {
+        keepFails = false;
+        Object.assign(doc, { fails: false, keptText: text });
+      },
       ({ message }) => {
+        doc.fails = true;
         if (!keepFails)
           notify(APP, 'Save your text soon', `It is not saved in case of a crash. ${message}`);
         keepFails = true;
@@ -208,6 +213,18 @@ function keepAll() {
     keep(doc);
   }
   return Promise.all(docs.map((doc) => doc.keeping));
+}
+
+/** Text of a file whose folder was locked meanwhile is not kept anywhere, nor on a full disk. */
+function lostTexts() {
+  const docs = windows.has(APP) ? tabStates(APP).map((tab) => tab.state.doc) : [];
+  return docs
+    .filter((doc) => isEdited(doc) && doc.keptText !== doc.text)
+    .filter((doc) => doc.fails || isLockedAt(doc.path))
+    .map((doc) => {
+      const name = doc.path ? doc.name : t(doc.name);
+      return `The changes to “${name}” are not saved, and will be lost.`;
+    });
 }
 
 function forget(doc) {
@@ -242,7 +259,9 @@ async function restore() {
   const texts = comingBack(kept, shownNow, letGo);
   for (const { id, path, name, text, mark, end, hasMark, readOnly } of texts) {
     const about = { id, path, name: String(name), text, mark, end, hasMark, readOnly };
-    showDocument(blank({ ...about, saved: null, isKept: true, counts: count(text) }));
+    showDocument(
+      blank({ ...about, saved: null, isKept: true, keptText: text, counts: count(text) }),
+    );
   }
   if (texts.length)
     notify(
@@ -724,6 +743,7 @@ export const editor = {
     });
     listen();
     beforeEnd(keepAll);
+    beforeLoss(lostTexts);
     onWindowsChange(onWindows);
     restore();
     onSystem('vault', ({ opened }) => {

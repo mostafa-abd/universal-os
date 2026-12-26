@@ -72,6 +72,8 @@ at('Documents').items['Plan.txt'] = { bytes: 8, text: 'the plan' };
 const { editor } = await import('../shell/src/apps/editor.js');
 const { initFileDialog } = await import('../shell/src/apps/file-dialog.js');
 const { runAction } = await import('../shell/src/core/actions.js');
+const { lostAtEnd, prefs, saveAll } = await import('../shell/src/core/prefs.js');
+const { loadVaults } = await import('../shell/src/data/vaults.js');
 const { setAppRenderer } = await import('../shell/src/shell/windows.js');
 setAppRenderer(() => editor.render());
 editor.init();
@@ -119,4 +121,36 @@ test('opening a text again shows what is in the file now', async () => {
   at('Documents/Plan.txt').text = 'something else';
   await open();
   assert.equal(text(), 'my own words');
+});
+
+test('a text whose folder was locked while it was open is named before the end', async () => {
+  prefs.notices = false;
+  const lock = (state) => {
+    answers['vault.list'] = () => ({
+      here: true,
+      folders: [{ path: 'Documents', state }],
+      work: null,
+    });
+    return loadVaults();
+  };
+  await lock('open');
+  await open();
+  assert.deepEqual(lostAtEnd(), []);
+  type('a secret plan');
+  assert.deepEqual(lostAtEnd(), [], 'it is kept in its folder at the end');
+  await saveAll();
+  await lock('locked');
+  assert.deepEqual(lostAtEnd(), [], 'it was kept before');
+  answers['text.keep'] = () => {
+    throw new Error('This folder is locked');
+  };
+  type('a more secret plan');
+  assert.deepEqual(lostAtEnd(), ['The changes to “Plan.txt” are not saved, and will be lost.']);
+  await saveAll();
+  assert.equal(lostAtEnd().length, 1);
+  answers['text.keep'] = () => null;
+  await lock('open');
+  type('a last plan');
+  await saveAll();
+  assert.deepEqual(lostAtEnd(), []);
 });

@@ -31,6 +31,7 @@ export const vaultAround = (path) =>
   state.folders
     .filter((folder) => isAt(path, folder.path))
     .sort((a, b) => b.path.length - a.path.length)[0] ?? null;
+export const isLockedAt = (path) => vaultAround(path)?.state === 'locked';
 export const vaultAt = (path) => state.folders.find((folder) => folder.path === path) ?? null;
 
 /** Asks again. Answers with what is new since the last time: the folders that closed. */
