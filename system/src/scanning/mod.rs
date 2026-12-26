@@ -7,8 +7,13 @@
 //! scan.start   id, { source, mode, resolution, format, folder, name, x, y, width, height }
 //!              Everything can be left out. "mode" is color, gray or lines, "format" is jpeg, png or
 //!              pdf, and lengths are in millimeters. Tells "scan" events { page, percent }, where
-//!              "percent" can be null, and answers { files: [paths] }.
+//!              "percent" can be null, and answers { files: [paths], problem, waiting }. "waiting" is
+//!              how many pages could not be saved. They stay in memory, and nothing new is scanned
+//!              until they are saved or deleted.
 //! scan.stop    ends it. Pages that are complete are kept.
+//! scan.waiting how many pages wait
+//! scan.save    folder or nothing for the same one. Tries again to save them, and answers like scan.start.
+//! scan.forget  deletes them
 
 mod escl;
 mod sane;
@@ -137,10 +142,18 @@ pub fn list() -> Answer<Value> {
 
 /* ---------- A scan ---------- */
 
-/// Pages wait here until all of them are there. It is in memory.
+/// Says in the draft folder what becomes of its pages: { name, format, folder, missing }. As long as
+/// it is there, they are not saved yet.
+const NOTE: &str = "wish.json";
+const NOT_SAVED: &str = "First save or delete the pages of the last scan";
+
+/// Pages wait here until all of them are there and saved. It is in memory.
+fn draft_place() -> PathBuf {
+    env::var_os("XDG_RUNTIME_DIR").map_or_else(env::temp_dir, PathBuf::from).join("universal-os-scan")
+}
+
 fn draft_folder() -> Answer<PathBuf> {
-    let base = env::var_os("XDG_RUNTIME_DIR").map_or_else(env::temp_dir, PathBuf::from);
-    let folder = base.join("universal-os-scan");
+    let folder = draft_place();
     let _ = fs::remove_dir_all(&folder);
     fs::create_dir_all(&folder).map_err(files::why)?;
     Ok(folder)
@@ -149,6 +162,18 @@ fn draft_folder() -> Answer<PathBuf> {
 fn pages_in(folder: &Path) -> Vec<PathBuf> {
     let pages = (1..=MOST_PAGES).map(|page| folder.join(page.to_string()));
     pages.take_while(|page| page.metadata().is_ok_and(|about| about.len() > 0)).collect()
+}
+
+/// The pages that are not saved yet, in their order. Those between them can be saved already.
+fn left_in(draft: &Path) -> Vec<PathBuf> {
+    let names = fs::read_dir(draft).into_iter().flatten().flatten();
+    let mut pages: Vec<usize> = names.filter_map(|entry| entry.file_name().to_str()?.parse().ok()).collect();
+    pages.sort_unstable();
+    pages.into_iter().map(|page| draft.join(page.to_string())).collect()
+}
+
+fn count_left(draft: &Path) -> usize {
+    if draft.join(NOTE).exists() { left_in(draft).len() } else { 0 }
 }
 
 /// What the words of SANE mean for somebody who stands in front of the scanner.
@@ -178,16 +203,50 @@ pub fn start(id: &str, options: &Value, tell: impl FnMut(Value)) -> Answer<Value
         Some(name) => files::good_name(name)?.to_owned(),
         None => format!("Scan {}", run("date", &["+%Y-%m-%d at %H.%M.%S"], 5)?.trim()),
     };
+    let place = options["folder"].as_str().unwrap_or(FOLDER);
+    alone(|| {
+        if count_left(&draft_place()) > 0 {
+            return Err(NOT_SAVED.into());
+        }
+        STOPPED.store(false, Ordering::SeqCst);
+        scan(&scanner, &wish, (place, &folder), &name, tell)
+    })
+}
+
+/// Only one at a time works with the draft folder.
+fn alone(work: impl FnOnce() -> Answer<Value>) -> Answer<Value> {
     if BUSY.swap(true, Ordering::SeqCst) {
         return Err("The scanner is still working".into());
     }
-    STOPPED.store(false, Ordering::SeqCst);
-    let result = scan(&scanner, &wish, &folder, &name, tell);
+    let result = work();
     BUSY.store(false, Ordering::SeqCst);
     result
 }
 
-fn scan(scanner: &Scanner, wish: &Wish, folder: &Path, name: &str, mut tell: impl FnMut(Value)) -> Answer<Value> {
+/// How many pages of the last scan could not be saved.
+pub fn waiting() -> Answer<Value> {
+    Ok(if BUSY.load(Ordering::SeqCst) { 0 } else { count_left(&draft_place()) }.into())
+}
+
+/// Tries once more to save them, in the same folder or in another one.
+pub fn save(folder: Option<&str>) -> Answer<Value> {
+    alone(|| {
+        let draft = draft_place();
+        if count_left(&draft) == 0 {
+            return Err("No pages are waiting".into());
+        }
+        let note: Value = fs::read(draft.join(NOTE)).ok().and_then(|text| serde_json::from_slice(&text).ok()).unwrap_or_default();
+        let folder = files::existing(folder.or(note["folder"].as_str()).unwrap_or(FOLDER))?;
+        Ok(put(&draft, &note, &folder))
+    })
+}
+
+/// The user does not want them any more.
+pub fn forget() -> Answer<Value> {
+    alone(|| fs::remove_dir_all(draft_place()).map(|()| Value::Null).map_err(files::why))
+}
+
+fn scan(scanner: &Scanner, wish: &Wish, (place, folder): (&str, &Path), name: &str, mut tell: impl FnMut(Value)) -> Answer<Value> {
     let draft = draft_folder()?;
     let result = match scanner.id.split_once(' ') {
         Some(("escl", base)) => {
@@ -207,13 +266,35 @@ fn scan(scanner: &Scanner, wish: &Wish, folder: &Path, name: &str, mut tell: imp
         pages.pop();
     }
     let missing = if stopped { None } else { cut_short(&result) };
-    let answer = if pages.is_empty() {
-        Err(if stopped { "The scan was stopped".into() } else { result.map_or_else(|reason| reason, |reason| plain(&reason)) })
-    } else {
-        keep(&pages, folder, name, wish.format, missing)
-    };
-    let _ = fs::remove_dir_all(draft);
-    answer
+    for useless in left_in(&draft).iter().filter(|page| !pages.contains(page)) {
+        let _ = fs::remove_file(useless);
+    }
+    if pages.is_empty() {
+        let _ = fs::remove_dir_all(draft);
+        return Err(if stopped { "The scan was stopped".into() } else { result.map_or_else(|reason| reason, |reason| plain(&reason)) });
+    }
+    let note = json!({ "name": name, "format": wish.format, "folder": place, "missing": missing });
+    // It is there before the saving begins, so the pages also wait when the bridge ends meanwhile.
+    if let Err(error) = fs::write(draft.join(NOTE), note.to_string()) {
+        eprintln!("Pages that cannot be saved cannot wait: {error}");
+    }
+    Ok(put(&draft, &note, folder))
+}
+
+/// Saves the pages of the draft folder. What cannot be saved stays there: nobody wants to scan again.
+fn put(draft: &Path, note: &Value, folder: &Path) -> Value {
+    let format = note["format"].as_str().unwrap_or("pdf");
+    let pages = left_in(draft);
+    let (kept, saved, reason) = keep(&pages, folder, note["name"].as_str().unwrap_or("Scan"), format);
+    for page in &pages[..saved] {
+        let _ = fs::remove_file(page);
+    }
+    if saved == pages.len() {
+        let _ = fs::remove_dir_all(draft);
+    }
+    let what = if kept.is_empty() { "The pages could not be saved" } else { "Not all pages were saved" };
+    let problem = reason.or(note["missing"].as_str().map(str::to_owned)).map(|reason| format!("{what}: {reason}"));
+    json!({ "files": kept.iter().filter_map(|file| files::page_path(file)).collect::<Vec<_>>(), "problem": problem, "waiting": count_left(draft) })
 }
 
 /// Why pages can be missing after those that came. An empty feeder is the usual end, and a scanner
@@ -239,31 +320,35 @@ fn picture(page: &Path, to: &Path, format: &str) -> Answer<()> {
     done.inspect_err(|_| drop(fs::remove_file(&new)))
 }
 
-/// Puts the pages into the folder of the user: one PDF, or one picture for each page. `missing` says
-/// why there are not more of them. When a page cannot be saved, those before it stay.
-fn keep(pages: &[PathBuf], folder: &Path, name: &str, format: &str, mut missing: Option<String>) -> Answer<Value> {
+fn bind(pages: &[PathBuf], to: &Path) -> Answer<()> {
+    let pictures = pages.iter().map(|page| fs::read(page).map_err(files::why)).collect::<Answer<Vec<_>>>()?;
+    safe::write(to, &crate::pdf::from_jpegs(&pictures)?, 0o666).map_err(files::why)
+}
+
+/// Puts the pages into the folder of the user: one PDF, or one picture for each page. When a page
+/// cannot be saved, those before it stay. Answers with the files, how many pages are in them, and why
+/// it ended early.
+fn keep(pages: &[PathBuf], folder: &Path, name: &str, format: &str) -> (Vec<PathBuf>, usize, Option<String>) {
     let mut kept = Vec::new();
     if format == "pdf" {
-        let pictures = pages.iter().map(|page| fs::read(page).map_err(files::why)).collect::<Answer<Vec<_>>>()?;
         let to = files::free(folder, &format!("{name}.pdf"));
-        safe::write(&to, &crate::pdf::from_jpegs(&pictures)?, 0o666).map_err(files::why)?;
-        kept.push(to);
-    } else {
-        for page in pages {
-            let to = files::free(folder, &format!("{name}.{format}"));
-            match picture(page, &to, format) {
-                Ok(()) => kept.push(to),
-                Err(reason) if kept.is_empty() => return Err(reason),
-                Err(reason) => {
-                    missing = Some(reason);
-                    break;
-                }
-            }
+        return match bind(pages, &to) {
+            Ok(()) => (vec![to], pages.len(), None),
+            Err(reason) => (kept, 0, Some(reason)),
+        };
+    }
+    let mut problem = None;
+    for page in pages {
+        let to = files::free(folder, &format!("{name}.{format}"));
+        if let Err(reason) = picture(page, &to, format) {
+            problem = Some(reason);
+            break;
         }
+        kept.push(to);
     }
     safe::settle(folder);
-    let problem = missing.map(|reason| format!("Not all pages were saved: {reason}"));
-    Ok(json!({ "files": kept.iter().filter_map(|file| files::page_path(file)).collect::<Vec<_>>(), "problem": problem }))
+    let saved = kept.len();
+    (kept, saved, problem)
 }
 
 pub fn stop() -> Answer<Value> {
@@ -313,16 +398,41 @@ mod tests {
 
         let home = env::temp_dir().join(format!("uos-scan-{}", std::process::id()));
         fs::create_dir_all(home.join("Scans")).unwrap();
-        files::HOME.set(Some(home.clone()));
         fs::write(home.join("1"), b"\xff\xd8\xffpage").unwrap();
         // It can be opened, but reading it fails in the middle of the work.
         let pages = [home.join("1"), PathBuf::from("/proc/self/mem")];
-        let kept = keep(&pages, &home.join("Scans"), "Letter", "jpg", None).unwrap();
-        let nothing = keep(&pages[1..], &home.join("Scans"), "Other", "jpg", None);
-        files::HOME.set(None);
-        assert_eq!(kept["files"], json!(["Scans/Letter.jpg"]));
-        assert!(kept["problem"].as_str().unwrap().starts_with("Not all pages were saved: ") && nothing.is_err());
+        let (kept, saved, reason) = keep(&pages, &home.join("Scans"), "Letter", "jpg");
+        assert_eq!((kept, saved), (vec![home.join("Scans/Letter.jpg")], 1));
+        assert!(reason.is_some() && keep(&pages[1..], &home.join("Scans"), "Other", "jpg").2.is_some());
         assert_eq!(fs::read_dir(home.join("Scans")).unwrap().count(), 1);
+        fs::remove_dir_all(home).unwrap();
+    }
+
+    #[test]
+    fn pages_that_cannot_be_saved_wait() {
+        let home = env::temp_dir().join(format!("uos-scan-wait-{}", std::process::id()));
+        let draft = home.join("draft");
+        fs::create_dir_all(&draft).unwrap();
+        fs::create_dir_all(home.join("Stick")).unwrap();
+        files::HOME.set(Some(home.clone()));
+        // The smallest JPEG in which the size of the picture can be read.
+        let page = b"\xff\xd8\xff\xc0\x00\x11\x08\x00\x10\x00\x10\x03\x01\x22\x00\x02\x11\x01\x03\x11\x01\xff\xd9";
+        for number in [1, 2, 10] {
+            fs::write(draft.join(number.to_string()), page).unwrap();
+        }
+        assert_eq!(count_left(&draft), 0, "without a note they are the rest of a scan that was cut off");
+        let note = json!({ "name": "Letter", "format": "pdf", "folder": "Scans", "missing": "There is a paper jam" });
+        fs::write(draft.join(NOTE), note.to_string()).unwrap();
+        // The folder is not there, which fails like a full disk.
+        let failed = put(&draft, &note, &home.join("Scans"));
+        assert_eq!((&failed["files"], &failed["waiting"]), (&json!([]), &json!(3)));
+        assert!(failed["problem"].as_str().unwrap().starts_with("The pages could not be saved: "));
+        assert_eq!(count_left(&draft), 3);
+        assert_eq!(left_in(&draft).last(), Some(&draft.join("10")));
+        let done = put(&draft, &note, &home.join("Stick"));
+        files::HOME.set(None);
+        assert_eq!(done, json!({ "files": ["Stick/Letter.pdf"], "problem": "Not all pages were saved: There is a paper jam", "waiting": 0 }));
+        assert!(!draft.exists());
         fs::remove_dir_all(home).unwrap();
     }
 }

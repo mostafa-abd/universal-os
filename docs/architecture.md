@@ -624,7 +624,7 @@ When a program of the desktop stops by itself, it leaves one line in `~/.local/s
 
 ### Scanner
 
-The window asks the bridge for `scan.list`, `scan.start` and `scan.stop`, and gets `scan` events while a page comes in. `data/scanning.js` turns the numbers of a scanner into words and leaves out what it cannot do. A scan goes to the folder for scans. A bridge that knows nothing of scanners is named as such in the window.
+The window asks the bridge for `scan.list`, `scan.start` and `scan.stop`, and gets `scan` events while a page comes in. Pages that cannot be saved, for example on a full disk, stay in memory: `scan.save` tries again or takes another folder, `scan.forget` deletes them, and nothing new is scanned before that. `data/scanning.js` turns the numbers of a scanner into words and leaves out what it cannot do. A scan goes to the folder for scans. A bridge that knows nothing of scanners is named as such in the window.
 
 ### Photos
 

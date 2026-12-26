@@ -20,7 +20,9 @@ import { settingsPanes } from '../data/settings-panes.js';
 import { addContextMenu } from '../shell/context-menu.js';
 import { item, line } from '../shell/menu.js';
 import { notify } from '../shell/notifications.js';
+import { closeLayer, openLayer } from '../shell/overlays.js';
 import { getActive, onWindowsChange, renderWindow, windows } from '../shell/windows.js';
+import { chooseFolder } from './file-dialog.js';
 import { button, group, menuRow, row, switchRow } from './settings-rows.js';
 import { navItem, segmented, sidebarNav, toolGroup } from './ui.js';
 
@@ -41,6 +43,11 @@ const state = {
   /** Whether several pages from the glass become one PDF, and those that are there: { path, dpi }. */
   many: false,
   pages: [],
+  /** How many pages could not be saved. The bridge still has them. */
+  waiting: 0,
+  /** The quality of a page for the PDF of several pages, when it is among them. */
+  waitingDpi: 0,
+  isSaving: false,
 };
 
 const draw = () => windows.has(APP) && renderWindow(APP);
@@ -51,6 +58,54 @@ const nameOf = (path) => path.slice(path.lastIndexOf('/') + 1);
 async function refreshOld() {
   state.old = await oldScans();
   draw();
+}
+
+async function lookForWaiting() {
+  state.waiting = await call('scan.waiting').catch(() => 0);
+  draw();
+}
+
+/** What a scan, or the second try to save it, has brought. `dpi` is there for pages of one PDF. */
+function take({ files, problem, waiting = 0 }, dpi) {
+  Object.assign(state, { problem: problem ?? '', waiting, waitingDpi: waiting ? dpi : 0 });
+  if (dpi) state.pages.push(...files.map((path) => ({ path, dpi })));
+  else if (!waiting) state.name = '';
+  if (files.length) state.shown = files[0];
+}
+
+async function save(folder) {
+  if (state.isSaving || state.work) return;
+  state.isSaving = true;
+  draw();
+  try {
+    take(await call('scan.save', folder), state.waitingDpi);
+  } catch ({ message }) {
+    state.problem = message;
+  }
+  state.isSaving = false;
+  await refreshOld();
+}
+
+async function saveElsewhere() {
+  const folder = await chooseFolder(placeOfKind('scans'), 'Save Here');
+  if (folder != null) await save(folder);
+}
+
+const askForget = () =>
+  openLayer(
+    `<div class="dialog glass thick" role="alertdialog" aria-label="Delete the scanned pages?"><h2>Delete the scanned pages?</h2><p>They are not saved anywhere. To get them again, you would have to scan the paper again.</p><div><button ${on('layer:close')}>Cancel</button><button class="primary" ${on('scanner:forget')}>Delete</button></div></div>`,
+    { dim: true },
+  );
+
+async function forget() {
+  closeLayer();
+  try {
+    await call('scan.forget');
+    state.problem = '';
+  } catch ({ message }) {
+    state.problem = message;
+  }
+  await lookForWaiting();
 }
 
 async function look() {
@@ -75,7 +130,7 @@ const isMany = (device) => {
 
 async function scan() {
   const device = scanner();
-  if (!device || state.work) return;
+  if (!device || state.work || state.isSaving) return;
   const before = state.pages.length ? state.shown : '';
   Object.assign(state, { work: { page: 1, percent: null }, problem: '', shown: before });
   draw();
@@ -83,11 +138,9 @@ async function scan() {
     const wish = wishFor(device, prefs.scanChoice, state.name);
     const many = isMany(device);
     if (many) wish.format = 'jpeg';
-    const { files, problem } = await call('scan.start', device.id, wish);
-    state.problem = problem ?? '';
-    if (many) state.pages.push(...files.map((path) => ({ path, dpi: wish.resolution })));
-    else state.name = '';
-    state.shown = files[0] ?? '';
+    const result = await call('scan.start', device.id, wish);
+    const { files, problem } = result;
+    take(result, many ? wish.resolution : 0);
     if (getActive() !== APP)
       notify(
         APP,
@@ -97,14 +150,17 @@ async function scan() {
             ? 'The scan is ready'
             : `${files.length} pages are ready`,
         problem ?? nameOf(files[0]),
-        {
-          actions: [['show', 'Show in Files']],
-          act: () => runAction('files:show-path', files[0]),
-        },
+        files.length
+          ? {
+              actions: [['show', 'Show in Files']],
+              act: () => runAction('files:show-path', files[0]),
+            }
+          : { act: () => runAction('window:open', APP) },
       );
   } catch ({ message }) {
     // Whoever pressed Stop knows that it was stopped.
     state.problem = message === 'The scan was stopped' ? '' : message;
+    await lookForWaiting();
   }
   state.work = null;
   await refreshOld();
@@ -206,6 +262,17 @@ function ways(path) {
   return `<button class="text-button" ${on('scanner:another')}>Scan Another</button><button class="text-button" ${on('files:show-path', path)}>Show in Files</button><button class="text-button primary" ${on('files:open-path', path)}>Open</button>`;
 }
 
+const waitingPart = () =>
+  state.waiting
+    ? `<div class="scan-form">${group(
+        row(
+          `Pages that are not saved: ${state.waiting}`,
+          `<span class="setting-buttons">${button('scanner:ask-forget', '', 'Delete…', state.isSaving)}${button('scanner:save-elsewhere', '', 'Another Folder…', state.isSaving)}${button('scanner:save', '', 'Try Again', state.isSaving)}</span>`,
+          'They are lost when you sign out or turn off the computer',
+        ),
+      )}</div>`
+    : '';
+
 const large = (path) =>
   `<div class="scan-sheet"><button ${on('files:open-path', path)} title="Open" aria-label="Open ${esc(nameOf(path))}">${isPicture(path) ? `<img src="${esc(fileUrl(path))}" alt="">` : `<span>${symbol('documents', 1.3)}<b dir="auto">${esc(nameOf(path))}</b></span>`}</button><p>${ways(path)}</p></div>`;
 
@@ -228,6 +295,7 @@ function render() {
   const trouble = state.problem
     ? `<p class="setting-problem" role="alert">${esc(state.problem)}</p>`
     : '';
+  const above = trouble + waitingPart();
   return {
     className: 'scanner',
     title: state.shown ? esc(nameOf(state.shown)) : esc(device?.name ?? 'Scanner'),
@@ -242,8 +310,8 @@ function render() {
     ]),
     page: state.shown,
     body: state.shown
-      ? `${trouble}${large(state.shown)}`
-      : `${trouble}${device ? form(device) : `<div class="empty-library">${symbol('scan', 1.3)}<h2>${title}</h2><p>${text}</p>${more}</div>`}`,
+      ? `${above}${large(state.shown)}`
+      : `${above}${device ? form(device) : `<div class="empty-library">${symbol('scan', 1.3)}<h2>${title}</h2><p>${text}</p>${more}</div>`}`,
   };
 }
 
@@ -266,6 +334,7 @@ export const scannerApp = {
       const isOpen = windows.has(APP);
       if (isOpen && !wasOpen && system) {
         look();
+        lookForWaiting();
         refreshOld();
       }
       wasOpen = isOpen;
@@ -279,6 +348,10 @@ export const scannerApp = {
       'scanner:look': look,
       'scanner:scan': scan,
       'scanner:finish': finish,
+      'scanner:save': () => save(),
+      'scanner:save-elsewhere': saveElsewhere,
+      'scanner:ask-forget': askForget,
+      'scanner:forget': forget,
       'scanner:many'() {
         state.many = !state.many;
         draw();
