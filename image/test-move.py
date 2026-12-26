@@ -402,6 +402,8 @@ def shown_in_files(machine):
     ''')
     machine.shot('files')
     check('they are in the list at the side', 'E:' in text and 'F:' in text, text[:400])
+    hidden = machine.page("return (await call('files.list', 'Desktop', false)).map(({ name }) => name).filter((name) => /^desktop.ini$/i.test(name))")
+    check('what Windows hides on its desktop is not shown', not hidden, hidden)
     machine.page("act('window:close', 'files')")
 
 
