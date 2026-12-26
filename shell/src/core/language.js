@@ -156,6 +156,13 @@ export const along = (key) =>
 /** For what is not on the page, such as drawings and lists that are searched. */
 export const t = (text) => look?.(text) ?? text;
 
+/**
+ * "{} Info" with a name in it. On the page the dictionary leaves such a short text alone, because it
+ * cannot know whether a person wrote all of it. A number in the place of the name says that we did.
+ */
+export const around = (text, name) =>
+  look ? t(text.replace('{}', '0')).replace('0', () => name) : text.replace('{}', () => name);
+
 /** "One, two, and three", as the language of the system writes it. */
 export const joined = (names) =>
   new Intl.ListFormat(look ? prefs.language : 'en').format(names.map(String));

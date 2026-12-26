@@ -115,6 +115,7 @@ import { chooseFile, chooseTarget } from './file-dialog.js';
 import { toolGroup } from './ui.js';
 
 const UNTITLED = 'Untitled';
+const titleOf = ({ name }) => (name === UNTITLED ? t(UNTITLED) : name);
 const NEW = [1280, 800];
 const KINDS = ['png', 'jpg', 'webp'].map((end) => [`.${end}`, null, formats[end][0]]);
 const GRIDS = [0, 8, 16, 32, 64];
@@ -460,7 +461,7 @@ async function store(one, asksWhere) {
   const folder = one.path ? folderOf(one.path) : (lastFolder ?? picturesFolder().path);
   const target = await chooseTarget(
     folder,
-    `${baseOf(one.name)}.${formatOf(one.name) ?? 'png'}`,
+    `${baseOf(titleOf(one))}.${formatOf(one.name) ?? 'png'}`,
     KINDS,
     {
       isExact: true,
@@ -555,7 +556,7 @@ function render() {
   return {
     className: 'drawing',
     title: 'Drawing',
-    heading: `<div class="title"><b dir="auto">${esc(doc.name === UNTITLED ? t(UNTITLED) : doc.name)}</b><small>${esc(about.filter(Boolean).join(' — '))}</small></div>`,
+    heading: `<div class="title"><b dir="auto">${esc(titleOf(doc))}</b><small>${esc(about.filter(Boolean).join(' — '))}</small></div>`,
     page: 'drawing',
     tools:
       toolGroup([
@@ -974,7 +975,9 @@ const actions = {
     picture.changeLayer(layer.id, { isShown: !layer.isShown });
   }),
   'drawing:layer-add': layerChange((picture) => picture.canAdd && picture.addLayer()),
-  'drawing:layer-copy': layerChange((picture) => picture.canAdd && picture.copyLayer()),
+  'drawing:layer-copy': layerChange(
+    (picture) => picture.canAdd && picture.copyLayer(t(`Copy of ${layerName(picture.layer.name)}`)),
+  ),
   'drawing:layer-drop': layerChange((picture) => picture.removeLayer()),
   'drawing:layer-merge': layerChange((picture) => picture.mergeDown()),
   'drawing:layer-move': layerChange((picture, step) =>

@@ -481,7 +481,8 @@ const actions = {
     draw();
   },
   'automations:new'() {
-    const list = [...prefs.automations, make(prefs.automations)];
+    const name = t('New Automation');
+    const list = [...prefs.automations, make(prefs.automations, { name })];
     open = list.at(-1).id;
     save(list);
     openWindow(APP);

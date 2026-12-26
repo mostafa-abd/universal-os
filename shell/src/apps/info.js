@@ -1,5 +1,6 @@
 import { registerActions } from '../core/actions.js';
 import { esc, on } from '../core/dom.js';
+import { around } from '../core/language.js';
 import { dateText, timeText } from '../core/region.js';
 import { appName } from '../data/apps.js';
 import {
@@ -65,7 +66,7 @@ export const info = {
     const time = (date) => `${dateText(date, { dateStyle: 'long' })} at ${timeText(date)}`;
     return {
       className: 'info',
-      title: `${esc(titleOf(item))} Info`,
+      title: around('{} Info', esc(titleOf(item))),
       body: `<header>${iconButton(ref, item)}<div><b>${esc(titleOf(item))}</b><small>${size}</small></div></header>
         ${foldout('General', `<dl>${line('Kind', kindOf(item))}${line('Size', sizeText(refs) ?? size)}${line('Where', esc(wayTo(holderOf(ref) ?? 'home')))}${line('Created', time(item.created))}${item.modified ? line('Modified', time(item.modified)) : ''}${originalLine(item)}${generalRows(ref)}</dl>`)}
         ${item.kind === 'app' || placeOf(ref) === 'trash' ? '' : tagPart(refs)}

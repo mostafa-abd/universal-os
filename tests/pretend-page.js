@@ -8,7 +8,14 @@ export const found = {};
 export const heard = {};
 
 const plain = () => ({
-  ...{ style: {}, dataset: {}, hidden: false, childNodes: [], attributes: [], isConnected: true },
+  ...{
+    style: { getPropertyValue: () => '', setProperty() {}, removeProperty() {} },
+    dataset: {},
+    hidden: false,
+    childNodes: [],
+    attributes: [],
+    isConnected: true,
+  },
   classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
   ...{ append() {}, remove() {}, addEventListener() {}, setAttribute() {}, removeAttribute() {} },
   ...{
@@ -34,6 +41,9 @@ export const node = (own = {}) =>
 class Watcher {
   observe() {}
   disconnect() {}
+  takeRecords() {
+    return [];
+  }
 }
 Object.assign(globalThis, {
   ...{ ResizeObserver: Watcher, MutationObserver: Watcher, IntersectionObserver: Watcher },

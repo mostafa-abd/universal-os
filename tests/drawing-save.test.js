@@ -128,3 +128,8 @@ test('a picture whose file was deleted can be saved under the same name', async 
   await rest();
   assert.deepEqual(names('Pictures'), ['Boat.png']);
 });
+
+test('the copy of a layer is named like every other copy', () => {
+  runAction('drawing:layer-copy');
+  assert.match(drawing.render().body, /Copy of /);
+});

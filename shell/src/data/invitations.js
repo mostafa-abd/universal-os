@@ -3,6 +3,7 @@
  * event inside, and their answers come back in the same way.
  */
 import { timeName } from '../core/events.js';
+import { around, t } from '../core/language.js';
 import { ownZone } from '../core/event-zones.js';
 import { dateText } from '../core/region.js';
 import { doesRepeat } from '../core/repeats.js';
@@ -107,7 +108,7 @@ function letterText(event, first) {
     first,
     '',
     event.title,
-    `${whenText(event)}${doesRepeat(event) ? '\nThis event repeats.' : ''}`,
+    `${whenText(event)}${doesRepeat(event) ? `\n${t('This event repeats.')}` : ''}`,
     ...(event.place ? [event.place] : []),
     ...(event.link ? [event.link] : []),
     ...(event.notes ? ['', event.notes] : []),
@@ -121,20 +122,24 @@ export function letterFor({ method, events, isNew }) {
   const event = mainOf(events);
   const [subject, first] =
     method === 'CANCEL'
-      ? [`Canceled: ${event.title}`, 'This event will not take place.']
+      ? ['Canceled: {}', 'This event will not take place.']
       : isNew
-        ? [`Invitation: ${event.title}`, 'You are invited to this event.']
-        : [`Changed: ${event.title}`, 'This event has changed.'];
+        ? ['Invitation: {}', 'You are invited to this event.']
+        : ['Changed: {}', 'This event has changed.'];
   const state = method === 'CANCEL' ? ['STATUS:CANCELLED'] : ['STATUS:CONFIRMED'];
   const all = apart(events).map((one) => forOthers(one, state));
   const text = writeCalendar(all, { method });
-  return { subject, text: letterText(event, first), invite: { method, text } };
+  return {
+    subject: around(subject, event.title),
+    text: letterText(event, t(first)),
+    invite: { method, text },
+  };
 }
 
 const answerWords = {
-  yes: ['Accepted', 'is coming'],
-  maybe: ['Maybe', 'may be coming'],
-  no: ['Declined', 'is not coming'],
+  yes: ['Accepted: {}', '{} is coming.'],
+  maybe: ['Maybe: {}', '{} may be coming.'],
+  no: ['Declined: {}', '{} is not coming.'],
 };
 
 /** The answer to an invitation, which goes to its organizer alone. */
@@ -146,8 +151,8 @@ export function answerLetter(events, me, answer) {
     people: [{ ...me, answer }],
   }));
   return {
-    subject: `${mark}: ${event.title}`,
-    text: letterText({ ...event, notes: '', link: '' }, `${me.name || me.address} ${words}.`),
+    subject: around(mark, event.title),
+    text: letterText({ ...event, notes: '', link: '' }, around(words, me.name || me.address)),
     invite: { method: 'REPLY', text: writeCalendar(small, { method: 'REPLY' }) },
   };
 }

@@ -1,0 +1,66 @@
+/** Texts that are put together from a name and words of ours, in the Arabic interface. */
+import { answers } from './pretend-home.js';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { test } from 'node:test';
+import './pretend-page.js';
+
+const kept = new Map();
+globalThis.localStorage = {
+  getItem: (key) => kept.get(key) ?? null,
+  setItem: (key, value) => kept.set(key, String(value)),
+  removeItem: (key) => kept.delete(key),
+};
+const file = JSON.parse(await readFile('shell/languages/ar.json', 'utf8'));
+answers['region.language'] = () => file;
+Object.assign(globalThis.document, {
+  createTreeWalker: () => ({ nextNode: () => null }),
+  styleSheets: [],
+});
+globalThis.Node ??= { TEXT_NODE: 3, ELEMENT_NODE: 1 };
+
+const { runAction } = await import('../shell/src/core/actions.js');
+const { initLanguage } = await import('../shell/src/core/language.js');
+const { prefs, setPref } = await import('../shell/src/core/prefs.js');
+const { answerLetter, letterFor } = await import('../shell/src/data/invitations.js');
+await new Promise((resolve, reject) => {
+  initLanguage(resolve, reject);
+  setPref('language', 'ar');
+});
+
+const noor = { name: 'Noor', address: 'noor@example.org', answer: '' };
+const event = {
+  ...{ id: 1, uid: 'one', title: 'lunch with Sam', date: '2026-01-05', start: 600, end: 660 },
+  ...{ repeat: 'weekly', zone: 'Africa/Cairo', people: [noor], sequence: 0 },
+  organizer: { name: 'Sam', address: 'sam@example.com' },
+};
+
+test('a letter about an event is not half in English', () => {
+  const { subject, text } = letterFor({ method: 'REQUEST', events: [event], isNew: true });
+  assert.equal(subject, 'دعوة: lunch with Sam');
+  assert.match(text, /^أنت مدعو إلى هذا الحدث\./);
+  assert.match(text, /هذا الحدث متكرر\./);
+  for (const answer of ['yes', 'maybe', 'no']) {
+    const letter = answerLetter([event], noor, answer);
+    assert.match(letter.subject, /^[^a-z]+: lunch with Sam$/i);
+    assert.doesNotMatch(letter.text, /coming|repeats/);
+    assert.match(letter.text, /Noor/);
+  }
+});
+
+test('the title of the information about a file is in Arabic', async () => {
+  const { info } = await import('../shell/src/apps/info.js');
+  const { findByPath } = await import('../shell/src/data/folders.js');
+  const { findHome } = await import('../shell/src/data/home-files.js');
+  await findHome();
+  info.init();
+  runAction('info:show', await findByPath('Documents/Plan.odt'));
+  assert.equal(info.render().title, 'معلومات Plan.odt');
+});
+
+test('a new automation has an Arabic name', async () => {
+  const { automations } = await import('../shell/src/apps/automations.js');
+  automations.init();
+  await runAction('automations:new');
+  assert.equal(prefs.automations.at(-1).name, 'أتمتة جديدة');
+});

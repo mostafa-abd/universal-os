@@ -133,10 +133,10 @@ export class Picture {
     this.layers.splice(this.layers.findIndex(({ id }) => id === this.active) + 1, 0, layer);
     this.active = layer.id;
   }
-  copyLayer() {
-    const { name, isShown, opacity, canvas } = this.layer;
+  copyLayer(name) {
+    const { isShown, opacity, canvas } = this.layer;
     this.arrange(() => {
-      const copy = this.newLayer(`${name} copy`.slice(0, 40), { isShown, opacity });
+      const copy = this.newLayer(name.slice(0, 40), { isShown, opacity });
       copy.ink.drawImage(canvas, 0, 0);
       this.putAbove(copy);
     });

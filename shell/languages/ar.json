@@ -9996,6 +9996,12 @@
     "Get {} programs with Windows support?": "تنزيل {} من البرامج مع دعم Windows؟",
     "These are Windows programs and run through Wine: {}. Wine is downloaded once: about {}, and {} on the disk. Each program then takes about {} more. Wine does not run every Windows program.": "هذه برامج Windows وتعمل عبر Wine: {}. يُنزَّل Wine مرة واحدة: نحو {}، و{} على القرص. ثم يأخذ كل برنامج نحو {} إضافية. لا يشغّل Wine كل برامج Windows.",
     "The search for printers failed": "لم ينجح البحث عن الطابعات",
-    "It was changed after the files were compared.": "تغيّر بعد مقارنة الملفات."
+    "It was changed after the files were compared.": "تغيّر بعد مقارنة الملفات.",
+    "Accepted: {}": "تم القبول: {}",
+    "Maybe: {}": "ربما: {}",
+    "Declined: {}": "تم الرفض: {}",
+    "{} is coming.": "سيحضر {}.",
+    "{} may be coming.": "قد يحضر {}.",
+    "{} is not coming.": "لن يحضر {}."
   }
 }
