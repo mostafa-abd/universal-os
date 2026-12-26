@@ -92,6 +92,11 @@ async function search(words) {
   }
   if (state.asked !== wanted) return;
   state.found = found;
+  // Another place or the directions were opened meanwhile, and they stay.
+  if (state.way || state.place) {
+    refreshPins();
+    return draw();
+  }
   if (found.length === 1) show(found[0]);
   else {
     refreshPins();
@@ -160,21 +165,29 @@ async function endOf(text, known) {
   return place;
 }
 
+/** Changes what is asked for. An answer that is still on its way belongs to the old question. */
+const changeWay = (parts) => Object.assign(state.way, parts, { busy: null, result: null });
+
 async function getWay() {
   const { way } = state;
   if (!way?.fromText.trim() || !way.toText.trim() || way.busy) return;
-  Object.assign(way, { busy: true, result: null });
+  const mine = {};
+  Object.assign(way, { busy: mine, result: null });
   state.problem = '';
   draw();
+  let answer;
   try {
-    way.from = await endOf(way.fromText, way.from);
-    way.to = await endOf(way.toText, way.to);
-    Object.assign(way, { fromText: way.from.name, toText: way.to.name });
-    way.result = await findWay(way.from, way.to, way.mode);
+    const from = await endOf(way.fromText, way.from);
+    if (way.busy !== mine) return;
+    const to = await endOf(way.toText, way.to);
+    if (way.busy !== mine) return;
+    const result = await findWay(from, to, way.mode);
+    answer = { from, to, fromText: from.name, toText: to.name, result };
   } catch ({ message }) {
-    if (state.way === way) state.problem = message;
+    if (state.way === way && way.busy === mine) state.problem = message;
   }
-  way.busy = false;
+  if (way.busy !== mine) return;
+  Object.assign(way, answer, { busy: null });
   if (state.way !== way) return;
   refreshPins();
   if (way.result)
@@ -342,7 +355,7 @@ export const maps = {
         };
         const { way } = state;
         if (!way) return startWay({ [which]: point });
-        Object.assign(way, { [which]: point, [`${which}Text`]: point.name, result: null });
+        changeWay({ [which]: point, [`${which}Text`]: point.name });
         refreshPins();
         draw();
         getWay();
@@ -350,9 +363,8 @@ export const maps = {
       'maps:way-turn'() {
         const { way } = state;
         const { from, to, fromText, toText } = way;
-        Object.assign(way, { from: to, to: from, fromText: toText, toText: fromText });
-        const had = way.result;
-        way.result = null;
+        const had = way.result || way.busy;
+        changeWay({ from: to, to: from, fromText: toText, toText: fromText });
         draw();
         if (had) getWay();
       },
@@ -364,8 +376,8 @@ export const maps = {
       },
       'maps:way-go': getWay,
       'maps:mode'(mode) {
-        const had = state.way.result;
-        Object.assign(state.way, { mode, result: null });
+        const had = state.way.result || state.way.busy;
+        changeWay({ mode });
         draw();
         if (had) getWay();
       },
@@ -394,9 +406,9 @@ export const maps = {
       if (target.id === 'maps-find') state.query = target.value;
       for (const end of ['from', 'to'])
         if (target.id === `maps-${end}` && state.way) {
-          state.way[`${end}Text`] = target.value;
-          if (state.way.result) {
-            state.way.result = null;
+          const had = state.way.result || state.way.busy;
+          changeWay({ [`${end}Text`]: target.value });
+          if (had) {
             setLine([]);
             draw();
           }
