@@ -3,7 +3,7 @@
  * copies in a folder or on the desktop, or go into the app of the shell that they are dropped on.
  */
 import { system, call } from '../core/system.js';
-import { createFile, diskOf, findByPath, findItem, folders, holderOf } from '../data/folders.js';
+import { createFile, diskOf, findByPaths, findItem, folders, holderOf } from '../data/folders.js';
 import { LARGEST, goodName, sortDropped } from '../data/dropped.js';
 import { nameOf, packed } from '../data/picture-files.js';
 import { pathIn } from '../data/text-files.js';
@@ -77,8 +77,7 @@ export function initOutsideFiles({ put, change, place: toDesktop, enter }) {
       'Copy',
       'Copy',
     );
-    const refs = [];
-    for (const path of paths) refs.push(await findByPath(path));
+    const refs = await findByPaths(paths);
     return refs.filter(Boolean);
   }
 
@@ -86,9 +85,8 @@ export function initOutsideFiles({ put, change, place: toDesktop, enter }) {
   async function land({ known, outside, loose }, place) {
     const refs = [];
     const lost = [];
-    for (const path of known) {
-      const ref = await findByPath(path);
-      if (!ref) lost.push(path);
+    for (const [at, ref] of (await findByPaths(known)).entries()) {
+      if (!ref) lost.push(known[at]);
       else if (holderOf(ref) !== place) refs.push(ref);
     }
     const made = refs.length ? await put(refs, place, 'copy') : [];
@@ -111,8 +109,7 @@ export function initOutsideFiles({ put, change, place: toDesktop, enter }) {
 
   /** An app gets files that have a place. Others are kept in Downloads first. */
   async function give(zone, { known, ...others }) {
-    const refs = [];
-    for (const path of known) refs.push(await findByPath(path));
+    const refs = await findByPaths(known);
     if (others.outside.length || others.loose.length)
       refs.push(...(await land({ known: [], ...others }, 'downloads')));
     const list = refs.filter(Boolean).map(findItem).filter(Boolean);

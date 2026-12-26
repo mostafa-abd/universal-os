@@ -9,7 +9,7 @@ import { listDisks } from '../data/disks.js';
 import {
   createFile,
   diskOf,
-  findByPath,
+  findByPaths,
   findItem,
   folderPath,
   folders,
@@ -80,8 +80,7 @@ export async function fromOthers() {
   if (!system) return null;
   const { kind, paths = [] } = await call('files.fromClipboard').catch(() => ({ kind: 'ours' }));
   if (!kind || kind === 'ours') return null;
-  const refs = [];
-  for (const path of paths) refs.push(await findByPath(path));
+  const refs = await findByPaths(paths);
   return { kind, refs: refs.filter(Boolean) };
 }
 

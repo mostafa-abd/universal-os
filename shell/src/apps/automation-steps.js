@@ -10,7 +10,7 @@ import { pageOf } from '../data/automations.js';
 import { newNames, problemWith, stepsOf } from '../data/batch-names.js';
 import { remember } from '../data/file-undo.js';
 import {
-  findByPath,
+  findByPaths,
   findItem,
   finishBatch,
   folders,
@@ -128,8 +128,7 @@ async function rename(step, { files }) {
   let start = 1;
   try {
     for (const [folder, paths] of byFolder) {
-      const refs = [];
-      for (const path of paths) refs.push(await findByPath(path));
+      const refs = await findByPaths(paths);
       if (refs.some((ref) => !ref)) throw new Error('A file no longer exists.');
       const items = refs.map((ref) => ({ name: findItem(ref).name, isFolder: false }));
       const names = newNames(items, { ...step, start, places: files.length > 9 ? 2 : 1 });

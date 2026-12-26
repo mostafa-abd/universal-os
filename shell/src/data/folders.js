@@ -183,6 +183,9 @@ const joinPath = (folder, name) => (folder ? `${folder}/${name}` : name);
 export const pathOf = (ref) =>
   findItem(ref)?.path ?? joinPath(folderPath(holderOf(ref)), findItem(ref)?.name);
 
+const folderOf = (path) => path.slice(0, Math.max(0, path.lastIndexOf('/')));
+const nameOf = (path) => path.slice(path.lastIndexOf('/') + 1);
+
 /** The folder at a path, also when it was never opened, or null. */
 export function placeAt(path) {
   if (real) return real.reach(path);
@@ -190,15 +193,21 @@ export function placeAt(path) {
   return Object.keys(folders).find(isHere) ?? null;
 }
 
-/** Looks for a file or folder by its path. Its folder is read first. Returns a reference or null. */
-export async function findByPath(path) {
-  const at = path.lastIndexOf('/');
-  const place = placeAt(path.slice(0, Math.max(at, 0)));
-  if (!place) return null;
-  await refreshFolders(place);
-  const item = all(folders[place]).find((other) => other.name === path.slice(at + 1));
-  return item ? refOf(place, item) : null;
+/** Looks for files and folders by their paths: a reference or null for each. Reads each folder once. */
+export async function findByPaths(paths) {
+  const wanted = paths.map((path) => [placeAt(folderOf(path)), nameOf(path)]);
+  const places = [...new Set(wanted.map(([place]) => place))].filter(Boolean);
+  if (places.length) await refreshFolders(...places);
+  const refs = new Map(
+    places.map((place) => [
+      place,
+      new Map(all(folders[place]).map((item) => [item.name, refOf(place, item)])),
+    ]),
+  );
+  return wanted.map(([place, name]) => refs.get(place)?.get(name) ?? null);
 }
+
+export const findByPath = async (path) => (await findByPaths([path]))[0];
 
 /** A reference is "folder/item", for example "documents/4". */
 export const refOf = (place, item) => `${place}/${item.id}`;
@@ -505,9 +514,6 @@ async function setMark(ref, what, value, batch, before = findItem(ref)[what] ?? 
 }
 
 /* ---------- Undo ---------- */
-
-const folderOf = (path) => path.slice(0, Math.max(0, path.lastIndexOf('/')));
-const nameOf = (path) => path.slice(path.lastIndexOf('/') + 1);
 
 /** Finds an item that a step is about, without reading its folder again when it is known. */
 async function itemAt(path) {

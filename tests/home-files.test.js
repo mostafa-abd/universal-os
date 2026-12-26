@@ -292,3 +292,19 @@ test('what somebody asked for is found, also when a later question is still on i
   await old;
   assert.ok(refTo('documents', 'Fresher.txt'));
 });
+
+test('many files are found by their paths with one look at each folder', async () => {
+  const list = does['files.list'];
+  let looks = 0;
+  does['files.list'] = (path) => (looks++, list(path));
+  const names = Array.from({ length: 50 }, (_, i) => `Page ${i}.txt`);
+  for (const name of names) disk.set(`Documents/${name}`, 'text');
+  const paths = names.map((name) => `Documents/${name}`);
+  const refs = await files.findByPaths([...paths, 'Documents/Gone.txt', '/elsewhere/x']);
+  assert.equal(looks, 1);
+  assert.deepEqual(
+    refs.map((ref) => ref && findItem(ref).name),
+    [...names, null, null],
+  );
+  does['files.list'] = list;
+});
