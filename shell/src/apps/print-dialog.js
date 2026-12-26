@@ -13,7 +13,7 @@ import {
   sortedPapers,
 } from '../data/printing.js';
 import { placeOfKind } from '../data/places.js';
-import { folderName, nameOf, showChange, throwAway } from '../data/text-files.js';
+import { folderName, nameOf, showChange, replacing } from '../data/text-files.js';
 import { symbol } from '../art/icons.js';
 import { notify } from '../shell/notifications.js';
 import { closeDialog, closeLayer, openLayer } from '../shell/overlays.js';
@@ -103,7 +103,11 @@ function draw() {
   const go = isPdf() ? 'Save' : 'Print';
   const { title } = job.source;
   if (form()) {
+    const { name } = document.activeElement?.form === form() ? document.activeElement : {};
     $('.print-controls', form()).innerHTML = controls();
+    const field = name && form().elements[name];
+    if (field) field.focus();
+    if (field?.type === 'text') field.setSelectionRange(field.value.length, field.value.length);
     $('.print-page', form()).innerHTML = sheet();
     $('.primary', form()).textContent = go;
     return;
@@ -138,12 +142,16 @@ async function usePrinter(id) {
   const now = job;
   now.printer = id;
   now.options = plain;
-  if (id) {
-    const found = await call('print.options', id).catch(() => null);
-    if (found?.papers.length) now.options = found;
-    now.both = Boolean(found?.both);
-  }
-  if (job === now && form()) draw();
+  const found = id ? await call('print.options', id).catch(() => null) : null;
+  // Another printer was chosen before this one answered.
+  if (job !== now || now.printer !== id) return;
+  if (form()) read();
+  const { paper } = now.options;
+  if (found?.papers.length)
+    now.options =
+      paper !== plain.paper && found.papers.includes(paper) ? { ...found, paper } : found;
+  if (id) now.both = Boolean(found?.both);
+  if (form()) draw();
 }
 
 /** Pages of a PDF are drawn by the programs that come with printing. */
@@ -179,8 +187,9 @@ export async function openPrint(source) {
   const { printers } = await call('print.state').catch(() => ({ printers: [] }));
   if (job !== now) return;
   now.printers = printers;
+  now.printer = (printers.find(({ first }) => first) ?? printers[0])?.id ?? '';
   draw();
-  await usePrinter((printers.find(({ first }) => first) ?? printers[0])?.id ?? '');
+  await usePrinter(now.printer);
   if (source.kind === 'pdf') lookAtPdf();
 }
 
@@ -191,10 +200,13 @@ async function savePdf(wish) {
   const kinds = [['.pdf', null, 'PDF']];
   const target = await chooseTarget(placeOfKind('documents'), wish.name, kinds, { isExact: true });
   if (!target) return job === now && draw();
-  const { folder, name, path, replaces } = target;
+  const { folder, name, path } = target;
   try {
-    if (replaces) await throwAway(path);
-    const made = await call('print.start', { ...wish, folder, name });
+    // The file itself was chosen, and it is this PDF already.
+    const made =
+      path === now.source.path
+        ? { path }
+        : await replacing(target, () => call('print.start', { ...wish, folder, name }));
     showChange(folder);
     notify(app, 'Saved as PDF', `${nameOf(made.path)} is in ${folderName(folder) || 'Home'}`, {
       act: () => runAction('files:open-path', made.path),
