@@ -173,6 +173,7 @@ function Open-FileNode($Node, $Owned, [string[]] $Personal, [int] $Most = 200) {
     if (-not $Node.Folder -or $null -ne $Node.Children) { return }
     $list = New-Object Collections.Generic.List[object]
     $files = 0
+    $Node.Caches = @()  # a very full folder is read twice
     foreach ($item in Get-Entry $Node.Path) {
         if (Test-Link $item) { continue }
         # A personal folder inside another one has its own row.

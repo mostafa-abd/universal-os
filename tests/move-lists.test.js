@@ -51,3 +51,7 @@ test(
     assert.deepEqual(look().Odd, ['odd/end ', 'odd/nul.txt', `odd/${'x'.repeat(90)}`]);
   },
 );
+
+test('a cache in a very full folder is counted once', options, () => {
+  assert.deepEqual(look().Full, [202, 1]);
+});

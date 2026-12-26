@@ -51,4 +51,14 @@ foreach ($name in 'end ', 'nul.txt', ('x' * 90)) {
 }
 $result.Odd = @($sums | ForEach-Object { $_.Substring(66) })
 
+# A cache in a very full folder of another person, from which one file stays behind.
+$app = "$Root\Users\Other\AppData\Roaming\App"
+[void] [IO.Directory]::CreateDirectory("$app\Cache")
+foreach ($name in @('Preferences', 'Cache\page') + 1..201) { [IO.File]::WriteAllText("$app\$name", 'x') }
+$row = New-FileNode $app $true 'files' '~/App' $null
+Open-FileNode $row @{} @()
+Set-Decision $row.Children[0] $false
+$choice = @(Get-FileChoice @($row) @{} @())
+$result.Full = $choice.Count, @(Get-TemporaryNode $choice ([pscustomobject]@{ Nodes = @() })).Count
+
 [Console]::Out.Write((ConvertTo-Json $result -Depth 4))
