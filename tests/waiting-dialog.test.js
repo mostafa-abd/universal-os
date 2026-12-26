@@ -1,11 +1,19 @@
 /** A dialog in which somebody types, and a panel that a key opens above it. */
+import { answers, calls } from './pretend-home.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 /** As much of a page as the layer needs. Markup becomes one element with its first class. */
 class Element {
   constructor(name = '') {
-    Object.assign(this, { name, dataset: {}, childNodes: [], parent: null, hidden: false });
+    Object.assign(this, {
+      name,
+      dataset: {},
+      style: { setProperty() {}, getPropertyValue: () => '' },
+      childNodes: [],
+      parent: null,
+      hidden: false,
+    });
     const classes = new Set();
     this.classList = {
       add: (one) => classes.add(one),
@@ -17,7 +25,15 @@ class Element {
     this.name = name;
   }
   set innerHTML(html) {
-    this.replaceChildren(...(html ? [new Element(/class="([\w-]+)/.exec(html)[1])] : []));
+    this.replaceChildren(
+      ...(html
+        ? [
+            Object.assign(new Element(/class="([\w-]+)/.exec(html)?.[1]), {
+              isForm: html.startsWith('<form'),
+            }),
+          ]
+        : []),
+    );
   }
   replaceChildren(...list) {
     for (const one of this.childNodes) one.parent = null;
@@ -36,25 +52,58 @@ class Element {
   }
   querySelector(selector) {
     const all = this.childNodes.flatMap((node) => [node, ...node.childNodes]);
-    return all.find(({ name }) => `.${name}` === selector) ?? null;
+    return (
+      all.find(({ name }) => `.${name}` === selector) ?? (this === layer ? null : new Element())
+    );
+  }
+  querySelectorAll() {
+    return [];
+  }
+  replaceWith() {}
+  closest() {
+    return null;
   }
   removeAttribute() {}
+  setAttribute() {}
+  addEventListener() {}
   focus() {
     globalThis.document.activeElement = this;
   }
 }
 const layer = Object.assign(new Element('layer'), { hidden: true });
+class Watcher {
+  observe() {}
+}
+Object.assign(globalThis, {
+  ...{ ResizeObserver: Watcher, MutationObserver: Watcher, IntersectionObserver: Watcher },
+  ...{ CSS: { supports: () => false, escape: (text) => text }, innerWidth: 1200, innerHeight: 800 },
+  getComputedStyle: () => ({ getPropertyValue: () => '' }),
+  addEventListener() {},
+});
 globalThis.matchMedia = () => ({ matches: true, addEventListener() {} });
 globalThis.document = {
-  documentElement: { dataset: {} },
+  ...{ documentElement: new Element(), body: new Element() },
+  querySelectorAll: () => [],
   activeElement: null,
   createElement: () => new Element(),
   addEventListener() {},
-  querySelector: (selector) =>
-    selector === '#layer'
-      ? layer
-      : (layer.childNodes.find(({ name }) => `#layer > .${name}` === selector) ?? null),
+  querySelector(selector) {
+    if (selector === '#layer') return layer;
+    if (selector.startsWith('#layer > '))
+      return (
+        layer.childNodes.find(
+          (one) =>
+            `#layer > .${one.name}` === selector || (selector === '#layer > form' && one.isForm),
+        ) ?? null
+      );
+    return /^(#layer|\.dialog|\.stand)/.test(selector)
+      ? null
+      : Object.assign(new Element(), { hidden: true });
+  },
 };
+Object.assign(answers, {
+  ...{ 'apps.list': () => [], 'wine.list': () => [], 'android.list': () => [] },
+});
 const { closeLayer, closeLayers, layerIsOpen, openLayer } =
   await import('../shell/src/shell/overlays.js');
 
@@ -100,4 +149,40 @@ test('the lock closes both, and another dialog takes the place of the first', ()
   openLayer('<div class="dialog"></div>');
   closeLayer();
   assert.ok(!layerIsOpen());
+});
+
+test('an app that is ready or fails minutes later does not take the dialog away', async () => {
+  const { store } = await import('../shell/src/apps/store.js');
+  const { runAction, registerActions } = await import('../shell/src/core/actions.js');
+  const { prefs } = await import('../shell/src/core/prefs.js');
+  const { initInstaller } = await import('../shell/src/apps/installer.js');
+  registerActions({ 'layer:close': closeLayer });
+  initInstaller();
+  store.init();
+  let answer;
+  Object.assign(answers, {
+    'store.plan': () => null,
+    'apps.install': (name) =>
+      new Promise((resolve, reject) => (answer = name.includes('gimp') ? reject : resolve)),
+  });
+  const until = async (isSo) => {
+    for (let i = 0; i < 200 && !isSo(); i++) await new Promise((done) => setTimeout(done, 10));
+    assert.ok(isSo());
+  };
+  const asked = (name) => calls.some((one) => one[0] === 'apps.install' && one[1].includes(name));
+  prefs.notices = false;
+  prefs.favourites = { gimp: { id: 'gimp' }, krita: { id: 'krita' } };
+  const all = runAction('store:get-all');
+  await until(() => asked('krita'));
+  const { dialog } = typeInDialog();
+  answer();
+  // The next one begins.
+  await until(() => asked('gimp'));
+  assert.deepEqual(layer.childNodes, [dialog]);
+  answer(new Error('There is no internet'));
+  await all;
+  assert.equal(layer.childNodes.length, 2, 'it says what went wrong');
+  closeLayer();
+  assert.deepEqual(layer.childNodes, [dialog]);
+  closeLayer();
 });

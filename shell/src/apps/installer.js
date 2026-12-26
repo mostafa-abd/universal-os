@@ -10,7 +10,7 @@ import { androidId, flathubId, windowsId } from '../data/store-ids.js';
 import { installApp, openApp } from '../data/real-apps.js';
 import { showActivity } from '../shell/menu-bar.js';
 import { notify } from '../shell/notifications.js';
-import { closeLayer, openLayer } from '../shell/overlays.js';
+import { closeLayer, isFillingIn, openLayer } from '../shell/overlays.js';
 import { renderWindow } from '../shell/windows.js';
 import { linuxAppFits } from './store-room.js';
 
@@ -50,7 +50,7 @@ export function fail(id, title, reason) {
 }
 
 /** On Universal OS the app is really downloaded and installed. */
-async function installReally(id) {
+export async function installReally(id) {
   const app = findApp(id);
   if (progress.has(id) || prefs.installed.includes(id)) return;
   if (!canStart(app)) return chooseVersion(id);
@@ -101,11 +101,14 @@ function install(id) {
   }, 70);
 }
 
-/** `more` stands between the text and the buttons, such as another version to choose. */
+/**
+ * `more` stands between the text and the buttons, such as another version to choose. An app can be
+ * ready, or fail, minutes later, when somebody writes in another dialog. That one comes back.
+ */
 export const dialog = (id, title, text, buttons, more = '') =>
   openLayer(
     `<div class="dialog ${more ? 'versions' : ''} glass thick" role="alertdialog" aria-label="${title}">${iconFor(id)}<h2>${title}</h2><p>${text}</p>${more}<div>${buttons}</div></div>`,
-    { dim: true },
+    { dim: true, above: isFillingIn() },
   );
 
 /** Finds the versions of an app and offers first what runs on this computer alone. */

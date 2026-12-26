@@ -132,6 +132,9 @@ export function closeLayers() {
  */
 export const letWindowInFront = () => $('#layer').setAttribute('data-behind', '');
 
+/** Whether somebody fills in a dialog, which nothing that comes by itself may take away. */
+export const isFillingIn = () => Boolean($('#layer > form'));
+
 export const layerIsOpen = () => !$('#layer').hidden;
 /** Whether a menu or a dialog is on top, which is what Escape closes first. */
 export const somethingIsOnTop = () =>

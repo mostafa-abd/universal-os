@@ -10,12 +10,13 @@ import { catalog, findApp, storeOf } from '../data/catalog.js';
 import { computerKnown } from '../data/computer.js';
 import { toggleFavourite } from '../data/favourites.js';
 import { canSearch, realStores, searchStore } from '../data/live-apps.js';
+import { windowsId } from '../data/store-ids.js';
 import { systemApps } from '../data/system-apps.js';
 import { refreshUos, searchUos } from '../data/uos-store.js';
 import { openWindow, renderWindow } from '../shell/windows.js';
 import { readAndroid } from './android-apps.js';
 import { initGooglePlay } from './google-play.js';
-import { fail } from './installer.js';
+import { fail, installReally } from './installer.js';
 import { devicesPage } from './store-devices.js';
 import {
   findWebApps,
@@ -231,9 +232,16 @@ function again(what) {
   draw();
 }
 
-/** One after the other, because they share parts and the line of this computer. */
+/**
+ * One after the other, because they share parts and the line of this computer. This takes a while,
+ * so a dialog that is open when the next one begins stays. Windows programs can ask something
+ * first, and are the last ones.
+ */
 async function getFavourites() {
-  for (const id of missingFavourites()) await runAction('install', id);
+  const ids = missingFavourites();
+  if (!system) return ids.forEach((id) => runAction('install', id));
+  for (const id of [...ids.filter((id) => !windowsId(id)), ...ids.filter(windowsId)])
+    await installReally(id);
 }
 
 function openSite(url) {
