@@ -84,7 +84,10 @@ function step(date, repeat, start) {
 
 const doesRepeat = ({ date, repeat }) => Boolean(date && repeat && repeat !== 'never');
 
-const MOST_STEPS = 50;
+/** The day that a row began with stays, or "the 31st" is the 28th for ever after a change in February. */
+export const startAfter = ({ date, repeat = 'never', start }, next) =>
+  (next.date === date && next.repeat === repeat && start) || null;
+
 /** The steps of a reminder, one on each line. A step that was there before keeps its tick. */
 export function stepsFrom(text, old = []) {
   const left = [...old];
@@ -92,7 +95,6 @@ export function stepsFrom(text, old = []) {
     .split('\n')
     .map((line) => line.trim())
     .filter(Boolean)
-    .slice(0, MOST_STEPS)
     .map((line) => {
       const at = left.findIndex((step) => step.text === line);
       return { text: line, done: at >= 0 && left.splice(at, 1)[0].done };
@@ -160,9 +162,11 @@ const tellAt = (item) => {
  * The day, time and repetition that somebody chose for a reminder. It is told again only when one
  * of them is another one than before, and not because its text was changed.
  */
-export function plan({ date = null, time = null, repeat = 'never' }, wish) {
+export function plan({ date = null, time = null, repeat = 'never', start }, wish) {
   const isSame = date === wish.date && time === wish.time && repeat === wish.repeat;
-  return isSame ? {} : { ...wish, start: null, told: null, later: null };
+  return isSame
+    ? {}
+    : { ...wish, start: startAfter({ date, repeat, start }, wish), told: null, later: null };
 }
 
 export function nextTell(reminders) {

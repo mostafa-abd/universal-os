@@ -9,6 +9,7 @@ import {
   nextTell,
   plan,
   readWhen,
+  startAfter,
   stepsFrom,
   tick,
   tickStep,
@@ -106,6 +107,12 @@ test('a reminder that repeats goes on, and what was done is kept', () => {
   assert.equal(month[0].date, '2027-02-28');
   month = tick(month, 1, true, new Date(2027, 1, 28, 10).getTime());
   assert.equal(month[0].date, '2027-03-31');
+  // Who writes a note in February does not change the day, and who chooses another day does.
+  const february = { date: '2027-02-28', repeat: 'monthly', start: '2027-01-31' };
+  const start = startAfter(february, { date: '2027-02-28', repeat: 'monthly' });
+  assert.equal(tick([{ id: 1, ...february, start }], 1, true, now)[0].date, '2027-03-31');
+  assert.equal(startAfter(february, { date: '2027-02-27', repeat: 'monthly' }), null);
+  assert.equal(startAfter(february, { date: '2027-02-28', repeat: 'yearly' }), null);
   const days = tick(
     [{ id: 1, text: 'Work', done: false, date: '2026-12-25', repeat: 'weekdays' }],
     1,
@@ -146,6 +153,7 @@ test('each reminder is told once, whole days in the morning', () => {
 
 test('steps keep their tick, and begin again when a reminder repeats', () => {
   const steps = stepsFrom('Milk\n\n  Bread \nMilk', [{ text: 'Milk', done: true }]);
+  assert.equal(stepsFrom('Step\n'.repeat(80)).length, 80, 'no step is left out without a word');
   assert.deepEqual(steps, [
     { text: 'Milk', done: true },
     { text: 'Bread', done: false },
