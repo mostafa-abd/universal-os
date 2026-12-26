@@ -29,8 +29,6 @@ const FDROID = 'android-org.fdroid.fdroid';
 
 /** The last answer about Android, for the Store. */
 let support = null;
-/** What the user wanted when Android was missing: { path } of an .apk. */
-let wanted = {};
 /** The name of the .apk that is being installed. Android takes one after the other. */
 let installing = null;
 
@@ -57,13 +55,15 @@ export async function lookAtAndroid(title, { also } = {}) {
 const sizes = ({ download, disk }) =>
   `Downloads ${formatBytes(download)} and takes ${formatBytes(disk)}.`;
 
-/** Both kinds of Android, with what each of them asks from the user. */
-function choose(next = {}) {
-  wanted = next;
+/**
+ * Both kinds of Android, with what each of them asks from the user. `path` is the .apk that was
+ * opened when Android was missing.
+ */
+function choose(path = '') {
   const kind = (value, name, about, { problem, ...size }) =>
-    `<button class="version" ${problem ? 'disabled' : on('android:set-up', value)}><b>${name}</b><small>${problem ? `${esc(problem)}.` : `${sizes(size)} ${about}`}</small></button>`;
-  const what = next.path
-    ? `${esc(nameOf(next.path))} requires Android, which is`
+    `<button class="version" ${problem ? 'disabled' : on('android:set-up', `${value} ${path}`)}><b>${name}</b><small>${problem ? `${esc(problem)}.` : `${sizes(size)} ${about}`}</small></button>`;
+  const what = path
+    ? `${esc(nameOf(path))} requires Android, which is`
     : 'Android apps run in a real Android inside Universal OS. It is';
   const slow = support.warning ? ` ${esc(support.warning)}` : '';
   const title = 'Set up Android apps?';
@@ -90,8 +90,9 @@ export async function getAndroidWith(google, problem) {
   }
 }
 
-async function setUp(kind) {
-  const { path } = wanted;
+async function setUp(wanted) {
+  const [kind, ...words] = wanted.split(' ');
+  const path = words.join(' ');
   closeLayer();
   if (kind === 'play' && !path) return openPlay();
   const needs = support?.[kind];
@@ -137,7 +138,7 @@ async function open(path) {
     return fail(ANDROID, title, message);
   }
   if (support.installed) ask(path);
-  else choose({ path });
+  else choose(path);
 }
 
 const ask = async (path) =>

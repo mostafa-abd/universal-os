@@ -392,3 +392,27 @@ test('what waits for a program closes when it is there, in every language', asyn
   await done;
   assert.ok(!layerIsOpen());
 });
+
+test('an .apk whose dialog was cancelled is not offered after another way to set up Android', async () => {
+  const { runAction } = await import('../shell/src/core/actions.js');
+  const about = { download: 1, disk: 1 };
+  Object.assign(answers, {
+    'android.status': () => ({ installed: false, free: about, play: about }),
+    'android.look': () => null,
+    'android.setup': () => null,
+  });
+  await runAction('android:open', 'Downloads/old game.apk');
+  const [asked] = layer.childNodes;
+  assert.match(asked.html ?? '', /old game/);
+  closeLayer();
+  await runAction('play:free');
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  assert.ok(layerIsOpen());
+  assert.doesNotMatch(layer.childNodes[0].html ?? '', /old game/);
+  // Whoever goes on from that dialog gets the file.
+  await runAction('android:open', 'Downloads/old game.apk');
+  const [, value] = /data-value="(free [^"]*)"/.exec(layer.childNodes[0].html);
+  await runAction('android:set-up', value);
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  assert.match(layer.childNodes[0].html, /Install old game\.apk/);
+});
