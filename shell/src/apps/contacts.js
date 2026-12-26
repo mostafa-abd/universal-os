@@ -604,7 +604,11 @@ export const contacts = {
   },
   menus,
   init() {
-    const leaveDraft = () => state.draft && save();
+    /** What was typed is kept, as everywhere else. A card without a word is no contact. */
+    const leaveDraft = () => {
+      if (state.draft) save();
+      state.draft = null;
+    };
     registerActions({
       'contacts:open': (path) => importFile(path).catch(fail('The contacts could not be imported')),
       'contacts:show': (id) => {
@@ -629,7 +633,11 @@ export const contacts = {
         startNew();
       },
       /** From Mail and Phone: { first, last, mails, phones } as JSON. */
-      'contacts:add': (about) => loadContacts().then(() => startNew(JSON.parse(about))),
+      'contacts:add': (about) =>
+        loadContacts().then(() => {
+          leaveDraft();
+          startNew(JSON.parse(about));
+        }, fail('The contact was not saved')),
       'contacts:edit': () => current() && !isFixedPerson(current()) && edit(current()),
       'contacts:cancel': () => {
         state.draft = null;
@@ -677,9 +685,8 @@ export const contacts = {
       'contacts:join': joinSame,
     });
     onContacts(draw);
-    // What was typed is kept, as everywhere else.
     guardClose('contacts', () => {
-      if (state.draft) save();
+      leaveDraft();
       return false;
     });
     addContextMenu('.contact-row', ({ dataset }) => {
