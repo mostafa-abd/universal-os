@@ -43,3 +43,11 @@ test('the downloads never belong to a program that was opened from there', optio
 test('a second file with the same name does not take the first copy away', options, () => {
   assert.deepEqual(look().Twice, [1, 1, true]);
 });
+
+test(
+  'a file with an unusual or very long name is copied when it is chosen by itself',
+  options,
+  () => {
+    assert.deepEqual(look().Odd, ['odd/end ', 'odd/nul.txt', `odd/${'x'.repeat(90)}`]);
+  },
+);

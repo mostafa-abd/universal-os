@@ -41,4 +41,14 @@ $sums = New-Object Collections.Generic.List[string]
 $failed = Copy-Tree "$Root\Code" @($file, $file) "$Root\Package" 'code' $sums
 $result.Twice = $sums.Count, $failed.Count, [IO.File]::Exists("$Root\Package\code\Read.txt")
 
+# Files with names that Windows itself cannot open without help, chosen one by one.
+$odd = "$Root\Odd\" + ('long ' * 40).Trim()
+[void] [IO.Directory]::CreateDirectory("\\?\$odd")
+$sums.Clear()
+foreach ($name in 'end ', 'nul.txt', ('x' * 90)) {
+    [IO.File]::WriteAllText("\\?\$odd\$name", 'odd')
+    [void] (Copy-Tree "$odd\$name" (Get-FileList "$odd\$name" $true).Files "$Root\Package" 'odd' $sums)
+}
+$result.Odd = @($sums | ForEach-Object { $_.Substring(66) })
+
 [Console]::Out.Write((ConvertTo-Json $result -Depth 4))

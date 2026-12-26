@@ -209,7 +209,7 @@ function Get-FileList([string] $Path, [bool] $WithCaches, [bool] $Sort, [string[
         Locked = New-Object Collections.Generic.List[object]; LockedBytes = 0L
     }
     $flat = $Skip -contains $Path
-    if (Test-Path -LiteralPath $Path -PathType Leaf) {
+    if ([IO.File]::Exists($LongPath + $Path)) {
         $file = New-Object IO.FileInfo ($LongPath + $Path)
         $result.Files.Add($file)
         $result.Bytes = $file.Length
@@ -305,7 +305,7 @@ function Copy-LargeFile($File, [string] $Target, [string] $Name, [scriptblock] $
 # $Each is called before every file, and before every piece of a large one. What it throws ends the copy.
 function Copy-Tree([string] $From, $Files, [string] $Folder, [string] $Inside, $Sums, [scriptblock] $Each) {
     $failed = New-Object Collections.Generic.List[object]
-    $isFile = Test-Path -LiteralPath $From -PathType Leaf
+    $isFile = [IO.File]::Exists($LongPath + $From)
     foreach ($file in $Files) {
         $plain = $file.FullName.Substring($LongPath.Length)
         $relative = $(if ($isFile) { $file.Name } else { $plain.Substring($From.TrimEnd('\').Length + 1) })
