@@ -181,15 +181,17 @@ pub fn count_bookmarks(node: &Value) -> usize {
     }
 }
 
-/// The addresses of web pages, oldest first, and not more than a browser takes in a minute or two.
-pub fn visits(history: &Value) -> Vec<Value> {
+/// The addresses of web pages, oldest first, and not more than a browser takes in a minute or two. Also
+/// how many older ones that leaves out.
+pub fn visits(history: &Value) -> (Vec<Value>, usize) {
     const MOST: usize = 10_000;
     let time = |one: &Value| one["lastVisitTime"].as_f64().unwrap_or(0.0);
     let is_page = |one: &&Value| one["url"].as_str().is_some_and(|url| url.starts_with("https://") || url.starts_with("http://"));
     let mut all: Vec<&Value> = history.as_array().into_iter().flatten().filter(is_page).collect();
     all.sort_by(|a, b| time(b).total_cmp(&time(a)));
+    let older = all.len().saturating_sub(MOST);
     all.truncate(MOST);
-    all.iter().rev().map(|one| json!({ "url": one["url"] })).collect()
+    (all.iter().rev().map(|one| json!({ "url": one["url"] })).collect(), older)
 }
 
 /// The shops of extensions: of Edge, and the one that all others use.
@@ -278,7 +280,10 @@ pub mod tests {
         assert_eq!(roots(&tree), json!([[{ "title": "A", "url": "https://a.example/" }], []]));
         assert_eq!((count_bookmarks(&tree), roots(&Value::Null)), (1, json!([])));
         let history = json!([{ "url": "https://new.example/", "lastVisitTime": 5.5 }, { "url": "chrome://settings" }, { "url": "https://old.example/", "lastVisitTime": 1 }]);
-        assert_eq!(visits(&history), [json!({ "url": "https://old.example/" }), json!({ "url": "https://new.example/" })]);
+        assert_eq!(visits(&history), (vec![json!({ "url": "https://old.example/" }), json!({ "url": "https://new.example/" })], 0));
+        let long: Value = (0..10_003).map(|at| json!({ "url": format!("https://{at}.example/"), "lastVisitTime": at })).collect();
+        let (all, older) = visits(&long);
+        assert_eq!((all.len(), older, &all[0]["url"]), (10_000, 3, &json!("https://3.example/")));
         let all = json!({ "extensions": [{ "id": "a".repeat(32), "name": "Good", "enabled": true }, { "id": "../x", "name": "Bad" }] });
         assert_eq!(extensions(&all, "edge").len(), 1);
     }

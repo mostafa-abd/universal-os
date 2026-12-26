@@ -92,6 +92,10 @@ test('the result says what was added and what was not', () => {
     'Sites with all sign-ins accepted by the browser: 1 of 2.',
     'Expired sign-ins that were left out: 3.',
   ]);
+  assert.deepEqual(resultOf({ history: { added: 10_000, all: 10_000, older: 3 } }), [
+    'Pages added to the history: 10000. They are listed with the current time.',
+    'Older pages that were not added: 3.',
+  ]);
   assert.deepEqual(resultOf({}), ['There was nothing to add.']);
   assert.deepEqual(sitesOf(sites), [
     { site: 'b.example', profile: '', isWhole: false },

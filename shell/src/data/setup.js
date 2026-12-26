@@ -89,6 +89,17 @@ export const hasWindows = ({ contents }) => contents.some((name) => name.startsW
 /** Also where Universal OS has the place of Windows already, because there the way back begins. */
 export const canReplace = ({ replace }) => !replace?.problem || Boolean(replace.back);
 
+/**
+ * What is still chosen after the disks were read again. When the way that was chosen is not possible any
+ * more, no disk is chosen: erasing never takes the place of another answer by itself.
+ */
+export function choiceAfter(disk, mode) {
+  const isPossible = { whole: true, beside: disk?.beside?.free, replace: disk && canReplace(disk) };
+  return disk && !disk.problem && isPossible[mode]
+    ? { disk: disk.id, mode }
+    : { disk: null, mode: 'whole' };
+}
+
 /** What is on a disk, in a few words. */
 export const describeDisk = (disk) =>
   isEmpty(disk)

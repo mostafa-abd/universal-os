@@ -5,6 +5,7 @@ import { call, system } from '../core/system.js';
 import {
   choose,
   describeProgram,
+  emptyText,
   fateOf,
   groupsOf,
   hasPackage,
@@ -22,6 +23,7 @@ import {
   sampleRoom,
   topOf,
   sampleSizes,
+  unreadFolder,
   windowsIn,
 } from '../data/setup-move.js';
 import { sizeOf } from '../data/setup.js';
@@ -279,7 +281,7 @@ function fileRow(path, isFolder, depth) {
     own,
     ...inside.items.flatMap((item) => fileRow(item.from, item.folder, depth + 1)),
     inside.more ? value(`${inside.more} more items follow the choice of the folder`, '') : '',
-    inside.items.length ? '' : value('This folder is empty', ''),
+    inside.items.length ? '' : value(emptyText(inside), ''),
   ];
 }
 
@@ -322,6 +324,7 @@ export const movePages = {
       (closedFiles()
         ? '<p class="setting-note">Some files are stored only on the internet, for example in OneDrive, or in a form that only Windows can open. Start Windows, download them there, and then start this installer again. Otherwise they are not moved.</p>'
         : '') +
+      '<p class="setting-note">The contents of the Recycle Bin of Windows are not kept. To keep a file from it, start Windows, restore the file there, and then start this installer again.</p>' +
       '<p class="setting-note">What you turn off remains in Windows for now, and is deleted when you remove Windows at the end.</p>',
     next: 'Continue',
   }),
@@ -384,7 +387,7 @@ async function openFolder(path) {
   draw();
   const question = { ...about(), windows: move.windows, path, drive: drive() };
   const inside = system
-    ? await call('install.inside', question).catch(() => ({ items: [], more: 0 }))
+    ? await call('install.inside', question).catch(() => unreadFolder)
     : sampleInside(path);
   if (mine !== round || !isLoading(path)) return;
   move.open[path] = inside;

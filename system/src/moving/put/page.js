@@ -76,12 +76,13 @@ async function add(data) {
   }
   if ($('history').checked) {
     // The newest ones, and the newest of them last.
-    const visits = (data.history ?? [])
+    const pages = (data.history ?? [])
       .filter(({ url }) => /^https?:/.test(url))
-      .sort((a, b) => a.lastVisitTime - b.lastVisitTime)
-      .slice(-MOST);
-    const count = number(await uosAddHistory(visits));
+      .sort((a, b) => a.lastVisitTime - b.lastVisitTime);
+    const count = number(await uosAddHistory(pages.slice(-MOST)));
     line(t('Pages added to the history: {count}', { count }));
+    const older = Math.max(pages.length - MOST, 0);
+    if (older) line(t('Older pages that were not added: {count}', { count: number(older) }));
   }
   return isWhole;
 }

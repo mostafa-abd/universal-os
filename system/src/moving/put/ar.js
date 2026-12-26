@@ -29,6 +29,7 @@ export default {
   'Bookmarks that were already present: {count}': 'إشارات مرجعية كانت موجودة: {count}',
   'Bookmarks that were not accepted: {count}': 'إشارات مرجعية لم يقبلها المتصفح: {count}',
   'Pages added to the history: {count}': 'الصفحات المضافة إلى سجل التصفح: {count}',
+  'Older pages that were not added: {count}': 'صفحات أقدم لم تُضف: {count}',
   'Your data is being added. This may take several minutes.':
     'تجري إضافة بياناتك. قد يستغرق ذلك عدة دقائق.',
   'This password does not open the file.': 'كلمة السر هذه لا تفتح الملف.',

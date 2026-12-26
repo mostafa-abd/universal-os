@@ -7,6 +7,7 @@ import { languages } from '../shell/src/data/languages.js';
 import { dayOf, problemWithLastGroup, sampleKey } from '../shell/src/data/recovery-key.js';
 import {
   canReplace,
+  choiceAfter,
   describeDisk,
   describeNetwork,
   hasWindows,
@@ -86,6 +87,17 @@ test('Windows can be replaced once, and after that the way back stays open', () 
   const replace = { problem: 'The first partition begins too early', back: true };
   assert.ok(canReplace({ ...windows, replace }));
   assert.ok(!canReplace({ ...windows, replace: { ...replace, back: false } }));
+});
+
+test('erasing never takes the place of another answer', () => {
+  const none = { disk: null, mode: 'whole' };
+  for (const mode of ['whole', 'replace'])
+    assert.deepEqual(choiceAfter(windows, mode), { disk: windows.id, mode });
+  const replace = { problem: 'Windows is hibernated', back: false };
+  assert.deepEqual(choiceAfter({ ...windows, replace }, 'replace'), none);
+  assert.deepEqual(choiceAfter({ ...windows, beside: { free: 0 } }, 'beside'), none);
+  assert.deepEqual(choiceAfter({ ...windows, problem: 'It is in use' }, 'whole'), none);
+  assert.deepEqual(choiceAfter(undefined, 'replace'), none);
 });
 
 test('disks are described in a few words', () => {

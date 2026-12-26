@@ -60,6 +60,12 @@ test('an Arabic text has the same places for names and sizes', () => {
   }
 });
 
+test('whoever chooses files reads that the Recycle Bin does not come along', () => {
+  assert.match(read('windows/Move-Files.ps1'), /\$EveryDrive = '\$RECYCLE\.BIN'/);
+  assert.match(read('windows/Move-Window.ps1'), /T 'Everything [^']+ the Recycle Bin\.'/);
+  assert.match(read('../shell/src/apps/setup-move.js'), /Recycle Bin of Windows are not kept/);
+});
+
 test('the window has no network and starts from the file next to it', () => {
   const files = [
     'Move-Window',
