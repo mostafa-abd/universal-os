@@ -312,6 +312,8 @@ function Copy-Tree([string] $From, $Files, [string] $Folder, [string] $Inside, $
         $target = "$LongPath$Folder\$Inside\$relative"
         $isLarge = $file.Length -gt 32MB
         if ($Each) { & $Each $plain $(if ($isLarge) { 0 } else { $file.Length }) }
+        # Some folders have two names that differ only in capital letters. The first one stays as it is.
+        $isTaken = [IO.File]::Exists($target)
         try {
             [void] [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($target))
             if ($isLarge) { $before = Copy-LargeFile $file $target $plain $Each }
@@ -323,7 +325,7 @@ function Copy-Tree([string] $From, $Files, [string] $Folder, [string] $Inside, $
             $name = "$Inside\$relative".Replace('\', '/')
             $Sums.Add("$before  $name")
         } catch {
-            if ([IO.File]::Exists($target)) { [IO.File]::Delete($target) }
+            if (-not $isTaken -and [IO.File]::Exists($target)) { [IO.File]::Delete($target) }
             if ($_.Exception.Message -eq 'Stopped.') { throw }
             $failed.Add((New-LeftOut $plain (Get-CopyProblem $_.Exception.GetBaseException())))
         }

@@ -39,3 +39,7 @@ test('the downloads never belong to a program that was opened from there', optio
     '..\\..\\Data\\Mine shared',
   ]);
 });
+
+test('a second file with the same name does not take the first copy away', options, () => {
+  assert.deepEqual(look().Twice, [1, 1, true]);
+});

@@ -32,4 +32,13 @@ $result.Gone = @(Get-Bundle $known @()) | ForEach-Object { "$($_.Id) $($_.Folder
 function Get-RegistryValue { "${gone}:/Steam" }
 $result.Games = (Get-SteamReport).games
 
+# Two names that differ only in capital letters, as Linux in Windows makes them. The list has one file twice
+# here, because not every Windows allows such a folder.
+[void] [IO.Directory]::CreateDirectory("$Root\Code")
+[IO.File]::WriteAllText("$Root\Code\Read.txt", 'one')
+$file = (Get-FileList "$Root\Code" $true).Files[0]
+$sums = New-Object Collections.Generic.List[string]
+$failed = Copy-Tree "$Root\Code" @($file, $file) "$Root\Package" 'code' $sums
+$result.Twice = $sums.Count, $failed.Count, [IO.File]::Exists("$Root\Package\code\Read.txt")
+
 [Console]::Out.Write((ConvertTo-Json $result -Depth 4))
