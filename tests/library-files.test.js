@@ -86,8 +86,9 @@ at('Pictures').items = { 'Boat.png': { bytes: 4 }, 'Cat.png': { bytes: 4 } };
 const { music } = await import('../shell/src/apps/music.js');
 const { photos } = await import('../shell/src/apps/photos.js');
 const { runAction } = await import('../shell/src/core/actions.js');
-const { prefs, saveAll } = await import('../shell/src/core/prefs.js');
+const { lostAtEnd, prefs, saveAll } = await import('../shell/src/core/prefs.js');
 const files = await import('../shell/src/data/folders.js');
+const { loadVaults } = await import('../shell/src/data/vaults.js');
 const { tabStates } = await import('../shell/src/shell/tabs.js');
 const { closeWindow, openWindow, setAppRenderer, windows } =
   await import('../shell/src/shell/windows.js');
@@ -119,6 +120,15 @@ test('changes to a picture that are not saved are there again after a restart', 
   await saveAll();
   assert.equal(prefs.photoEdit.path, 'Pictures/Cat.png');
   assert.equal(prefs.photoEdit.edit.look, 'mono');
+  assert.deepEqual(lostAtEnd(), []);
+  // In a folder with a password they are not kept, and a question about the end says so.
+  const lock = (folders) => {
+    answers['vault.list'] = () => ({ here: true, folders, work: null });
+    return loadVaults();
+  };
+  await lock([{ path: 'Pictures', state: 'open' }]);
+  assert.match(lostAtEnd().join(), /“Cat.png” are not saved/);
+  await lock([]);
   // Whoever saves them after all does not get them back later.
   await runAction('photos:save');
   assert.equal(prefs.photoEdit, null);

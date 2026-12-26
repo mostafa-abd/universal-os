@@ -1,11 +1,11 @@
 import { registerActions } from '../core/actions.js';
-import { $, on } from '../core/dom.js';
-import { reducedMotion, saveAll } from '../core/prefs.js';
+import { $, esc, on } from '../core/dom.js';
+import { lostAtEnd, reducedMotion, saveAll } from '../core/prefs.js';
 import { call, installed, onSystem, system } from '../core/system.js';
 import { knownFacts } from './device.js';
 import { closeOverview } from './mission-control.js';
 import { notify } from './notifications.js';
-import { closeLayers, closePopovers, openLayer } from './overlays.js';
+import { closeForLock, closePopovers, openLayer } from './overlays.js';
 
 /** The app around the shell, when there is one. See desktop/preload.cjs. */
 const { host } = globalThis;
@@ -55,7 +55,7 @@ async function startUp() {
 
 async function goDark() {
   closePopovers();
-  closeLayers();
+  closeForLock();
   closeOverview();
   const screen = $('#power');
   screen.innerHTML = '';
@@ -133,9 +133,15 @@ async function sleep() {
   for (const type of ['keydown', 'pointerdown', 'pointermove']) addEventListener(type, wake, true);
 }
 
+/** What a question about the end says of things that are not saved. Cancel goes back to them. */
+export const lossPart = () =>
+  lostAtEnd()
+    .map((text) => `<p dir="auto" data-ours>${esc(text)}</p>`)
+    .join('');
+
 const question = (title, text, label, action) =>
   openLayer(
-    `<div class="dialog glass thick" role="alertdialog" aria-label="${title}"><h2>${title}</h2><p>${text}</p><div><button ${on('layer:close')}>Cancel</button><button class="primary" ${on(action)}>${label}</button></div></div>`,
+    `<div class="dialog glass thick" role="alertdialog" aria-label="${title}"><h2>${title}</h2><p>${text}</p>${lossPart()}<div><button ${on('layer:close')}>Cancel</button><button class="primary" ${on(action)}>${label}</button></div></div>`,
     { dim: true, above: true },
   );
 

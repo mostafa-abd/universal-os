@@ -516,11 +516,11 @@ const answers = new WeakMap();
 
 function askReply(device, { title, text, people, notice }) {
   const name = title || namesOf(people ?? []);
+  const to = numbersOf(people ?? []);
   const dialog = openLayer(
-    `<form class="dialog text-reply glass thick" data-form="text-reply" role="dialog" aria-label="Reply"><h2 dir="auto">${esc(name)}</h2><blockquote dir="auto">${esc(text || t('Picture or file'))}</blockquote><textarea name="text" rows="3" placeholder="Reply" aria-label="Reply" maxlength="5000" dir="auto"></textarea><p class="problem" role="alert"></p><div><button type="button" ${on('layer:close')}>Cancel</button><button class="primary">Send</button></div></form>`,
+    `<form class="dialog text-reply glass thick" data-form="text-reply" ${to.length ? 'data-kept' : ''} role="dialog" aria-label="Reply"><h2 dir="auto">${esc(name)}</h2><blockquote dir="auto">${esc(text || t('Picture or file'))}</blockquote><textarea name="text" rows="3" placeholder="Reply" aria-label="Reply" maxlength="5000" dir="auto"></textarea><p class="problem" role="alert"></p><div><button type="button" ${on('layer:close')}>Cancel</button><button class="primary">Send</button></div></form>`,
     { dim: true, many: true },
   );
-  const to = numbersOf(people ?? []);
   answers.set(dialog, { to, about: { device, ...(notice ? { notice } : { to }) } });
   $('.text-reply textarea').focus();
 }
@@ -534,6 +534,8 @@ async function sendReply(form) {
   try {
     await ask(about.notice ? 'reply' : 'text', { ...about, text });
     closeDialog(form);
+    // The end can have been near while it was typed.
+    keepDrafts();
   } catch ({ message }) {
     go.disabled = false;
     if (form.isConnected) $('.problem', form).textContent = message;

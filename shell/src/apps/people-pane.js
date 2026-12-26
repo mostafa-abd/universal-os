@@ -10,6 +10,7 @@ import { hueOfPerson, initialsOf, knownAccount, loadAccount } from '../shell/acc
 import { ownFace, signs, usePhoto, useSign } from '../shell/face.js';
 import { notify } from '../shell/notifications.js';
 import { closeLayer, openLayer } from '../shell/overlays.js';
+import { lossPart } from '../shell/power.js';
 import { renderWindow, windows } from '../shell/windows.js';
 import { chooseFile } from './file-dialog.js';
 import { openForm, refuse, secret, send } from './password-dialog.js';
@@ -321,7 +322,7 @@ async function submit(form) {
 function askLeave() {
   const isGuest = knownAccount()?.guest;
   openLayer(
-    `<div class="dialog glass thick" role="alertdialog" aria-label="Sign out?"><h2>Sign out?</h2><p>${isGuest ? 'All apps will close, and all files of this session will be deleted.' : 'All apps will close. Save your work first.'}</p><div><button ${on('layer:close')}>Cancel</button><button class="primary" ${on('people:leave')}>Sign Out</button></div></div>`,
+    `<div class="dialog glass thick" role="alertdialog" aria-label="Sign out?"><h2>Sign out?</h2><p>${isGuest ? 'All apps will close, and all files of this session will be deleted.' : 'All apps will close. Save your work first.'}</p>${lossPart()}<div><button ${on('layer:close')}>Cancel</button><button class="primary" ${on('people:leave')}>Sign Out</button></div></div>`,
     { dim: true },
   );
 }

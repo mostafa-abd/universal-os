@@ -1,6 +1,6 @@
 import { registerActions, onBeforeAction } from '../core/actions.js';
 import { $, $$ } from '../core/dom.js';
-import { reducedMotion } from '../core/prefs.js';
+import { beforeLoss, reducedMotion } from '../core/prefs.js';
 
 /** Panels that close when something else is used. Only one is open at a time. */
 const menus = ['#menu', '#dock-menu', '#context-menu', '#submenu'];
@@ -173,15 +173,21 @@ export function closeDialog(dialog) {
   place.remove();
 }
 
-/** Also the dialogs that wait below, for the end of the day. */
-export function closeLayers() {
-  for (const { place } of waiting.splice(0)) place.remove();
-  closeLayer();
+const staying = (dialog) => written.has(dialog) && !dialog.matches('.password-dialog');
+
+/** What was entered in a dialog, unless its app keeps it at the end and says so with `data-kept`. */
+function lostInDialogs() {
+  const all = [$('#layer > form'), ...waiting.map(({ place }) => place.querySelector('.dialog'))];
+  return all.some((dialog) => staying(dialog) && dialog.dataset.kept === undefined)
+    ? 'Something you entered is still open and not saved. It will be lost.'
+    : '';
 }
 
-/** What somebody wrote is still there after the lock, but no password and no question. */
+/**
+ * What somebody wrote is still there after the lock, or when the computer slept or did not turn off,
+ * but no password and no question.
+ */
 export function closeForLock() {
-  const staying = (dialog) => written.has(dialog) && !dialog.matches('.password-dialog');
   for (const { place } of [...waiting]) {
     const dialog = place.querySelector('.dialog');
     if (!staying(dialog)) closeDialog(dialog);
@@ -255,6 +261,7 @@ export function initOverlays() {
     if (isBeside && !written.has($('#layer > form'))) closeLayer();
   });
   registerActions({ 'layer:close': closeLayer });
+  beforeLoss(lostInDialogs);
   // Before the form does its work, and again as soon as somebody goes on writing in it.
   document.addEventListener('submit', ({ target }) => answered.add(target), true);
   const onInput = ({ target }) => {

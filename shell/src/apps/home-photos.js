@@ -2,7 +2,7 @@
 import { runAction } from '../core/actions.js';
 import { $, esc, on } from '../core/dom.js';
 import { along, t } from '../core/language.js';
-import { beforeEnd, prefs, setPref } from '../core/prefs.js';
+import { beforeEnd, beforeLoss, prefs, setPref } from '../core/prefs.js';
 import { dateText } from '../core/region.js';
 import { call } from '../core/system.js';
 import { symbol } from '../art/icons.js';
@@ -557,6 +557,14 @@ export function homePhotos() {
     if (made && !vaultAround(made.path)) setPref('photoEdit', made);
   }
 
+  /** So whoever turns the computer off has to know that. */
+  function lostEdit() {
+    const made = unsavedEdit();
+    return made && vaultAround(made.path)
+      ? `The changes to “${nameOf(made.path)}” are not saved, and will be lost.`
+      : '';
+  }
+
   /** Until the changes of the last time are on their picture again. */
   let comesBack = null;
   function goOn() {
@@ -723,6 +731,7 @@ export function homePhotos() {
   initEditor(() => state.editing);
   initExport();
   beforeEnd(keepEdit);
+  beforeLoss(lostEdit);
   addEventListener('pagehide', keepEdit);
   guardClose(APP, () => {
     const tab = editingTab();

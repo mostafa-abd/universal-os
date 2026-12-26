@@ -9,6 +9,7 @@ import { describeEvent, describeUpdates, nameOfSystem, nameOfVersion } from '../
 import { attempt } from '../shell/device.js';
 import { notify } from '../shell/notifications.js';
 import { openLayer } from '../shell/overlays.js';
+import { lossPart } from '../shell/power.js';
 import { renderWindow, windows } from '../shell/windows.js';
 import { appUpdatesPart } from './app-updates.js';
 import { openForm, secret, send } from './password-dialog.js';
@@ -105,7 +106,7 @@ function basePart() {
 function askBase() {
   const list = warningsOf(base).map((warning) => `<li>${esc(warning)}</li>`);
   openLayer(
-    `<div class="dialog glass thick" role="alertdialog" aria-label="Upgrade"><h2>Upgrade to Debian ${esc(String(base.next))}?</h2><p>The computer restarts and installs the new version. This can take an hour, and you cannot use the computer during that time. Keep it connected to power. If the installation fails, the current version is restored automatically.</p>${list.length ? `<ul class="base-notes">${list.join('')}</ul>` : ''}<div><button ${on('layer:close')}>Cancel</button><button class="primary" ${on('updates:base-start')}>Upgrade</button></div></div>`,
+    `<div class="dialog glass thick" role="alertdialog" aria-label="Upgrade"><h2>Upgrade to Debian ${esc(String(base.next))}?</h2><p>The computer restarts and installs the new version. This can take an hour, and you cannot use the computer during that time. Keep it connected to power. If the installation fails, the current version is restored automatically.</p>${list.length ? `<ul class="base-notes">${list.join('')}</ul>` : ''}${lossPart()}<div><button ${on('layer:close')}>Cancel</button><button class="primary" ${on('updates:base-start')}>Upgrade</button></div></div>`,
     { dim: true },
   );
 }

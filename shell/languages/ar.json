@@ -372,6 +372,8 @@
     "All apps": "كل التطبيقات",
     "All apps will close, and all files of this session will be deleted.": "ستُغلق كل التطبيقات، وستُحذف كل ملفات هذه الزيارة.",
     "All apps will close. Save your work first.": "ستُغلق كل التطبيقات. احفظ عملك أولًا.",
+    "Something you entered is still open and not saved. It will be lost.": "ما زال شيء أدخلته مفتوحًا ولم يُحفظ، وسيُفقد.",
+    "The changes to “{}” are not saved, and will be lost.": "لم تُحفظ التغييرات على «{}»، وستُفقد.",
     "All settings below follow it, until you choose something else": "يتبعها كل ما يلي، حتى تختار شيئًا آخر",
     "All except some": "الكل ما عدا بعضها",
     "All changes that were ever saved to this picture will be undone.": "تُلغى كل التغييرات التي حُفظت على هذه الصورة من قبل.",

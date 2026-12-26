@@ -74,6 +74,9 @@ class Element {
     return [];
   }
   replaceWith() {}
+  animate() {
+    return { finished: Promise.resolve() };
+  }
   closest(selector) {
     if (selector !== '#layer > form') return null;
     return this.isForm && this.parent === layer ? this : (this.parent?.closest(selector) ?? null);
@@ -131,7 +134,7 @@ Object.assign(answers, {
   ...{ 'apps.list': () => [], 'wine.list': () => [], 'android.list': () => [] },
 });
 const overlays = await import('../shell/src/shell/overlays.js');
-const { closeDialog, closeForLock, closeForWindow, closeLayer, closeLayers } = overlays;
+const { closeDialog, closeForLock, closeForWindow, closeLayer } = overlays;
 const { initOverlays, layerIsOpen, openLayer, putAside } = overlays;
 initOverlays();
 
@@ -169,11 +172,39 @@ test('one panel after another leaves it there', () => {
   closeLayer();
 });
 
-test('the end of the day closes both', () => {
-  typeInDialog();
-  openLayer('<div class="spotlight"></div>', { above: true });
-  closeLayers();
-  assert.ok(!layerIsOpen());
+test('whoever turns the computer off hears that something typed is not saved', async () => {
+  const { initPower } = await import('../shell/src/shell/power.js');
+  const { runAction } = await import('../shell/src/core/actions.js');
+  const { beforeEnd, prefs } = await import('../shell/src/core/prefs.js');
+  prefs.notices = false;
+  initPower(() => {});
+  const ask = (action = 'power:ask-off') => {
+    runAction(action);
+    return layer.childNodes[0].html;
+  };
+  assert.doesNotMatch(ask(), /lost/);
+  closeLayer();
+  const { dialog } = typeInDialog();
+  assert.match(ask('power:ask-restart'), /not saved. It will be lost/);
+  // Cancel goes back to it.
+  closeLayer();
+  assert.deepEqual(layer.childNodes, [dialog]);
+  // Its app keeps this one, and the page still has it then.
+  dialog.dataset.kept = '';
+  let isThere;
+  beforeEnd(() => (isThere = dialog.isConnected));
+  assert.doesNotMatch(ask(), /lost/);
+  answers['power.off'] = () => {
+    throw new Error('A program is still saving');
+  };
+  await runAction('power:off');
+  assert.ok(isThere);
+  assert.deepEqual(layer.childNodes, [dialog], 'the computer stayed on');
+  closeLayer();
+  typeInDialog('dialog password-dialog');
+  assert.doesNotMatch(ask(), /lost/);
+  closeLayer();
+  closeLayer();
 });
 
 test('only the next step of a form takes its place', () => {
@@ -481,7 +512,8 @@ test('two dialogs for printing, exporting, tags and rules each keep what they ar
   });
   assert.match(about, /files stay/);
   assert.match(other, /file stays/);
-  closeLayers();
+  closeLayer();
+  closeLayer();
 
   answers['tags.save'] = (id, name) => [{ id: id || name, name, color: 'red' }];
   const tags = await two((which) => runAction('tags:new', ['one.txt', 'two.txt'][which]));

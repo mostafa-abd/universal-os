@@ -486,6 +486,12 @@ const lastWorks = [];
 /** `work` is what an app puts off for a while, such as keeping a text that is not saved yet. */
 export const beforeEnd = (work) => lastWorks.push(work);
 
+const losses = [];
+/** `look` answers with a sentence about what would be lost at the end in spite of that, or nothing. */
+export const beforeLoss = (look) => losses.push(look);
+/** What a question about the end has to say. */
+export const lostAtEnd = () => losses.map((look) => look()).filter(Boolean);
+
 /** Before the computer turns off or the user signs out. A disk that hangs does not hold it up. */
 export async function saveAll(most = 5000) {
   let timer;
