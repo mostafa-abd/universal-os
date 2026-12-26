@@ -44,6 +44,13 @@ export const nameOfPerson = (person) =>
   person.phones[0]?.value ||
   'No Name';
 
+/** Whether a card says nothing about anybody. One with only a note or an address is not empty. */
+export const isBlank = (person) =>
+  nameOfPerson(person) === 'No Name' &&
+  !['job', 'birthday', 'note', 'photo'].some((key) => person[key]) &&
+  !person.places.length &&
+  !person.links.length;
+
 /* ---------- Reading ---------- */
 
 /** Long lines are folded. In version 2.1 a line with "=" at its end goes on too. */
@@ -205,7 +212,8 @@ function personOf(lines) {
   for (const [group, label] of labels)
     if (!labelled.some(([one]) => one === group))
       person.extra.push(`${group}.X-ABLabel:${escaped(label)}`);
-  if (!person.first && !person.last && shown && shown !== person.company) {
+  // Every card has to say a name. For who has none it is the company, a number or an address.
+  if (!person.first && !person.last && shown && shown !== nameOfPerson(person)) {
     const at = shown.lastIndexOf(' ');
     [person.first, person.last] = at < 0 ? [shown, ''] : [shown.slice(0, at), shown.slice(at + 1)];
   }
@@ -228,7 +236,7 @@ export function readCards(text) {
       else if (lines) {
         const person = personOf(lines);
         lines = null;
-        if (nameOfPerson(person) !== 'No Name' && people.length < MOST) people.push(person);
+        if (!isBlank(person) && people.length < MOST) people.push(person);
       }
     } else if (lines && !depth && line.trim()) lines.push(line);
   }

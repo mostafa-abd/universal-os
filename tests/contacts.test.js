@@ -259,3 +259,20 @@ test('merged cards come apart, and who was added since then stays', () => {
   assert.equal(back.book, 'home');
   assert.notEqual(back.id, 'e');
 });
+
+test('every card that can be saved is there again, and as it was', () => {
+  const place = { kind: 'home', street: '5 Nile St', city: 'Cairo', region: '', code: '' };
+  for (const about of [
+    { note: 'The key is with the porter' },
+    { places: [{ ...place, country: '' }] },
+    { links: [{ kind: 'website', value: 'example.org' }] },
+    { birthday: '1990-02-03' },
+    { phones: [{ kind: 'mobile', value: '+20 100 123 4567' }] },
+    { mails: [{ kind: 'home', value: 'noah@example.org' }] },
+    { nick: 'Abu Ali' },
+  ]) {
+    const person = emptyPerson({ id: 'x', ...about });
+    assert.deepEqual(readCards(writeCards([person])), [person]);
+  }
+  assert.deepEqual(readCards(writeCards([emptyPerson({ id: 'x' })])), []);
+});

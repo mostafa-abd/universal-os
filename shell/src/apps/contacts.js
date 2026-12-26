@@ -22,6 +22,7 @@ import { ask } from '../data/phone-ask.js';
 import {
   STAR,
   emptyPerson,
+  isBlank,
   isSamePerson,
   joined,
   mergeInto,
@@ -328,8 +329,7 @@ function save() {
   const filled = cleaned(state.draft);
   const { book: to = '' } = filled;
   const person = from === to ? filled : movedPerson(filled, to);
-  const isEmpty = nameOfPerson(person) === 'No Name' && !person.places.length && !person.note;
-  if (isEmpty) return $('.contact-form [data-contact="first"]')?.focus();
+  if (isBlank(person)) return $('.contact-form [data-contact="first"]')?.focus();
   const { draft } = state;
   Object.assign(state, { draft: null, selected: person.id });
   keepContacts([...people().filter(({ id }) => id !== draft.id), person]).catch((error) => {
