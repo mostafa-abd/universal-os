@@ -3,6 +3,7 @@ import { registerActions } from '../core/actions.js';
 import { $, $$, esc, on } from '../core/dom.js';
 import { alertsOf, fromClock, movedEnd, repeats, toClock } from '../core/events.js';
 import { ownZone } from '../core/event-zones.js';
+import { t } from '../core/language.js';
 import { dateText, firstDay } from '../core/region.js';
 import { addDays, doesRepeat, numberOfDay, weekdayOfKey } from '../core/repeats.js';
 import { call } from '../core/system.js';
@@ -239,7 +240,7 @@ function read(form) {
   const days = numberOfDay(last.value) - numberOfDay(date.value);
   if (days < 0) return 'It ends before it starts.';
   const next = {
-    ...{ title: text('title') || 'New Event', place: text('place'), notes: text('notes') },
+    ...{ title: text('title') || t('New Event'), place: text('place'), notes: text('notes') },
     ...{ link: text('link'), date: date.value, start: from, end: to, last: undefined },
     ...{ allDay: isDay || undefined, calendar: calendar.value, color: undefined },
   };

@@ -2,6 +2,7 @@
 import { registerActions, runAction } from '../core/actions.js';
 import { $, esc, on } from '../core/dom.js';
 import { picturesIn, plainLines, withPicture } from '../core/note-text.js';
+import { t } from '../core/language.js';
 import { prefs, setPref } from '../core/prefs.js';
 import { readText } from '../core/text.js';
 import { call, system } from '../core/system.js';
@@ -19,6 +20,7 @@ import {
   summaryOf,
   titleOf,
   withoutOld,
+  wordsOf,
 } from '../data/notes.js';
 import { isPlain } from '../data/font-look.js';
 import { isNoteText } from '../data/sharing.js';
@@ -100,14 +102,19 @@ function current() {
 
 function row(note) {
   const [picture] = picturesIn(note);
-  const time = shortDate(note.deleted ?? note.changed);
+  // It stands in front of the person's words, where nothing is looked up.
+  const time = t(shortDate(note.deleted ?? note.changed));
   const inFolder = state.query || state.place === 'all';
-  return `<button class="note-row" data-key="note-${note.id}" data-id="${note.id}" ${on('notes:open', note.id)} ${note.id === state.selected ? 'aria-current="page"' : ''}><span><b dir="auto">${note.locked ? symbol(isClosed(note) ? 'lock' : 'unlock', 2) : ''}${esc(titleOf(note))}</b><small dir="auto">${time ? `<time>${time}</time>` : ''}${esc(summaryOf(note))}</small>${inFolder ? `<small class="in-folder">${symbol('folder', 2)}<span dir="auto" data-ours>${esc(folderName(note.folder))}</span></small>` : ''}</span>${picture ? `<img src="${esc(pictureUrl(picture))}" alt="" loading="lazy">` : ''}</button>`;
+  // "New Note" and "Picture" are words of ours, and all others are those of the person.
+  const [title, more] = wordsOf(note);
+  const ours = (isOwn) => (isOwn ? '' : 'data-ours');
+  return `<button class="note-row" data-key="note-${note.id}" data-id="${note.id}" ${on('notes:open', note.id)} ${note.id === state.selected ? 'aria-current="page"' : ''}><span><b dir="auto" ${ours(title)}>${note.locked ? symbol(isClosed(note) ? 'lock' : 'unlock', 2) : ''}${esc(titleOf(note))}</b><small dir="auto" ${ours(more && !note.locked)}>${time ? `<time>${time}</time>` : ''}${esc(summaryOf(note))}</small>${inFolder ? `<small class="in-folder">${symbol('folder', 2)}<span dir="auto" ${ours(folders().some(({ id }) => id === note.folder))}>${esc(folderName(note.folder))}</span></small>` : ''}</span>${picture ? `<img src="${esc(pictureUrl(picture))}" alt="" loading="lazy">` : ''}</button>`;
 }
 
 function sidebar() {
   const count = (place) => notesIn(prefs.notes, place, folders()).length;
-  const nav = (place, name, icon) => ({
+  const nav = (place, name, icon, isOwn) => ({
+    isOwn,
     ...{ action: 'notes:place', value: place, name, icon: symbol(icon), count: count(place) },
     selected: !state.query && state.place === place,
   });
@@ -115,7 +122,7 @@ function sidebar() {
     navGroup('On This Computer', [
       nav('all', 'All Notes', 'documents'),
       nav(0, 'Notes', 'folder'),
-      ...folders().map(({ id, name }) => nav(id, name, 'folder')),
+      ...folders().map(({ id, name }) => nav(id, name, 'folder', true)),
       ...(count('deleted') ? [nav('deleted', 'Recently Deleted', 'trash')] : []),
       { action: 'notes:folder-new', name: 'New Folder…', icon: symbol('plus') },
     ]),

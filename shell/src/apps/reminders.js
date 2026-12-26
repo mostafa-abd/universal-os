@@ -2,6 +2,7 @@
 import { registerActions } from '../core/actions.js';
 import { $, esc, on } from '../core/dom.js';
 import { fromClock, toClock } from '../core/events.js';
+import { t } from '../core/language.js';
 import { prefs, setPref } from '../core/prefs.js';
 import {
   byTime,
@@ -75,7 +76,7 @@ const stepRows = ({ id, steps }) =>
 function row(item, showsList) {
   const facts = [
     item.date && `<span class="${isLate(item) ? 'late' : ''}">${esc(whenText(item))}</span>`,
-    showsList && item.list ? `<span>${esc(listOf(item).name)}</span>` : '',
+    showsList && item.list ? `<span dir="auto">${esc(listOf(item).name)}</span>` : '',
     item.note && `<span dir="auto">${esc(item.note.split('\n')[0])}</span>`,
   ].filter(Boolean);
   return `<div class="reminder" data-key="${item.id}" data-id="${item.id}" style="--color:${listOf(item).color}"><input type="checkbox" data-reminder="${item.id}" aria-label="Complete ${esc(item.text)}" ${item.done ? 'checked' : ''}><button class="about" ${on('reminders:edit', item.id)}><span dir="auto">${esc(item.text)}</span>${facts.length ? `<small>${facts.join('<i> · </i>')}</small>` : ''}</button>${item.flag ? `<em title="Flagged">${symbol('flag', 2)}</em>` : ''}${stepRows(item)}</div>`;
@@ -83,7 +84,7 @@ function row(item, showsList) {
 
 function sidebar() {
   const own = lists().map(({ id, name, color }) => ({
-    ...{ action: 'reminders:list', value: `list:${id}`, name },
+    ...{ action: 'reminders:list', value: `list:${id}`, name, isOwn: id !== FIRST.id },
     icon: `<i class="list-dot" style="--color:${color}">${symbol('list', 2.2)}</i>`,
     count: all().filter((item) => !item.done && listOf(item).id === id).length,
     selected: state.selected === `list:${id}`,
@@ -190,7 +191,7 @@ export const editForm = {
       repeat: repeat.value,
     };
     change(form.dataset.id, {
-      text: text.value.trim() || 'Reminder',
+      text: text.value.trim() || t('Reminder'),
       note: note.value.trim(),
       steps: stepsFrom(steps.value, item?.steps),
       list: Number(list.value),

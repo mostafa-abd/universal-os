@@ -85,6 +85,9 @@ const shown = () => {
 };
 const current = () => byId(state.selected) ?? null;
 
+/** "No Name" is a word of ours, and everything else is a name. */
+const ours = (person) => (nameOfPerson(person) === 'No Name' ? 'data-ours' : '');
+
 export const face = (person) => {
   const name = nameOfPerson(person);
   if (!person.photo) {
@@ -121,7 +124,10 @@ function sidebar() {
           const list = books.filter((one) => one.account === account);
           return navGroup(
             esc(list[0].address),
-            list.map(({ book, name }) => entry(`${BOOK}${book}`, name, 'cloud', own(book))),
+            list.map(({ book, name }) => ({
+              ...entry(`${BOOK}${book}`, name, 'cloud', own(book)),
+              isOwn: true,
+            })),
           );
         })
         .join('') +
@@ -130,7 +136,7 @@ function sidebar() {
             'Groups',
             groups
               .sort((a, b) => a.localeCompare(b))
-              .map((one) => entry(one, one, 'person', count(one))),
+              .map((one) => ({ ...entry(one, one, 'person', count(one)), isOwn: true })),
           )
         : ''),
   );
@@ -144,7 +150,7 @@ function middle() {
     const title = next === letter ? '' : `<h4 data-key="letter ${esc(next)}">${esc(next)}</h4>`;
     letter = next;
     const about = person.company && nameOfPerson(person) !== person.company ? person.company : '';
-    return `${title}<button class="contact-row" data-key="${esc(person.id)}" ${on('contacts:pick', person.id)} ${person.id === state.selected ? 'aria-current="page"' : ''}>${face(person)}<span><b dir="auto">${esc(nameOfPerson(person))}</b>${about ? `<small dir="auto">${esc(about)}</small>` : ''}</span></button>`;
+    return `${title}<button class="contact-row" data-key="${esc(person.id)}" ${on('contacts:pick', person.id)} ${person.id === state.selected ? 'aria-current="page"' : ''}>${face(person)}<span><b dir="auto" ${ours(person)}>${esc(nameOfPerson(person))}</b>${about ? `<small dir="auto">${esc(about)}</small>` : ''}</span></button>`;
   });
   const none = state.wanted ? 'No one was found' : 'No contacts yet';
   return `<header class="bar"><div class="title"><b>${state.group === 'all' ? 'Contacts' : esc(groupName())}</b><small>${list.length} ${list.length === 1 ? 'person' : 'people'}</small></div><span class="grow"></span>${toolGroup([{ action: 'contacts:new', label: 'New contact', icon: 'plus' }])}</header><div class="search-field">${symbol('search', 2)}<input type="search" id="contacts-find" value="${esc(state.wanted)}" placeholder="Search" aria-label="Search contacts" autocomplete="off" spellcheck="false"></div><div class="column-list" data-scroll="contacts-${esc(state.group)}">${rows.join('') || `<p class="empty" data-key="none">${none}</p>`}</div>`;
@@ -208,7 +214,7 @@ function card(person) {
   const groups = person.groups.filter((group) => group !== STAR);
   if (groups.length) lines.push(detail('Groups', groups.join(', ')));
   const [phone, mail] = [person.phones[0]?.value ?? '', person.mails[0]?.value ?? ''];
-  return `<article class="contact-card" data-key="${esc(person.id)}"><header>${face(person)}<h2 dir="auto">${esc(name)}</h2>${about ? `<p dir="auto">${esc(about)}</p>` : ''}<div class="contact-ways">${round('contacts:call', phone && `sms:${phone}`, 'bubble', 'Message')}${round('contacts:call', phone && `tel:${phone}`, 'call', 'Call')}${round('contacts:mail', mail, 'inbox', 'Mail')}${round('contacts:map', person.places[0] ? placeText(person.places[0]) : '', 'place', 'Map')}</div></header><section>${lines.join('') || '<p class="quiet-note">No numbers or addresses yet.</p>'}</section></article>`;
+  return `<article class="contact-card" data-key="${esc(person.id)}"><header>${face(person)}<h2 dir="auto" ${ours(person)}>${esc(name)}</h2>${about ? `<p dir="auto">${esc(about)}</p>` : ''}<div class="contact-ways">${round('contacts:call', phone && `sms:${phone}`, 'bubble', 'Message')}${round('contacts:call', phone && `tel:${phone}`, 'call', 'Call')}${round('contacts:mail', mail, 'inbox', 'Mail')}${round('contacts:map', person.places[0] ? placeText(person.places[0]) : '', 'place', 'Map')}</div></header><section>${lines.join('') || '<p class="quiet-note">No numbers or addresses yet.</p>'}</section></article>`;
 }
 
 /* ---------- Changing a card ---------- */
