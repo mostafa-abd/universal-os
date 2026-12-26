@@ -373,6 +373,15 @@ fn what_is_damaged_is_never_given_out_as_good() {
         assert_eq!(take(&about["id"], &[], &place.0.join("out"), false).map(|taken| taken.names).err(), Some(DAMAGED.to_owned()), "{name}");
         assert_eq!(place.tree("out"), before, "{name}");
     }
+
+    // Some programs fill a tar up with nothing. bsdtar stops at its end, and gzip still wants to give all of it.
+    let mut long = fs::read(&tar).unwrap();
+    long.resize(long.len() + 30_000_000, 0);
+    let long = place.write("in/long.tar", &long);
+    let bytes = Command::new("gzip").args(["-n", "-c"]).arg(&long).output().unwrap().stdout;
+    let about = open_with(&place.write("long.tar.gz", &bytes), None).unwrap();
+    fs::create_dir(place.0.join("long")).unwrap();
+    assert_eq!(take(&about["id"], &[], &place.0.join("long"), false).map(|taken| taken.names), Ok(vec!["plan.txt".to_owned()]));
 }
 
 #[test]
