@@ -1,9 +1,11 @@
 import { $, $$ } from '../core/dom.js';
+import { turnNow } from '../core/language.js';
 import { timings } from '../core/motion.js';
 import { reducedMotion } from '../core/prefs.js';
 
 /** The raised piece under the selected option. It slides, and swells like a drop on the way. */
 export function placeThumbs(root) {
+  turnNow();
   for (const group of $$('.segmented, .tool-group', root)) {
     // A hidden window has no sizes. It is done when the window shows again.
     if (!group.offsetWidth) continue;
