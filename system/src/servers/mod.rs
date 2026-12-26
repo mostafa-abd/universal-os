@@ -116,6 +116,9 @@ fn with<T>(work: impl FnOnce(&mut All) -> T) -> T {
 }
 
 fn save() -> Answer<()> {
+    // Of two at once, the later one has to be the one with the newer list.
+    static ONE: Mutex<()> = Mutex::new(());
+    let _one = ONE.lock().unwrap();
     let text = with(|all| {
         let servers: Vec<Value> = all.servers.iter().map(|one| json!({ "id": one.id, "name": one.name, "address": one.address.save(), "keep": one.keep, "auto": one.auto })).collect();
         json!({ "last": all.last, "servers": servers }).to_string()

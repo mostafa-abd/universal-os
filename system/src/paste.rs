@@ -120,7 +120,11 @@ fn fetch(kind: &str, to: &Path) -> Answer<()> {
     let file = File::create_new(to).map_err(why)?;
     let done = Command::new("timeout").args(["30", "wl-paste", "--type", kind]).stdin(Stdio::null()).stdout(file).stderr(Stdio::null()).status();
     let is_there = done.is_ok_and(|status| status.success()) && to.metadata().is_ok_and(|about| about.len() > 0);
-    if is_there { Ok(()) } else { Err("The picture on the clipboard could not be read".into()) }
+    if !is_there {
+        return Err("The picture on the clipboard could not be read".into());
+    }
+    // It exists nowhere else.
+    File::open(to).and_then(|file| file.sync_all()).map_err(why)
 }
 
 fn name_it(part: &Path, folder: &Path, name: &str) -> Answer<Value> {
