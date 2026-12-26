@@ -305,7 +305,8 @@ export const calculator = {
         fit();
       },
       'calculator:modes'() {
-        const button = $('[data-action="calculator:modes"]', windows.get('calculator').element);
+        const button = $('[data-action="calculator:modes"]', windows.get('calculator')?.element);
+        if (!button) return;
         const box = button.getBoundingClientRect();
         showContextMenu(box.left, box.bottom + 6, modeItems());
       },

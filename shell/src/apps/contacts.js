@@ -269,7 +269,9 @@ function change(path, value) {
   else place[last] = value;
 }
 
+/** A press can still come from a form that was saved or cancelled a moment ago. */
 function more(key) {
+  if (!state.draft) return;
   const entry =
     key === 'places' ? { street: '', city: '', region: '', code: '', country: '' } : { value: '' };
   const used = state.draft[key].map(({ kind }) => kind);
@@ -390,6 +392,7 @@ async function photoFrom(path) {
 
 async function choosePhoto() {
   const { draft } = state;
+  if (!draft) return;
   if (!system)
     return notify('contacts', 'Not in this demo', 'Pictures are chosen from your files.');
   const pictures = /\.(jpe?g|png|webp|gif|avif|bmp)$/i;
@@ -639,11 +642,13 @@ export const contacts = {
       'contacts:more': more,
       'contacts:less': (value) => {
         const [key, at] = value.split(' ');
+        if (!state.draft) return;
         state.draft[key].splice(Number(at), 1);
         draw();
       },
       'contacts:photo': choosePhoto,
       'contacts:no-photo': () => {
+        if (!state.draft) return;
         state.draft.photo = '';
         draw();
       },
