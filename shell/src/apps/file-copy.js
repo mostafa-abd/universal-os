@@ -20,8 +20,9 @@ import {
 } from '../data/folders.js';
 import { formatBytes } from '../data/home-files.js';
 import { carrySamples, chooseAll, makeGauge, planSamples } from '../data/transfer.js';
+import { notify } from '../shell/notifications.js';
 import { cancel, give, show } from './file-ask.js';
-import { endJob, initJobs, startJob, tellJob } from './job-panel.js';
+import { endJob, findJob, initJobs, isFromBefore, startJob, tellJob } from './job-panel.js';
 import { kindOf, smallPicture } from './previews.js';
 
 const STOPPED = 'Stopped';
@@ -100,6 +101,31 @@ function refuseLack({ needs, free }, place) {
   );
 }
 
+const ways = {
+  stop: (id) => call('files.stop', id).catch(() => {}),
+  pause: (id, rests) => call('files.pause', id, rests).catch(() => {}),
+};
+
+/**
+ * The page was loaded again, and the bridge still works for the one before. Its answer reaches nobody,
+ * so all that is known is in the news.
+ */
+function follow({ job: id, kind, name, rests, ended, failed }) {
+  const known = findJob(id);
+  if (!ended) {
+    const title = kind === 'move' ? 'Moving files' : 'Copying files';
+    if (!known) startJob({ id, title, ...ways }).rests = rests;
+    return tellJob(id, ({ rests: now }) => ({ note: name, line: now ? 'Paused' : 'Working…' }));
+  }
+  if (known) endJob(known);
+  if (failed)
+    notify(
+      'files',
+      'Some files were left out',
+      'They could not be copied or moved to their new place.',
+    );
+}
+
 /**
  * Moves or copies items into a folder. Answers with { problems, stopped }, or with null when the
  * user did not want it. What it did is in the batch, see folders.js.
@@ -116,11 +142,7 @@ export async function carry(kind, refs, place, batch) {
     );
   if (kind === 'move' && items.every((ref) => holderOf(ref) === place)) return null;
   const goal = kind === 'duplicate' ? '' : ` to “${folders[place].name}”`;
-  const job = startJob({
-    title: `${verbs[kind]} ${nameOf(items)}${goal}`,
-    stop: (id) => call('files.stop', id).catch(() => {}),
-    pause: (id, rests) => call('files.pause', id, rests).catch(() => {}),
-  });
+  const job = startJob({ title: `${verbs[kind]} ${nameOf(items)}${goal}`, ...ways });
   try {
     const plan = system
       ? await planFiles(kind, items, place, job.id)
@@ -156,11 +178,14 @@ export function initCopies() {
   });
   if (!system) return;
   // What was pressed last counts, because news from before can still be on their way.
-  onSystem('transfer', ({ job, bytes, items, name, rests: rested }) =>
+  onSystem('transfer', (news) => {
+    if (isFromBefore(news.job)) return follow(news);
+    const { job, bytes, items, name, rests: rested, ended } = news;
+    if (ended) return;
     tellJob(job, ({ gauge, several, rests = rested }) =>
       gauge
         ? { note: several ? name : '', ...gauge({ bytes, rests }, performance.now() / 1000) }
         : { line: `Counting… ${numberText(items)} items` },
-    ),
-  );
+    );
+  });
 }

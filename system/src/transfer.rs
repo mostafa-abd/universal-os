@@ -78,6 +78,9 @@ impl Drop for Watch {
 /// Counts what is done, tells the page about it now and then, and waits while the work rests.
 struct Meter<'a> {
     id: u64,
+    kind: &'a str,
+    /// How many items stayed where they were for a reason.
+    failed: Cell<usize>,
     job: Arc<Job>,
     tell: &'a dyn Fn(Value),
     bytes: Cell<u64>,
@@ -87,14 +90,14 @@ struct Meter<'a> {
 }
 
 impl<'a> Meter<'a> {
-    fn new(id: u64, tell: &'a dyn Fn(Value)) -> Self {
+    fn new(id: u64, kind: &'a str, tell: &'a dyn Fn(Value)) -> Self {
         let zero = || Cell::new(0);
-        Meter { id, job: job(id), tell, bytes: zero(), items: zero(), name: RefCell::default(), told: Cell::new(Instant::now()) }
+        Meter { id, kind, failed: Cell::new(0), job: job(id), tell, bytes: zero(), items: zero(), name: RefCell::default(), told: Cell::new(Instant::now()) }
     }
 
     fn say(&self, rests: bool) {
         self.told.set(Instant::now());
-        (self.tell)(json!({ "job": self.id, "bytes": self.bytes.get(), "items": self.items.get(), "name": *self.name.borrow(), "rests": rests }));
+        (self.tell)(json!({ "job": self.id, "kind": self.kind, "bytes": self.bytes.get(), "items": self.items.get(), "name": *self.name.borrow(), "rests": rests }));
     }
 
     /// Answers with false when the user ended the work.
@@ -113,9 +116,11 @@ impl<'a> Meter<'a> {
     }
 }
 
+/// A page that was loaded again gets no answer to what the one before has asked, so it hears of the end.
 impl Drop for Meter<'_> {
     fn drop(&mut self) {
         JOBS.lock().unwrap().remove(&self.id);
+        (self.tell)(json!({ "job": self.id, "ended": true, "failed": self.failed.get() }));
     }
 }
 
@@ -235,7 +240,7 @@ fn name_of(path: &Path) -> Answer<&str> {
 pub fn plan(wish: &Value, tell: &dyn Fn(Value)) -> Answer<Value> {
     let wish = Wish::read(wish)?;
     let folder = wish.folder()?;
-    let meter = Meter::new(wish.id, tell);
+    let meter = Meter::new(wish.id, wish.kind, tell);
     let (free, shares) = room(&folder);
     let (mut bytes, mut new, mut found) = (0, 0, Vec::new());
     for path in &wish.paths {
@@ -307,7 +312,7 @@ struct Work<'a> {
 pub fn run(value: &Value, tell: &dyn Fn(Value)) -> Answer<Value> {
     let wish = Wish::read(value)?;
     let folder = wish.folder()?;
-    let meter = Meter::new(wish.id, tell);
+    let meter = Meter::new(wish.id, wish.kind, tell);
     clean(&folder);
     let mut work =
         Work { wish: &wish, meter: &meter, choices: &value["choices"], steps: vec![], made: vec![], problems: vec![], skipped: 0, parts: 0 };
@@ -337,6 +342,7 @@ pub fn run(value: &Value, tell: &dyn Fn(Value)) -> Answer<Value> {
             break;
         }
     }
+    meter.failed.set(work.problems.len());
     Ok(json!({ "steps": work.steps, "made": work.made, "problems": work.problems, "skipped": work.skipped, "stopped": stopped }))
 }
 
@@ -568,10 +574,24 @@ mod tests {
         let value = json!({ "job": 1, "kind": kind, "paths": ["x"], "to": "" });
         let wish = Wish::read(&value).unwrap();
         let tell = |_: Value| {};
-        let meter = Meter::new(NEXT.fetch_add(1, Relaxed), &tell);
+        let meter = Meter::new(NEXT.fetch_add(1, Relaxed), kind, &tell);
         let mut work = Work { wish: &wish, meter: &meter, choices: &choices, steps: vec![], made: vec![], problems: vec![], skipped: 0, parts: 0 };
         does(&mut work);
         (work.problems, work.skipped)
+    }
+
+    #[test]
+    fn the_end_is_told_also_to_a_page_that_did_not_ask() {
+        let news = RefCell::new(Vec::new());
+        let tell = |value: Value| news.borrow_mut().push(value);
+        let meter = Meter::new(NEXT.fetch_add(1, Relaxed), "copy", &tell);
+        let id = meter.id;
+        meter.say(false);
+        meter.failed.set(2);
+        drop(meter);
+        let news = news.into_inner();
+        assert_eq!((news.len(), news[0]["kind"].as_str()), (2, Some("copy")));
+        assert_eq!(news[1], json!({ "job": id, "ended": true, "failed": 2 }));
     }
 
     #[test]

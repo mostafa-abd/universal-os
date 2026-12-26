@@ -11,7 +11,10 @@ const PATIENCE = 700;
 
 const jobs = new Map();
 /** The bridge outlives a page that is loaded again, so the numbers do not begin at one. */
-let nextId = Date.now();
+const firstId = Date.now();
+let nextId = firstId;
+/** Whether a page from before has begun this work. */
+export const isFromBefore = (id) => id < firstId;
 
 const barOf = (percent) =>
   percent
@@ -46,13 +49,14 @@ export function drawJobs() {
  * Adds work to the panel. `stop(id)` ends it, and `pause(id, rests)` lets it rest if it can. The
  * caller changes `percent`, `line` and `note`, and says when it is over with `endJob`.
  */
-export function startJob({ title, stop, pause = null }) {
-  const id = nextId++;
+export function startJob({ title, stop, pause = null, id = nextId++ }) {
   const job = { id, title, stop, pause, percent: 0, start: performance.now(), shown: false };
   jobs.set(id, job);
   job.timer = setTimeout(() => ((job.shown = true), drawJobs()), PATIENCE);
   return job;
 }
+
+export const findJob = (id) => jobs.get(id);
 
 export function endJob(job) {
   clearTimeout(job.timer);
