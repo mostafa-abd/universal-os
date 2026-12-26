@@ -102,6 +102,14 @@ export const isEditing = () => Boolean(open) && isHere();
 /** The picture that has not been saved yet, or null. */
 export const unsaved = () => (open && isChanged(open.past.now) ? nameOf(open.path) : null);
 
+/** What was changed and not saved, so that it can go on after a restart, or null. */
+export function unsavedEdit() {
+  settle();
+  if (!unsaved()) return null;
+  const { path, image, past, busy } = open;
+  return { path, mark: markOf(image), edit: past.now, isSaving: Boolean(busy) };
+}
+
 /** The picture as `draw` wants it, with a smaller copy that is quick. */
 const quick = () => ({ picture: open.small, width: open.image.width, height: open.image.height });
 const sides = () => sidesOf(open.image, now());
@@ -109,8 +117,11 @@ const frame = () => now().cut ?? [0, 0, ...sides()];
 
 /* ---------- Opening and saving ---------- */
 
-/** Starts the editor. At its end `done` hears the path of what was saved, or null. */
-export async function edit(path, done, first = 'light') {
+/**
+ * Starts the editor. At its end `done` hears the path of what was saved, or null. `before` are the
+ * changes that were made before a restart.
+ */
+export async function edit(path, done, before) {
   try {
     const [image, hasFirst] = await Promise.all([
       readPicture(path),
@@ -126,7 +137,8 @@ export async function edit(path, done, first = 'light') {
     canvas.setAttribute('role', 'img');
     canvas.setAttribute('aria-label', nameOf(path));
     open = { path, image, small, canvas, past: new Past(), live: null, hasFirst, done };
-    tab = first;
+    if (before) open.past.add({ ...noChange, ...before });
+    tab = 'light';
     ratio = '';
     listen(canvas);
     // The frame follows the picture when the window gets another size.

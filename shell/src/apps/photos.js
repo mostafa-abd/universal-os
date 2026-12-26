@@ -130,5 +130,9 @@ const real = system && homePhotos();
 export const photos = {
   render: real ? real.render : render,
   menus: real ? real.menus : menus,
-  init: () => (real ? registerActions(real.actions) : initSamples()),
+  init() {
+    if (!real) return initSamples();
+    registerActions(real.actions);
+    real.goOn();
+  },
 };

@@ -86,7 +86,7 @@ at('Pictures').items = { 'Boat.png': { bytes: 4 }, 'Cat.png': { bytes: 4 } };
 const { music } = await import('../shell/src/apps/music.js');
 const { photos } = await import('../shell/src/apps/photos.js');
 const { runAction } = await import('../shell/src/core/actions.js');
-const { prefs } = await import('../shell/src/core/prefs.js');
+const { prefs, saveAll } = await import('../shell/src/core/prefs.js');
 const files = await import('../shell/src/data/folders.js');
 const { tabStates } = await import('../shell/src/shell/tabs.js');
 const { closeWindow, openWindow, setAppRenderer, windows } =
@@ -95,6 +95,8 @@ const { closeWindow, openWindow, setAppRenderer, windows } =
 const apps = { music, photos };
 setAppRenderer((id) => (apps[id] ? { ...apps[id].render(), ready() {} } : { body: '' }));
 prefs.notices = false;
+const mark = await answers['pictures.mark']?.('Pictures/Cat.png');
+prefs.photoEdit = { path: 'Pictures/Cat.png', mark, edit: { look: 'mono' } };
 photos.init();
 const rest = () => new Promise((resolve) => setTimeout(resolve, 40));
 const open = () => tabStates('photos').map(({ state }) => state.open);
@@ -103,6 +105,19 @@ const rename = async (path, name) => {
   await files.renameItem(await files.findByPath(path), name);
   await rest();
 };
+
+test('changes to a picture that are not saved are there again after a restart', async () => {
+  await rest();
+  assert.equal(prefs.photoEdit, null);
+  assert.deepEqual(open(), ['Pictures/Cat.png']);
+  // The computer turns off once more.
+  await saveAll();
+  assert.equal(prefs.photoEdit.path, 'Pictures/Cat.png');
+  assert.equal(prefs.photoEdit.edit.look, 'mono');
+  // Whoever saves them after all does not get them back later.
+  await runAction('photos:save');
+  assert.equal(prefs.photoEdit, null);
+});
 
 test('a picture with another name stays open, a favorite and in its album', async () => {
   prefs.photoAlbums = [{ id: 1, name: 'Sea', paths: ['Pictures/Cat.png', 'Pictures/Boat.png'] }];

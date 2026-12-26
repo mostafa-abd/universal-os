@@ -2,7 +2,7 @@
 import { runAction } from '../core/actions.js';
 import { $, esc, on } from '../core/dom.js';
 import { along, t } from '../core/language.js';
-import { prefs, setPref } from '../core/prefs.js';
+import { beforeEnd, prefs, setPref } from '../core/prefs.js';
 import { dateText } from '../core/region.js';
 import { call } from '../core/system.js';
 import { symbol } from '../art/icons.js';
@@ -20,7 +20,8 @@ import { findDisk } from '../data/disks.js';
 import { onFileMove } from '../data/folders.js';
 import { fileUrl, findHome, formatBytes } from '../data/home-files.js';
 import { library } from '../data/library.js';
-import { fileOf, formatOf, nameOf, packed, readPicture } from '../data/picture-files.js';
+import { fileOf, formatOf, markNow, nameOf, packed, readPicture } from '../data/picture-files.js';
+import { vaultAround } from '../data/vaults.js';
 import { useAsWallpaper } from '../shell/appearance.js';
 import { addContextMenu, showContextMenu } from '../shell/context-menu.js';
 import { item, line, submenu } from '../shell/menu.js';
@@ -57,6 +58,7 @@ import {
   settle,
   turnPicture,
   unsaved,
+  unsavedEdit,
 } from './photo-editor.js';
 import { askExport, initExport } from './photo-export.js';
 import { cardFolder, cards, importItems, news } from './photo-import.js';
@@ -518,7 +520,7 @@ export function homePhotos() {
   /** The tab in which a picture is being changed. There is one editor for all of them. */
   const editingTab = () => tabStates(APP).find((tab) => tab.state.editing);
 
-  function startEdit(path) {
+  function startEdit(path, before) {
     const [one] = targets(path);
     if (!one || isCard()) return;
     const busyTab = editingTab();
@@ -530,13 +532,49 @@ export function homePhotos() {
     Object.assign(state, { open: one, editing: true });
     openWindow(APP);
     const mine = thisTab(APP);
-    return edit(one, (saved) => {
-      const tab = mine() ?? state;
-      tab.editing = false;
-      if (!saved) return;
-      Object.assign(tab, { open: saved, sides: '' });
-      pictures.refresh();
-    });
+    return edit(
+      one,
+      (saved) => {
+        const tab = mine() ?? state;
+        tab.editing = false;
+        if (prefs.photoEdit) setPref('photoEdit', null);
+        if (!saved) return;
+        Object.assign(tab, { open: saved, sides: '' });
+        pictures.refresh();
+      },
+      before,
+    );
+  }
+
+  /** What is made of a picture in a locked folder is never kept outside of it. */
+  function keepEdit() {
+    const made = unsavedEdit();
+    if (made && !vaultAround(made.path)) setPref('photoEdit', made);
+  }
+
+  /** Changes that were not saved when the desktop stopped. */
+  async function goOn() {
+    const made = prefs.photoEdit;
+    if (!made) return;
+    setPref('photoEdit', null);
+    const { path, mark, isSaving, edit: before } = made;
+    await findHome();
+    // They were made for this version of the picture, and fit no other one.
+    if ((await markNow(path)) !== mark)
+      return isSaving
+        ? undefined
+        : notify(
+            APP,
+            'Your unsaved changes to a picture could not be restored',
+            `${nameOf(path)} was moved, deleted or changed in the meantime.`,
+          );
+    show(path);
+    await startEdit(path, before);
+    notify(
+      APP,
+      'Your unsaved changes to a picture have been restored',
+      'Press Done to save them, or Cancel if you do not need them.',
+    );
   }
 
   /** Asks before changes are lost, and runs `then` when the picture was left. */
@@ -666,6 +704,8 @@ export function homePhotos() {
   pictures.follow();
   initEditor(() => state.editing);
   initExport();
+  beforeEnd(keepEdit);
+  addEventListener('pagehide', keepEdit);
   guardClose(APP, () => {
     const tab = editingTab();
     if (!tab) return false;
@@ -764,6 +804,7 @@ export function homePhotos() {
   return {
     render,
     menus,
+    goOn,
     actions: {
       'photos:refresh': pictures.refresh,
       'photos:show': show,
