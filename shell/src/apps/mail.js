@@ -568,7 +568,7 @@ function tell(news) {
   if (locked || news.length > 3)
     return notify('mail', 'Mail', `${news.length} new message${news.length > 1 ? 's' : ''}`);
   for (const { from, subject } of [...news].reverse())
-    notify('mail', nameOf(from), subject || 'No subject');
+    notify('mail', nameOf(from), subject || t('No subject'), { theirs: ['title', 'text'] });
 }
 
 /* ---------- Drawing ---------- */

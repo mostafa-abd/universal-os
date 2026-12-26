@@ -1,4 +1,5 @@
 /** Tells about reminders at their time, also when the app is closed. */
+import { t } from '../core/language.js';
 import { prefs, setPref } from '../core/prefs.js';
 import { onSystem } from '../core/system.js';
 import { dueNow, isLate, nextTell, tick, whenText, withIds } from '../data/reminders.js';
@@ -39,6 +40,7 @@ function look() {
       `${tell.length} reminders`,
       tell.map(({ text }) => text).join(', '),
       {
+        theirs: ['text'],
         act: () => openWindow('reminders'),
       },
     );
@@ -46,7 +48,8 @@ function look() {
 }
 
 function announce({ id, text, note, ...rest }) {
-  notify('reminders', text, note || whenText(rest), {
+  notify('reminders', text, note || t(whenText(rest)), {
+    theirs: ['title', 'text'],
     actions: [
       ['done', 'Complete'],
       ['later', 'In 1 Hour'],

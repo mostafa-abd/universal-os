@@ -209,7 +209,8 @@ export const does = {
   },
   playlist: ({ list, isMixed }) => playList(list, isMixed),
   wait: ({ seconds }, { signal }) => pause(seconds * 1000, signal),
-  say: ({ text }, { name }) => void notify('automations', name, text.trim()),
+  say: ({ text }, { name }) =>
+    void notify('automations', name, text.trim(), { theirs: ['title', 'text'] }),
   copy: ({ text }) => (system ? call('clipboard.put', text) : navigator.clipboard.writeText(text)),
   pack,
   scale,

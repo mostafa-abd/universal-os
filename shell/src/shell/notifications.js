@@ -65,13 +65,14 @@ function complete(notice) {
 /**
  * Shows a banner and keeps the message in Notification Center. `actions` are pairs of a name and
  * a label for buttons, and `act` hears which one was used, or "default" for a click elsewhere.
+ * `theirs` names what a person wrote, which is never translated: ['title', 'text'].
  */
-export const notify = (app, title, text, { actions = [], act } = {}) =>
+export const notify = (app, title, text, { actions = [], act, theirs = [] } = {}) =>
   receive(
     complete({
       app,
-      title: t(title),
-      text: text && t(text),
+      title: theirs.includes('title') ? title : t(title),
+      text: theirs.includes('text') ? text : text && t(text),
       actions: actions.map(([id, label]) => [id, t(label)]),
       act,
     }),

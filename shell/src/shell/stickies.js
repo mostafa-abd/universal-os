@@ -142,6 +142,7 @@ function remove(id) {
   if (!text.trim()) return;
   let isBack = false;
   notify(APP, 'The sticky note was deleted', text.trim().split('\n')[0], {
+    theirs: ['text'],
     actions: [['undo', 'Undo']],
     act(how) {
       if (how !== 'undo' || isBack) return;
@@ -161,6 +162,7 @@ function toNotes(id) {
   ]);
   save(prefs.stickies.filter((one) => one !== note));
   notify(APP, 'The sticky note is in Notes now', note.text.trim().split('\n')[0], {
+    theirs: ['text'],
     act: () => openWindow('notes'),
   });
 }

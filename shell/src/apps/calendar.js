@@ -410,7 +410,8 @@ export function announceEvents(now = new Date()) {
     if (told.has(key)) continue;
     told.add(key);
     const place = event.place ? ` ${event.place}` : '';
-    notify('calendar', event.title, `${t(aboutTime(event, new Date(minute)))}${place}`);
+    const text = `${t(aboutTime(event, new Date(minute)))}${place}`;
+    notify('calendar', event.title, text, { theirs: ['title', 'text'] });
   }
 }
 
