@@ -104,8 +104,16 @@ export function initPhoneTalk() {
     const text = $('textarea', target).value.trim();
     const { notice } = target.dataset;
     if (!text) return;
-    delete state.drafts[`notice ${notice}`];
+    const key = `notice ${notice}`;
+    delete state.drafts[key];
     $('textarea', target).value = '';
-    noticeCall('The answer was not sent', 'reply', { notice, text });
+    ask('reply', { device: current()?.wifi?.id, notice, text }).then(loadNotices, (error) => {
+      fail('The answer was not sent')(error);
+      // Nobody wants to type it twice.
+      state.drafts[key] = [text, state.drafts[key]].filter(Boolean).join('\n');
+      const now = $(`textarea[data-draft="${CSS.escape(key)}"]`);
+      if (now) now.value = state.drafts[key];
+      draw();
+    });
   });
 }

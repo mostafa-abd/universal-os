@@ -159,7 +159,12 @@ export async function heardMessages({ device, threads }) {
   const to = state.fresh?.person && [state.fresh.person.number];
   // The first message to somebody makes a conversation on the phone.
   const made = to && state.waiting.some((one) => samePeople(one.to, to)) && threadWith(to);
-  if (made) return openThread(made.id);
+  if (made) {
+    // What was typed after it goes on there, and does not wait for the next new receiver.
+    const { new: next, ...others } = state.drafts;
+    if (next) state.drafts = { ...others, [made.id]: next };
+    return openThread(made.id);
+  }
   if (state.thread && threads.map(String).includes(String(state.thread)))
     return openThread(state.thread);
   draw();
@@ -406,17 +411,22 @@ async function sendDraft(form) {
   const key = field.dataset.textDraft;
   const to = numbersOf(people);
   state.sending = true;
+  // The phone takes a moment, and the next message can be typed meanwhile.
+  delete state.drafts[key];
+  field.value = '';
   draw();
-  try {
-    await send(to, text);
-    delete state.drafts[key];
-    field.value = '';
-  } catch (error) {
-    fail('The message was not sent')(error);
-  }
+  const isSent = await send(to, text).then(
+    () => true,
+    (error) => {
+      fail('The message was not sent')(error);
+      state.drafts[key] = [text, state.drafts[key]].filter(Boolean).join('\n');
+      const now = $(`textarea[data-text-draft="${CSS.escape(key)}"]`);
+      if (now) now.value = state.drafts[key];
+    },
+  );
   state.sending = false;
   draw();
-  if (state.drafts[key]) return;
+  if (!isSent) return;
   toEnd();
   // Over Bluetooth the message is there at once, and with Android a moment later.
   heardMessages({ device: state.device, threads: [state.thread] });
