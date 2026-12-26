@@ -154,6 +154,8 @@ pub struct Choices {
     /// Every folder with an entry somewhere inside of it, and whether one of them is kept. A list can
     /// have thousands of entries, and this is asked for every folder of Windows.
     above: HashMap<Vec<String>, bool>,
+    /// What is left out, with its letters as the entry has them.
+    out: HashMap<Vec<String>, Vec<PathBuf>>,
 }
 
 impl Choices {
@@ -161,12 +163,15 @@ impl Choices {
     pub fn read(files: &Value, drive: &str) -> Self {
         let entries = files.as_array().into_iter().flatten().filter_map(|file| {
             let names = names_in(file["from"].as_str()?, drive)?;
-            Some((small(&names), file["keep"] != false))
+            Some((names, file["keep"] != false))
         });
-        let mut choices = Choices { entries: HashMap::new(), above: HashMap::new() };
-        for (path, keep) in entries {
+        let mut choices = Choices { entries: HashMap::new(), above: HashMap::new(), out: HashMap::new() };
+        for (names, keep) in entries {
             // Two answers about the same path: it is kept.
-            *choices.entries.entry(path).or_insert(false) |= keep;
+            *choices.entries.entry(small(&names)).or_insert(false) |= keep;
+            if !keep {
+                choices.out.entry(small(&names)).or_default().push(names.iter().collect());
+            }
         }
         for (path, keep) in &choices.entries {
             for end in 0..path.len() {
@@ -186,14 +191,20 @@ impl Choices {
         self.answer(path).is_some()
     }
 
+    /// Something else has exactly the name that was left out, so nobody has decided about this one.
+    fn is_twin(&self, root: &Path, place: &Path, path: &[String]) -> bool {
+        let is_there = |out: &PathBuf| about(&root.join(out)).map_or_else(|error| error.kind() != ErrorKind::NotFound, |_| true);
+        self.out.get(path).is_some_and(|all| !all.iter().any(|out| root.join(out) == place) && all.iter().any(is_there))
+    }
+
     /// Tells about everything that is kept, with its path in small letters. It goes down from the drive
     /// itself, so nothing on the way can fail without a word.
     pub fn each(&self, root: &Path, tell: &mut dyn FnMut(&[String], Found)) {
-        self.each_in(root, &[], false, tell);
+        self.each_in(root, root, &[], false, tell);
     }
 
-    fn each_in(&self, place: &Path, path: &[String], above: bool, tell: &mut dyn FnMut(&[String], Found)) {
-        let keep = self.entries.get(path).copied().unwrap_or(above);
+    fn each_in(&self, root: &Path, place: &Path, path: &[String], above: bool, tell: &mut dyn FnMut(&[String], Found)) {
+        let keep = self.entries.get(path).map_or(above, |keep| *keep || self.is_twin(root, place, path));
         // Without a choice inside of it, nothing in there can count.
         if !keep && self.above.get(path) != Some(&true) {
             return;
@@ -208,7 +219,7 @@ impl Choices {
                 };
                 let mut path = path.to_vec();
                 path.push(entry.file_name().to_string_lossy().to_lowercase());
-                self.each_in(&entry.path(), &path, keep, tell);
+                self.each_in(root, &entry.path(), &path, keep, tell);
             }
         } else if is_closed(place, &about) {
             if !is_start_name(place) {
@@ -1011,8 +1022,8 @@ pub mod tests {
 
     #[test]
     fn an_answer_about_one_name_is_none_about_its_twin() {
-        // The person gave up "Old", and its twin came later.
-        for twin in ["OLD"] {
+        // The person left out "Work", and gave up "Old". Both twins came later.
+        for twin in ["WORK", "OLD"] {
             let moved = Moved::new("twin");
             moved.note(|note| note["given"] = json!([r"C:\Old"]));
             fs::create_dir_all(moved.windows.0.join(twin)).unwrap();

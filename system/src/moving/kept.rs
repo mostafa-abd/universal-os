@@ -558,6 +558,19 @@ fn undecided(links: &Links, decided: &[Vec<String>], others: &[(Vec<String>, Str
     found
 }
 
+/// What differs from something that was left out only in its capital letters. The answer was not about
+/// that one. The keeper has the same rule.
+fn twins(links: &Links, parts: &[String]) -> Vec<(String, String)> {
+    let exact = links.root.join(parts.iter().collect::<PathBuf>());
+    if look_at(&exact).is_err_and(|error| is_gone(&error)) {
+        return Vec::new();
+    }
+    let There { found, links: leading, closed } = find_all(links.root, parts);
+    let found = found.into_iter().filter(|path| *path != exact && has_something(path, links)).chain(leading.into_iter().filter(|link| !links.is_fine(link)));
+    let all = found.map(|path| (path, UNDECIDED.to_owned())).chain(closed).filter(|(path, _)| !exact.starts_with(path));
+    all.map(|(path, reason)| (windows_name(links.drive, &full(&[], path.strip_prefix(links.root).unwrap_or(&path))), reason)).collect()
+}
+
 /// What was written down before. An unfinished last line is left out.
 fn read_list(text: &str) -> HashMap<String, String> {
     let whole = text.rfind('\n').map_or("", |end| &text[..end]);
@@ -692,7 +705,12 @@ fn run(package: &Package, places: &Move, now: &str, tell: &mut dyn FnMut(&Value)
     for kept in &package.files {
         let Some((drive, parts)) = windows_parts(&kept.from).filter(|(drive, _)| *drive == package.drive) else { continue };
         decided.push(parts.clone());
-        if !kept.keep || is_given(&kept.from) {
+        if !kept.keep {
+            let others = links.iter().flat_map(|links| twins(links, &parts));
+            left.extend(others.filter(|(from, _)| !is_given(from) && !package.files.iter().any(|one| one.from == *from)));
+            continue;
+        }
+        if is_given(&kept.from) {
             continue;
         }
         let Some(to) = &kept.to else {
@@ -1312,6 +1330,7 @@ mod tests {
         case("twin-file", |root| write(root, b"FILM.mkv"), &[("C:\\FILM.mkv", TWIN)]),
         case("twin-folder", |root| write(root, b"Users/Sam/VIDEOS/b.mp4"), &[("C:\\Users\\Sam\\VIDEOS", TWIN)]),
         case("twin-around", |root| write(root, b"users/Sam/Videos/b.mp4"), &[("C:\\users\\Sam\\Videos", TWIN)]),
+        case("twin-of-something-left-out", |root| write(root, b"Users/Sam/OLD/y"), &[("C:\\Users\\Sam\\OLD", UNDECIDED)]),
         case("pipe-in-a-kept-folder", |root| pipe(root.join("Users/Sam/Videos/pipe")), &[("C:\\Users\\Sam\\Videos\\pipe", KIND)]),
         case("pipe-at-top", |root| pipe(root.join("pipe")), &[("C:\\pipe", UNDECIDED)]),
     ];
