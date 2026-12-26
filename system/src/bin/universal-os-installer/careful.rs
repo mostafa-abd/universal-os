@@ -532,7 +532,7 @@ fn apply(disk: &File, part: &File, start: u64) -> Answer<bool> {
     for is_real in [false, true] {
         let mut row = Row::new(part, &note.places);
         row.read(&mut gap).map_err(why)?;
-        let mut is_ours = true;
+        let (mut is_ours, mut has_begun) = (true, false);
         for _ in 0..note.count {
             row.read(&mut entry).map_err(why)?;
             let (at, rest) = entry.split_at(8);
@@ -548,10 +548,20 @@ fn apply(disk: &File, part: &File, start: u64) -> Answer<bool> {
             part.read_exact_at(&mut now[..length], at).map_err(why)?;
             let same = |place: usize| now[place * SECTOR..][..SECTOR] == new[place * SECTOR..][..SECTOR];
             let was = short_sums(&now);
-            is_ours &= (0..unit / SECTOR).all(|place| same(place) || was[place * SHORT..][..SHORT] == sums[place * SHORT..][..SHORT]);
+            let is_old = |place: usize| was[place * SHORT..][..SHORT] == sums[place * SHORT..][..SHORT];
+            is_ours &= (0..unit / SECTOR).all(|place| same(place) || is_old(place));
+            // Free space that was given back reads as zeros, and those say nothing.
+            has_begun |= (0..unit / SECTOR).any(|place| same(place) && !is_old(place) && sums[place * SHORT..][..SHORT] != [0; SHORT]);
         }
         if !is_real && row.finish() != note.sum {
-            return Err(why(Error::other("the note is damaged")));
+            if has_begun {
+                return Err(why(Error::other("the note is damaged")));
+            }
+            // Windows was used, and has written where the changes waited. None of them was made yet, so
+            // the partition is whole. The note goes, or nobody could ever go on. What it has taken the
+            // place of is not known for sure either, and nobody uses that space.
+            put(disk, &[0; NOTE], NOTE_AT).and_then(|()| disk.sync_all()).map_err(why)?;
+            return Ok(false);
         }
         if !is_ours {
             put(disk, &gap, NOTE_AT).and_then(|()| disk.sync_all()).map_err(why)?;
@@ -806,11 +816,40 @@ mod tests {
         write_down(&disk, &layer, START).unwrap();
         let place = Note::read(&disk).unwrap().unwrap().places[0].0;
         part.write_all_at(&[1], place + NOTE as u64 + 700).unwrap();
+        // One of the changes was made already, so the partition is not whole.
+        let mut old = [0; 512];
+        part.read_exact_at(&mut old, 0).unwrap();
+        let mut new = old;
+        new[100..].fill(9);
+        part.write_all_at(&new, 0).unwrap();
         let before = all(&part);
         assert!(apply(&disk, &part, START).is_err());
         assert!(all(&part) == before);
         disk.write_all_at(&[1], NOTE_AT + 60).unwrap();
         assert!(!apply(&disk, &part, START).unwrap());
+    }
+
+    /// The power went after the note was written, and then Windows was used for a while.
+    #[test]
+    fn a_note_whose_changes_are_gone_goes_too() {
+        for bytes in [&[1; 9000][..], &[0; 100 * 4096]] {
+            let (_files, disk, part) = Files::new("gone");
+            // Sectors in use that are empty, as there are many.
+            part.write_all_at(&[0; 4096], 0).unwrap();
+            let mut layer = Layer::new(part.try_clone().unwrap(), SIZE, free(), MOST);
+            change(&mut layer);
+            write_down(&disk, &layer, START).unwrap();
+            let place = Note::read(&disk).unwrap().unwrap().places[0].0;
+            part.write_all_at(bytes, place).unwrap();
+            let before = all(&part);
+            assert!(!apply(&disk, &part, START).unwrap());
+            assert!(all(&part) == before && Note::read(&disk).unwrap().is_none());
+            // The next try is like the first one.
+            let mut layer = Layer::new(part.try_clone().unwrap(), SIZE, free(), MOST);
+            change(&mut layer);
+            write_down(&disk, &layer, START).unwrap();
+            assert!(apply(&disk, &part, START).unwrap());
+        }
     }
 
     #[test]
