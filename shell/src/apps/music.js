@@ -731,6 +731,14 @@ function love(songs) {
   draw();
 }
 
+const tellLost = (count) =>
+  count &&
+  notify(
+    APP,
+    count === 1 ? 'One entry was left out' : `${count} entries were left out`,
+    count === 1 ? 'Its file is not on this computer.' : 'Their files are not on this computer.',
+  );
+
 const isListFile = (name) => /\.m3u8?$/i.test(name);
 
 async function importList(given) {
@@ -756,13 +764,7 @@ async function importList(given) {
     setPref('playlists', withList(prefs.playlists, called, { songs: placed.map(entryOf) }));
     openWindow(APP);
     go(`list ${prefs.playlists.at(-1).id}`);
-    const lost = songs.length - placed.length + left;
-    if (lost)
-      notify(
-        APP,
-        lost === 1 ? 'One entry was left out' : `${lost} entries were left out`,
-        lost === 1 ? 'Its file is not on this computer.' : 'Their files are not on this computer.',
-      );
+    tellLost(songs.length - placed.length + left);
   } catch (error) {
     failed(error);
   }
@@ -782,16 +784,21 @@ async function exportList(id) {
   const folder = await chooseFolder('Music', 'Save Here');
   if (folder === null || folder === undefined) return;
   try {
+    await needSongs();
+    if (library.error) throw new Error(library.error);
     const songs = songsOf(list);
     const ways = await call(
       'songs.routes',
       folder,
       songs.map(({ path }) => path),
     );
-    const text = writeList(
-      list.name,
-      songs.map((one, at) => ({ ...one, route: ways[at] })).filter(({ route }) => route),
-    );
+    const there = songs
+      .map((one, at) => ({ ...one, route: ways[at] }))
+      .filter(({ route }) => route);
+    const all = isSmart(list) ? songs.length : list.songs.length;
+    if (all && !there.length)
+      return notify(APP, 'No song of this playlist was found', `“${list.name}”`);
+    const text = writeList(list.name, there);
     const name = `${
       list.name
         .replace(/[/\\:*?"<>|]/g, ' ')
@@ -800,6 +807,7 @@ async function exportList(id) {
     }.m3u8`;
     const saved = await createFile(folder, name, text);
     notify(APP, 'The playlist was saved', `“${nameOf(saved.path)}”`);
+    tellLost(all - there.length);
   } catch (error) {
     failed(error);
   }
