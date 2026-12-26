@@ -683,9 +683,15 @@ def full_memory(machine):
     check('the app is closed', not is_there)
     check('the computer always answered', slowest < 30, f'{slowest:.0f} s')
     check('the desktop is the same one', machine.run('pgrep -f "^/usr/libexec/universal-os/bridge" | head -1').strip() == before)
-    said = machine.page("return await until(() => document.body.innerText.includes('The memory of this computer was full'), 20000)", 40)
+    # The card itself is drawn by another program and leaves again. The list keeps what it said.
+    said = machine.page("""
+      const list = one('#notification-center');
+      if (list.hidden) one('#clock').click();
+      const said = await until(() => list.innerText.includes('The memory of this computer was full'), 20000);
+      return said || list.innerText.slice(0, 600);
+    """, 40)
     machine.shot('full-memory')
-    check('a notice says it', bool(said), said)
+    check('a notice says it', said is True, said)
 
 
 def chats(machine):
