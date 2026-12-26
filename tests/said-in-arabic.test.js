@@ -50,3 +50,11 @@ test('how old somebody is', () => {
   for (const year of [1990, 2016, 2024, 2025, 2026])
     isSaid(birthdayText(`${year}-02-03`, new Date(2026, 11, 26)).split(' · ')[1]);
 });
+
+test('what stands above the letter that is answered', () => {
+  // The names of the months come from the language of the system.
+  isSaid('22 ديسمبر 2026 at 9:05 ص');
+  isSaid(`On ${look('22 ديسمبر 2026 at 9:05 ص')}, نور wrote:`);
+  for (const text of ['Begin forwarded message:', 'From:', 'Subject:', 'Date:', 'To:'])
+    isSaid(text);
+});

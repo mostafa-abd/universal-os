@@ -1,5 +1,6 @@
 /** What Mail works out by itself: names, times, answers and the links in a text. */
 import { isPlain, readLook } from './font-look.js';
+import { t } from '../core/language.js';
 import { dateText, shortDate, timeText } from '../core/region.js';
 
 /** Mailboxes that every account can have, in the order of the sidebar, with their symbols. */
@@ -178,23 +179,32 @@ export function answerTo(letter, own, all = false) {
     to: listOf(to),
     cc: all ? listOf(others) : '',
     subject: withMark('Re', letter.subject),
-    text: `\n\nOn ${longTime(letter.time)}, ${nameOf(letter.from)} wrote:\n${quoted(letter.text)}`,
+    text: `\n\n${t(`On ${t(longTime(letter.time))}, ${nameOf(letter.from)} wrote:`)}\n${quoted(letter.text)}`,
     answers: letter.id,
     references: [...(letter.references ?? []), letter.id].filter(Boolean),
   });
 }
 
+/** This becomes a part of the letter, so it is in the language of the person at once. */
+const head = (letter) =>
+  [
+    `${t('From:')} ${written(letter.from)}`,
+    `${t('Subject:')} ${letter.subject}`,
+    `${t('Date:')} ${t(longTime(letter.time))}`,
+    `${t('To:')} ${listOf(letter.to)}`,
+  ].join('\n');
+
 /** The files of the letter go along. `place` says where the letter is: { box, uid }. */
 export const forwardOf = (letter, place) =>
   newDraft({
     subject: withMark('Fwd', letter.subject),
-    text: `\n\nBegin forwarded message:\n\nFrom: ${written(letter.from)}\nSubject: ${letter.subject}\nDate: ${longTime(letter.time)}\nTo: ${listOf(letter.to)}\n\n${letter.text}`,
+    text: `\n\n${t('Begin forwarded message:')}\n\n${head(letter)}\n\n${letter.text}`,
     files: letter.files.map(({ part, name, size }) => ({ ...place, part, name, size })),
   });
 
 /** A letter as it stands on paper. */
 export const printed = (letter) =>
-  `${letter.subject}\n\nFrom: ${written(letter.from)}\nDate: ${longTime(letter.time)}\nTo: ${listOf(letter.to)}\n\n\n${letter.text}`;
+  `${letter.subject}\n\n${t('From:')} ${written(letter.from)}\n${t('Date:')} ${t(longTime(letter.time))}\n${t('To:')} ${listOf(letter.to)}\n\n\n${letter.text}`;
 
 /** Goes on with a letter from Drafts, which is replaced by the next one. */
 export const openedDraft = (letter, place) =>
