@@ -10,7 +10,7 @@ import { notify } from '../shell/notifications.js';
 import { closeLayer } from '../shell/overlays.js';
 import { renderWindow, windows } from '../shell/windows.js';
 import { button, row, switchRow } from './settings-rows.js';
-import { openForm, secret, send } from './password-dialog.js';
+import { afterForm, openForm, secret, send } from './password-dialog.js';
 
 let state = null;
 let timer = 0;
@@ -50,12 +50,20 @@ export async function askComputer(title, what, values = {}, why = '') {
     }
     waiting?.resolve(false);
     return new Promise((resolve) => {
-      waiting = { what, values, resolve };
+      const mine = { what, values, resolve };
+      waiting = mine;
       openForm('warden-password', {
         title: 'Your password',
         text: why || 'This changes who can reach this computer.',
         fields: secret('warden-password', 'Password'),
         go: 'Continue',
+      });
+      // Nobody typed it, so a menu shows again what is true.
+      afterForm('warden-password', () => {
+        if (waiting !== mine) return;
+        waiting = null;
+        resolve(false);
+        draw();
       });
     });
   }
@@ -67,11 +75,12 @@ export async function askComputer(title, what, values = {}, why = '') {
 async function submitPassword(form) {
   const { what, values, resolve } = waiting;
   const password = $('#warden-password').value;
-  if (
-    !(await send(form, 'Please wait…', () => call('computer.ask', what, { ...values, password })))
-  )
-    return;
-  waiting = null;
+  const isDone = await send(form, 'Please wait…', async () => {
+    await call('computer.ask', what, { ...values, password });
+    // Before the dialog is gone, which means "no" otherwise.
+    waiting = null;
+  });
+  if (!isDone) return;
   await loadComputer();
   resolve(true);
 }
