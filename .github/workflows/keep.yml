@@ -126,6 +126,18 @@ jobs:
               grep -q "1 passed" /tmp/log'
           done
 
+  # Chrome, Edge and the others can still be installed: see image/test-makers.sh.
+  makers:
+    if: ${{ !inputs.base }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          docker run --rm -v "$PWD:/repo:ro" debian:13 bash -euc '
+            apt-get update -q > /dev/null; apt-get install -qy --no-install-recommends curl ca-certificates gpg > /dev/null
+            /repo/image/test-makers.sh'
+
   # Drivers use the same trial at the first start and the same way back.
   drivers:
     if: ${{ !inputs.base }}

@@ -95,7 +95,7 @@ const MAKERS: [Maker; 6] = [
         server: Server::TeamViewer,
         keys: &["https://linux.teamviewer.com/pubkey/currentkey.asc"],
         key: "/etc/universal-os/teamviewer.gpg",
-        numbers: &["8CAE012EBFAC38B17A937CD8C5E224500C1289C0"],
+        numbers: &["AB2985BDE164897BA46EA69A234FAACB575B15D1"],
         settings: None,
     },
 ];
