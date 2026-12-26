@@ -18,8 +18,8 @@ export const stays = [
 /** A menu knows words only, and the bridge takes minutes as a number. */
 export const stayFor = (choice) => (/^\d+$/.test(choice) ? Number(choice) : choice);
 
-const none = { here: true, folders: [], work: null };
-let state = none;
+/** `problem` says why the list did not come. The folders are then those of the last time. */
+let state = { here: true, folders: [], work: null, problem: '' };
 const listeners = [];
 
 export const vaults = () => state;
@@ -36,7 +36,11 @@ export const vaultAt = (path) => state.folders.find((folder) => folder.path === 
 /** Asks again. Answers with what is new since the last time: the folders that closed. */
 export async function loadVaults() {
   if (!system) return { closed: [], news: [] };
-  const { news = [], ...next } = await call('vault.list').catch(() => ({ ...none, here: false }));
+  const { news = [], ...list } = await call('vault.list').catch(({ message }) => ({
+    ...state,
+    problem: message,
+  }));
+  const next = { problem: '', ...list };
   const isOpen = (path) => next.folders.some((one) => one.path === path && one.state === 'open');
   const closed = state.folders.filter((one) => one.state === 'open' && !isOpen(one.path));
   state = next;

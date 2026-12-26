@@ -15,7 +15,7 @@ globalThis.host = {
   on: () => {},
 };
 const { bitsOf, makePassword, strengthOf } = await import('../shell/src/data/passwords.js');
-const { canLock, loadVaults, problemWithNew, stayFor, stays, vaultAround, vaultAt, vaults } =
+const { canLock, loadVaults, problemWithNew, stayFor, stays, vaultAround, vaultAt } =
   await import('../shell/src/data/vaults.js');
 
 test('made passwords are strong, different and can be typed anywhere', () => {
@@ -90,13 +90,24 @@ test('a folder that closed is named once, and the parent of a path is found', as
   const { closed, news } = await loadVaults();
   assert.deepEqual([closed, news], [['Work', 'Work/Deep'], []]);
   assert.deepEqual((await loadVaults()).closed, []);
+});
 
-  // A bridge that does not answer must not look as if every folder were open.
-  does['vault.list'] = () => {
-    throw new Error('No');
-  };
+test('a list that did not come does not blame a missing program', async () => {
+  const { locksPart } = await import('../shell/src/apps/privacy-locks.js');
+  const open = { path: 'Work', name: 'Work', state: 'open', stay: 'lock' };
+  does['vault.list'] = () => ({ here: true, folders: [open], work: null });
   await loadVaults();
-  assert.deepEqual(vaults().folders, []);
+  does['vault.list'] = () => {
+    throw new Error('The system does not answer');
+  };
+  // The folder is still what it was: it neither closed nor lost its password.
+  assert.deepEqual((await loadVaults()).closed, []);
+  assert.equal(vaultAt('Work').state, 'open');
+  assert.ok(locksPart().includes('The system does not answer'));
+  assert.ok(!locksPart().includes('not on this computer'));
+  does['vault.list'] = () => ({ here: false, folders: [], work: null });
+  await loadVaults();
+  assert.ok(locksPart().includes('not on this computer'));
 });
 
 test('the menu offers what fits the folder, and a name cannot bring markup', async () => {

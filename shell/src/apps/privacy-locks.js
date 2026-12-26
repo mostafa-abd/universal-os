@@ -59,7 +59,8 @@ function folderRow({ path, name, state, stay }) {
 }
 
 function folderPart() {
-  const { folders, here } = vaults();
+  const { folders, here, problem } = vaults();
+  if (problem) return `<p class="setting-problem" role="alert">${esc(problem)}</p>`;
   if (!here)
     return group(
       row('Locked folders', '', 'The program that encrypts them is not on this computer'),
