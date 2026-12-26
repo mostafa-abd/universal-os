@@ -1,5 +1,5 @@
 /** Drawing and a picture whose file was deleted while it was open. */
-import { answers, at, names } from './pretend-home.js';
+import { answers, at, calls, names } from './pretend-home.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
@@ -74,12 +74,13 @@ globalThis.document = {
   addEventListener: (event, listener) => (heard[event] ??= []).push(listener),
 };
 
+let mark = 'a mark';
 const missing = (path) => {
   if (!at(path)) throw new Error('This item no longer exists');
 };
 Object.assign(answers, {
   'files.picture': () => 'AAAA',
-  'pictures.mark': (path) => (missing(path), 'a mark'),
+  'pictures.mark': (path) => (missing(path), mark),
   'pictures.save': (path) => (missing(path), 'a mark'),
   'pictures.add': (folder, name) => {
     at(folder).items[`${name}.png`] = { bytes: 4 };
@@ -100,6 +101,18 @@ setAppRenderer(() => ({ ...drawing.render(), ready() {} }));
 drawing.init();
 initFileDialog();
 const rest = () => new Promise((resolve) => setTimeout(resolve, 40));
+
+test('a picture that another program changed is read again when it is opened again', async () => {
+  const count = () => calls.filter(([name]) => name === 'files.picture').length;
+  runAction('drawing:open', 'Pictures/Boat.png');
+  await rest();
+  mark = 'another mark';
+  const before = count();
+  runAction('drawing:open', 'Pictures/Boat.png');
+  await rest();
+  assert.equal(count(), before + 1);
+  assert.match(drawing.render().heading, /Boat\.png/);
+});
 
 test('a picture whose file was deleted can be saved under the same name', async () => {
   runAction('drawing:open', 'Pictures/Boat.png');

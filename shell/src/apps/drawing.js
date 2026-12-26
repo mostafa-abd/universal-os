@@ -371,22 +371,36 @@ async function mayLeave() {
 }
 
 let isOpening = false;
+function showPicture(path, image) {
+  const { width, height } = image;
+  const problem = whyNoSize(width, height);
+  if (problem) throw new Error(`It is too large for Drawing. ${problem}`);
+  const picture = new Picture(width, height, null);
+  picture.layer.ink.drawImage(image, 0, 0);
+  settleInk(picture.layer.ink);
+  image.close?.();
+  if (formatOf(path) === 'jpg' || isSolid(picture.layer)) picture.paper = '#ffffff';
+  show(blank(picture, { path, fileMark: markOf(image), name: nameOf(path) }));
+}
+
+/** A picture that is open already is read again: another program may have changed its file. */
+async function renew(one) {
+  openWindow(APP);
+  // What is just being written is ours.
+  await one.work.catch(() => {});
+  if (doc !== one || isEdited()) return;
+  const image = await openPicture(one.path);
+  if (doc === one && !isEdited() && markOf(image) !== one.fileMark) showPicture(one.path, image);
+  else image.close?.();
+}
+
 async function open(path) {
   if (isOpening) return;
   isOpening = true;
   try {
-    if (doc?.path === path && windows.has(APP)) return openWindow(APP);
+    if (doc?.path === path && windows.has(APP)) return await renew(doc);
     if (!(await mayLeave())) return;
-    const image = await openPicture(path);
-    const { width, height } = image;
-    const problem = whyNoSize(width, height);
-    if (problem) throw new Error(`It is too large for Drawing. ${problem}`);
-    const picture = new Picture(width, height, null);
-    picture.layer.ink.drawImage(image, 0, 0);
-    settleInk(picture.layer.ink);
-    image.close?.();
-    if (formatOf(path) === 'jpg' || isSolid(picture.layer)) picture.paper = '#ffffff';
-    show(blank(picture, { path, fileMark: markOf(image), name: nameOf(path) }));
+    showPicture(path, await openPicture(path));
   } catch ({ message }) {
     notify(APP, `“${nameOf(path)}” was not opened`, message);
   } finally {
