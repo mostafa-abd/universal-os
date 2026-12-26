@@ -182,6 +182,9 @@ export function resultOf(result) {
   return lines.length ? lines : ['There was nothing to add.'];
 }
 
+/** The file that can be deleted now. While its sign-ins are nowhere else, nobody is asked to do that. */
+export const usedFile = (from, { signins }) => (signins ? from : '');
+
 /** The sites of a file, those with the most in them first, as they are likely to be the important ones. */
 export const sitesOf = (sites = []) =>
   [...sites]

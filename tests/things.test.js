@@ -24,6 +24,7 @@ import {
   summary,
   targets,
   thingsOf,
+  usedFile,
   wantsPassword,
   wordOf,
 } from '../shell/src/data/things.js';
@@ -101,6 +102,11 @@ test('the result says what was added and what was not', () => {
     { site: 'b.example', profile: '', isWhole: false },
     { site: 'a.example', profile: '', isWhole: true },
   ]);
+});
+
+test('a file whose sign-ins are still only in it is not offered for deletion', () => {
+  assert.equal(usedFile('edge', { signins: true, bookmarks: false }), 'edge');
+  assert.equal(usedFile('edge', { signins: false, bookmarks: true }), '');
 });
 
 /** A small browser for the helper: its bookmarks and its history are in memory. */

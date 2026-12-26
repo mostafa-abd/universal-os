@@ -32,6 +32,7 @@ import {
   summary,
   targets,
   thingsOf,
+  usedFile,
   wantsPassword,
   wordOf,
 } from '../data/things.js';
@@ -440,7 +441,7 @@ async function takeSignIns(form) {
   const answer = withProof(() => call('move.signins', from, password, target, wanted));
   await send(form, 'Transferring…', async () => {
     const result = await answer;
-    if (result) state.result = { ...result, file: from, target };
+    if (result) state.result = { ...result, file: usedFile(from, wanted), target };
   });
   look();
 }
