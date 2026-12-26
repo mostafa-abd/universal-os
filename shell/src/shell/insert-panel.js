@@ -146,7 +146,7 @@ function drawCopies(query) {
     : `<p class="empty">The clipboard history is off.</p><p class="empty"><button class="text-button" ${on('insert:on')}>Turn On</button></p>`;
 }
 
-const queryNow = () => $('#insert-words').value.trim().toLowerCase();
+const queryNow = () => $('#insert-words')?.value.trim().toLowerCase() ?? '';
 
 function draw() {
   const panel = $('.insert-panel');
@@ -197,12 +197,16 @@ async function show(next) {
   await change(next);
 }
 
+/** The mark stays on its item when others come or go around it. */
+function takeOver(next) {
+  const marked = shownCopies(queryNow())[chosen]?.id;
+  [list, problem] = [next, ''];
+  const at = shownCopies(queryNow()).findIndex(({ id }) => id === marked);
+  if (at >= 0) chosen = at;
+}
+
 /** A list that did not come is not an empty one. */
-const look = () =>
-  copies().then(
-    (next) => ([list, problem] = [next, '']),
-    ({ message }) => (problem = message),
-  );
+const look = () => copies().then(takeOver, ({ message }) => (problem = message));
 
 async function change(next) {
   tab = next;
