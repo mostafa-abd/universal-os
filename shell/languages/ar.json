@@ -7108,6 +7108,7 @@
     "This folder already has a password": "لهذا المجلد كلمة سر بالفعل",
     "This folder has a password, which already protects it": "لهذا المجلد كلمة سر تحميه بالفعل",
     "This folder has no password": "ليست لهذا المجلد كلمة سر",
+    "This folder could not be read": "تعذّرت قراءة هذا المجلد",
     "This folder is empty": "هذا المجلد فارغ",
     "This folder is locked. Its files are encrypted.": "هذا المجلد مقفل. ملفاته مشفّرة.",
     "This folder is locked. First unlock it with its password": "هذا المجلد مقفل. افتح قفله بكلمة سره أولًا",

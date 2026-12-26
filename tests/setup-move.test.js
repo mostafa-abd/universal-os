@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import {
   choose,
   describeProgram,
+  emptyText,
   fateOf,
   groupsOf,
   isKept,
@@ -16,6 +17,7 @@ import {
   sampleLook,
   sampleRoom,
   topOf,
+  unreadFolder,
   windowsIn,
 } from '../shell/src/data/setup-move.js';
 
@@ -108,6 +110,12 @@ test('a list with thousands of entries inside of kept folders stays short on the
   for (let at = 0; at < 300; at += 1) isMixed(`${data}\\Local\\App ${at}`, long, {});
   for (let at = 0; at < 3000; at += 1) isKept(`${data}\\Local\\App ${at}\\x`, long, {});
   assert.ok(Date.now() - before < 2000);
+});
+
+test('a folder that could not be read is never called empty', () => {
+  assert.equal(emptyText({ items: [], more: 0, unread: 0 }), 'This folder is empty');
+  assert.match(emptyText({ items: [], more: 0, unread: 1 }), /could not be read/);
+  assert.match(emptyText(unreadFolder), /could not be read/);
 });
 
 test('files are shown by person, and data of programs comes last', () => {

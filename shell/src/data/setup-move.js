@@ -103,6 +103,13 @@ export function isMixed(path, list, choices) {
   return false;
 }
 
+/** What an open folder is on the page when the installer gave no answer about it. */
+export const unreadFolder = { items: [], more: 0, unread: 1 };
+
+/** For an open folder without any row. Nobody may take one that could not be read for an empty one. */
+export const emptyText = ({ unread }) =>
+  unread ? 'This folder could not be read' : 'This folder is empty';
+
 /** The files in groups for the page: each person, the drive, and what belongs to programs. */
 export function groupsOf(list) {
   const drive = list.from?.drive ?? 'C';
