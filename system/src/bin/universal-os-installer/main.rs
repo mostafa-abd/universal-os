@@ -24,6 +24,7 @@ mod joined;
 #[allow(dead_code)]
 #[path = "../../junction.rs"]
 mod junction;
+#[allow(dead_code)]
 #[path = "../../kept.rs"]
 mod kept;
 #[path = "../../long_name.rs"]
