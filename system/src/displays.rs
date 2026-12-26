@@ -72,6 +72,16 @@ impl State {
         self.gamma == 0 || (!self.lights.is_empty() && self.lights.values().all(|light| light.refused))
     }
 
+    /// The picture that is tried stays. When it cannot be saved, the way back is still there.
+    fn keep(&mut self, save: impl FnOnce(&str, &Choice) -> std::io::Result<()>) -> Answer<()> {
+        if self.before.is_none() {
+            return Err("The displays returned to their previous settings".into());
+        }
+        save(&self.key, self.choice.as_ref().ok_or(GONE)?).map_err(|error| format!("The choice was not saved: {error}"))?;
+        self.before = None;
+        Ok(())
+    }
+
     fn is_plain(&self) -> bool {
         self.tone == Tone::default() && self.profile.is_none()
     }
@@ -383,13 +393,11 @@ impl Displays {
     }
 
     pub fn keep(&self) -> Answer<Value> {
-        {
-            let mut state = self.state.lock().unwrap();
-            if state.before.take().is_none() {
-                return Err("The displays returned to their previous settings".into());
-            }
-            let choice = state.choice.as_ref().ok_or(GONE)?;
-            save(&state.key, choice).map_err(|error| format!("The choice was not saved: {error}"))?;
+        let kept = self.state.lock().unwrap().keep(save);
+        if let Err(reason) = kept {
+            // It would be gone after the next start, so nobody shall count on it.
+            let _ = self.go_back();
+            return Err(reason);
         }
         self.announce();
         Ok(Value::Null)
@@ -554,6 +562,16 @@ fn move_shell() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_picture_that_cannot_be_saved_goes_back() {
+        let choice = |main: &str| Choice::read(&json!({ "arrangement": "one", "main": main, "looks": {} })).unwrap();
+        let mut state = State { choice: Some(choice("new")), before: Some((choice("old"), Instant::now())), ..State::default() };
+        assert!(state.keep(|_, _| Err(std::io::ErrorKind::StorageFull.into())).is_err());
+        assert_eq!(state.before.as_ref().map(|(before, _)| before.main.as_str()), Some("old"));
+        assert!(state.keep(|_, choice| { assert_eq!(choice.main, "new"); Ok(()) }).is_ok());
+        assert!(state.before.is_none() && state.keep(|_, _| Ok(())).is_err());
+    }
 
     #[test]
     fn a_display_is_read_from_its_events() {
