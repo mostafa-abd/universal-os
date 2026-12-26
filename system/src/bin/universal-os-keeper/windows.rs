@@ -518,6 +518,13 @@ fn is_joined(place: &str, device: &str) -> Answer<bool> {
     Ok(real(device).is_some_and(|device| devices_in(&text).iter().any(|other| real(other).as_ref() == Some(&device))))
 }
 
+/// Windows itself first, as in the plan. Without its small partition it could not start, and after a power
+/// cut the installer would still offer to go back to it.
+fn nodes_of<'a>(table: &'a Value, gone: &[u32]) -> Vec<&'a str> {
+    let node = |number: &u32| entries(table).filter_map(|entry| entry["node"].as_str()).find(|node| number_of(node) == Some(*number));
+    gone.iter().filter_map(node).collect()
+}
+
 /// Everything from the first change on. Called again, it goes on where it was. `system` is where the
 /// file system is open that gets the room.
 fn finish(disk: &Disk, note: &Value, system: &str, key: Option<&str>, folder: &Path) -> Answer<()> {
@@ -529,7 +536,7 @@ fn finish(disk: &Disk, note: &Value, system: &str, key: Option<&str>, folder: &P
         }
         None => {
             let plan = plan(&disk.table, note, disk.sector)?;
-            let nodes: Vec<&str> = entries(&disk.table).filter_map(|entry| entry["node"].as_str()).filter(|node| number_of(node).is_some_and(|number| plan.gone.contains(&number))).collect();
+            let nodes = nodes_of(&disk.table, &plan.gone);
             for node in &nodes {
                 close(node)?;
                 // After a power cut the kernel can know them, and the table too, but their content is gone.
@@ -631,6 +638,11 @@ mod tests {
         assert!(!script.contains("/dev/sda1 ") && !script.contains("uuid=W"));
         assert!(script.contains("/dev/sda2 : start=2048, size=102048, type=0FC63DAF-8483-4772-8E79-3D69D8477DE4, uuid=N-1, name=\"Universal OS\"\n"));
         assert!(script.contains(DUMP.lines().find(|line| line.contains("uuid=D")).unwrap()), "others keep their names and marks");
+    }
+
+    #[test]
+    fn windows_is_erased_before_what_starts_it() {
+        assert_eq!(nodes_of(&table(), &plan(&table(), &note(), 512).unwrap().gone), ["/dev/sda2", "/dev/sda1"]);
     }
 
     #[test]
