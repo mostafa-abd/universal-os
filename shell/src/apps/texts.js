@@ -1,10 +1,12 @@
 /**
  * The text messages of a linked phone, as Messages shows them: the conversations, writing and
- * answering. The phone keeps them; here they are only in memory. See system/src/phone/talk.rs.
+ * answering. The phone keeps them. Here they are only in memory, but what was typed and not sent is
+ * kept with the settings. See system/src/phone/talk.rs.
  */
 import { registerActions } from '../core/actions.js';
-import { $, esc, on } from '../core/dom.js';
+import { $, $$, esc, on } from '../core/dom.js';
 import { t } from '../core/language.js';
+import { beforeEnd, prefs, setPref } from '../core/prefs.js';
 import { avatar, symbol } from '../art/icons.js';
 import { isAppLocked } from '../data/app-locks.js';
 import { withContacts } from '../data/contacts.js';
@@ -23,6 +25,7 @@ import {
   samePeople,
   shortTime,
 } from '../data/phone.js';
+import { draftFor, draftsAgain, together, withDraft } from '../data/text-drafts.js';
 import { notify } from '../shell/notifications.js';
 import { closeDialog, openLayer } from '../shell/overlays.js';
 import { frontApp } from '../shell/real-windows.js';
@@ -44,8 +47,8 @@ const state = {
   near: true,
   /** A new conversation: what is typed as its receiver, and who was chosen. */
   fresh: null,
-  /** What is typed in each conversation, until it is sent. */
-  drafts: {},
+  /** What is typed to somebody, until it is sent. See data/text-drafts.js. */
+  drafts: [],
   sending: false,
   /** Sent, and not among the messages of the phone yet: { id, to, text, date, known, late }. */
   waiting: [],
@@ -101,6 +104,7 @@ export async function loadTexts() {
   ]);
   if (state.device !== device) return;
   Object.assign(state, { threads, people });
+  tellUnsure();
   draw();
 }
 
@@ -159,12 +163,7 @@ export async function heardMessages({ device, threads }) {
   const to = state.fresh?.person && [state.fresh.person.number];
   // The first message to somebody makes a conversation on the phone.
   const made = to && state.waiting.some((one) => samePeople(one.to, to)) && threadWith(to);
-  if (made) {
-    // What was typed after it goes on there, and does not wait for the next new receiver.
-    const { new: next, ...others } = state.drafts;
-    if (next) state.drafts = { ...others, [made.id]: next };
-    return openThread(made.id);
-  }
+  if (made) return openThread(made.id);
   if (state.thread && threads.map(String).includes(String(state.thread)))
     return openThread(state.thread);
   draw();
@@ -173,6 +172,69 @@ export async function heardMessages({ device, threads }) {
 const numbersOf = (people) => people.map(({ number }) => number);
 const threadWith = (numbers) =>
   state.threads?.find(({ people }) => samePeople(numbersOf(people), numbers));
+
+/* ---------- What is typed and not sent ---------- */
+
+/** So long after the last letter it is written down. */
+const PAUSE = 1000;
+let timer = null;
+
+function keepDrafts() {
+  clearTimeout(timer);
+  let list = state.drafts;
+  // An answer without the app is in its dialog until it is sent, and goes to its conversation.
+  for (const form of $$('.text-reply')) {
+    const { to } = answers.get(form) ?? {};
+    const text = $('textarea', form)?.value.trim();
+    if (!to?.length || !text) continue;
+    const old = draftFor(list, to);
+    const isGoing = $('.primary', form).disabled;
+    list = withDraft(
+      list,
+      to,
+      isGoing ? { sending: together(old?.sending, text) } : { text: together(old?.text, text) },
+    );
+  }
+  const next = structuredClone(list);
+  if (JSON.stringify(next) !== JSON.stringify(prefs.textDrafts)) setPref('textDrafts', next);
+}
+
+function draft(to, change) {
+  state.drafts = withDraft(state.drafts, to, change);
+  clearTimeout(timer);
+  timer = setTimeout(keepDrafts, PAUSE);
+}
+
+/** To whom goes what is typed in the field with this key: "new", or the id of a conversation. */
+function receiversOf(key) {
+  if (key === 'new') return state.fresh?.person ? [state.fresh.person.number] : [];
+  return numbersOf(state.threads?.find(({ id }) => String(id) === key)?.people ?? []);
+}
+
+/** The text stays when another receiver is chosen. */
+function moveDraft(from, to, name = '') {
+  const { text } = draftFor(state.drafts, from) ?? {};
+  if (!text) return;
+  draft(from, { text: '' });
+  draft(to, { name, text: together(draftFor(state.drafts, to)?.text, text) });
+}
+
+/** A new message to somebody without a conversation, which no list shows. */
+const lonely = () =>
+  state.threads &&
+  !draftFor(state.drafts, []) &&
+  state.drafts.findLast(({ to, text }) => text && to.length === 1 && !threadWith(to));
+
+/** What was on its way when the desktop stopped. */
+let unsure = [];
+function tellUnsure() {
+  for (const { to, name } of unsure.splice(0))
+    notify(
+      APP,
+      `Your message to ${name || to.join(', ')} may not have been sent`,
+      'It is in the text field again. Check the conversation before you send it again.',
+    );
+}
 
 /* ---------- What Messages asks for ---------- */
 
@@ -188,7 +250,13 @@ function show(change) {
 /** A new message. `person` is { name, number }, and `text` can come from another app. */
 export function newText({ person = null, text = '', device = '' } = {}) {
   if (device) state.chosen = device;
-  if (text) state.drafts.new = text;
+  if (!person && !text) {
+    const one = lonely();
+    if (one) person = { name: one.name, number: one.to[0] };
+  }
+  const to = person ? [person.number] : [];
+  const old = draftFor(state.drafts, to)?.text;
+  if (text && text !== old) draft(to, { name: person?.name ?? '', text: together(old, text) });
   show(() => Object.assign(state, { fresh: { typed: '', person }, thread: null, messages: [] }));
   openWindow(APP);
   if (state.device !== linkId() || !state.threads) loadTexts();
@@ -295,8 +363,8 @@ function bubble(message, i, all) {
   return `${isNewDay ? `<h4 data-key="day-${esc(message.id)}">${dayLine(message.date)}</h4>` : ''}<div class="bubble ${message.out ? 'out' : ''} ${isLast ? 'last' : ''}" data-key="${esc(message.id)}">${who}${files}${text}${stateOf(message, isLast)}</div>`;
 }
 
-const writeLine = (key, disabled, placeholder) =>
-  `<form class="write-line" data-form="text" data-key="write ${esc(key)}"><textarea rows="1" name="text" data-text-draft="${esc(key)}" placeholder="${placeholder}" aria-label="${placeholder}" maxlength="5000" dir="auto" ${disabled ? 'disabled' : ''}>${esc(state.drafts[key] ?? '')}</textarea><button aria-label="Send" title="Send" ${disabled || state.sending ? 'disabled' : ''}>${symbol('up', 2.4)}</button></form>`;
+const writeLine = (key, to, disabled, placeholder) =>
+  `<form class="write-line" data-form="text" data-key="write ${esc(key)}"><textarea rows="1" name="text" data-text-draft="${esc(key)}" placeholder="${placeholder}" aria-label="${placeholder}" maxlength="5000" dir="auto" ${disabled ? 'disabled' : ''}>${esc(draftFor(state.drafts, to)?.text ?? '')}</textarea><button aria-label="Send" title="Send" ${disabled || state.sending ? 'disabled' : ''}>${symbol('up', 2.4)}</button></form>`;
 
 function receivers() {
   const { typed, person } = state.fresh;
@@ -358,7 +426,7 @@ export function textBody() {
     const { person } = state.fresh;
     const sent = person ? waitingFor([person.number]) : [];
     const hint = link ? 'Message' : 'Not connected';
-    return `<div class="talk">${receivers()}<div class="bubbles" data-key="bubbles">${sent.map(bubble).join('')}</div>${writeLine('new', !person || !link, hint)}</div>`;
+    return `<div class="talk">${receivers()}<div class="bubbles" data-key="bubbles">${sent.map(bubble).join('')}</div>${writeLine('new', person ? [person.number] : [], !person || !link, hint)}</div>`;
   }
   const here = threadHere();
   if (!here) return '<p class="empty">Loading…</p>';
@@ -370,7 +438,7 @@ export function textBody() {
     !link?.bluetooth && state.messages.length > 9
       ? `<button class="link older" data-key="older" ${on('texts:older')}>Show older messages</button>`
       : '';
-  return `<div class="talk"><div class="bubbles" data-key="bubbles">${older}${messages.map(bubble).join('')}</div>${writeLine(here.id, blocked, hint)}</div>`;
+  return `<div class="talk"><div class="bubbles" data-key="bubbles">${older}${messages.map(bubble).join('')}</div>${writeLine(here.id, numbersOf(here.people), blocked, hint)}</div>`;
 }
 
 export const textTitle = () => (state.fresh ? 'New Message' : namesOf(threadHere()?.people ?? []));
@@ -408,22 +476,26 @@ async function sendDraft(form) {
   const text = field.value.trim();
   const people = state.fresh ? [state.fresh.person] : threadHere()?.people;
   if (!text || !people?.[0] || state.sending) return;
-  const key = field.dataset.textDraft;
   const to = numbersOf(people);
   state.sending = true;
-  // The phone takes a moment, and the next message can be typed meanwhile.
-  delete state.drafts[key];
+  // The phone takes a moment, and the next message can be typed meanwhile. This one is kept until
+  // the phone has it.
+  draft(to, { name: namesOf(people), text: '', sending: text });
+  keepDrafts();
   field.value = '';
   draw();
   const isSent = await send(to, text).then(
     () => true,
     (error) => {
       fail('The message was not sent')(error);
-      state.drafts[key] = [text, state.drafts[key]].filter(Boolean).join('\n');
-      const now = $(`textarea[data-text-draft="${CSS.escape(key)}"]`);
-      if (now) now.value = state.drafts[key];
+      const all = together(text, draftFor(state.drafts, to)?.text);
+      draft(to, { text: all });
+      const now = $('textarea[data-text-draft]');
+      if (now && samePeople(receiversOf(now.dataset.textDraft ?? ''), to)) now.value = all;
     },
   );
+  draft(to, { sending: '' });
+  keepDrafts();
   state.sending = false;
   draw();
   if (!isSent) return;
@@ -439,7 +511,7 @@ function sendAgain(text) {
 
 /* ---------- An answer without the app ---------- */
 
-/** Whom the answer in each dialog goes to: { device, notice } or { device, to }. */
+/** Whom the answer in each dialog goes to: { to, about }, with what the phone is told about it. */
 const answers = new WeakMap();
 
 function askReply(device, { title, text, people, notice }) {
@@ -448,7 +520,8 @@ function askReply(device, { title, text, people, notice }) {
     `<form class="dialog text-reply glass thick" data-form="text-reply" role="dialog" aria-label="Reply"><h2 dir="auto">${esc(name)}</h2><blockquote dir="auto">${esc(text || t('Picture or file'))}</blockquote><textarea name="text" rows="3" placeholder="Reply" aria-label="Reply" maxlength="5000" dir="auto"></textarea><p class="problem" role="alert"></p><div><button type="button" ${on('layer:close')}>Cancel</button><button class="primary">Send</button></div></form>`,
     { dim: true, many: true },
   );
-  answers.set(dialog, { device, ...(notice ? { notice } : { to: numbersOf(people) }) });
+  const to = numbersOf(people ?? []);
+  answers.set(dialog, { to, about: { device, ...(notice ? { notice } : { to }) } });
   $('.text-reply textarea').focus();
 }
 
@@ -457,9 +530,9 @@ async function sendReply(form) {
   const go = $('.primary', form);
   if (!text || go.disabled) return;
   go.disabled = true;
-  const answer = answers.get(form);
+  const { about } = answers.get(form);
   try {
-    await ask(answer.notice ? 'reply' : 'text', { ...answer, text });
+    await ask(about.notice ? 'reply' : 'text', { ...about, text });
     closeDialog(form);
   } catch ({ message }) {
     go.disabled = false;
@@ -473,6 +546,10 @@ async function sendReply(form) {
 export function initTexts({ onShow, onPhone }) {
   shown = onShow;
   heard = onPhone;
+  unsure = prefs.textDrafts.filter(({ sending }) => sending);
+  state.drafts = draftsAgain(prefs.textDrafts);
+  beforeEnd(keepDrafts);
+  addEventListener('pagehide', keepDrafts);
   registerActions({
     'texts:open': (id) => {
       shown();
@@ -482,10 +559,12 @@ export function initTexts({ onShow, onPhone }) {
     'texts:new': () => newText(),
     'texts:receiver'(value) {
       state.fresh.person = JSON.parse(value);
+      moveDraft([], [state.fresh.person.number], state.fresh.person.name);
       draw();
       $('.window.messages .talk textarea')?.focus();
     },
     'texts:no-receiver'() {
+      moveDraft(receiversOf('new'), []);
       state.fresh.person = null;
       draw();
       $('#text-receiver')?.focus();
@@ -507,7 +586,11 @@ export function initTexts({ onShow, onPhone }) {
   // What came while another window was in front is read when this one is used again.
   onWindowsChange((id) => id === APP && see());
   document.addEventListener('input', ({ target }) => {
-    if (target.dataset.textDraft) state.drafts[target.dataset.textDraft] = target.value;
+    const { textDraft } = target.dataset;
+    if (textDraft) {
+      const name = textDraft === 'new' ? (state.fresh?.person?.name ?? '') : textTitle();
+      draft(receiversOf(textDraft), { name, text: target.value });
+    }
     if (target.id === 'text-receiver' && state.fresh) {
       state.fresh.typed = target.value;
       draw();

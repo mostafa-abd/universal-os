@@ -10002,6 +10002,8 @@
     "Declined: {}": "تم الرفض: {}",
     "{} is coming.": "سيحضر {}.",
     "{} may be coming.": "قد يحضر {}.",
-    "{} is not coming.": "لن يحضر {}."
+    "{} is not coming.": "لن يحضر {}.",
+    "Your message to {} may not have been sent": "ربما لم تُرسل رسالتك إلى {}",
+    "It is in the text field again. Check the conversation before you send it again.": "عاد نصها إلى خانة الكتابة. راجع المحادثة قبل أن ترسلها مرة أخرى."
   }
 }

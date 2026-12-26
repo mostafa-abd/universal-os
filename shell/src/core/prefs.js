@@ -347,6 +347,8 @@ export const defaults = {
   mailFormatted: false,
   /** Letters that are in no Drafts yet: [{ account, draft, answered, wasSent }]. */
   mailLetters: [],
+  /** Text messages that were typed and not sent, see data/text-drafts.js. */
+  textDrafts: [],
   /** Changes to a picture that were not saved when the desktop stopped, see photo-editor.js. */
   photoEdit: null,
   /** Drawing: the last tool with its sizes, colors of one's own, and what is shown. */
@@ -537,6 +539,7 @@ export const onPrefChange = (listener) => listeners.push(listener);
  */
 const CONTENT = [
   'mailLetters',
+  'textDrafts',
   'photoEdit',
   'mapPlaces',
   'weatherPlaces',

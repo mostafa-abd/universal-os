@@ -7,7 +7,14 @@ const node = () => ({
   ...{ style: {}, dataset: {}, hidden: false, childNodes: [], isConnected: true, value: '' },
   classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
   ...{ append() {}, remove() {}, addEventListener() {}, setAttribute() {}, closest: () => null },
-  ...{ focus() {}, animate: () => ({}), getAnimations: () => [], matches: () => false },
+  ...{
+    focus() {},
+    getAttribute: () => null,
+    removeAttribute() {},
+    animate: () => ({}),
+    getAnimations: () => [],
+    matches: () => false,
+  },
   ...{ querySelector: () => node(), querySelectorAll: () => [], content: { childNodes: [] } },
 });
 class Watcher {
@@ -45,6 +52,7 @@ Object.assign(answers, {
   'contacts.load': () => '',
   'online.books': () => [],
 });
+const { runAction } = await import('../shell/src/core/actions.js');
 const texts = await import('../shell/src/apps/texts.js');
 const { app } = await import('../shell/src/apps/phone-state.js');
 const { setAppRenderer } = await import('../shell/src/shell/windows.js');
@@ -58,6 +66,9 @@ app.data = {
     },
   ],
 };
+const { prefs, saveAll } = await import('../shell/src/core/prefs.js');
+// The desktop stopped while this one was on its way.
+prefs.textDrafts = [{ to: ['7'], name: 'Bo', text: 'And you?', sending: 'I am here.' }];
 texts.initTexts({ onShow() {}, onPhone() {} });
 
 const rest = () => new Promise((resolve) => setTimeout(resolve, 20));
@@ -72,6 +83,27 @@ const send = (field) => {
   const target = { dataset: { form: 'text' }, querySelector: () => field };
   listeners.submit.forEach((listener) => listener({ target }));
 };
+
+test('a message that was on its way when the desktop stopped is there again', async () => {
+  await texts.loadTexts();
+  texts.newText();
+  assert.match(texts.textBody(), /Bo/);
+  assert.equal(typed(), 'I am here.\nAnd you?');
+  let done;
+  take = () => new Promise((resolve) => (done = resolve));
+  send(type('I am here.'));
+  await saveAll();
+  // Until the phone has it, it is kept.
+  assert.deepEqual(prefs.textDrafts, [{ to: ['7'], name: 'Bo', text: '', sending: 'I am here.' }]);
+  type('And you?');
+  await saveAll();
+  assert.equal(prefs.textDrafts[0].text, 'And you?');
+  done(null);
+  await rest();
+  type('');
+  await saveAll();
+  assert.deepEqual(prefs.textDrafts, []);
+});
 
 test('what is typed while a message goes out stays, in the conversation with the same person', async () => {
   let done;
@@ -97,4 +129,41 @@ test('a message that did not go out is there again', async () => {
   send(type('Third'));
   await rest();
   assert.equal(typed(), 'Third');
+});
+
+test('each receiver has a draft of their own, and another receiver takes the text along', async () => {
+  const eve = { name: 'Eve', number: '555 0100' };
+  texts.newText({ person: eve });
+  type('Hello');
+  texts.newText({ person: { name: 'Finn', number: '8' } });
+  assert.equal(typed(), '', 'the words for one person do not go to another one');
+  texts.newText();
+  assert.match(texts.textBody(), /Eve/);
+  assert.equal(typed(), 'Hello');
+  runAction('texts:no-receiver');
+  runAction('texts:receiver', JSON.stringify({ name: 'Finn', number: '8' }));
+  assert.equal(typed(), 'Hello');
+});
+
+test('an answer without the app that was not sent goes to its conversation', async () => {
+  const { document } = globalThis;
+  const old = document.querySelector;
+  const parts = { textarea: { value: 'On my way' }, '.primary': { disabled: false } };
+  const form = {
+    ...node(),
+    querySelector: (selector) => parts[selector] ?? node(),
+  };
+  document.querySelector = (selector) => (selector === '#layer > .dialog' ? form : old(selector));
+  document.querySelectorAll = (selector) => (selector === '.text-reply' ? [form] : []);
+  const text = { title: 'Gus', text: 'Where are you?', people: [{ name: 'Gus', number: '9' }] };
+  await texts.openNotice({ device: 'p', action: 'reply', text });
+  await saveAll();
+  await saveAll();
+  document.querySelector = old;
+  document.querySelectorAll = () => [];
+  const kept = prefs.textDrafts.filter(({ to }) => to[0] === '9');
+  assert.deepEqual(
+    kept.map((one) => one.text),
+    ['On my way'],
+  );
 });
