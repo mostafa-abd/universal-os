@@ -9428,6 +9428,7 @@
     "This disk has partitions of a type that cannot be kept safely": "على هذا القرص أقسام من نوع لا يمكن الحفاظ عليه بأمان",
     "A system other than Windows starts from this disk": "يبدأ من هذا القرص نظام غير Windows",
     "The first partition begins too early on this disk, so there is no space for the new start files of the computer": "يبدأ القسم الأول مبكرًا جدًا على هذا القرص، فلا توجد مساحة لملفات بدء التشغيل الجديدة",
+    "The partition table of this disk ends before the disk does, as after a copy from a smaller disk. It cannot be changed safely": "ينتهي جدول أقسام هذا القرص قبل نهاية القرص نفسه، كما يحدث بعد النسخ من قرص أصغر، ولا يمكن تغييره بأمان",
     "The last partition extends to the end of this disk, so there is no space for the second copy of the new partition table. In Windows, open Disk Management and make the last partition 1 MB smaller": "يمتد القسم الأخير إلى نهاية هذا القرص، فلا توجد مساحة للنسخة الثانية من جدول الأقسام الجديد. افتح «إدارة الأقراص» في Windows وصغّر القسم الأخير بمقدار 1 م.ب",
     "The partition of Windows is no longer available": "لم يعد قسم Windows متاحًا",
     "There are too many partitions on this disk": "عدد الأقسام على هذا القرص كبير جدًا",

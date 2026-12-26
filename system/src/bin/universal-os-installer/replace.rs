@@ -113,7 +113,11 @@ pub fn map(disk: &str, size: u64, table: &Value, start: &[u8], uefi: bool) -> An
     if first < MB / sector {
         return Err("The first partition begins too early on this disk, so there is no space for the new start files of the computer".into());
     }
-    if last > end || end >= total || (total - end) * sector > MB {
+    // It was copied from a smaller disk with its table, and no change of a partition helps.
+    if last <= end && end < total && (total - end) * sector > MB {
+        return Err("The partition table of this disk ends before the disk does, as after a copy from a smaller disk. It cannot be changed safely".into());
+    }
+    if last > end || end >= total {
         return Err("The last partition extends to the end of this disk, so there is no space for the second copy of the new partition table. In Windows, open Disk Management and make the last partition 1 MB smaller".into());
     }
     if gpt && !uefi {
@@ -407,6 +411,7 @@ pub mod tests {
         assert!(map("/dev/sda", DISK, &laptop(), &start, false).unwrap_err().contains("A system other than Windows"));
         assert!(map("/dev/sda", DISK, &laptop(), &[], false).is_err());
         assert!(map("/dev/nvme0n1", MODERN, &modern(), &[0; 512], false).unwrap_err().contains("BIOS"));
+        assert!(map("/dev/nvme0n1", 2 * MODERN, &modern(), &[0; 512], true).unwrap_err().contains("copy from a smaller disk"));
         let mut joined = modern();
         joined["partitiontable"]["partitions"][2]["type"] = JOINED[0].to_lowercase().into();
         assert!(map("/dev/nvme0n1", MODERN, &joined, &[0; 512], true).unwrap_err().contains("dynamic"));
