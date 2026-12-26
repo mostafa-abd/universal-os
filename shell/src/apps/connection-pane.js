@@ -38,13 +38,15 @@ export async function loadConnections() {
 }
 
 async function load() {
-  if (!state.id) return;
-  try {
-    state.link = await call('net.details', state.id);
-    state.error = '';
-  } catch ({ message }) {
-    Object.assign(state, { link: null, error: message });
-  }
+  const { id } = state;
+  if (!id) return;
+  const answer = await call('net.details', id).then(
+    (link) => ({ link, error: '' }),
+    ({ message }) => ({ link: null, error: message }),
+  );
+  // Another one was opened meanwhile.
+  if (id !== state.id) return;
+  Object.assign(state, answer);
   draw();
 }
 

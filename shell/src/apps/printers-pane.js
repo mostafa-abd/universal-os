@@ -221,7 +221,9 @@ async function open(id) {
       draw();
     })
     .catch(() => {});
-  view.options = await options.catch(() => null);
+  const now = await options.catch(() => null);
+  if (view.id !== id) return;
+  view.options = now;
   draw();
 }
 
