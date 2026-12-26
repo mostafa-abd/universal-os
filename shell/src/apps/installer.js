@@ -1,6 +1,6 @@
 import { symbol } from '../art/icons.js';
 import { registerActions, runAction } from '../core/actions.js';
-import { esc, on } from '../core/dom.js';
+import { $, esc, on } from '../core/dom.js';
 import { prefs, setPref } from '../core/prefs.js';
 import { system } from '../core/system.js';
 import { iconFor } from '../data/apps.js';
@@ -105,11 +105,13 @@ function install(id) {
  * `more` stands between the text and the buttons, such as another version to choose. An app can be
  * ready, or fail, minutes later, when somebody writes in another dialog. That one comes back.
  */
-export const dialog = (id, title, text, buttons, more = '') =>
+export function dialog(id, title, text, buttons, more = '') {
   openLayer(
     `<div class="dialog ${more ? 'versions' : ''} glass thick" role="alertdialog" aria-label="${title}">${iconFor(id)}<h2>${title}</h2><p>${text}</p>${more}<div>${buttons}</div></div>`,
     { dim: true, above: isFillingIn() },
   );
+  return $('#layer > .dialog');
+}
 
 /** Finds the versions of an app and offers first what runs on this computer alone. */
 async function chooseVersion(id) {

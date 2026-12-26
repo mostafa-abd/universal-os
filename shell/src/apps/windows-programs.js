@@ -1,7 +1,7 @@
 /** Opening .exe and .msi files on Universal OS itself. Wine is downloaded the first time. */
 import { symbol } from '../art/icons.js';
 import { registerActions } from '../core/actions.js';
-import { esc, on } from '../core/dom.js';
+import { $, esc, on } from '../core/dom.js';
 import { findApp } from '../data/catalog.js';
 import { formatBytes } from '../data/home-files.js';
 import {
@@ -24,7 +24,7 @@ import { askWhereFrom } from './unknown-programs.js';
 export const WINE = 'wine';
 const HONEST = 'Wine does not run every Windows program.';
 
-/** The installer that is open at the moment: { name, id, waiting, stopped }. */
+/** The installer that is open at the moment: { name, id, dialog, stopped }. */
 let current = null;
 /** The last answer about Wine, for the Store. */
 let support = null;
@@ -32,8 +32,7 @@ let support = null;
 const cancel = `<button ${on('layer:close')}>Cancel</button>`;
 const nameOf = (path) => path.slice(path.lastIndexOf('/') + 1);
 /** Changes a dialog only as long as it is still the one on the screen. */
-const isShown = (title) =>
-  document.querySelector('#layer .dialog')?.getAttribute('aria-label') === title;
+const isShown = (dialog) => Boolean(dialog) && $('#layer > .dialog') === dialog;
 
 /** Asks before anything is downloaded or started. */
 async function open(path) {
@@ -101,17 +100,15 @@ async function get(path) {
   if (path) ask(path);
 }
 
-const waitingTitle = (name) => `Preparing ${name}`;
-
 async function run(path, whole = false) {
   if (current) return busy();
   const name = nameOf(path);
   const mine = { name, id: null, stopped: false };
   current = mine;
   closeLayer();
-  dialog(
+  mine.dialog = dialog(
     WINE,
-    esc(waitingTitle(name)),
+    `Preparing ${esc(name)}`,
     'Wine creates a space for it. This can take a few minutes on a slow computer. Its window opens automatically.',
     `<button ${on('windows:stop')}>Stop</button><button class="primary" ${on('layer:close')}>Hide</button>`,
   );
@@ -134,7 +131,7 @@ async function run(path, whole = false) {
 function onStep({ step, id }) {
   if (current) current.id = id;
   // From here on the program shows its own window.
-  if (current && step !== 'prepare' && isShown(waitingTitle(current.name))) closeLayer();
+  if (current && step !== 'prepare' && isShown(current.dialog)) closeLayer();
 }
 
 const busy = () =>

@@ -4,7 +4,7 @@
  */
 import { symbol } from '../art/icons.js';
 import { registerActions } from '../core/actions.js';
-import { esc, on } from '../core/dom.js';
+import { $, esc, on } from '../core/dom.js';
 import { prefs } from '../core/prefs.js';
 import { formatBytes } from '../data/home-files.js';
 import { ANDROID } from '../data/live-apps.js';
@@ -38,8 +38,7 @@ const cancel = `<button ${on('layer:close')}>Cancel</button>`;
 const close = `<button class="primary" ${on('layer:close')}>OK</button>`;
 const nameOf = (path) => path.slice(path.lastIndexOf('/') + 1);
 /** Changes a dialog only as long as it is still the one on the screen. */
-const isShown = (title) =>
-  document.querySelector('#layer .dialog')?.getAttribute('aria-label') === title;
+const isShown = (dialog) => Boolean(dialog) && $('#layer > .dialog') === dialog;
 
 /** Fresh facts, or null after a dialog has said why there are none or why Android cannot run.
  * With `also: 'busy'` they come while it is being set up too. */
@@ -155,7 +154,6 @@ const ask = async (path) =>
 /** Without a path it installs F-Droid. */
 async function install(path) {
   const name = path ? nameOf(path) : 'F-Droid';
-  const title = `Installing ${name}`;
   if (installing) {
     return dialog(
       ANDROID,
@@ -166,15 +164,15 @@ async function install(path) {
   }
   installing = name;
   closeLayer();
-  dialog(
+  const waiting = dialog(
     ANDROID,
-    esc(title),
+    `Installing ${esc(name)}`,
     'Android starts first, which can take some minutes on a slow computer.',
     `<button class="primary" ${on('layer:close')}>Hide</button>`,
   );
   try {
     const app = await installApk(path);
-    if (isShown(title)) closeLayer();
+    if (isShown(waiting)) closeLayer();
     const where = app ? 'You can find it in the dock and in Apps.' : 'It has no window of its own.';
     notify(app?.id ?? ANDROID, app?.name ?? name, `Installed. ${where}`);
   } catch ({ message }) {

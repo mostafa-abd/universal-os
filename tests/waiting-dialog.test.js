@@ -67,12 +67,19 @@ class Element {
     return null;
   }
   removeAttribute() {}
+  /** The page is in Arabic. */
+  getAttribute() {
+    return 'جارٍ التحضير';
+  }
   setAttribute() {}
   addEventListener() {}
   focus() {
     globalThis.document.activeElement = this;
   }
 }
+const heard = {};
+globalThis.host.on = (event, listener) => (heard[event] ??= []).push(listener);
+const tell = (event, news) => heard[event].forEach((listener) => listener(news));
 const layer = Object.assign(new Element('layer'), { hidden: true });
 class Watcher {
   observe() {}
@@ -193,8 +200,7 @@ test('an app that is ready or fails minutes later does not take the dialog away'
 
 test('a device that asks to connect lets the dialog wait', async () => {
   const { initPairing } = await import('../shell/src/apps/pair-device.js');
-  let ask;
-  globalThis.host.on = (event, listener) => event === 'pairing' && (ask = listener);
+  const ask = (news) => tell('pairing', news);
   initPairing(() => 'Phone');
   const { dialog } = typeInDialog();
   ask({ address: '00:11', allow: true });
@@ -204,4 +210,28 @@ test('a device that asks to connect lets the dialog wait', async () => {
   ask({ address: '00:11', end: true });
   assert.deepEqual(layer.childNodes, [dialog]);
   closeLayer();
+});
+
+test('what waits for a program closes when it is there, in every language', async () => {
+  const { initWindowsPrograms } = await import('../shell/src/apps/windows-programs.js');
+  const { initAndroidApps } = await import('../shell/src/apps/android-apps.js');
+  const { runAction } = await import('../shell/src/core/actions.js');
+  initWindowsPrograms();
+  initAndroidApps();
+  let finish;
+  const work = () => new Promise((resolve) => (finish = resolve));
+  Object.assign(answers, { 'wine.run': work, 'android.install': work });
+  runAction('windows:run', 'Downloads/setup.exe');
+  assert.ok(layerIsOpen());
+  tell('wine', { step: 'prepare', id: 7 });
+  assert.ok(layerIsOpen());
+  tell('wine', { step: 'run', id: 7 });
+  assert.ok(!layerIsOpen(), 'the window of the program is not behind the dialog');
+  finish({ installer: true, programs: [{ id: 'one', name: 'One' }] });
+
+  const done = runAction('android:install', 'Downloads/one.apk');
+  assert.ok(layerIsOpen());
+  finish(null);
+  await done;
+  assert.ok(!layerIsOpen());
 });
