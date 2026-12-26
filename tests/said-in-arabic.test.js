@@ -58,3 +58,9 @@ test('what stands above the letter that is answered', () => {
   for (const text of ['Begin forwarded message:', 'From:', 'Subject:', 'Date:', 'To:'])
     isSaid(text);
 });
+
+test('how an app in the Dock and a network are called for a screen reader', () => {
+  for (const text of ['Messages, 1 new', 'Mail, asleep', 'Mail, 3 new, asleep', '3 more, 2 new'])
+    isSaid(text);
+  for (const text of ['Strong signal', 'Good signal', 'Weak signal']) isSaid(text);
+});
