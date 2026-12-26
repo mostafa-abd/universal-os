@@ -125,6 +125,15 @@ fn way(program: &Program) -> Way {
     }
 }
 
+/// The other tools of the same entry. Only one of them is brought by itself.
+fn other_tools(program: &Program, app: &str) -> String {
+    let names = JETBRAINS.iter().filter(|(_, own)| *own != app).filter(|(_, own)| {
+        // "PyCharm Community" is no "PyCharm" as well.
+        program.name.split(", ").any(|name| JETBRAINS.iter().find(|(start, _)| name.contains(start)).is_some_and(|(_, app)| app == own))
+    });
+    names.map(|(name, _)| *name).collect::<Vec<_>>().join(", ")
+}
+
 /// The app of Flathub for a program of the package.
 pub fn app(id: &str) -> Option<&'static str> {
     let all = if id == "jetbrains" { &JETBRAINS[..] } else { &STORE[..] };
@@ -189,6 +198,9 @@ fn outcome(program: &Program, way: &Way, missing: &[(String, String)]) -> (&'sta
         Way::Nothing => ("no", with_place(program, why("It cannot run on Universal OS yet")), false),
         Way::Wine if other.is_empty() => ("ask", "This is the Windows version. Please open it and check that it works".into(), true),
         Way::Wine => ("ask", format!("This is the Windows version. Please open it and check that it works. You can also use this instead: {other}"), true),
+        Way::Store(app) if program.id == "jetbrains" && !other_tools(program, app).is_empty() => {
+            ("ask", format!("Please open it and sign in once, and install these tools from the Store as well: {}", other_tools(program, app)), true)
+        }
         _ if !program.sign_ins.is_empty() => ("ask", "Please open its sign-ins with the password that you chose in Windows".into(), false),
         _ if program.expect == "ask" => ("ask", why("Please open it and sign in once"), true),
         _ if program.data && SIGNED_IN.contains(&program.id.as_str()) => ("ask", LOOK.into(), true),
@@ -1369,6 +1381,12 @@ mod tests {
         for (name, app) in [("PyCharm 2026.1", "com.jetbrains.PyCharm-Professional"), ("PyCharm Community Edition 2025.2", "com.jetbrains.PyCharm-Community"), ("JetBrains Rider 2026.1", "com.jetbrains.Rider"), ("IntelliJ IDEA 2026.1", "com.jetbrains.IntelliJ-IDEA-Ultimate")] {
             assert_eq!(way(&own("jetbrains", name)), Way::Store(app));
         }
+        // One of them gets the settings. Nobody would miss the others by themselves.
+        let several = own("jetbrains", "PyCharm 2026.1, WebStorm 2026.1, GoLand 2026.1");
+        assert_eq!(way(&several), Way::Store("com.jetbrains.PyCharm-Professional"));
+        let (state, words, look) = outcome(&several, &way(&several), &[]);
+        assert_eq!((state, words.as_str(), look), ("ask", "Please open it and sign in once, and install these tools from the Store as well: WebStorm, GoLand", true));
+        assert_eq!(outcome(&own("jetbrains", "PyCharm 2026.1"), &Way::Store("com.jetbrains.PyCharm-Professional"), &[]).1, "Please open it and sign in once");
         let toolbox = own("jetbrains", "JetBrains Toolbox");
         assert!(matches!(outcome(&toolbox, &way(&toolbox), &[]), ("ask", reason, false) if reason.contains("Store")));
         let folder = json!([{ "kind": "program", "from": "C:\\P", "in": "data/p/1" }]);

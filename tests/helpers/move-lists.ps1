@@ -32,6 +32,16 @@ $result.Gone = @(Get-Bundle $known @()) | ForEach-Object { "$($_.Id) $($_.Folder
 function Get-RegistryValue { "${gone}:/Steam" }
 $result.Games = (Get-SteamReport).games
 
+# Several tools of one maker have one entry in the list, and an older version is no other tool.
+function Get-ServicePath { }
+function Get-KnownProgram {
+    $rule = [pscustomobject]@{ id = 'jetbrains'; way = 'linux'; target = 'The same JetBrains tool' }
+    foreach ($name in 'PyCharm 2023.3', 'PyCharm 2024.1', 'WebStorm 2024.1') {
+        [pscustomobject]@{ IsPart = $false; Rule = $rule; Program = [pscustomobject]@{ Name = $name; Version = '1'; Kind = 'desktop'; Folder = $null; Publisher = 'JetBrains s.r.o.' } }
+    }
+}
+$result.Tools = @(Get-MoveProgram $null | ForEach-Object { "$($_.Id): $($_.Name)" })
+
 # Two names that differ only in capital letters, as Linux in Windows makes them. The list has one file twice
 # here, because not every Windows allows such a folder.
 [void] [IO.Directory]::CreateDirectory("$Root\Code")

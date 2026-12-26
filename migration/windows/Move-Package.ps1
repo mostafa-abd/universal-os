@@ -96,6 +96,11 @@ function Get-MoveProgram($Map) {
             # The same program in another version. Its data is already in the list.
             if ($rule -and $rule.way -ne 'wine') {
                 $items[$id].Folders += @($bundle.InstallFolder | Where-Object { $_ })
+                # One entry stands for all tools of this maker, so another tool has to be named.
+                if ($id -eq 'jetbrains' -and $items[$id].Bundle.Names -notcontains (Get-PlainName $bundle.Name)) {
+                    $items[$id].Bundle.Names += $bundle.Names
+                    $items[$id].Name = $items[$id].Bundle.Name = "$($items[$id].Name), $($bundle.Name)"
+                }
                 continue
             }
             $id = "$id-$(Get-NameMark $bundle.Name)"

@@ -28,6 +28,10 @@ test('a program on a drive that is gone does not stop the search', options, () =
   assert.deepEqual([Gone, Games], ['old-game ', 0]);
 });
 
+test('every tool of a maker is named, although they have one entry', options, () => {
+  assert.deepEqual(look().Tools, ['jetbrains: PyCharm 2023.3, WebStorm 2024.1']);
+});
+
 test('the downloads never belong to a program that was opened from there', options, () => {
   assert.deepEqual(look().Folders, [
     'Downloads shared',
