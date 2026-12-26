@@ -9,7 +9,9 @@
 
   const waiting = new Map();
   const listeners = new Map();
-  let last = 0;
+  // The bridge outlives a page that is loaded again. What the old page asked for can still be on its
+  // way, such as the end of a long copy, so the numbers do not begin at one.
+  let last = Date.now();
 
   const call = (name, ...args) =>
     new Promise((resolve, reject) => {
