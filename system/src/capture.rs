@@ -66,6 +66,15 @@ fn part(wish: &Value, display: &str) -> Answer<Vec<String>> {
     Ok(if good_display(display) { vec!["-o".into(), display.to_owned()] } else { Vec::new() })
 }
 
+/// A window of the shell is measured from the corner of its own display, which can be to the right of another one.
+fn on_desktop(wish: &Value, left: u32) -> Value {
+    let mut wish = wish.clone();
+    if let Some(x) = wish["area"][0].as_f64().filter(|_| wish["own"] == true) {
+        wish["area"][0] = (x + f64::from(left)).into();
+    }
+    wish
+}
+
 /// Tools and small pictures must not be on the picture.
 fn clear_screen() {
     overlay::clear();
@@ -75,6 +84,7 @@ fn clear_screen() {
 
 /// Takes pictures: "screen" (each display its own), "area" or "window". Returns where they are.
 pub fn take(wish: &Value, displays: Vec<String>) -> Answer<Value> {
+    let wish = &on_desktop(wish, crate::session::main_left());
     clear_screen();
     if is_locked() {
         return Err("The screen is locked".into());
@@ -497,6 +507,14 @@ mod tests {
         assert_eq!(part(&json!({ "what": "screen" }), "HDMI-A-1").unwrap(), ["-o", "HDMI-A-1"]);
         assert!(part(&json!({ "what": "screen" }), "x --help").unwrap().is_empty());
         assert!(part(&json!({ "what": "area" }), "HDMI-A-1").is_err());
+    }
+
+    #[test]
+    fn a_window_of_the_shell_is_found_on_its_display() {
+        let wish = |own: bool| json!({ "what": "area", "area": [10, 40, 300, 200], "own": own });
+        assert_eq!(part(&on_desktop(&wish(true), 1280), "").unwrap(), ["-g", "1290,40 300x200"]);
+        assert_eq!(part(&on_desktop(&wish(false), 1280), "").unwrap(), ["-g", "10,40 300x200"]);
+        assert_eq!(on_desktop(&json!({ "what": "screen", "own": true }), 1280), json!({ "what": "screen", "own": true }));
     }
 
     #[test]

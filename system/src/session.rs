@@ -244,6 +244,11 @@ pub fn main_display() -> Option<String> {
     LOOK.lock().unwrap().display.as_ref().map(|display| display.name.clone())
 }
 
+/// Where that display begins, in points of the whole desktop.
+pub fn main_left() -> u32 {
+    LOOK.lock().unwrap().display.as_ref().map_or(0, |display| display.left)
+}
+
 /// Takes a picture of the screen for the shell itself and returns its place in memory. Those for
 /// the user are in capture.rs.
 pub fn picture() -> Answer<Value> {

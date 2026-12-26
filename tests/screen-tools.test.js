@@ -43,6 +43,8 @@ const { initScreenTools } = await import('../shell/src/shell/screen-tools.js');
 initCards?.();
 initCapture();
 initScreenTools();
+const { prefs } = await import('../shell/src/core/prefs.js');
+const { focusWindow, windows } = await import('../shell/src/shell/windows.js');
 const rest = (time) => new Promise((done) => setTimeout(done, time));
 
 test('the color picker that is asked for twice does not stay on the screen', async () => {
@@ -84,4 +86,15 @@ test('the text that was chosen is read, and not what is there after the download
   assert.equal(wish.picture, then);
   assert.equal(wish.area, undefined);
   assert.ok(calls.some(([name, text]) => name === 'clipboard.put' && text === 'Words'));
+});
+
+test('a window of the shell says that it is measured from its own display', async () => {
+  answers['capture.take'] = () => ({ path: 'Pictures/a.png' });
+  prefs.captureClick = prefs.notices = false;
+  windows.set('notes', { element: node(), order: 0, space: 1, x: 0, y: 0, width: 9, height: 9 });
+  focusWindow('notes');
+  runAction('capture:window');
+  await rest(20);
+  const [, wish] = calls.findLast(([name]) => name === 'capture.take');
+  assert.deepEqual([wish.what, wish.own], ['area', true]);
 });

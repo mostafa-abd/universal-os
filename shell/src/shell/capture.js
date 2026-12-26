@@ -336,7 +336,7 @@ async function windowInFront() {
   if (!own || own.minimized) return picture();
   const { x, y, width, height } = own.element.getBoundingClientRect();
   const round = Number.parseFloat(getComputedStyle(own.element).borderTopLeftRadius) || 0;
-  take({ what: 'area', area: [x, y, width, height].map(Math.round), round });
+  take({ what: 'area', area: [x, y, width, height].map(Math.round), round, own: true });
 }
 /** Starts with what was recorded last, and ends a recording that runs. */
 function toggleRecording() {
