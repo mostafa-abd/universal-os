@@ -20,7 +20,9 @@ export function timeIn(text, now = new Date()) {
   const match = /^(?:time (?:in|at) (.+)|(.+) time)$/.exec(text.trim().toLowerCase());
   const city = (match?.[1] ?? match?.[2])?.trim();
   if (!city) return null;
-  const wanted = (cities[city] ?? city).replace(/ /g, '_').toLowerCase();
+  const wanted = (Object.hasOwn(cities, city) ? cities[city] : city)
+    .replace(/ /g, '_')
+    .toLowerCase();
   const zone = allZones().find((one) => one.toLowerCase().split('/').pop() === wanted);
   if (!zone) return null;
   return {

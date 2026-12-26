@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { answerTo } from '../shell/src/data/quick-answers.js';
 import {
   emptyQuery,
   fits,
@@ -80,4 +81,19 @@ test('samples are filtered as the computer does it', () => {
   assert.ok(ok({ text: 'tag:red tag:blue' }) && !ok({ text: 'tag:red', tag: 'green' }));
   assert.ok(!ok({ text: 'bill', kind: 'picture' }));
   assert.ok(!ok({ text: 'bill', date: 'before' }));
+});
+
+test('a day is a day when the clocks change, and every word can be typed', () => {
+  const before = process.env.TZ;
+  process.env.TZ = 'Africa/Cairo';
+  const [today, yesterday] = [new Date(2026, 3, 25, 12), new Date(2026, 3, 24)];
+  const found = specOf({ ...emptyQuery, text: 'date:yesterday' }, { now: today });
+  assert.equal(found.since, yesterday.getTime(), 'this day had 23 hours');
+  if (before === undefined) delete process.env.TZ;
+  else process.env.TZ = before;
+  for (const word of ['constructor', '__proto__']) {
+    assert.deepEqual(spec({ text: `date:${word}` }).words, [`date:${word}`]);
+    assert.equal(spec({ text: `kind:${word}` }).kind, '');
+    assert.equal(answerTo(`time in ${word}`), null);
+  }
 });

@@ -20,14 +20,15 @@ export const emptyQuery = {
   tag: '',
 };
 
-const DAY = 864e5;
-const midnight = (now) => new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+/** The start of today, or of a day before it. When clocks change, a day has not 24 hours. */
+const midnight = (now, before = 0) =>
+  new Date(now.getFullYear(), now.getMonth(), now.getDate() - before).getTime();
 
 export const dateFilters = {
   today: ['Today', (now) => [midnight(now)]],
-  yesterday: ['Yesterday', (now) => [midnight(now) - DAY, midnight(now)]],
-  week: ['Last 7 Days', (now) => [midnight(now) - 7 * DAY]],
-  month: ['Last 30 Days', (now) => [midnight(now) - 30 * DAY]],
+  yesterday: ['Yesterday', (now) => [midnight(now, 1), midnight(now)]],
+  week: ['Last 7 Days', (now) => [midnight(now, 7)]],
+  month: ['Last 30 Days', (now) => [midnight(now, 30)]],
   year: ['This Year', (now) => [new Date(now.getFullYear(), 0, 1).getTime()]],
   before: ['Before This Year', (now) => [0, new Date(now.getFullYear(), 0, 1).getTime()]],
 };
@@ -63,7 +64,7 @@ const kindWords = {
 };
 function kindFrom(word) {
   const plain = word.toLowerCase();
-  if (plain in kindWords) return kindWords[plain];
+  if (Object.hasOwn(kindWords, plain)) return kindWords[plain];
   return Object.keys(families).find((id) => id === plain || `${id}s` === plain) ?? null;
 }
 
@@ -102,7 +103,7 @@ export function readText(text) {
     else if (['ext', 'type'].includes(name)) found.ends.push(word.replace(/^\./, '').toLowerCase());
     else if (name === 'tag') found.tags.push(word);
     else if (name === 'size' && sizesFrom(word)) found.sizes = sizesFrom(word);
-    else if (['date', 'modified'].includes(name) && word.toLowerCase() in dateFilters)
+    else if (['date', 'modified'].includes(name) && Object.hasOwn(dateFilters, word.toLowerCase()))
       found.date = word.toLowerCase();
     else if (['name', 'contains'].includes(name)) {
       found.words.push(word);
