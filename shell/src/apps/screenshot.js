@@ -329,6 +329,9 @@ function startText({ clientX, clientY }, point) {
   field.addEventListener('input', () => {
     field.style.height = '0';
     field.style.height = `${field.scrollHeight}px`;
+    // Arabic begins at the click too, and goes on to the left of it.
+    const shift = isRightToLeft(field.value) ? field.offsetWidth : 0;
+    field.style.left = `${clientX - box.left - shift}px`;
   });
   field.addEventListener('keydown', (event) => {
     event.stopPropagation();
@@ -347,19 +350,16 @@ function finishText() {
   const field = $(`[data-window="${APP}"] .mark-text`);
   if (!field) return false;
   const text = field.value.trim();
-  const { canvas } = open;
-  const isTurned = isRightToLeft(text);
-  const wide = field.getBoundingClientRect().width / canvas.getBoundingClientRect().width;
-  const [x, y] = field.place;
+  const { place } = field;
   field.remove();
   if (!text) return true;
   open.steps.add({
     tool: 'text',
     color,
     unit: unitOf(open),
-    points: [[isTurned ? x + wide * canvas.width : x, y]],
+    points: [place],
     text,
-    isTurned,
+    isTurned: isRightToLeft(text),
     font: getComputedStyle(document.body).fontFamily,
     look: prefs.markLook,
   });

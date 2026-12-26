@@ -4,7 +4,19 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { drawn, found, node } from './pretend-page.js';
 
-const paper = new Proxy({}, { get: () => () => ({ width: 1 }), set: () => true });
+const inked = [];
+const paper = new Proxy(
+  {},
+  {
+    get:
+      (_, name) =>
+      (...values) => {
+        inked.push([name, ...values]);
+        return { width: 1 };
+      },
+    set: () => true,
+  },
+);
 let canvas = null;
 globalThis.document.createElement = (tag) => {
   const listeners = {};
@@ -75,6 +87,28 @@ test('what is drawn while the picture is being saved is not taken for saved', as
   runAction('screenshot:back');
   await rest();
   assert.equal(asks(), before + 1);
+});
+
+test('an Arabic text begins where it was clicked, and stays there on the picture', async () => {
+  await openPicture();
+  runAction('screenshot:tool', 'text');
+  const { createElement } = globalThis.document;
+  let field = null;
+  globalThis.document.createElement = (tag) => (field = createElement(tag));
+  canvas.listeners.pointerdown({ button: 0, clientX: 70, clientY: 40 });
+  globalThis.document.createElement = createElement;
+  Object.assign(field, { offsetWidth: 50, value: 'مرحبًا' });
+  field.listeners.input();
+  assert.equal(field.style.left, '20px');
+  found[FIELD] = field;
+  field.remove = () => (found[FIELD] = null);
+  inked.length = 0;
+  runAction('screenshot:tool', 'text');
+  const [, , x] = inked.find(([name]) => name === 'fillText');
+  assert.ok(x > 0 && x <= canvas.width, `${x} is on the picture`);
+  answers['capture.save'] = () => null;
+  runAction('screenshot:save');
+  await rest();
 });
 
 test('a text that is still being written is asked about before the window closes', async () => {
