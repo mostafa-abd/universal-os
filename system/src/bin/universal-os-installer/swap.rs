@@ -96,9 +96,6 @@ fn study<'a>(windows: u32, moving: &Value, disk: &'a Disk, all: &'a [Disk]) -> A
         return Err(problem);
     }
     let table = disks::table_of(&disk.path)?;
-    let map = replace::map(&disk.path, disk.size, &table, &disks::first_sector(&disk.path), disks::started_with_uefi())?;
-    let ends = undo::ends_of(&disk.path, disk.size, disk.sector, map.ends())?;
-
     let looked = moving::look(disk, all, Path::new(FOLDER))?;
     let package = if looked["package"]["windows"] == windows { looked["package"].clone() } else { Value::Null };
     let opened = Opened::new(&part.path, &place(), false)?;
@@ -107,10 +104,13 @@ fn study<'a>(windows: u32, moving: &Value, disk: &'a Disk, all: &'a [Disk]) -> A
     }
     let earlier = Undo::load(&opened.place.join(UNDO));
     if earlier.as_ref().is_some_and(|undo| undo.is_switched(&table)) {
-        return Err("Universal OS has already taken the place of Windows on this disk. Choose Go Back to Windows first".into());
+        return Err("Universal OS has already taken the place of Windows on this disk. To install again, choose Go Back to Windows, start Windows once so that it checks its drive, shut it down, and start this installer again".into());
     }
+    // Only now, because our own table would be refused for another reason.
+    let map = replace::map(&disk.path, disk.size, &table, &disks::first_sector(&disk.path), disks::started_with_uefi())?;
+    let ends = undo::ends_of(&disk.path, disk.size, disk.sector, map.ends())?;
     if earlier.as_ref().is_some_and(|undo| undo.before.lengths() == ends.lengths() && undo.is_half_written(&ends)) {
-        return Err("An earlier installation on this disk was interrupted. Choose Go Back to Windows first, and then install again".into());
+        return Err("An earlier installation on this disk was interrupted. Choose Go Back to Windows, start Windows once so that it checks its drive, shut it down, and start this installer again".into());
     }
     // What cannot be read is no part of the list, and the page has named it. It keeps Windows later.
     let mut unclear = Unclear::default();
