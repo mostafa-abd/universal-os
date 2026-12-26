@@ -237,6 +237,9 @@ impl System {
         let flag = |at: usize| args.get(at).and_then(Value::as_bool).unwrap_or(false);
         let progress = |value: Value| self.browser.event("progress", &value);
         app_lock::check(name, args)?;
+        if matches!(name, "power.off" | "power.restart" | "people.leave") {
+            profile::ends_as_wanted();
+        }
         #[cfg(debug_assertions)]
         if name.starts_with("windows.") || name.starts_with("screen.") {
             eprintln!("asked: {name} {args:?}");

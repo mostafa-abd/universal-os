@@ -143,13 +143,18 @@ pub fn begin_app(profile: &str, name: &str) -> io::Result<()> {
     begin(&folder, &first)
 }
 
+/// Takes away the notes about the process that had these profiles open, for when it is gone. A power cut
+/// leaves them there. With another name of the computer in them, Brave would ask who uses the profile.
+pub fn forget_lock(profiles: &Path) {
+    for name in ["SingletonLock", "SingletonCookie", "SingletonSocket"] {
+        let _ = fs::remove_file(profiles.join(name));
+    }
+}
+
 /// Before Brave there was Chromium. Both keep the same files, so Brave goes on with its data: the
 /// bookmarks, the history and all sign-ins, also those of the web apps.
 fn adopt(old: &Path, new: &Path, first: &Value) -> io::Result<()> {
-    // Notes about the process that had it open.
-    for name in ["SingletonLock", "SingletonCookie", "SingletonSocket"] {
-        let _ = fs::remove_file(old.join(name));
-    }
+    forget_lock(old);
     if let Some(parent) = new.parent() {
         fs::create_dir_all(parent)?;
     }
@@ -174,6 +179,9 @@ fn prepare_in(old: &Path, new: &Path, first: &Value) -> io::Result<()> {
 pub fn prepare() {
     if let Err(error) = prepare_in(&home().join(".config/chromium"), &data(), &first_settings()) {
         eprintln!("The settings of Brave were not prepared: {error}");
+    }
+    if !runs() {
+        forget_lock(&data());
     }
     let _ = erase(&home().join(".cache/chromium"));
 }

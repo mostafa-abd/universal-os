@@ -4,15 +4,19 @@
 //! not read what the newer one has written.
 
 use crate::run::run;
-use crate::{safe, saved};
+use crate::{engine, safe, saved};
 use std::ffi::OsString;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::sync::OnceLock;
+use std::time::{Duration, Instant};
 
 const TRIES: u32 = 3;
 /// A desktop that is there for so long has a profile that works.
 const GOOD: Duration = Duration::from_secs(60);
+/// So long the browser of the desktop before has to end by itself, and then after each signal.
+const ENDS: [Duration; 3] = [Duration::from_secs(5), Duration::from_secs(3), Duration::from_secs(2)];
+static PLACE: OnceLock<PathBuf> = OnceLock::new();
 
 fn numbers(version: &str) -> Vec<u32> {
     version.trim().split('.').map_while(|part| part.parse().ok()).collect()
@@ -53,9 +57,47 @@ fn renew(profile: &Path) -> std::io::Result<()> {
     fs::rename(profile, &old)
 }
 
+/// The browser that has this profile open. Its lock is a link to "computer-number", and stays there
+/// after a power cut, so the process itself is looked at.
+fn holder(profile: &Path) -> Option<i32> {
+    let link = fs::read_link(profile.join("SingletonLock")).ok()?;
+    let number: i32 = link.to_str()?.rsplit('-').next()?.parse().ok()?;
+    let line = String::from_utf8(fs::read(format!("/proc/{number}/cmdline")).ok()?).ok()?;
+    let option = format!("--user-data-dir={}", profile.display());
+    line.split(['\0', ' ']).any(|arg| arg == option).then_some(number)
+}
+
+/// When the compositor stops, the browser of that desktop can still be there for a moment. The new one
+/// would only give it the page and end, and after some of that the desktop would not come back.
+fn make_free(profile: &Path, ends: [Duration; 3]) {
+    for (signal, time) in [0, libc::SIGTERM, libc::SIGKILL].into_iter().zip(ends) {
+        let Some(number) = holder(profile) else { break };
+        if signal != 0 {
+            eprintln!("The browser of the desktop before did not end by itself");
+            unsafe { libc::kill(number, signal) };
+        }
+        let start = Instant::now();
+        while holder(profile).is_some() && start.elapsed() < time {
+            std::thread::sleep(Duration::from_millis(50));
+        }
+    }
+    if holder(profile).is_none() {
+        engine::forget_lock(profile);
+    }
+}
+
+/// Somebody signs out or turns the computer off. However soon that is, it says nothing about the profile.
+pub fn ends_as_wanted() {
+    if let Some(profile) = PLACE.get() {
+        let _ = fs::remove_file(notes(profile));
+    }
+}
+
 /// Runs before the browser, with its options.
 pub fn prepare(options: &[OsString]) {
     let Some(profile) = place(options) else { return };
+    let _ = PLACE.set(profile.clone());
+    make_free(&profile, ENDS);
     let package = run("dpkg-query", &["--show", "--showformat=${Version}", "brave-browser"], 10).unwrap_or_default();
     // Without the second home, the data in it would be gone.
     if !is_used_up(&profile, &package) || !saved::is_there() {
@@ -85,6 +127,36 @@ mod tests {
         assert!(!is_from_newer("143.1.85.118", "1.85.118"));
         assert!(!is_from_newer("142.1.84.140", "1.85.118"));
         assert!(!is_from_newer("", "1.85.118") && !is_from_newer("143.1.86.2", ""));
+    }
+
+    #[test]
+    fn the_browser_from_before_ends_first() {
+        let profile = std::env::temp_dir().join(format!("uos-held-{}", std::process::id()));
+        fs::create_dir_all(&profile).unwrap();
+        let lock = profile.join("SingletonLock");
+        let hold = |work: &str| {
+            let option = format!("--user-data-dir={}", profile.display());
+            let child = std::process::Command::new("sh").args(["-c", work, "brave", &option]).spawn().unwrap();
+            std::os::unix::fs::symlink(format!("my-computer-{}", child.id()), &lock).unwrap();
+            // Until it has its own line, and hears signals as it wants.
+            std::thread::sleep(Duration::from_millis(200));
+            assert_eq!(holder(&profile), Some(child.id() as i32));
+            child
+        };
+        let ends = [Duration::from_secs(5), Duration::from_millis(300), Duration::from_secs(5)];
+        // One that ends by itself gets no signal, and one that hears nothing does not stay.
+        let mut calm = hold("sleep 1; exit 7");
+        make_free(&profile, ends);
+        assert!(calm.wait().unwrap().code() == Some(7) && fs::read_link(&lock).is_err());
+        let mut deaf = hold("trap '' TERM; while :; do sleep 0.1; done");
+        make_free(&profile, [Duration::from_millis(100), ends[1], ends[2]]);
+        assert!(!deaf.wait().unwrap().success() && fs::read_link(&lock).is_err());
+        // After a power cut the number belongs to nobody, or to a program that has nothing to do with it.
+        std::os::unix::fs::symlink(format!("old-name-{}", std::process::id()), &lock).unwrap();
+        let start = Instant::now();
+        make_free(&profile, ends);
+        assert!(start.elapsed() < Duration::from_secs(1) && fs::read_link(&lock).is_err());
+        fs::remove_dir_all(profile).unwrap();
     }
 
     #[test]
