@@ -9,13 +9,16 @@ const news = {};
 globalThis.host.on = (event, listener) => (news[event] ??= []).push(listener);
 /** The tools that cover the screen now. */
 const open = new Set();
-const paper = {
-  ...{ drawImage() {}, fillRect() {}, strokeRect() {} },
+const known = {
+  measureText: () => ({ width: 7 }),
   getImageData: (x, y, width, height) => ({
     data: new Uint8ClampedArray(4 * width * height),
     ...{ width, height },
   }),
 };
+const paper = new Proxy(known, { get: (own, key) => own[key] ?? (() => {}), set: () => true });
+Object.assign(globalThis, { devicePixelRatio: 1, Path2D: class {} });
+globalThis.document.fonts = { load: async () => [] };
 let pictures = 0;
 const element = () => {
   const own = node({
@@ -97,4 +100,27 @@ test('a window of the shell says that it is measured from its own display', asyn
   await rest(20);
   const [, wish] = calls.findLast(([name]) => name === 'capture.take');
   assert.deepEqual([wish.what, wish.own], ['area', true]);
+});
+
+test('an area is only taken when one is there, and the tools stay until then', async () => {
+  const hear = (event) => news.card.forEach((listener) => listener(event));
+  const count = (wanted) => calls.filter(([name]) => name === wanted).length;
+  Object.assign(answers, { 'cards.show': () => null, 'cards.hide': () => null });
+  answers['capture.record'] = () => null;
+  Object.assign(prefs, { captureMode: 'record-area', captureArea: [1, 2, 30, 40] });
+  runAction('capture:tools');
+  await rest(40);
+  // The user clicked beside it, so nothing is selected on the screen any more.
+  hear({ event: 'area', area: null });
+  const hidden = count('cards.hide');
+  hear({ event: 'key', name: 'enter' });
+  await rest(20);
+  assert.deepEqual([count('capture.record'), count('cards.hide')], [0, hidden]);
+  hear({ event: 'area', area: [5, 6, 70, 80] });
+  hear({ event: 'key', name: 'enter' });
+  await rest(20);
+  const [, wish] = calls.findLast(([name]) => name === 'capture.record');
+  assert.deepEqual(wish.area, [5, 6, 70, 80]);
+  assert.ok(count('cards.hide') > hidden);
+  news.recorded.forEach((listener) => listener({ path: 'Videos/a.mp4' }));
 });

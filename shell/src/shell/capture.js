@@ -138,11 +138,15 @@ async function start(chosen) {
   const isFilm = modes[mode()].film;
   const what = mode().replace('record-', '');
   const seconds = Number(prefs.captureTimer);
+  const wish = { what, area: prefs.captureArea, ...chosen };
+  if (system && what === 'area' && !wish.area) {
+    // The tools let the user draw one, and stay until there is one.
+    if (!tools) return open();
+    return tell('No area is selected', 'Drag around the part of the screen that you want.');
+  }
   hideTools();
   if (!system)
     return tell('Only available on Universal OS', 'A browser cannot take pictures of the screen.');
-  const wish = { what, area: prefs.captureArea, ...chosen };
-  if (what === 'area' && !wish.area) return;
   if (seconds && !(await count(seconds))) return;
   return isFilm ? record(wish) : take(wish);
 }
@@ -360,7 +364,8 @@ export function initCapture() {
   });
   onSystem('recorded', onRecorded);
   onSystem('locked', (locked) => locked && giveUp());
-  onCardNews('area', ({ area: next }) => next && setPref('captureArea', next));
+  // A click beside the area takes it away.
+  onCardNews('area', ({ area: next }) => setPref('captureArea', next ?? null));
   onCardNews('key', ({ name }) => name === 'enter' && tools && mode() !== 'window' && start({}));
   onCardNews('given-up', () => (asked ? answer(null) : hideTools()));
   onCardNews('chosen', (chosen) => {
