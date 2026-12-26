@@ -74,3 +74,18 @@ test('apps get plain formats again when they shall not follow the region', async
   assert.match(told('region.set')[1], /LC_TIME/);
   assert.match(regionPane(), /after they are opened again/);
 });
+
+test('a printer that was refused can be added again', async () => {
+  initPrintersPane(() => true);
+  openPrintersPane();
+  runAction('printers:look', '');
+  await rest();
+  assert.match(printersPane(), /printers:add/);
+  runAction('printers:add', '0');
+  await rest(100);
+  assert.doesNotMatch(printersPane(), /Added/);
+  answers['computer.ask'] = () => null;
+  runAction('printers:add', '0');
+  await rest(100);
+  assert.match(printersPane(), /Added/);
+});

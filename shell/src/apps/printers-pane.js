@@ -250,13 +250,13 @@ async function add(index) {
   if (!offer.driverless) return chooseDriver(offer);
   view.busy = String(index);
   draw();
-  await askComputer('The printer was not added', 'printer-add', {
+  // The printer that it became can have another address.
+  offer.known = await askComputer('The printer was not added', 'printer-add', {
     name: offer.name,
     address: offer.address,
   });
   view.busy = '';
-  offer.known = true;
-  load().then(() => (offer.known = printers().some(({ address }) => address === offer.address)));
+  load();
 }
 
 async function chooseDriver({ name, address, model }) {
