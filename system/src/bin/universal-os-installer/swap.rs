@@ -63,7 +63,11 @@ fn part_of(disk: &Disk, number: u32) -> Answer<&disks::Part> {
 }
 
 fn sizes(part: &str, ours: bool) -> Answer<ntfs::Volume> {
-    let text = go(&ntfs::info(part, ours), None, 60, ntfs::WANTS_CHECK)?;
+    // The program gives advice that is only meant for experts.
+    let text = go(&ntfs::info(part, ours), None, 60, ntfs::WANTS_CHECK).map_err(|reason| {
+        eprintln!("{reason}");
+        ntfs::WANTS_CHECK.to_owned()
+    })?;
     ntfs::volume(&text).ok_or_else(|| ntfs::WANTS_CHECK.into())
 }
 
@@ -84,7 +88,6 @@ struct Study<'a> {
 
 /// Finds every reason not to do it, apart from the room. Changes nothing.
 fn study<'a>(windows: u32, moving: &Value, disk: &'a Disk, all: &'a [Disk]) -> Answer<Study<'a>> {
-    disk.replace.clone()?;
     if careful::resume(disk)? {
         return Err(disks::CHANGED.into());
     }
@@ -96,9 +99,6 @@ fn study<'a>(windows: u32, moving: &Value, disk: &'a Disk, all: &'a [Disk]) -> A
         return Err(problem);
     }
     let table = disks::table_of(&disk.path)?;
-    let map = replace::map(&disk.path, disk.size, &table, &disks::first_sector(&disk.path), disks::started_with_uefi())?;
-    let ends = undo::ends_of(&disk.path, disk.size, disk.sector, map.ends())?;
-
     let looked = moving::look(disk, all, Path::new(FOLDER))?;
     let package = if looked["package"]["windows"] == windows { looked["package"].clone() } else { Value::Null };
     let opened = Opened::new(&part.path, &place(), false)?;
@@ -107,10 +107,14 @@ fn study<'a>(windows: u32, moving: &Value, disk: &'a Disk, all: &'a [Disk]) -> A
     }
     let earlier = Undo::load(&opened.place.join(UNDO));
     if earlier.as_ref().is_some_and(|undo| undo.is_switched(&table)) {
-        return Err("Universal OS has already taken the place of Windows on this disk. Choose Go Back to Windows first".into());
+        return Err(disks::TAKEN.into());
     }
+    // Only now, because our own table would be refused for another reason.
+    disk.replace.clone()?;
+    let map = replace::map(&disk.path, disk.size, &table, &disks::first_sector(&disk.path), disks::started_with_uefi())?;
+    let ends = undo::ends_of(&disk.path, disk.size, disk.sector, map.ends())?;
     if earlier.as_ref().is_some_and(|undo| undo.before.lengths() == ends.lengths() && undo.is_half_written(&ends)) {
-        return Err("An earlier installation on this disk was interrupted. Choose Go Back to Windows first, and then install again".into());
+        return Err("An earlier installation on this disk was interrupted. Choose Go Back to Windows, start Windows once so that it checks its drive, shut it down, and start this installer again".into());
     }
     // What cannot be read is no part of the list, and the page has named it. It keeps Windows later.
     let mut unclear = Unclear::default();
@@ -422,6 +426,12 @@ mod tests {
             careful::resume(&disk).unwrap();
             back(&made_up()).unwrap();
             return;
+        }
+        if what == "page" {
+            println!("{}", disks::describe(&disk, &moving::glance(&disk, Path::new(FOLDER))));
+            let looked = moving::look(&disk, &[], Path::new(FOLDER)).unwrap();
+            let about = looked["parts"].as_array().unwrap().iter().find(|part| part["kind"] == "windows").unwrap();
+            return println!("back {}, problem {}", about["back"], about["problem"]);
         }
         if what == "resume" {
             careful::resume(&disk).unwrap();

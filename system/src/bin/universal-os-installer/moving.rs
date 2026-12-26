@@ -5,12 +5,13 @@
 //! The list has the form of the package that the program in Windows makes, "Universal OS Move". Without
 //! a package it is made here, from the folders and the start menu of Windows.
 
-use crate::disks::Disk;
-use crate::has_windows::is_windows;
+use crate::disks::{Disk, Glance, TAKEN};
+use crate::has_windows::{self, is_windows};
 use crate::kept::{at, files, find, is_one_of, items, names_in, At, Choices, Found, Unclear, PACKAGE};
 use crate::ntfs;
 use crate::plan;
 use crate::run::{run, Answer};
+use crate::undo::{Undo, UNDO};
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::fs;
@@ -430,9 +431,23 @@ fn is_ntfs(format: &str) -> bool {
     format == "ntfs"
 }
 
+/// A short look for the list of the disks. `folder` belongs to the installer alone.
+pub fn glance(disk: &Disk, folder: &Path) -> Glance {
+    let mut glance = Glance::default();
+    for part in disk.parts.iter().filter(|part| disk.problem.is_none() && is_ntfs(&part.format)) {
+        let Ok(opened) = Opened::new(&part.path, &folder.join("windows"), false) else { continue };
+        if let Some(is_windows) = has_windows::look(&opened.place) {
+            glance.windows.insert(part.path.clone(), is_windows || is_start(&opened.place));
+            glance.back |= is_windows && Undo::load(&opened.place.join(UNDO)).is_some();
+        }
+    }
+    glance
+}
+
 /// Looks into every partition with the format of Windows. `folder` belongs to the installer alone.
 pub fn look(disk: &Disk, all: &[Disk], folder: &Path) -> Answer<Value> {
     let place = folder.join("windows");
+    let table = crate::disks::table_of(&disk.path)?;
     let mut parts = Vec::new();
     let (mut packages, mut is_damaged) = (Vec::new(), false);
     let mut add = |path: &str, root: &Path| match package(root) {
@@ -450,9 +465,11 @@ pub fn look(disk: &Disk, all: &[Disk], folder: &Path) -> Answer<Value> {
             if let Ok(opened) = Opened::new(&part.path, &place, false) {
                 if is_windows(&opened.place) {
                     about["kind"] = "windows".into();
-                    about["problem"] = ntfs::state(&part.path)?.into();
+                    let undo = Undo::load(&opened.place.join(UNDO));
+                    let problem = if undo.as_ref().is_some_and(|undo| undo.is_switched(&table)) { Some(TAKEN.to_owned()) } else { disk.replace.clone().err() };
+                    about["problem"] = problem.or(ntfs::state(&part.path)?).into();
                     about["freed"] = page_files(&opened.place).iter().map(|(_, size)| size).sum::<u64>().into();
-                    about["back"] = crate::undo::Undo::load(&opened.place.join(crate::undo::UNDO)).is_some().into();
+                    about["back"] = undo.is_some().into();
                     let mut unclear = Unclear::default();
                     about["list"] = found(&opened.place, "C", &part.uuid, &mut unclear);
                     let names = unclear.unreadable.iter().take(MOST_LARGE).map(|place| place.strip_prefix(&opened.place).unwrap_or(place).to_string_lossy().replace('/', "\\"));

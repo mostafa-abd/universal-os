@@ -55,11 +55,13 @@ mod target;
 mod undo;
 mod updates;
 
+use disks::Glance;
 use request::Request;
 use run::Answer;
 use serde_json::{json, Value};
 use socket::Caller;
 use std::fs;
+use std::path::Path;
 use std::process::exit;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
@@ -146,17 +148,15 @@ fn alone() -> MutexGuard<'static, ()> {
     swap::ALONE.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// An installation can have begun while this waited.
-fn ready(job: &Job) -> Answer<Vec<disks::Disk>> {
-    let _one = alone();
-    if job.is_running() { disks::now() } else { swap::ready() }
-}
-
 fn answer(job: &Arc<Job>, request: &Value, caller: &mut Caller) -> Answer<Value> {
     match request["ask"].as_str() {
         Some("disks") => {
-            let all = if job.is_running() { disks::now() } else { ready(job) };
-            Ok(all?.iter().map(disks::describe).collect())
+            // While it installs, nobody else opens the partitions, and nobody waits for that. It can have begun
+            // while this waited.
+            let one = (!job.is_running()).then(alone).filter(|_| !job.is_running());
+            let all = if one.is_some() { swap::ready() } else { disks::now() };
+            let glance = |disk| if one.is_some() { moving::glance(disk, Path::new(install::FOLDER)) } else { Glance::default() };
+            Ok(all?.iter().map(|disk| disks::describe(disk, &glance(disk))).collect())
         }
         Some("key") => recovery_key::Key::new().map(|key| key.shown().into()),
         Some("start") => {

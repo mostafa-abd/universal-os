@@ -20,7 +20,7 @@ pub fn is_windows(root: &Path) -> bool {
 }
 
 /// The same for whoever has to be sure that there is none. Nothing when it cannot be read.
-fn look(root: &Path) -> Option<bool> {
+pub fn look(root: &Path) -> Option<bool> {
     match sign(root) {
         At::Is(_) => Some(true),
         At::Unreadable(_) => None,

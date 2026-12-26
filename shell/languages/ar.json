@@ -9434,8 +9434,6 @@
     "The new partition table is not complete": "جدول الأقسام الجديد غير مكتمل",
     "The partition of Windows could not be made smaller": "تعذّر تصغير قسم Windows",
     "There is no Windows on this partition": "لا يوجد Windows على هذا القسم",
-    "Universal OS has already taken the place of Windows on this disk. Choose Go Back to Windows first": "حلّ Universal OS محل Windows على هذا القرص من قبل. اختر «العودة إلى Windows» أولًا",
-    "An earlier installation on this disk was interrupted. Choose Go Back to Windows first, and then install again": "انقطع تثبيت سابق على هذا القرص. اختر «العودة إلى Windows» أولًا، ثم أعد التثبيت",
     "The information for returning to Windows could not be saved": "تعذّر حفظ المعلومات اللازمة للعودة إلى Windows",
     "The settings could not be written ({})": "تعذّرت كتابة الإعدادات ({})",
     "The partition of Windows could not be enlarged again": "تعذّرت إعادة قسم Windows إلى حجمه",
@@ -9851,6 +9849,9 @@
     "Menu › Passwords › ⋯ › Export passwords": "القائمة › كلمات المرور › ⋯ › تصدير كلمات المرور",
     "Menu › Passwords › ⋯ › Import from a file": "القائمة › كلمات المرور › ⋯ › استيراد من ملف",
     "Windows did not close this drive completely, so its files can only be read here. To change them, start Windows, select “Restart” there, and then start Universal OS.": "لم يُغلق Windows محرك الأقراص هذا بالكامل، لذلك لا يمكن هنا إلا قراءة ملفاته. لتغييرها، ابدأ تشغيل Windows وحدّد «إعادة التشغيل» فيه، ثم ابدأ تشغيل Universal OS.",
-    "This drive is inside the computer and stays connected": "محرك الأقراص هذا داخل الكمبيوتر ويبقى متصلًا"
+    "This drive is inside the computer and stays connected": "محرك الأقراص هذا داخل الكمبيوتر ويبقى متصلًا",
+    "Universal OS has already taken the place of Windows on this disk. To install again, choose Go Back to Windows, start Windows once so that it checks its drive, shut it down, and start this installer again": "حلّ Universal OS محل Windows على هذا القرص بالفعل. للتثبيت من جديد، اختر العودة إلى Windows، ثم شغّل Windows مرة واحدة ليفحص محرك أقراصه، ثم أوقف تشغيله، وشغّل هذا المثبّت مرة أخرى",
+    "An earlier installation on this disk was interrupted. Choose Go Back to Windows, start Windows once so that it checks its drive, shut it down, and start this installer again": "انقطع تثبيت سابق على هذا القرص. اختر العودة إلى Windows، ثم شغّل Windows مرة واحدة ليفحص محرك أقراصه، ثم أوقف تشغيله، وشغّل هذا المثبّت مرة أخرى",
+    "An earlier installation has changed this disk. You can go back to Windows": "غيّر تثبيت سابق هذا القرص. يمكنك العودة إلى Windows"
   }
 }

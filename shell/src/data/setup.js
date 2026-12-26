@@ -84,6 +84,11 @@ export function problemWithPassword(password, again) {
 
 export const isEmpty = ({ contents }) => contents.length === 1 && contents[0] === 'Empty';
 
+export const hasWindows = ({ contents }) => contents.some((name) => name.startsWith('Windows'));
+
+/** Also where Universal OS has the place of Windows already, because there the way back begins. */
+export const canReplace = ({ replace }) => !replace?.problem || Boolean(replace.back);
+
 /** What is on a disk, in a few words. */
 export const describeDisk = (disk) =>
   isEmpty(disk)
@@ -175,7 +180,7 @@ export const sampleDisks = [
     problem: null,
     bitlocker: false,
     beside: { free: 120e9 },
-    replace: { problem: null },
+    replace: { problem: null, back: false },
   },
   {
     id: 'sample-2',
@@ -188,7 +193,7 @@ export const sampleDisks = [
     problem: null,
     bitlocker: false,
     beside: { problem: 'This disk has no EFI partition for starting the computer' },
-    replace: { problem: 'There is no Windows on this disk' },
+    replace: { problem: 'There is no Windows on this disk', back: false },
   },
   {
     id: 'sample-3',
@@ -203,6 +208,6 @@ export const sampleDisks = [
     beside: {
       problem: 'This disk has an old type of partition table. It can only be erased completely',
     },
-    replace: { problem: 'There is no Windows on this disk' },
+    replace: { problem: 'There is no Windows on this disk', back: false },
   },
 ];
