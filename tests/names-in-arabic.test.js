@@ -87,6 +87,10 @@ test('so are phones, mailboxes and desktops that somebody named', async () => {
     devices: [{ ...link, bluetooth: false, off: [], can: ['files'], battery: null, talk: {} }],
   };
   assert.ok(own(sendRows(['a.txt']), 'Home'));
+  const { phone } = await import('../shell/src/apps/phone.js');
+  Object.assign(app, { page: 'device', device: 'p' });
+  const { sidebar: devices, heading, body } = phone.render();
+  for (const part of [devices, heading, body]) assert.match(part, /<(b|h2) dir="auto">Home</);
 
   const { nameSpace, spaces } = await import('../shell/src/shell/spaces.js');
   const { deskItems } = await import('../shell/src/shell/snap.js');

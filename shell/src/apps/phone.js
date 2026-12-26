@@ -114,7 +114,7 @@ const icons = { phone: 'phone', tablet: 'tablet', laptop: 'laptop', desktop: 'de
 const iconOf = ({ kind }) => icons[kind] ?? 'desktop';
 
 const deviceRow = (phone) =>
-  `<button class="phone-row ${phone.near ? '' : 'away'}" ${on('phone:device', phone.id)} ${current()?.id === phone.id ? 'aria-current="page"' : ''}>${symbol(iconOf(phone))}<span><b>${esc(phone.name)}</b><small>${phone.near ? 'Connected' : 'Not connected'}</small></span>${phone.battery ? `<small>${phone.battery.charge}%</small>` : ''}</button>`;
+  `<button class="phone-row ${phone.near ? '' : 'away'}" ${on('phone:device', phone.id)} ${current()?.id === phone.id ? 'aria-current="page"' : ''}>${symbol(iconOf(phone))}<span><b dir="auto">${esc(phone.name)}</b><small>${phone.near ? 'Connected' : 'Not connected'}</small></span>${phone.battery ? `<small>${phone.battery.charge}%</small>` : ''}</button>`;
 
 const placeRow = ([id, name, icon]) =>
   `<button ${on('phone:page', id)} ${app.page === id ? 'aria-current="page"' : ''}>${symbol(icon)}<span>${name}</span></button>`;
@@ -229,7 +229,7 @@ function overview(phone) {
   const moves = app.data.moves.filter(({ device }) => device === phone.name);
   const battery = batteryLine(phone.battery);
   const isPhone = ['phone', 'tablet'].includes(phone.kind) || phone.blue;
-  return `<div class="phone-page"><header class="phone-hero">${deviceArt(phone)}<h2>${esc(phone.name)}</h2><p>${stateLine(phone)}${battery ? ` · Battery ${battery}` : ''}</p><div class="big-buttons">${isPhone ? bigButton('bubble', 'Messages', 'phone:messages', phone.id, false) : ''}${bigButton('share', 'Send Files', 'phone:pick', phone.id, !has('files'))}${bigButton('copy', 'Send Clipboard', 'phone:clip', phone.id, !has('clipboard'))}${bigButton('documents', 'Open Files', 'phone:browse', phone.id, !has('browse'))}${bigButton('ring', 'Ring the Phone', 'phone:ring', phone.id, !has('find'))}</div></header>${phone.near ? '' : `<p class="phone-note">${symbol('info')}<span>Connect it to the same network as this computer, with KDE Connect open, or bring it near enough for Bluetooth. It then connects automatically.</span></p>`}${mediaCard(phone)}${moves.length ? heading('Files') + moveRows(moves) : ''}${linkRows(phone)}${isApple(phone) ? appleNote : ''}<div class="phone-end">${button('phone:rules', '', 'Permissions…')}${button('phone:unlink-ask', phone.id, 'Unlink…')}</div></div>`;
+  return `<div class="phone-page"><header class="phone-hero">${deviceArt(phone)}<h2 dir="auto">${esc(phone.name)}</h2><p>${stateLine(phone)}${battery ? ` · Battery ${battery}` : ''}</p><div class="big-buttons">${isPhone ? bigButton('bubble', 'Messages', 'phone:messages', phone.id, false) : ''}${bigButton('share', 'Send Files', 'phone:pick', phone.id, !has('files'))}${bigButton('copy', 'Send Clipboard', 'phone:clip', phone.id, !has('clipboard'))}${bigButton('documents', 'Open Files', 'phone:browse', phone.id, !has('browse'))}${bigButton('ring', 'Ring the Phone', 'phone:ring', phone.id, !has('find'))}</div></header>${phone.near ? '' : `<p class="phone-note">${symbol('info')}<span>Connect it to the same network as this computer, with KDE Connect open, or bring it near enough for Bluetooth. It then connects automatically.</span></p>`}${mediaCard(phone)}${moves.length ? heading('Files') + moveRows(moves) : ''}${linkRows(phone)}${isApple(phone) ? appleNote : ''}<div class="phone-end">${button('phone:rules', '', 'Permissions…')}${button('phone:unlink-ask', phone.id, 'Unlink…')}</div></div>`;
 }
 
 function askUnlink(id) {
@@ -298,7 +298,7 @@ function render() {
     page: `${app.page} ${app.device} ${app.tab}`,
     sidebar: sidebar(),
     middle: phone ? middle : '',
-    heading: `<div class="title"><b>${phone ? esc(phone.name) : titles[app.page]}</b></div>`,
+    heading: `<div class="title"><b ${phone ? 'dir="auto"' : ''}>${phone ? esc(phone.name) : titles[app.page]}</b></div>`,
     tools: isPhone ? segmented('phone:tab', tabs, app.tab) : '',
     body: `${questions()}${phonePanel()}${body(phone)}`,
   };
