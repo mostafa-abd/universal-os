@@ -269,3 +269,26 @@ test('many items are changed with one look at each folder', async () => {
   );
   does['files.list'] = list;
 });
+
+test('what somebody asked for is found, also when a later question is still on its way', async () => {
+  await files.refreshFolders('documents');
+  const list = does['files.list'];
+  disk.set('Documents/Fresh.txt', 'text');
+  const found = files.findByPath('Documents/Fresh.txt');
+  // The disk tells about the new file, and the answer to that takes long.
+  let answer;
+  does['files.list'] = () => new Promise((resolve) => (answer = resolve));
+  const later = files.refreshFolders('documents');
+  assert.equal(findItem(await found)?.name, 'Fresh.txt');
+  answer(list('Documents'));
+  await later;
+  // An old answer that comes late does not take the place of a newer one.
+  const old = files.refreshFolders('documents');
+  const late = answer;
+  does['files.list'] = list;
+  disk.set('Documents/Fresher.txt', 'text');
+  await files.refreshFolders('documents');
+  late([]);
+  await old;
+  assert.ok(refTo('documents', 'Fresher.txt'));
+});

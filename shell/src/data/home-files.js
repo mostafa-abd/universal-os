@@ -172,7 +172,15 @@ export function homeFiles() {
     return Boolean(news);
   }
 
+  /** The number of the last question about a place, and of the one whose answer is shown. */
   const latest = new Map();
+  const shown = new Map();
+  /** An answer counts when none to a later question was there before it. */
+  function isNews(id, turn) {
+    if (!folders[id] || turn < (shown.get(id) ?? 0)) return false;
+    shown.set(id, turn);
+    return true;
+  }
   /** Asks the computer what is in a place now. */
   function ask(id) {
     const { read, path } = folders[id];
@@ -191,10 +199,9 @@ export function homeFiles() {
         latest.set(id, turn);
         try {
           const list = await ask(id);
-          // A later question already has the newer answer.
-          return latest.get(id) === turn && Boolean(folders[id]) && accept(id, list);
+          return isNews(id, turn) && accept(id, list);
         } catch (error) {
-          if (latest.get(id) !== turn || !folders[id]) return false;
+          if (!isNews(id, turn)) return false;
           if (folders[id].error === error.message) return false;
           Object.assign(folders[id], { error: error.message, items: [], hidden: [] });
           return true;
