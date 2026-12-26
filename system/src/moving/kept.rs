@@ -655,7 +655,12 @@ impl Origin {
             // One that is newer was changed by the person after it came, and stays as it is. The keeper
             // has the same rule.
             let is_newer = there.len() > 0 && time(there) > time(&from);
-            if is_newer && newer.as_ref().is_some_and(|sum| sum != known) {
+            // Without a package, only the file on the drive can say whether Windows changed it as well.
+            let in_windows = match (&self.packed, &self.old) {
+                (None, Some(path)) if is_newer => Some(sum_of(path)?),
+                _ => newer.clone(),
+            };
+            if is_newer && in_windows.is_some_and(|sum| sum != *known) {
                 return Err(BOTH.into());
             }
             if is_newer || there.len() == from.len() && (time(there) == time(&from) || newer.is_none() && sum_in_package == Some(known)) {
@@ -1472,6 +1477,21 @@ mod tests {
         fs::File::options().write(true).open(round.made.home().join("Docs/changed")).unwrap().set_modified(later).unwrap();
         assert_eq!(names(&round.run()["left"]), [("C:\\Docs\\changed", BOTH)]);
         assert_eq!(text("changed"), "here");
+    }
+
+    #[test]
+    fn a_file_from_the_drive_that_changed_on_both_sides_is_named() {
+        let round = Round::new("both", json!([entry("Docs", true, Some("Docs"))]), &[], &["Docs/a", "Docs/b"]);
+        assert_eq!(round.run()["complete"], true);
+        let later = std::time::SystemTime::now() + std::time::Duration::from_secs(5);
+        for name in ["a", "b"] {
+            fs::write(round.made.home().join("Docs").join(name), "here").unwrap();
+            fs::File::options().write(true).open(round.made.home().join("Docs").join(name)).unwrap().set_modified(later).unwrap();
+        }
+        assert_eq!(round.run()["complete"], true, "changed only here");
+        fs::write(round.old.join("Docs/a"), "Windows again").unwrap();
+        assert_eq!(names(&round.run()["left"]), [("C:\\Docs\\a", BOTH)]);
+        assert_eq!(fs::read_to_string(round.made.home().join("Docs/a")).unwrap(), "here");
     }
 
     #[test]
