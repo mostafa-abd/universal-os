@@ -465,7 +465,7 @@ function New-Section([string] $Title, [string] $More, $Rows, [bool] $Closed, [st
 function Show-Files {
     $found = $State.Found
     Add-Title (T 'Your files') (T 'Choose whether each item is kept or left behind. Open a folder to decide about its contents.')
-    Add-Body (New-Card (New-Text (T 'Everything you do not decide about is kept, except temporary files of programs.') 14 'good' $true) '#EAF6EF' '#BFE0CC')
+    Add-Body (New-Card (New-Text (T 'Everything you do not decide about is kept, except temporary files of programs and the contents of the Recycle Bin.') 14 'good' $true) '#EAF6EF' '#BFE0CC')
     $mine = @($found.Files | Where-Object { $_.Kind -eq 'files' -and $_.To -and $_.To -notlike '~/From Windows/*' })
     $rest = @($found.Files | Where-Object { $_.Kind -eq 'files' -and $_ -notin $mine })
     if ($mine.Count) { Add-Body (New-Section (T 'Your folders') (T 'They are placed in the same folders on Universal OS.') $mine $false) }

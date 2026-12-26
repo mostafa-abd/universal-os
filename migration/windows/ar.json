@@ -26,7 +26,7 @@
   "MB": "ميجابايت",
   "Your files": "ملفاتك",
   "Choose whether each item is kept or left behind. Open a folder to decide about its contents.": "حدّد ما إذا كان سيُحتفظ بكل عنصر أو سيُترك. افتح المجلد لتقرّر بشأن محتوياته.",
-  "Everything you do not decide about is kept, except temporary files of programs.": "يُحتفظ بكل ما لا تقرّر بشأنه، باستثناء الملفات المؤقتة للبرامج.",
+  "Everything you do not decide about is kept, except temporary files of programs and the contents of the Recycle Bin.": "يُحتفظ بكل ما لا تقرّر بشأنه، باستثناء الملفات المؤقتة للبرامج ومحتويات سلة المحذوفات.",
   "Your folders": "مجلداتك",
   "They are placed in the same folders on Universal OS.": "تُوضع في المجلدات نفسها على Universal OS.",
   "Other files on the Windows drive ({0})": "ملفات أخرى على قرص Windows ({0})",

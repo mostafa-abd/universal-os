@@ -324,6 +324,7 @@ export const movePages = {
       (closedFiles()
         ? '<p class="setting-note">Some files are stored only on the internet, for example in OneDrive, or in a form that only Windows can open. Start Windows, download them there, and then start this installer again. Otherwise they are not moved.</p>'
         : '') +
+      '<p class="setting-note">The contents of the Recycle Bin of Windows are not kept. To keep a file from it, start Windows, restore the file there, and then start this installer again.</p>' +
       '<p class="setting-note">What you turn off remains in Windows for now, and is deleted when you remove Windows at the end.</p>',
     next: 'Continue',
   }),
