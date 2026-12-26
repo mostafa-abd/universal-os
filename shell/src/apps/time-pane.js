@@ -30,8 +30,11 @@ let clock = null;
 /** The browser hears about a new time zone a moment later, so the choice is kept here. */
 let zone = null;
 let looking = false;
+/** What somebody has put into the fields for the time and has not set yet: { day, time }. */
+let typed = {};
 
 export async function openTimePane() {
+  typed = {};
   if (!system) return;
   clock = await call('time.state').catch(() => null);
   draw();
@@ -43,9 +46,10 @@ const two = (number) => String(number).padStart(2, '0');
 
 function byHand() {
   const now = new Date();
+  const { day = dayKey(now), time = `${two(now.getHours())}:${two(now.getMinutes())}` } = typed;
   return row(
     'Set the time',
-    `<form class="time-form" data-form="time-set"><input type="date" name="day" value="${dayKey(now)}" aria-label="Date" required><input type="time" name="time" value="${two(now.getHours())}:${two(now.getMinutes())}" aria-label="Time" required><button class="text-button">Set</button></form>`,
+    `<form class="time-form" data-form="time-set"><input type="date" name="day" value="${day}" aria-label="Date" required><input type="time" name="time" value="${time}" aria-label="Time" required><button class="text-button">Set</button></form>`,
   );
 }
 
@@ -171,10 +175,16 @@ export function initTimePane() {
     if (target.id === 'clock-add' && target.value)
       setPref('clocks', [...prefs.clocks, target.value].slice(0, 8));
   });
+  document.addEventListener('input', ({ target }) => {
+    if (target.form?.dataset.form === 'time-set' && target.value) typed[target.name] = target.value;
+  });
   document.addEventListener('submit', async ({ target }) => {
     if (target.dataset.form !== 'time-set') return;
     const { day, time } = Object.fromEntries(new FormData(target));
-    if (await attempt('The clock was not changed', 'time.set', `${day} ${time}:00`)) updateClock();
+    if (await attempt('The clock was not changed', 'time.set', `${day} ${time}:00`)) {
+      typed = {};
+      updateClock();
+    }
     draw();
   });
 }
