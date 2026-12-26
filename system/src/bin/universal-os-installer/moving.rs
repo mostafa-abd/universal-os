@@ -159,8 +159,8 @@ pub fn count(choices: &Choices, root: &Path) -> Count {
     let mut all = Count::default();
     choices.each(root, &mut |_, found| match found {
         Found::File(_, about) => (all.bytes, all.number) = (all.bytes + about.len(), all.number + 1),
-        Found::Closed => all.closed += 1,
-        Found::Unreadable => all.unread += 1,
+        Found::Closed(_) => all.closed += 1,
+        Found::Unreadable(_) => all.unread += 1,
         // What it leads to counts at its own place.
         Found::Link(_) => {}
     });
@@ -284,7 +284,7 @@ impl<'a> Load<'a> {
             let entry = (1..=path.len()).rev().find_map(|end| names.get(&path[..end]));
             match (found, entry) {
                 (Found::File(_, about), Some(from)) => *files.entry(*from).or_default() += about.len(),
-                (Found::Unreadable, _) => *unread += 1,
+                (Found::Unreadable(_), _) => *unread += 1,
                 _ => {}
             }
         });

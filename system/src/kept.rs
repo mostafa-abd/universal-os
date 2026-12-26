@@ -19,7 +19,7 @@ use crate::long_name::fit_path;
 use crate::undo::UNDO;
 use ring::digest::{Context, SHA256};
 use serde_json::{json, Value};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fs::{self, Metadata, OpenOptions};
 use std::io::{self, ErrorKind, Read};
 use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
@@ -68,29 +68,31 @@ pub fn at(folder: &Path, path: &[&str]) -> At {
     let mut place = folder.to_owned();
     for name in path {
         let exact = place.join(name);
-        let found = match about(&exact) {
-            Ok(about) => Ok(Some((exact, about))),
-            Err(error) if error.kind() == ErrorKind::NotFound => with_other_letters(&place, name),
-            Err(error) => Err(error),
+        let (found, about) = match about(&exact) {
+            Err(error) if error.kind() == ErrorKind::NotFound => match with_other_letters(&place, name) {
+                Ok(Some(found)) => (found.clone(), about(&found)),
+                Ok(None) => return At::Nothing,
+                Err(error) => (exact, Err(error)),
+            },
+            about => (exact, about),
         };
-        match found {
-            Ok(Some((found, about))) if about.is_symlink() => return At::Link(found),
-            Ok(Some((found, _))) => place = found,
-            Ok(None) => return At::Nothing,
+        match about {
+            Ok(about) if about.is_symlink() => return At::Link(found),
+            Ok(_) => place = found,
             // Nothing lies in a file.
             Err(error) if error.kind() == ErrorKind::NotADirectory => return At::Nothing,
-            Err(_) => return At::Unreadable(place.join(name)),
+            Err(_) => return At::Unreadable(found),
         }
     }
     At::Is(place)
 }
 
-fn with_other_letters(folder: &Path, name: &str) -> io::Result<Option<(PathBuf, Metadata)>> {
+fn with_other_letters(folder: &Path, name: &str) -> io::Result<Option<PathBuf>> {
     let wanted = name.to_lowercase();
     for entry in list(folder)? {
         let entry = entry?;
         if entry.file_name().to_string_lossy().to_lowercase() == wanted {
-            return about(&entry.path()).map(|about| Some((entry.path(), about)));
+            return Ok(Some(entry.path()));
         }
     }
     Ok(None)
@@ -117,10 +119,10 @@ fn small(names: &[&str]) -> Vec<String> {
 pub enum Found<'a> {
     File(&'a Path, &'a Metadata),
     /// Only Windows can open it, such as a file of OneDrive.
-    Closed,
+    Closed(&'a Path),
     /// A link of Windows to another place.
     Link(&'a Path),
-    Unreadable,
+    Unreadable(&'a Path),
 }
 
 /// How ntfs-3g shows what it does not know: as a link that leads to these words.
@@ -196,12 +198,12 @@ impl Choices {
         if !keep && self.above.get(path) != Some(&true) {
             return;
         }
-        let Ok(about) = about(place) else { return tell(path, Found::Unreadable) };
+        let Ok(about) = about(place) else { return tell(path, Found::Unreadable(place)) };
         if about.is_dir() {
-            let Ok(inside) = list(place) else { return tell(path, Found::Unreadable) };
+            let Ok(inside) = list(place) else { return tell(path, Found::Unreadable(place)) };
             for entry in inside {
                 let Ok(entry) = entry else {
-                    tell(path, Found::Unreadable);
+                    tell(path, Found::Unreadable(place));
                     continue;
                 };
                 let mut path = path.to_vec();
@@ -210,7 +212,7 @@ impl Choices {
             }
         } else if is_closed(place, &about) {
             if !is_start_name(place) {
-                tell(path, Found::Closed);
+                tell(path, Found::Closed(place));
             }
         } else if about.is_symlink() {
             tell(path, Found::Link(place));
@@ -220,7 +222,7 @@ impl Choices {
                 tell(path, Found::File(place, &about));
             }
         } else {
-            tell(path, Found::Unreadable);
+            tell(path, Found::Unreadable(place));
         }
     }
 }
@@ -564,6 +566,36 @@ pub fn open_items(home: &Path, owner: u32, serial: &str, drive: &str) -> (Vec<Va
     (named, left.len())
 }
 
+/// What the person said may go with Windows, by its path below the old partition. Two names there can
+/// differ only in their capital letters, or have a "\" in them, and only the one that was meant may go.
+struct Given<'a> {
+    root: &'a Path,
+    names: HashSet<String>,
+}
+
+impl<'a> Given<'a> {
+    fn read(list: &Value, root: &'a Path, drive: &str) -> Self {
+        let mut given = Given { root, names: HashSet::new() };
+        for names in list.as_array().into_iter().flatten().filter_map(|from| names_in(from.as_str()?, drive)) {
+            let name = match at(root, &names) {
+                At::Is(place) | At::Link(place) | At::Unreadable(place) => Some(given.name(&place)).filter(|_| place.strip_prefix(root).is_ok_and(|below| below.components().count() == names.len())),
+                At::Nothing => None,
+            };
+            given.names.insert(name.unwrap_or_else(|| names.join("\\")));
+        }
+        given
+    }
+
+    fn name(&self, place: &Path) -> String {
+        place.strip_prefix(self.root).unwrap_or(place).components().map(|name| name.as_os_str().to_string_lossy()).collect::<Vec<_>>().join("\\")
+    }
+
+    /// Also when a folder around it was meant.
+    fn has(&self, place: &Path) -> bool {
+        !self.names.is_empty() && place.ancestors().take_while(|above| *above != self.root).any(|above| self.names.contains(&self.name(above)))
+    }
+}
+
 /// Why something keeps Windows.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum Why {
@@ -594,7 +626,7 @@ pub fn look(list: &Value, root: &Path, home: &Path, owner: u32, serial: &str, la
         result.problems.push("The files and programs that you keep have not all been transferred yet".into());
         return result;
     };
-    let given: HashMap<Vec<String>, ()> = note["given"].as_array().into_iter().flatten().filter_map(|from| Some((small(&names_in(from.as_str()?, drive)?), ()))).collect();
+    let given = Given::read(&note["given"], root, drive);
     let paths = note["paths"].as_array().into_iter().flatten().filter(|path| path["moved"] == true);
     let went: HashMap<Vec<String>, Went> = paths
         .filter_map(|path| {
@@ -607,7 +639,6 @@ pub fn look(list: &Value, root: &Path, home: &Path, owner: u32, serial: &str, la
 
     // Windows notes every change of a file, also when a program puts an old time back.
     let since = last.map_or(i64::MIN, |(at, _)| i64::try_from(at).unwrap_or(i64::MAX).saturating_sub(CLOCKS));
-    let is_given = |path: &[String]| nearest(&given, path).is_some();
 
     // A link in the home folder can lead back to the old partition. What is found there goes with it.
     let real = fs::canonicalize(root).unwrap_or_else(|_| root.to_owned());
@@ -617,25 +648,26 @@ pub fn look(list: &Value, root: &Path, home: &Path, owner: u32, serial: &str, la
     // Also what came to the drive after the list was made.
     let choices = Choices::read(&with_rest(list, root, &mut unclear)["files"], drive);
     // What the person has left out does not matter.
-    let matters = |path: &[String]| choices.answer(path) != Some(false) && !is_given(path);
-    for path in unclear.unreadable.iter().map(|place| small_path(root, place)).filter(|path| matters(path)) {
-        missing.push((path.join("\\"), Why::Unreadable));
+    let matters = |place: &Path| choices.answer(&small_path(root, place)) != Some(false) && !given.has(place);
+    for place in unclear.unreadable.iter().filter(|place| matters(place)) {
+        missing.push((small_path(root, place).join("\\"), Why::Unreadable));
     }
     for place in &unclear.links {
         let path = small_path(root, place);
-        if matters(&path) && !is_known_link(root, place, &path, drive, &choices) {
+        if matters(place) && !is_known_link(root, place, &path, drive, &choices) {
             missing.push((path.join("\\"), Why::UnknownLink));
         }
     }
     choices.each(root, &mut |path, found| {
-        if is_given(path) {
+        let (Found::File(place, _) | Found::Closed(place) | Found::Link(place) | Found::Unreadable(place)) = found;
+        if given.has(place) {
             return;
         }
         match found {
             Found::Link(place) if is_known_link(root, place, path, drive, &choices) => return,
             Found::Link(_) => return missing.push((path.join("\\"), Why::UnknownLink)),
-            Found::Unreadable => return missing.push((path.join("\\"), Why::Unreadable)),
-            Found::File(..) | Found::Closed => result.files += 1,
+            Found::Unreadable(_) => return missing.push((path.join("\\"), Why::Unreadable)),
+            Found::File(..) | Found::Closed(_) => result.files += 1,
         }
         let mut pair = || {
             let Found::File(old, about) = found else { return None };
@@ -978,6 +1010,35 @@ pub mod tests {
     }
 
     #[test]
+    fn an_answer_about_one_name_is_none_about_its_twin() {
+        // The person gave up "Old", and its twin came later.
+        for twin in ["OLD"] {
+            let moved = Moved::new("twin");
+            moved.note(|note| note["given"] = json!([r"C:\Old"]));
+            fs::create_dir_all(moved.windows.0.join(twin)).unwrap();
+            assert_eq!(moved.look().problems, [""; 0], "nothing is in it");
+            fs::write(moved.windows.0.join(twin).join("a.txt"), "x").unwrap();
+            assert_eq!(moved.look().problems.len(), 1, "{twin}");
+            moved.note(|note| note["given"] = json!([r"C:\Old", format!(r"C:\{twin}")]));
+            assert_eq!(moved.look().problems, [""; 0], "{twin} is given up too");
+        }
+    }
+
+    #[test]
+    fn a_name_with_a_backslash_can_be_given_up() {
+        for folder in ["", "users/Mona", "users/Mona/Videos"] {
+            let moved = Moved::new("backslash");
+            fs::write(moved.windows.0.join(folder).join(r"a\b"), "x").unwrap();
+            assert_eq!(moved.look().problems.len(), 1, "{folder}");
+            let from = Path::new(r"C:").join(folder).join(r"a\b").to_string_lossy().replace('/', "\\");
+            moved.note(|note| note["given"] = json!([r"C:\Old", r"C:\a", from]));
+            assert_eq!(moved.look().problems, [""; 0], "{folder}");
+            moved.note(|note| note["given"] = json!([r"C:\Old", r"C:\a", r"C:\users\Mona\a", r"C:\users\Mona\Videos\a"]));
+            assert_eq!(moved.look().problems.len(), 1, "another name: {folder}");
+        }
+    }
+
+    #[test]
     fn a_name_that_is_too_long_here_is_looked_for_in_its_short_form() {
         // Only the disk of Windows can hold it: 180 letters, 330 bytes.
         let long = "محاضرات الفصل الأول كاملة مع ".repeat(6) + "الشرح.mp4";
@@ -1096,7 +1157,7 @@ pub mod tests {
         }
         println!("{unclear:?}");
         Choices::read(&list["files"], "C").each(&root, &mut |path, found| {
-            println!("{} {}", match found { Found::File(..) => "file", Found::Closed => "closed", Found::Link(_) => "link", Found::Unreadable => "unreadable" }, path.join("\\"));
+            println!("{} {}", match found { Found::File(..) => "file", Found::Closed(_) => "closed", Found::Link(_) => "link", Found::Unreadable(_) => "unreadable" }, path.join("\\"));
         });
         if let Ok(home) = std::env::var("UOS_HOME") {
             println!("{:?}", look(&list, &root, Path::new(&home), unsafe { libc::geteuid() }, &std::env::var("UOS_SERIAL").unwrap(), None, &mut |_, _| true));
