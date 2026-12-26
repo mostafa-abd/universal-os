@@ -94,5 +94,7 @@ test('events, reminders and notes are found, coming events first', () => {
     ['Dentist again', 'Dentist', 'Call the dentist', 'Teeth'],
   );
   assert.equal(findOwn(['dentist', 'said'])[0].value, '4');
+  // "All" has it in every list, and the list of its own is not known here.
+  assert.equal(found.find(({ app }) => app === 'reminders').value, 'all');
   assert.deepEqual(findOwn([]), []);
 });

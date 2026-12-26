@@ -59,7 +59,7 @@ const reminders = () =>
     title: text,
     detail: done ? 'Reminder · Completed' : 'Reminder',
     action: 'reminders:list',
-    value: done ? 'done' : 'open',
+    value: done ? 'done' : 'all',
     words: text,
   }));
 
