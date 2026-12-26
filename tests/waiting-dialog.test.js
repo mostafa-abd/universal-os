@@ -280,6 +280,17 @@ test('the next step of a form that is aside for Mission Control comes back', () 
   closeLayer();
 });
 
+test('a signature waits like every other form', async () => {
+  const { askSignature } = await import('../shell/src/apps/signature.js');
+  askSignature();
+  const [dialog] = layer.childNodes;
+  openLayer('<div class="dialog" aria-label="Malicious files"></div>');
+  assert.ok(dialog.isConnected);
+  closeLayer();
+  assert.deepEqual(layer.childNodes, [dialog]);
+  closeLayer();
+});
+
 test('the lock keeps what was written, but no password and no question', () => {
   const { dialog } = typeInDialog();
   typeInDialog('dialog password-dialog');

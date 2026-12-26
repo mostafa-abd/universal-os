@@ -42,7 +42,7 @@ export function trimmed(all) {
 export function askSignature() {
   lines = [];
   openLayer(
-    `<div class="dialog signature glass thick" role="dialog" aria-label="Your signature"><h2>Your Signature</h2><p>Write it with the mouse, the touchpad or a finger. It stays on this computer.</p><canvas width="880" height="320" aria-label="Write here"></canvas><div><button ${on('signature:clear')}>Clear</button><button ${on('layer:close')}>Cancel</button><button class="primary" disabled ${on('signature:done')}>Done</button></div></div>`,
+    `<form class="dialog signature glass thick" role="dialog" aria-label="Your signature"><h2>Your Signature</h2><p>Write it with the mouse, the touchpad or a finger. It stays on this computer.</p><canvas width="880" height="320" aria-label="Write here"></canvas><div><button type="button" ${on('signature:clear')}>Clear</button><button type="button" ${on('layer:close')}>Cancel</button><button type="button" class="primary" disabled ${on('signature:done')}>Done</button></div></form>`,
     { dim: true },
   );
   const canvas = $('.signature canvas');
@@ -58,6 +58,8 @@ export function askSignature() {
     isDown = true;
     canvas.setPointerCapture(event.pointerId);
     lines.push([place(event)]);
+    // It is as good as typed: a click beside the dialog or the lock does not take it away.
+    canvas.dispatchEvent(new Event('input', { bubbles: true }));
     redraw();
   });
   canvas.addEventListener('pointermove', (event) => {
