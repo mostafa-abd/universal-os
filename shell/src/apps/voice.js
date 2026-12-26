@@ -27,6 +27,8 @@ import { toolGroup } from './ui.js';
 const state = {
   list: [],
   loaded: false,
+  /** Why the folder cannot be read. */
+  problem: '',
   selected: null,
   /** How the selected one looks: { path, seconds, bars }. */
   wave: null,
@@ -56,7 +58,11 @@ const keyOf = ({ path, modified }) => `${path} ${modified}`;
 /* ---------- The list ---------- */
 
 async function refresh() {
-  state.list = await takesOf('voice');
+  state.problem = '';
+  state.list = await takesOf('voice').catch(({ message }) => {
+    state.problem = message;
+    return [];
+  });
   state.loaded = true;
   if (!current()) select(state.list[0]?.path ?? null);
   draw();
@@ -444,10 +450,16 @@ function takeView(take) {
   return `<div class="voice-stage"><h2 ${system ? 'data-rename' : ''} title="${esc(take.name)}">${esc(shownName(take.name))}</h2><small>${dateOf(take.created)}</small>${waveView()}${play}${cut}</div>`;
 }
 
-const emptyView = () =>
-  state.loaded
-    ? `<div class="empty-library">${symbol('mic', 1.4)}<h2>No Recordings Yet</h2><p>Press the red button and speak. Recordings are saved in ${esc(placeName(placeOfKind('voice')))}.</p></div>`
-    : '';
+function emptyView() {
+  if (!state.loaded) return '';
+  const [title, text] = state.problem
+    ? ['The recordings cannot be shown', state.problem]
+    : [
+        'No Recordings Yet',
+        `Press the red button and speak. Recordings are saved in ${placeName(placeOfKind('voice'))}.`,
+      ];
+  return `<div class="empty-library">${symbol('mic', 1.4)}<h2>${title}</h2><p>${esc(text)}</p></div>`;
+}
 
 function render() {
   const take = current();
@@ -470,7 +482,7 @@ function render() {
     title: 'Voice Recorder',
     heading: '',
     page: live ? 'live' : (state.selected ?? 'none'),
-    sidebar: `<nav data-scroll="sidebar" class="voice-list">${list.map(rowOf).join('') || '<p class="empty">Nothing recorded yet</p>'}</nav><div class="voice-foot"><button class="voice-record ${live ? 'on' : ''}" ${on('voice:record')} aria-label="${label}" title="${label}" ${saving ? 'disabled' : ''}><i></i></button><small>${saving && !live ? 'Saving…' : live ? 'Stop' : 'Record'}</small></div>`,
+    sidebar: `<nav data-scroll="sidebar" class="voice-list">${list.map(rowOf).join('') || (state.problem ? '' : '<p class="empty">Nothing recorded yet</p>')}</nav><div class="voice-foot"><button class="voice-record ${live ? 'on' : ''}" ${on('voice:record')} aria-label="${label}" title="${label}" ${saving ? 'disabled' : ''}><i></i></button><small>${saving && !live ? 'Saving…' : live ? 'Stop' : 'Record'}</small></div>`,
     tools: take && !live ? toolGroup(tools) : '',
     body: live ? recordingView() : take ? takeView(take) : emptyView(),
   };

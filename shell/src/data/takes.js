@@ -199,11 +199,16 @@ const endings = {
   voice: /\.(m4a|webm|ogg|opus|mp3|wav|flac)$/i,
 };
 
+const notThere = ({ message }) => {
+  if (message === 'This item no longer exists') return [];
+  throw new Error(message);
+};
+
 /** What is in the folder of a kind, the newest first. A folder that is not there yet is empty. */
 export async function takesOf(kind) {
   if (!system) return here[kind];
   const [list] = await Promise.all([
-    call('files.list', placeOfKind(kind)).catch(() => []),
+    call('files.list', placeOfKind(kind)).catch(notThere),
     findHome(),
   ]);
   const place = placeOfKind(kind);

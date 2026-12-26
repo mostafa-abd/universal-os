@@ -367,7 +367,8 @@ async function openLast() {
 }
 
 async function findLast() {
-  const [photos, films, saved] = await Promise.all([takesOf('photos'), takesOf('films'), rescue()]);
+  const some = (kind) => takesOf(kind).catch(() => []);
+  const [photos, films, saved] = await Promise.all([some('photos'), some('films'), rescue()]);
   const newest = [
     ...photos.slice(0, 1).map((take) => ({ ...take, kind: 'photos' })),
     ...films.slice(0, 1).map((take) => ({ ...take, kind: 'films' })),
