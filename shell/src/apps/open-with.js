@@ -137,6 +137,8 @@ async function onSubmit(form) {
 
 /** What is known of the file in that window: { path, answer }. */
 let shown = { path: null, answer: null };
+/** The next look asks again, because another app may have been chosen meanwhile. */
+export const forgetApps = () => (shown = { path: null, answer: null });
 
 /** The part "Open with" of Get Info. `draw()` shows it again when the apps are known. */
 export function infoPart(ref, draw) {

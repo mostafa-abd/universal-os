@@ -24,7 +24,7 @@ import {
 import { turnButtons } from './file-quick.js';
 import { tagPart } from './file-tags.js';
 import { foldout, initFoldouts } from './foldout.js';
-import { infoPart, initOpenWith } from './open-with.js';
+import { forgetApps, infoPart, initOpenWith } from './open-with.js';
 import { countItems, kindOf, largePreview, smallPicture } from './previews.js';
 
 /** The Get Info window of a file, or of several. */
@@ -89,6 +89,9 @@ export const info = {
       },
       'info:show': (value) => {
         refs = value.split(' ');
+        // Whoever opens it again wants to see what is true now.
+        forgetFacts();
+        forgetApps();
         openWindow('info');
         renderWindow('info');
         const { target, kind } = findItem(refs[0]) ?? {};
