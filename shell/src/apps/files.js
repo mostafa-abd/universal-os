@@ -227,6 +227,19 @@ const stay = (place) => (folders[place] ? place : 'home');
 
 /* ---------- Drawing ---------- */
 
+/** Where somebody types in a new name, as long as the files are drawn. */
+let caret = null;
+
+/** A new file before the one that gets a name moves all by one place, and the field is a new one. */
+function keepTyping() {
+  const field = caret && nameField();
+  if (field && field !== document.activeElement) {
+    field.focus({ preventScroll: true });
+    field.setSelectionRange(...caret);
+  }
+  caret = null;
+}
+
 /**
  * One file. The desktop and every view of the Files app use the same button. With a `start`, that
  * and the name are one cell, and `extra` are the other ones.
@@ -237,8 +250,10 @@ export function fileButton(place, item, extra = '', start = '') {
   const { refs } = (pane ?? state).chosen;
   const isRenaming = state.renaming === ref && !pane?.isBehind && state.renamesOnDesktop === !pane;
   // What was typed so far stays when something else draws the files again.
+  const field = isRenaming ? nameField() : null;
+  if (field && field === document.activeElement) caret = [field.selectionStart, field.selectionEnd];
   const name = isRenaming
-    ? `<input class="rename" value="${esc(nameField()?.value ?? titleOf(item))}" aria-label="New name" autocomplete="off" spellcheck="false">`
+    ? `<input class="rename" value="${esc(field?.value ?? titleOf(item))}" aria-label="New name" autocomplete="off" spellcheck="false">`
     : `<span>${tagDots(item)}${esc(titleOf(item))}</span>`;
   // A field inside a button cannot take a space, so a file that is being renamed is a plain box.
   const tag = isRenaming ? 'div' : 'button';
@@ -358,7 +373,10 @@ function drawWindow(id) {
       text: statusText(),
       look,
     }),
-    ready: (element) => afterDrawing(element, current),
+    ready(element) {
+      afterDrawing(element, current);
+      keepTyping();
+    },
   };
 }
 

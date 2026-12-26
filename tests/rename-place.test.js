@@ -33,12 +33,15 @@ const { runAction } = await import('../shell/src/core/actions.js');
 const { folders, refOf } = await import('../shell/src/data/folders.js');
 const { focusWindow, setAppRenderer } = await import('../shell/src/shell/windows.js');
 
+/** What the page does to the fields while it draws. */
+let afterBody = () => {};
 const count = (html) => html.split('class="rename"').length - 1;
 const drawDesktop = () =>
   (shown.desktop = folders.desktop.items.map((item) => fileButton('desktop', item)).join(''));
 setAppRenderer((id) => {
   const view = files.render(id);
   shown.window = view.body;
+  afterBody();
   return view;
 });
 files.init();
@@ -61,4 +64,25 @@ test('a file on the desktop gets its new name where it was asked for', () => {
   focusWindow(null);
   runAction('files:rename', ref);
   assert.deepEqual([count(shown.window), count(shown.desktop)], [0, 1], 'on the desktop');
+});
+
+test('who types a name goes on typing when a new file comes before it', () => {
+  field = null;
+  runAction('files:go', 'desktop');
+  runAction('files:rename', ref);
+  assert.equal(count(shown.window), 1);
+  // Everything moves by one place, so the field is a new one after the drawing.
+  const old = Object.assign(field, { value: 'Letters', selectionStart: 3, selectionEnd: 5 });
+  globalThis.document.activeElement = old;
+  const next = { value: 'Letters' };
+  next.focus = () => (globalThis.document.activeElement = next);
+  next.setSelectionRange = (...caret) => (next.caret = caret);
+  afterBody = () => {
+    globalThis.document.activeElement = globalThis.document.body;
+    field = next;
+  };
+  runAction('files:unfold', 'documents');
+  afterBody = () => {};
+  assert.equal(globalThis.document.activeElement, next);
+  assert.deepEqual(next.caret, [3, 5]);
 });
