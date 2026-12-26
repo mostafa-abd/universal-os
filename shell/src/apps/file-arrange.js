@@ -4,6 +4,7 @@
  */
 import { registerActions } from '../core/actions.js';
 import { $, $$, esc, on } from '../core/dom.js';
+import { isTurned } from '../core/language.js';
 import { prefs, setPref } from '../core/prefs.js';
 import { symbol } from '../art/icons.js';
 import {
@@ -191,7 +192,8 @@ function dragWidth(event, grip) {
   let width = before[at];
   const least = id === 'name' ? 150 : NARROW;
   const move = (e) => {
-    width = Math.round(Math.max(least, Math.min(WIDE, before[at] + e.clientX - event.clientX)));
+    const more = (e.clientX - event.clientX) * (isTurned() ? -1 : 1);
+    width = Math.round(Math.max(least, Math.min(WIDE, before[at] + more)));
     const tracks = before.map((one, i) =>
       i === at ? `${width}px` : i || id === 'name' ? `${one}px` : 'minmax(150px, 1fr)',
     );
@@ -247,7 +249,8 @@ function dragColumn(event, cell) {
     cell.style.translate = `${e.clientX - event.clientX}px`;
     const after = others.find((other) => {
       const { left, width } = other.getBoundingClientRect();
-      return other !== cell && other.dataset.column !== 'name' && e.clientX < left + width / 2;
+      const isBefore = e.clientX < left + width / 2 !== isTurned();
+      return other !== cell && other.dataset.column !== 'name' && isBefore;
     });
     others.forEach((other) => other.classList.toggle('insert-left', other === after));
     before = after?.dataset.column ?? null;
