@@ -45,6 +45,8 @@ pub fn why(error: std::io::Error) -> String {
             | libc::ECONNRESET | libc::ECONNABORTED | libc::ESTALE,
         ) => return "The server does not respond. Check the network, or connect again".into(),
         Some(libc::EINVAL | libc::ENAMETOOLONG | libc::EILSEQ) => return "This name cannot be used here".into(),
+        // A file has the name now that a folder on the way had.
+        Some(libc::ENOTDIR) => return "This item no longer exists".into(),
         Some(libc::ELOOP) => return "This item is only a link to another place, and links are not followed on a disk".into(),
         _ => {}
     }
@@ -932,6 +934,14 @@ mod tests {
             assert_eq!(base64(bytes.as_bytes()), text);
         }
         assert_eq!(base64(&[0xff, 0xfe, 0xfd]), "//79");
+    }
+
+    #[test]
+    fn a_folder_that_became_a_file_has_nothing_in_it() {
+        let made = std::env::temp_dir().join(format!("uos-way-{}", std::process::id()));
+        fs::write(&made, "").unwrap();
+        assert_eq!(why(fs::metadata(made.join("a")).unwrap_err()), "This item no longer exists");
+        fs::remove_file(made).unwrap();
     }
 
     #[test]
