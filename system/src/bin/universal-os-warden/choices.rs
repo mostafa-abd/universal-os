@@ -40,7 +40,7 @@ pub fn write_whole(file: &str, text: &str) -> Answer<()> {
         fs::create_dir_all(folder).map_err(why)?;
     }
     let draft = format!("{file}.new");
-    fs::write(&draft, text).and_then(|()| fs::rename(&draft, file)).map_err(why)
+    fs::write(&draft, text).and_then(|()| fs::File::open(&draft)?.sync_all()).and_then(|()| fs::rename(&draft, file)).map_err(why)
 }
 
 /// Deletes a file. One that is not there is fine.

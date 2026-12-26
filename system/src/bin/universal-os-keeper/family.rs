@@ -283,7 +283,7 @@ fn write(path: &str, value: &Value, group: Option<u32>) -> Answer<()> {
     if let Some(folder) = Path::new(path).parent() {
         fs::create_dir_all(folder).map_err(say)?;
     }
-    fs::write(&new, format!("{value}\n")).map_err(say)?;
+    fs::write(&new, format!("{value}\n")).and_then(|()| fs::File::open(&new)?.sync_all()).map_err(say)?;
     fs::set_permissions(&new, fs::Permissions::from_mode(if group.is_some() { 0o640 } else { 0o600 })).map_err(say)?;
     if group.is_some() {
         chown(&new, None, group).map_err(say)?;
