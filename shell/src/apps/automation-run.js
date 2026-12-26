@@ -52,7 +52,7 @@ function failed(one, at, { message }, byHand) {
   if (byHand)
     return openLayer(
       `<div class="dialog glass thick" role="alertdialog" aria-label="The automation stopped"><h2>${esc(title)}</h2><p>${esc(text)}</p><div><button ${on('automations:show', one.id)}>Show</button><button class="primary" ${on('layer:close')}>OK</button></div></div>`,
-      { dim: true },
+      { dim: true, above: true },
     );
   notify('automations', title, text, {
     actions: [['show', 'Show']],

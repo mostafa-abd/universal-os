@@ -187,6 +187,7 @@ async function show(next) {
     )
       .map(([id, name]) => `<button ${on('insert:tab', id)}>${name}</button>`)
       .join('')}</div><div class="insert-list"></div><div class="insert-foot"></div></div>`,
+    { above: true },
   );
   $('#insert-words').focus();
   await change(next);

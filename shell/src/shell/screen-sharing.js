@@ -26,7 +26,7 @@ function ask(displays) {
     .join('');
   openLayer(
     `<div class="dialog share-screen glass thick" role="alertdialog" aria-label="An app wants to record your screen"><span class="way-icon">${symbol('desktop')}</span><h2>An app wants to record your screen</h2><p>It will see everything on ${one ? 'it' : 'the display you choose'}, including messages and passwords that you can see. Allow this only if you have just started to share the screen.</p><div class="${one ? '' : 'many'}"><button class="primary" ${on('sharing:answer', '')}>Do Not Allow</button>${choices}</div></div>`,
-    { dim: true },
+    { dim: true, above: true },
   );
   waits = true;
   $('.share-screen .primary').focus();

@@ -56,9 +56,29 @@ export function togglePopover(selector, trigger) {
   return true;
 }
 
-export function openLayer(html, { dim = false } = {}) {
+/** A dialog that waits below what came above it: { place, isDim, field }. */
+let waiting = null;
+
+/** Puts the open dialog aside with everything that was typed in it. */
+function letDialogWait(layer) {
+  if (layer.hidden || waiting || !$('#layer > .dialog')) return;
+  const place = document.createElement('div');
+  waiting = { place, isDim: layer.classList.contains('dim'), field: document.activeElement };
+  place.className = 'waiting-dialog';
+  place.append(...layer.childNodes);
+  place.hidden = true;
+}
+
+/**
+ * Shows something in front of everything. With `above`, a dialog that is open already comes back
+ * after it: that is for what a key opens anywhere, and for what opens by itself.
+ */
+export function openLayer(html, { dim = false, above = false } = {}) {
   const layer = $('#layer');
+  if (above) letDialogWait(layer);
   layer.innerHTML = html;
+  // Whoever asked something there still finds it on the page.
+  if (waiting) layer.append(waiting.place);
   layer.classList.toggle('dim', dim);
   layer.removeAttribute('data-behind');
   layer.hidden = false;
@@ -67,6 +87,15 @@ export function openLayer(html, { dim = false } = {}) {
   if (!dialog) return;
   dialog.tabIndex = -1;
   dialog.focus({ preventScroll: true });
+}
+
+/** The dialog that waited below is the open one again. */
+function bringBack(layer) {
+  const { place, isDim, field } = waiting;
+  waiting = null;
+  layer.classList.toggle('dim', isDim);
+  layer.replaceChildren(...place.childNodes);
+  (layer.contains(field) ? field : $('#layer > .dialog')).focus({ preventScroll: true });
 }
 
 /** The layer stops being open at once. What it showed fades out behind the next action. */
@@ -78,6 +107,7 @@ export function closeLayer() {
     old.id = '';
     old.inert = true;
     old.classList.add('layer-leaving');
+    old.querySelector('.waiting-dialog')?.remove();
     old.querySelectorAll('[id]:not(svg *)').forEach((node) => node.removeAttribute('data-action'));
     layer.after(old);
     old
@@ -85,8 +115,15 @@ export function closeLayer() {
       .finished.catch(() => {})
       .then(() => old.remove());
   }
+  if (waiting) return bringBack(layer);
   layer.hidden = true;
   layer.innerHTML = '';
+}
+
+/** Also a dialog that waits below, for the lock and the end of the day. */
+export function closeLayers() {
+  closeLayer();
+  closeLayer();
 }
 
 /**

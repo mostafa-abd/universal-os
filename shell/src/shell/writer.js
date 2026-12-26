@@ -13,10 +13,12 @@ let place = null;
 
 /** Notes where the words will go. Returns false when nothing takes any. */
 export function notePlace() {
-  const window = frontApp() ? realWindows().at(-1)?.id : null;
-  if (window) return Boolean((place = { window }));
   const field = document.activeElement?.closest(EDITABLE);
-  if (!field || field.closest('#layer')) return Boolean((place = null));
+  // A dialog comes back when the panel closes, also one that lies above an app.
+  const isAsked = Boolean(field?.closest('#layer:not([data-behind]) > .dialog'));
+  const window = !isAsked && frontApp() ? realWindows().at(-1)?.id : null;
+  if (window) return Boolean((place = { window }));
+  if (!field || (!isAsked && field.closest('#layer'))) return Boolean((place = null));
   const isText = 'selectionStart' in field;
   const selection = getSelection();
   place = {

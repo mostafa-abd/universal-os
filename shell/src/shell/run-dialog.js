@@ -106,6 +106,7 @@ function open() {
   closePopovers();
   openLayer(
     `<form class="dialog run-dialog glass thick" role="dialog" aria-label="Run"><h2>Run</h2><p>The name of an app, a folder, a setting or a web address.</p><input id="run-words" aria-label="Open" value="${esc(last)}" autocomplete="off" spellcheck="false" autocapitalize="off"><small role="status"></small><div><button type="button" ${on('layer:close')}>Cancel</button><button class="primary">Open</button></div></form>`,
+    { above: true },
   );
   $('#run-words').select();
 }

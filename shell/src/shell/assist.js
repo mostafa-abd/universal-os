@@ -163,6 +163,7 @@ function show() {
   if (isOpen()) return closeLayer();
   openLayer(
     `<div class="dialog access-list glass thick" role="dialog" aria-label="Accessibility"><h2>Accessibility</h2><section>${list()}</section><div><button ${on('settings:open', 'accessibility')}>Settings…</button><button class="primary" ${on('layer:close')}>Done</button></div></div>`,
+    { above: true },
   );
 }
 

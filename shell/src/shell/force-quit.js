@@ -33,6 +33,7 @@ function show() {
   chosen = frontApp() ?? activeApp();
   openLayer(
     `<div class="dialog force-quit glass thick" role="dialog" aria-label="Force Quit Applications"><h2>Force Quit Applications</h2><p>If an app does not respond for some time, select its name and choose Force Quit.</p><section>${rows()}</section><div><button ${on('layer:close')}>Cancel</button><button class="primary" ${on('force-quit:ask')} ${chosen ? '' : 'disabled'}>Force Quit</button></div></div>`,
+    { above: true },
   );
   $('.force-quit .primary').focus();
 }

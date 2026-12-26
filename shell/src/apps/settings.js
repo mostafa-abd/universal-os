@@ -12,6 +12,7 @@ import { adminFields, adminLine, isForAdmins } from '../data/admin-only.js';
 import { settingsPanes } from '../data/settings-panes.js';
 import { accents } from '../shell/appearance.js';
 import { cornerActions, corners } from '../shell/hot-corners.js';
+import { closeLayer } from '../shell/overlays.js';
 import { openWindow, renderWindow, windows } from '../shell/windows.js';
 import { initDevice } from '../shell/device.js';
 import { hueOfPerson, initialsOf, knownAccount, loadAccount } from '../shell/account.js';
@@ -432,7 +433,7 @@ export const settings = {
     if (system) initDevicePanes(() => (windows.has('settings') ? state.pane : null));
     registerActions({
       'settings:open': (id) => {
-        $('#layer').hidden = true;
+        closeLayer();
         show(id);
       },
       'settings:back': () => step(state.back, state.forward),

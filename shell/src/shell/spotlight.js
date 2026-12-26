@@ -13,7 +13,7 @@ import { appIcon, symbol } from '../art/icons.js';
 import { appOfRow } from './app-drag.js';
 import { addContextMenu } from './context-menu.js';
 import { appMenu } from './dock.js';
-import { closeLayer, closePopovers, layerIsOpen, openLayer } from './overlays.js';
+import { closeLayer, closePopovers, openLayer } from './overlays.js';
 import {
   earlierSearch,
   findAll,
@@ -48,6 +48,7 @@ function openSearch() {
   kind = 'all';
   openLayer(
     `${panel('search', 'Search', 'Search', 'search', 'results')}<div class="chips" id="search-kinds"></div><div id="results" hidden></div></div></div>`,
+    { above: true },
   );
   renderResults();
   $('#spotlight-input').focus();
@@ -56,12 +57,13 @@ function openSearch() {
 
 export function openLauncher() {
   closePopovers();
-  if (mode === 'apps' && layerIsOpen()) return closeLayer();
+  if ($('#layer > .launcher')) return closeLayer();
   mode = 'apps';
   category = 'all';
   selected = -1;
   openLayer(
     `${panel('launcher', 'Apps', 'Search apps', 'search', 'app-grid')}<div class="chips" id="chips"></div><div id="app-grid"></div></div></div>`,
+    { above: true },
   );
   renderLauncher();
   // Searching and other kinds show fewer apps, and the panel should not jump then.
@@ -252,7 +254,7 @@ export function initSpotlight() {
   initFinds(() => renderResults(true));
   registerActions({
     'finds:kind': setKind,
-    search: () => (mode === 'search' && layerIsOpen() ? closeLayer() : openSearch()),
+    search: () => ($('#layer > .search') ? closeLayer() : openSearch()),
     launcher: openLauncher,
     launch: (id) => (closeLayer(), runAction('dock:open', id)),
     'launcher:category': (id) => ((category = id), renderLauncher()),

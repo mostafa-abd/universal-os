@@ -5,7 +5,7 @@ import { call, installed, onSystem, system } from '../core/system.js';
 import { knownFacts } from './device.js';
 import { closeOverview } from './mission-control.js';
 import { notify } from './notifications.js';
-import { closeLayer, closePopovers, openLayer } from './overlays.js';
+import { closeLayers, closePopovers, openLayer } from './overlays.js';
 
 /** The app around the shell, when there is one. See desktop/preload.cjs. */
 const { host } = globalThis;
@@ -55,7 +55,7 @@ async function startUp() {
 
 async function goDark() {
   closePopovers();
-  closeLayer();
+  closeLayers();
   closeOverview();
   const screen = $('#power');
   screen.innerHTML = '';
@@ -136,7 +136,7 @@ async function sleep() {
 const question = (title, text, label, action) =>
   openLayer(
     `<div class="dialog glass thick" role="alertdialog" aria-label="${title}"><h2>${title}</h2><p>${text}</p><div><button ${on('layer:close')}>Cancel</button><button class="primary" ${on(action)}>${label}</button></div></div>`,
-    { dim: true },
+    { dim: true, above: true },
   );
 
 function closing() {
