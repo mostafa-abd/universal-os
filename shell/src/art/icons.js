@@ -1,3 +1,4 @@
+import { t } from '../core/language.js';
 import { prefs } from '../core/prefs.js';
 import { call } from '../core/system.js';
 import { appArt, tiles, word } from './app-art.js';
@@ -119,7 +120,8 @@ function keep(key, draw) {
 
 function tile(key, colors, art, fixed) {
   const style = (!fixed && styles[prefs.iconStyle] && prefs.iconStyle) || 'default';
-  const day = key === 'calendar' ? new Date().toDateString() : '';
+  // The day on it is written in the language of the desktop.
+  const day = key === 'calendar' ? `${new Date().toDateString()} ${t('Sun')}` : '';
   const tint = style === 'tinted' ? accent() : '';
   return image(
     keep([style, tint, key, colors, day].join(), () =>

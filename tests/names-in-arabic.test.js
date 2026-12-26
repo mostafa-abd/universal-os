@@ -12,7 +12,7 @@ globalThis.localStorage = {
   removeItem: (key) => kept.delete(key),
 };
 const file = JSON.parse(await readFile('shell/languages/ar.json', 'utf8'));
-answers['region.language'] = () => file;
+answers['region.language'] = (id) => (id === 'en' ? null : file);
 Object.assign(globalThis.document, {
   createTreeWalker: () => ({ nextNode: () => null }),
   styleSheets: [],
@@ -119,4 +119,28 @@ test('so are phones, mailboxes and desktops that somebody named', async () => {
   assert.match(sidebar, /<span dir="auto">Family</);
   assert.match(sidebar, /<span>Inbox</);
   Object.assign(globalThis, { setInterval, setTimeout });
+});
+
+test('the icon of Calendar shows each day in Arabic', async () => {
+  const { appArt } = await import('../shell/src/art/app-art.js');
+  const { appIcon } = await import('../shell/src/art/icons.js');
+  const { arabicDays } = await import('../shell/src/art/arabic-days.js');
+  const { t } = await import('../shell/src/core/language.js');
+  const { Date } = globalThis;
+  const colors = { ink: '#000', shade: '#000', side: '#000', face: ['#fff', '#eee'] };
+  for (let day = 20; day < 27; day++) {
+    globalThis.Date = class extends Date {
+      constructor(...about) {
+        super(...(about.length ? about : [2026, 11, day, 12]));
+      }
+    };
+    const name = t(new globalThis.Date().toLocaleString('en', { weekday: 'short' }));
+    assert.ok(appArt.calendar(colors).includes(arabicDays[name][1]), name);
+  }
+  // The picture is kept for the day, but not over another language.
+  const arabic = appIcon('calendar');
+  setPref('language', 'en');
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.notEqual(appIcon('calendar'), arabic);
+  globalThis.Date = Date;
 });

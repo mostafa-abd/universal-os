@@ -1,6 +1,6 @@
 # Design
 
-The desktop follows familiar conventions: a menu bar at the top, a dock at the bottom, window buttons on the left, and translucent surfaces. All artwork is original. Text uses [Inter](https://rsms.me/inter/), a free font under the SIL Open Font License; its license is in `shell/fonts/OFL.txt`.
+The desktop follows familiar conventions: a menu bar at the top, a dock at the bottom, window buttons on the left, and translucent surfaces. All artwork is original. Text uses [Inter](https://rsms.me/inter/), a free font under the SIL Open Font License; its license is in `shell/fonts/OFL.txt`. The Arabic weekdays on the icon of Calendar are outlines of Noto Sans Arabic, under the same license.
 
 ## Sizes
 

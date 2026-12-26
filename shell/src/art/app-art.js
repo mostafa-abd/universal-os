@@ -3,6 +3,8 @@
  * Universal OS. Each drawing gets the colors that fit its tile: `face` and `side` of white things,
  * `shade` for shadows, `ink` for marks, `line` for text that is only hinted at.
  */
+import { t } from '../core/language.js';
+import { arabicDays } from './arabic-days.js';
 import { everydayArt, everydayTiles } from './everyday-art.js';
 import { digits, letters } from './letters.js';
 import {
@@ -18,7 +20,10 @@ import {
   SQUIRCLE,
 } from './light.js';
 
-/** A word as one shape, centered on `x` and standing on `y`. */
+/**
+ * A word as one shape, centered on `x` and standing on `y`. `text` can also be a list of parts that
+ * have one outline each.
+ */
 export function word(text, x, y, height, { from = letters, space = 0 } = {}) {
   const scale = height / 364;
   const shapes = [...text].map((letter) => from[letter]).filter(Boolean);
@@ -213,7 +218,11 @@ const photos = () => {
 
 const calendar = (c) => {
   const now = new Date();
-  const day = now.toLocaleString('en', { weekday: 'short' }).toUpperCase();
+  const day = now.toLocaleString('en', { weekday: 'short' });
+  const name = t(day);
+  const label = arabicDays[name]
+    ? word([name], 32, 15.5, 8, { from: arabicDays })
+    : word(day.toUpperCase(), 32, 16.7, 7.4, { space: 0.5 });
   const band = 'M0 0H64V20.500H0z';
   return (
     inside(
@@ -228,7 +237,7 @@ const calendar = (c) => {
           strong: 0.3,
         }),
     ) +
-    `<g fill="#7a0906" fill-opacity=".45" transform="translate(0 .6)">${word(day, 32, 16.7, 7.4, { space: 0.5 })}</g><g fill="#fff">${word(day, 32, 16.7, 7.4, { space: 0.5 })}</g>` +
+    `<g fill="#7a0906" fill-opacity=".45" transform="translate(0 .6)">${label}</g><g fill="#fff">${label}</g>` +
     `<g fill="${c.ink}">${word(String(now.getDate()), 32, 49.2, 21.5, { from: digits, space: -0.3 })}</g>`
   );
 };
