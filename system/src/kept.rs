@@ -375,57 +375,62 @@ pub fn files(root: &Path, drive: &str, unclear: &mut Unclear) -> Vec<Value> {
         }
         all.push(json!({ "from": format!("{drive}:\\{}", names.join("\\")), "keep": true, "to": to, "place": "stays", "group": group, "of": of }));
     };
-    // The names that Windows makes itself hold nothing of a person, and some of them are links.
-    let mut in_users = Unclear::default();
-    let users = at(root, &["Users"]);
-    let entries = match &users {
-        At::Is(users) => items(users, &mut in_users),
-        At::Nothing => Vec::new(),
-        At::Link(users) | At::Unreadable(users) => {
-            in_users.unreadable.push(users.clone());
-            Vec::new()
-        }
-    };
-    unclear.add_without(in_users, &NO_PEOPLE);
-    let (people, loose): (Vec<_>, Vec<_>) = entries.into_iter().filter(|(name, _)| !is_one_of(name, &NO_PEOPLE)).partition(|(_, is_folder)| *is_folder);
-    let people: Vec<String> = people.into_iter().map(|(name, _)| name).collect();
-    for (name, _) in loose.iter().filter(|(name, _)| !name.eq_ignore_ascii_case("desktop.ini")) {
-        add(&["Users", name], format!("~/From Windows/{on_drive}/Users/{name}"), "drive", "");
-    }
-    // The first one with a desktop is the person who installs. The folders of others stay together.
-    let first = people.iter().find(|name| !name.eq_ignore_ascii_case("public") && find(root, &["Users", name, "Desktop"]).is_some());
-    for person in &people {
-        let At::Is(users) = &users else { continue };
-        let home = users.join(person);
-        // What lies on the drive itself has a folder beside those of the people.
-        let folder = if person.eq_ignore_ascii_case(&on_drive) { format!("{person} (2)") } else { person.clone() };
-        for (name, is_folder) in items(&home, unclear) {
-            if name.eq_ignore_ascii_case("AppData") {
-                let to = format!("~/.local/share/universal-os/from-windows/{folder}/AppData");
-                add(&["Users", person, &name], to, "programs", person);
-                continue;
-            }
-            let lower = name.to_lowercase();
-            if !is_folder && (lower.starts_with("ntuser.") || lower == "desktop.ini") || is_folder && is_empty(&home.join(&name)) {
-                continue;
-            }
-            let known = KNOWN.iter().find(|known| known.eq_ignore_ascii_case(&name));
-            let to = match known {
-                Some(known) if Some(person) == first => format!("~/{known}"),
-                _ => format!("~/From Windows/{folder}/{name}"),
-            };
-            add(&["Users", person, &name], to, "people", person);
-        }
-    }
     // "Documents and Settings" is a link of Windows to the people.
     let mut at_top = Unclear::default();
-    let entries = items(root, &mut at_top);
+    let top = items(root, &mut at_top);
+    let mut all_users = Vec::new();
+    match at(root, &["Users"]) {
+        At::Is(users) => all_users.push(("Users", users)),
+        At::Nothing => {}
+        At::Link(users) | At::Unreadable(users) => unclear.unreadable.push(users),
+    }
+    // The disk of Windows can hold a second one, whose name differs only in its capital letters.
+    for (name, _) in top.iter().filter(|(name, is_folder)| *is_folder && name.eq_ignore_ascii_case("Users")) {
+        if !all_users.iter().any(|(_, users)| *users == root.join(name)) {
+            all_users.push((name, root.join(name)));
+        }
+    }
+    for (called, users) in &all_users {
+        // The names that Windows makes itself hold nothing of a person, and some of them are links.
+        let mut in_users = Unclear::default();
+        let entries = items(users, &mut in_users);
+        unclear.add_without(in_users, &NO_PEOPLE);
+        let (people, loose): (Vec<_>, Vec<_>) = entries.into_iter().filter(|(name, _)| !is_one_of(name, &NO_PEOPLE)).partition(|(_, is_folder)| *is_folder);
+        let people: Vec<String> = people.into_iter().map(|(name, _)| name).collect();
+        for (name, _) in loose.iter().filter(|(name, _)| !name.eq_ignore_ascii_case("desktop.ini")) {
+            add(&[called, name], format!("~/From Windows/{on_drive}/{called}/{name}"), "drive", "");
+        }
+        // The first one with a desktop is the person who installs. The folders of others stay together.
+        let first = people.iter().find(|name| !name.eq_ignore_ascii_case("public") && find(users, &[name, "Desktop"]).is_some());
+        for person in &people {
+            let home = users.join(person);
+            // What lies on the drive itself has a folder beside those of the people.
+            let folder = if person.eq_ignore_ascii_case(&on_drive) { format!("{person} (2)") } else { person.clone() };
+            for (name, is_folder) in items(&home, unclear) {
+                if name.eq_ignore_ascii_case("AppData") {
+                    let to = format!("~/.local/share/universal-os/from-windows/{folder}/AppData");
+                    add(&[called, person, &name], to, "programs", person);
+                    continue;
+                }
+                let lower = name.to_lowercase();
+                if !is_folder && (lower.starts_with("ntuser.") || lower == "desktop.ini") || is_folder && is_empty(&home.join(&name)) {
+                    continue;
+                }
+                let known = KNOWN.iter().find(|known| known.eq_ignore_ascii_case(&name));
+                let to = match known {
+                    Some(known) if Some(person) == first => format!("~/{known}"),
+                    _ => format!("~/From Windows/{folder}/{name}"),
+                };
+                add(&[called, person, &name], to, "people", person);
+            }
+        }
+    }
     unclear.add_without(at_top, &OF_WINDOWS);
-    for (name, _) in entries {
+    for (name, _) in &top {
         if name.eq_ignore_ascii_case("ProgramData") {
-            add(&[&name], format!("~/.local/share/universal-os/from-windows/{on_drive}/ProgramData"), "programs", "");
-        } else if !is_one_of(&name, &OF_WINDOWS) && !name.eq_ignore_ascii_case("Users") && name != PACKAGE && name != UNDO {
-            add(&[&name], format!("~/From Windows/{on_drive}/{name}"), "drive", "");
+            add(&[name], format!("~/.local/share/universal-os/from-windows/{on_drive}/ProgramData"), "programs", "");
+        } else if !is_one_of(name, &OF_WINDOWS) && !name.eq_ignore_ascii_case("Users") && name != PACKAGE && name != UNDO {
+            add(&[name], format!("~/From Windows/{on_drive}/{name}"), "drive", "");
         }
     }
     all
@@ -955,6 +960,21 @@ pub mod tests {
         assert!(std::process::Command::new("cp").arg("-a").arg(moved.windows.0.join("users/Mona/Videos")).arg(disk.0.join("Films")).status().unwrap().success());
         link(disk.0.join("Films"), new);
         assert_eq!(moved.look().problems, [""; 0]);
+    }
+
+    #[test]
+    fn a_second_folder_of_people_is_seen_too() {
+        let moved = Moved::new("two-users");
+        for folder in ["users", "Users"] {
+            fs::create_dir_all(moved.windows.0.join(folder).join("Mona/Notes")).unwrap();
+        }
+        assert_eq!(moved.look().problems, [""; 0]);
+        for folder in ["users", "Users"] {
+            let file = moved.windows.0.join(folder).join("Mona/Notes/a.txt");
+            fs::write(&file, "x").unwrap();
+            assert_eq!(moved.look().problems.len(), 1, "{folder}");
+            fs::remove_file(file).unwrap();
+        }
     }
 
     #[test]
