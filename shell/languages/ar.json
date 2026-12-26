@@ -89,6 +89,7 @@
     "Files that are not in the last backup": "ملفات ليست في آخر نسخة احتياطية",
     "Files that could not be read: {}. The first one is “{}”": "الملفات التي تعذرت قراءتها: {}. أولها «{}»",
     "Files that have not been transferred to this server yet: {}. Connect to it to transfer them, or forget it again to discard them": "ملفات لم تُنقل إلى هذا الخادم بعد: {}. اتصل به لنقلها، أو اضغط على نسيان الخادم مرة أخرى للتخلي عنها",
+    "Not all pages were saved: {t}": "لم تُحفظ كل الصفحات: {}",
     "Not available in the demo": "غير متاح في النسخة التجريبية",
     "A device opened the page": "فتح جهاز الصفحة",
     "A display was connected or removed. Try again": "وُصلت شاشة أو أُزيلت. حاول مجددًا",

@@ -206,17 +206,42 @@ fn scan(scanner: &Scanner, wish: &Wish, folder: &Path, name: &str, mut tell: imp
     if stopped {
         pages.pop();
     }
+    let missing = if stopped { None } else { cut_short(&result) };
     let answer = if pages.is_empty() {
         Err(if stopped { "The scan was stopped".into() } else { result.map_or_else(|reason| reason, |reason| plain(&reason)) })
     } else {
-        keep(&pages, folder, name, wish.format)
+        keep(&pages, folder, name, wish.format, missing)
     };
     let _ = fs::remove_dir_all(draft);
     answer
 }
 
-/// Puts the pages into the folder of the user: one PDF, or one picture for each page.
-fn keep(pages: &[PathBuf], folder: &Path, name: &str, format: &str) -> Answer<Value> {
+/// Why pages can be missing after those that came. An empty feeder is the usual end, and a scanner
+/// also says other things, such as that it rounds a number.
+fn cut_short(result: &Answer<String>) -> Option<String> {
+    let reason = result.as_ref().map_or_else(Clone::clone, Clone::clone);
+    let is_end = result.is_ok() && (!(reason.starts_with("sane_start:") || reason.starts_with("sane_read:")) || reason.contains("out of documents"));
+    (!is_end).then(|| plain(&reason))
+}
+
+/// Makes the picture of a page beside its place. It only gets its name when it is whole.
+fn picture(page: &Path, to: &Path, format: &str) -> Answer<()> {
+    let new = safe::beside(to);
+    let is_png = fs::read(page).is_ok_and(|bytes| bytes.starts_with(b"\x89PNG"));
+    let made = if format == "png" && !is_png {
+        // Scanners without a driver only give JPEG.
+        run("ffmpeg", &["-loglevel", "error", "-f", "mjpeg", "-i", &page.to_string_lossy(), "-f", "image2", "-c:v", "png", &new.to_string_lossy()], 60).map(drop)
+    } else {
+        fs::copy(page, &new).map(drop).map_err(files::why)
+    };
+    // The pages are deleted after this, and nobody wants to scan them again.
+    let done = made.and_then(|()| fs::File::open(&new).and_then(|file| file.sync_all()).and_then(|()| fs::rename(&new, to)).map_err(files::why));
+    done.inspect_err(|_| drop(fs::remove_file(&new)))
+}
+
+/// Puts the pages into the folder of the user: one PDF, or one picture for each page. `missing` says
+/// why there are not more of them. When a page cannot be saved, those before it stay.
+fn keep(pages: &[PathBuf], folder: &Path, name: &str, format: &str, mut missing: Option<String>) -> Answer<Value> {
     let mut kept = Vec::new();
     if format == "pdf" {
         let pictures = pages.iter().map(|page| fs::read(page).map_err(files::why)).collect::<Answer<Vec<_>>>()?;
@@ -226,20 +251,19 @@ fn keep(pages: &[PathBuf], folder: &Path, name: &str, format: &str) -> Answer<Va
     } else {
         for page in pages {
             let to = files::free(folder, &format!("{name}.{format}"));
-            let is_png = fs::read(page).is_ok_and(|bytes| bytes.starts_with(b"\x89PNG"));
-            if format == "png" && !is_png {
-                // Scanners without a driver only give JPEG.
-                run("ffmpeg", &["-loglevel", "error", "-f", "mjpeg", "-i", &page.to_string_lossy(), "-f", "image2", "-c:v", "png", &to.to_string_lossy()], 60)?;
-            } else {
-                fs::copy(page, &to).map_err(files::why)?;
+            match picture(page, &to, format) {
+                Ok(()) => kept.push(to),
+                Err(reason) if kept.is_empty() => return Err(reason),
+                Err(reason) => {
+                    missing = Some(reason);
+                    break;
+                }
             }
-            // The pages are deleted after this, and nobody wants to scan them again.
-            fs::File::open(&to).and_then(|file| file.sync_all()).map_err(files::why)?;
-            kept.push(to);
         }
     }
     safe::settle(folder);
-    Ok(json!({ "files": kept.iter().filter_map(|file| files::page_path(file)).collect::<Vec<_>>() }))
+    let problem = missing.map(|reason| format!("Not all pages were saved: {reason}"));
+    Ok(json!({ "files": kept.iter().filter_map(|file| files::page_path(file)).collect::<Vec<_>>(), "problem": problem }))
 }
 
 pub fn stop() -> Answer<Value> {
@@ -278,5 +302,27 @@ mod tests {
         assert_eq!(names, ["Canon MG3600", "HP 8010"]);
         assert_eq!(plain("sane_start: Document feeder out of documents"), "There is no paper in the feeder");
         assert_eq!(plain(""), "The scanner stopped");
+    }
+
+    #[test]
+    fn missing_pages_are_told_and_no_half_page_stays() {
+        let said = |text: &str| cut_short(&Ok(text.into()));
+        assert_eq!(said("sane_start: Document feeder jammed").as_deref(), Some("There is a paper jam"));
+        assert_eq!((said(""), said("sane_start: Document feeder out of documents"), said("rounded value of resolution from 300 to 299")), (None, None, None));
+        assert!(cut_short(&Err("The scanner does not respond".into())).is_some());
+
+        let home = env::temp_dir().join(format!("uos-scan-{}", std::process::id()));
+        fs::create_dir_all(home.join("Scans")).unwrap();
+        files::HOME.set(Some(home.clone()));
+        fs::write(home.join("1"), b"\xff\xd8\xffpage").unwrap();
+        // It can be opened, but reading it fails in the middle of the work.
+        let pages = [home.join("1"), PathBuf::from("/proc/self/mem")];
+        let kept = keep(&pages, &home.join("Scans"), "Letter", "jpg", None).unwrap();
+        let nothing = keep(&pages[1..], &home.join("Scans"), "Other", "jpg", None);
+        files::HOME.set(None);
+        assert_eq!(kept["files"], json!(["Scans/Letter.jpg"]));
+        assert!(kept["problem"].as_str().unwrap().starts_with("Not all pages were saved: ") && nothing.is_err());
+        assert_eq!(fs::read_dir(home.join("Scans")).unwrap().count(), 1);
+        fs::remove_dir_all(home).unwrap();
     }
 }

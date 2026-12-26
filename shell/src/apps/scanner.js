@@ -83,15 +83,20 @@ async function scan() {
     const wish = wishFor(device, prefs.scanChoice, state.name);
     const many = isMany(device);
     if (many) wish.format = 'jpeg';
-    const { files } = await call('scan.start', device.id, wish);
+    const { files, problem } = await call('scan.start', device.id, wish);
+    state.problem = problem ?? '';
     if (many) state.pages.push(...files.map((path) => ({ path, dpi: wish.resolution })));
     else state.name = '';
     state.shown = files[0] ?? '';
     if (getActive() !== APP)
       notify(
         APP,
-        files.length === 1 ? 'The scan is ready' : `${files.length} pages are ready`,
-        nameOf(files[0]),
+        problem
+          ? 'The scan was not completed'
+          : files.length === 1
+            ? 'The scan is ready'
+            : `${files.length} pages are ready`,
+        problem ?? nameOf(files[0]),
         {
           actions: [['show', 'Show in Files']],
           act: () => runAction('files:show-path', files[0]),
