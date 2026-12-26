@@ -25,6 +25,7 @@ use std::fs;
 use std::os::unix::fs::{chown, DirBuilderExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
+use std::time::{Duration, Instant};
 
 /// In the new system. The program that moves the files reads it, and the keeper before it erases
 /// Windows: see windows.rs there.
@@ -33,6 +34,9 @@ const FIRST_USER: u32 = 1000;
 /// It can move a hundred gigabytes on a slow disk.
 const SHRINK_MINUTES: u64 = 24 * 60;
 const SMALLER: &str = "The partition of Windows could not be made smaller";
+const NOT_LARGER: &str = "The partition of Windows could not be enlarged again";
+/// The kernel takes another table as soon as nobody has the old partitions open.
+const KERNEL_TIME: Duration = Duration::from_secs(40);
 
 pub struct Swap {
     disk: Disk,
@@ -283,25 +287,39 @@ impl Swap {
     }
 }
 
-/// udev learns about them when the disk is let go.
+/// udev learns about them when the disk is let go. Others look at a disk that was written to, and the
+/// kernel says no for as long as they have one of its partitions open.
 fn reread(disk: &str) {
-    if let Err(reason) = run("blockdev", &["--rereadpt", disk], 30) {
-        eprintln!("The kernel keeps the old partitions until the next start: {reason}");
+    let until = Instant::now() + KERNEL_TIME;
+    while let Err(reason) = run("blockdev", &["--rereadpt", disk], 30) {
+        if Instant::now() > until {
+            return eprintln!("The kernel keeps the old partitions until the next start: {reason}");
+        }
+        std::thread::sleep(Duration::from_millis(300));
     }
+}
+
+/// Where a partition begins, in bytes, when the kernel gives it the same size as the table. With the
+/// size from before, Windows would stay small, and what is kept to go back would be gone.
+fn begin_of(table: &Value, part: &str, sector: u64, size: u64) -> Answer<u64> {
+    let mut entries = table["partitiontable"]["partitions"].as_array().into_iter().flatten();
+    let entry = entries.find(|entry| entry["node"] == part).ok_or(NOT_LARGER)?;
+    if entry["size"].as_u64().map(|sectors| sectors * sector) != Some(size) {
+        return Err(format!("{NOT_LARGER}, because its disk is in use. Restart the computer from the installation medium, and choose Go Back to Windows again"));
+    }
+    entry["start"].as_u64().map(|start| start * sector).ok_or_else(|| NOT_LARGER.into())
 }
 
 /// Windows gets its size back. What was kept to go back is not needed any more. Whoever calls this
 /// holds the disk.
 fn finish_back(disk: &Disk, part: &str) -> Answer<()> {
-    let problem = "The partition of Windows could not be enlarged again";
     careful::resume_quietly(disk)?;
-    let table = disks::table_of(&disk.path)?;
-    let entries = table["partitiontable"]["partitions"].as_array().into_iter().flatten();
-    let start = entries.filter(|entry| entry["node"] == part).find_map(|entry| entry["start"].as_u64()).ok_or(problem)?;
-    let careful = Careful::open(&disk.path, part, start * disk.sector)?;
-    go(&ntfs::grow(&careful.path), None, SHRINK_MINUTES, problem)?;
+    let size = run("blockdev", &["--getsize64", part], 20)?.trim().parse().map_err(|_| NOT_LARGER)?;
+    let start = begin_of(&disks::table_of(&disk.path)?, part, disk.sector, size)?;
+    let careful = Careful::open(&disk.path, part, start)?;
+    go(&ntfs::grow(&careful.path), None, SHRINK_MINUTES, NOT_LARGER)?;
     careful.commit()?;
-    let careful = Careful::open(&disk.path, part, start * disk.sector)?;
+    let careful = Careful::open(&disk.path, part, start)?;
     let opened = Opened::new(&careful.path, &place(), true)?;
     fs::remove_dir_all(opened.place.join(UNDO)).or_else(|error| if error.kind() == std::io::ErrorKind::NotFound { Ok(()) } else { Err(error.to_string()) })?;
     opened.close()?;
@@ -462,6 +480,17 @@ mod tests {
         }
         swap.take_over(&new).unwrap();
         println!("done after {} writes", writes());
+    }
+
+    /// While somebody else had a partition open, the kernel kept the small one. Windows stayed as small as
+    /// it was, and the way back was deleted all the same.
+    #[test]
+    fn windows_only_grows_into_a_partition_that_the_kernel_knows() {
+        let table = json!({ "partitiontable": { "partitions": [{ "node": "/dev/sda1", "start": 2048, "size": 9 }, { "node": "/dev/sda2", "start": 104_448, "size": 1000 }] } });
+        assert_eq!(begin_of(&table, "/dev/sda2", 512, 512_000), Ok(104_448 * 512));
+        assert!(begin_of(&table, "/dev/sda2", 512, 51_200).unwrap_err().contains("Go Back to Windows again"));
+        assert!(begin_of(&table, "/dev/sda2", 4096, 512_000).is_err());
+        assert!(begin_of(&table, "/dev/sda3", 512, 512_000).is_err());
     }
 
     #[test]

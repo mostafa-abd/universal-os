@@ -9438,6 +9438,7 @@
     "The information for returning to Windows could not be saved": "تعذّر حفظ المعلومات اللازمة للعودة إلى Windows",
     "The settings could not be written ({})": "تعذّرت كتابة الإعدادات ({})",
     "The partition of Windows could not be enlarged again": "تعذّرت إعادة قسم Windows إلى حجمه",
+    "The partition of Windows could not be enlarged again, because its disk is in use. Restart the computer from the installation medium, and choose Go Back to Windows again": "تعذّرت إعادة قسم Windows إلى حجمه لأن قرصه قيد الاستخدام. أعد تشغيل الحاسوب من وسيط التثبيت، ثم اختر «العودة إلى Windows» مرة أخرى",
     "This disk has no saved state of Windows to return to": "لا توجد على هذا القرص حالة محفوظة من Windows للعودة إليها",
     "The return to Windows was not confirmed": "لم تُؤكَّد العودة إلى Windows",
     "No Windows was found on this disk.": "لم يُعثر على Windows على هذا القرص.",
