@@ -167,7 +167,9 @@ def install(machine, encrypted, cut_at=None):
           if (disk) {
             disk.click();
             await wait(500);
-            one('[data-action="setup:mode"][data-value="replace"]')?.click();
+            const place = one('[data-action="setup:mode"][data-value="replace"]:not([disabled])');
+            if (!place) return `Windows cannot be replaced: ${step.innerText}`;
+            place.click();
           } else if (one('[data-setup=password]')) {
             fill(one('[data-setup=name]'), 'Mona Adel');
             fill(one('[data-setup=user]'), 'mona');
@@ -200,6 +202,8 @@ def install(machine, encrypted, cut_at=None):
     ''', 420)
     machine.shot('setup-summary')
     print('  | ' + text.replace('\n', '\n  | '))
+    if 'Windows' not in text or 'Erase and Install' in text:
+        raise RuntimeError('This is not the page for replacing Windows')
     machine.page("one('.setup-buttons [data-action=\"setup:next\"]:not([disabled])').click(); await wait(500)")
     end, last = time.time() + 2400, ''
     while time.time() < end:
@@ -425,9 +429,16 @@ def remove_windows(machine, cut_after=0):
         time.sleep(cut_after)
         return
     text = machine.page('''
-      return await until(() => !form('old-windows-erase') && /was removed|Nothing was removed|not finished/.test(shown('old-windows').innerText) && shown('old-windows').innerText, 900000);
-    ''', 920)
+      return await until(() => {
+        const ask = form('old-windows-erase');
+        if (ask) return !ask.querySelector('button:disabled') && ask.innerText;
+        const { innerText: text } = shown('old-windows');
+        return /was removed|Nothing was removed|not finished/.test(text) && text;
+      }, 600000);
+    ''', 620)
     machine.shot('windows-3')
+    if 'Windows was removed' not in (text or ''):
+        print(machine.run('journalctl -b --no-pager -o short-monotonic -u "universal-os-keeper*" -t universal-os-keeper | tail -n 60; lsblk; findmnt -l | tail -20', may_fail=True))
     check('Windows is removed', bool(text) and 'Windows was removed' in text, text)
     after = int(machine.run("df --output=size -B1 / | tail -1"))
     print(f'  the system had {before / 1e9:.0f} GB and has {after / 1e9:.0f} GB')
