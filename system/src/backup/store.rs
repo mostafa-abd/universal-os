@@ -32,6 +32,10 @@ static STOPPED: Mutex<bool> = Mutex::new(false);
 
 pub fn stop() {
     *STOPPED.lock().unwrap() = true;
+    interrupt();
+}
+
+fn interrupt() {
     if let Some(id) = *AT_WORK.lock().unwrap() {
         // It removes its lock on the backup before it ends.
         unsafe { libc::kill(id as i32, libc::SIGINT) };
@@ -81,6 +85,11 @@ fn plain_reason(text: &str, code: i32) -> String {
             said(last).unwrap_or_else(|| last.trim_start_matches("Fatal: ").to_owned())
         }
     }
+}
+
+/// Whether restic could not write a part of the backup, also after it tried again.
+fn gave_up(line: &str) -> bool {
+    line.starts_with("Save(<") && line.contains(">) failed: ")
 }
 
 /// Files that are not in a new version because they could not be read.
@@ -156,6 +165,10 @@ impl Store {
                     last.pop_front();
                 }
                 unread.hear(&line);
+                // On a full disk, restic 0.18 says this once and then waits for ever.
+                if gave_up(&line) {
+                    interrupt();
+                }
                 last.push_back(line);
             }
             (Vec::from(last).join("\n"), unread)
@@ -397,6 +410,8 @@ mod tests {
         let wrong = r#"{"message_type":"exit_error","code":12,"message":"Fatal: wrong password or no key found"}"#;
         assert_eq!(plain_reason(wrong, 12), "This password is not correct");
         assert_eq!(plain_reason("write /x: no space left on device\n", 1), "The backup disk is full");
+        assert!(gave_up("Save(<data/ea2922e260>) failed: write /x/data/ea/ea29-tmp-26: no space left on device"));
+        assert!(!gave_up("Save(<data/ea2922e260>) returned error, retrying after 1s: write /x: input/output error"));
         let other = "x\n{\"message_type\":\"exit_error\",\"code\":1,\"message\":\"Fatal: odd thing\"}\n";
         assert_eq!(plain_reason(other, 1), "odd thing");
         assert_eq!(plain_reason("", 1), "It failed for an unknown reason");

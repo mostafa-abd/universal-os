@@ -854,6 +854,30 @@ mod tests {
         let left = store.times().unwrap();
         assert_eq!(left[..3], [12000, 11000, 10000]);
         assert!(!left.contains(&9000) && disk(size + 1_000_000)().0 >= 3_000_000);
+
+        // A disk that is really full.
+        let small = home.with_file_name("small");
+        fs::create_dir_all(&small).unwrap();
+        let small_text = small.to_string_lossy().into_owned();
+        crate::run::run("mount", &["-t", "tmpfs", "-o", "size=30m", "none", &small_text], 20).unwrap();
+        let store = Store { place: small.join("data"), password: None };
+        store.make().unwrap();
+        store.keep(&home, &without, 1000, |_| ()).unwrap();
+        let mut noise = vec![0; 60_000_000];
+        std::io::Read::read_exact(&mut fs::File::open("/dev/urandom").unwrap(), &mut noise).unwrap();
+        fs::write(home.join("Videos/large"), noise).unwrap();
+        let begin = Instant::now();
+        assert_eq!(store.keep(&home, &without, 2000, |_| ()).unwrap_err(), store::FULL);
+        assert!(begin.elapsed() < Duration::from_secs(60), "it says so at once");
+        let look = || store.needed(&home, &without);
+        assert_eq!(give_room(&store, 0, Some(&look), || room(&small)).unwrap_err(), store::FULL);
+        assert!(room(&small).0 > 25_000_000, "the pieces of it are gone");
+        fs::remove_file(home.join("Videos/large")).unwrap();
+        give_room(&store, 0, Some(&look), || room(&small)).unwrap();
+        store.keep(&home, &without, 3000, |_| ()).unwrap();
+        assert_eq!(store.times().unwrap(), [3000, 1000]);
+        store.check().unwrap();
+        crate::run::run("umount", &[&small_text], 20).unwrap();
     }
 
     #[test]
