@@ -118,6 +118,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Spelling.** Wrong words get a red line in the built-in apps, in the languages of your keyboards. Right-click one for suggestions, or to add it to your own words. The Dictionary explains many words without the internet.
 - **Sound Check** finds out why you hear nothing or why others do not hear you, tests your microphone, and can undo what it changed. Not tried with real sound hardware yet.
 - Before a downloaded program opens for the first time, you see where it came from, and who made it if its signature says so. AppImages open with a double click, after a question.
+- **Replace Windows and keep what you choose.** "Move to Universal OS" runs in Windows and lets you choose the files, the programs, and which of them bring their data and sign-ins. The installer then puts the system behind Windows on the same disk, and "Bring Your Things" fetches what you chose. Windows stays until every file has been compared and you say that it can go. Until then you can go back to it. Tried on virtual disks, not on a real computer yet.
+- **Sign-ins between browsers.** An extension takes the sign-ins of a browser profile into an encrypted file, and another browser reads it, in both directions.
 - **Reports of problems.** When the desktop had a problem, you can make a report. It is shown whole before you send it, and nothing is sent by itself.
 - Software Update has a page of its own: what is new, the history, a pause, and the way back to the version before. Every release has to pass a test that fills a virtual computer like a person would, updates it, cuts its power in the middle, and looks for everything again.
 
