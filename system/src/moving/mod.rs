@@ -159,8 +159,16 @@ fn take_sign_ins(from: &str, password: &str, to: &str, wanted: &Value) -> Answer
         add_up(&mut sum, done?, &profile);
         add_up(&mut sum, one, &profile);
     }
-    finish_sign_ins(package, from, "The sign-ins are in place. Please open the sites that are important to you and check them");
+    if let Some(text) = said_after(parts) {
+        finish_sign_ins(package, from, text);
+    }
     Ok(sum)
+}
+
+/// What the program says after its file was opened. Nothing when the person took only something else out
+/// of it, such as the bookmarks: then the sign-ins are still nowhere but in the file.
+fn said_after(parts: browsers::Parts) -> Option<&'static str> {
+    parts.sign_ins.then_some("The sign-ins are in place. Please open the sites that are important to you and check them")
 }
 
 /// Lays the next file with sign-ins into a folder for the extension, and opens the browser there.
@@ -343,6 +351,13 @@ mod tests {
     fn only_shops_of_extensions_open() {
         assert!(call("move.extension", &["https://evil.example/".into(), "brave".into()]).unwrap_err().contains("not the page"));
         assert!(is_file("disk:1/a.uosmove") && is_file("edge.uosmove") && !is_file("edge"));
+    }
+
+    #[test]
+    fn sign_ins_that_were_not_wanted_yet_still_wait() {
+        let wanted = |sign_ins: bool| browsers::Parts::read(&json!({ "signins": sign_ins, "bookmarks": true, "history": true }));
+        assert_eq!(said_after(wanted(false)), None);
+        assert!(said_after(wanted(true)).unwrap().contains("in place"));
     }
 
     #[test]
