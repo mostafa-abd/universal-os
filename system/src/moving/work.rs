@@ -951,6 +951,14 @@ fn is_open(program: &Program) -> bool {
     if program.id == "brave" { engine::runs() } else { browsers::find(&program.id).is_ok_and(browsers::Browser::runs) }
 }
 
+fn is_running(program: &Program) -> bool {
+    is_open(program) || matches!(way(program), Way::Store(app) if apps::open_now().contains(app))
+}
+
+fn is_closed(program: &Program) -> Answer<()> {
+    if is_open(program) { Err(browsers::OPEN.into()) } else if is_running(program) { Err(CLOSE.into()) } else { Ok(()) }
+}
+
 /// Writes down what came. `later` is what is still on other drives; without it, that list stays.
 fn note_came(package: &Package, id: &str, came: &Came, later: Option<&[Later]>) -> Answer<Value> {
     let (elsewhere, missing): (Vec<_>, Vec<_>) = came.missing.iter().partition(|(from, _)| is_elsewhere(package, from));
@@ -988,16 +996,12 @@ fn verdict(program: &Program, item: &Value) -> (&'static str, String, bool) {
 /// `Err` is a reason to try it again later.
 fn bring(package: &Package, stock: &Stock, program: &Program) -> Answer<(&'static str, String, bool)> {
     let way = way(program);
-    if is_open(program) {
-        return Err(browsers::OPEN.into());
-    }
+    is_closed(program)?;
     if place::room(&home()) < place::RESERVE {
         return Err(place::full(&program.name, 0));
     }
     install(program, &way)?;
-    if is_open(program) {
-        return Err(browsers::OPEN.into());
-    }
+    is_closed(program)?;
     let mut on_bytes = go_on(&program.id);
     let came = match way {
         Way::Wine => place_windows(package, stock, program, &mut on_bytes).inspect_err(|reason| {
@@ -1016,7 +1020,7 @@ fn bring(package: &Package, stock: &Stock, program: &Program) -> Answer<(&'stati
 
 /// Brings what was missing, and says what is missing now.
 fn complete(package: &Package, stock: &Stock, program: &Program, before: &[(String, String)]) -> Answer<()> {
-    if is_open(program) {
+    if is_running(program) {
         return Ok(());
     }
     let came = bring_missing(package, stock, program, before, &mut go_on(&program.id))?;
@@ -1060,10 +1064,6 @@ fn finish_windows(package: &Package, program: &Program) -> Answer<()> {
         let folders = own.filter_map(|part| on_drive_c(&part.from, &package.user, user)).map(|to| long_name::fit_path(&to));
         Ok(wine::Brought { folders: folders.collect(), registry: None, waits: false })
     }).map(drop)
-}
-
-fn is_running(program: &Program) -> bool {
-    is_open(program) || matches!(way(program), Way::Store(app) if apps::open_now().contains(app))
 }
 
 /// The last of all: the parts of the programs that are on other drives than that of Windows. Those that
@@ -1742,6 +1742,25 @@ mod tests {
         assert!(item["state"] == "waiting" && item["look"] == false, "{item}");
         let item = bring_with(json!({ "state": "ready", "why": "" }));
         assert!(item["state"] == "ask" && item["look"] == true && item["why"] == LOOK, "{item}");
+    }
+
+    #[test]
+    fn a_program_that_is_open_keeps_its_files() {
+        let drives = Drives::new("open");
+        let list = json!({ "version": 1, "programs": [{ "id": "vlc", "name": "VLC", "keep": true, "data": true, "way": "linux", "parts": [
+            { "kind": "data", "from": "C:\\vlc", "to": "~/.config/vlc", "in": "data/vlc/1" }] }] });
+        let made = Made::new("open-vlc", &list, &[("data/vlc/1/vlcrc", "x")]);
+        let package = Package::open(&made.package()).unwrap();
+        let (stock, one) = (Stock { sums: package.sums().unwrap(), copies: Copies::default() }, &package.programs[0]);
+        apps::tests::OPEN.set(vec!["org.videolan.VLC".into()]);
+        let first = bring(&package, &stock, one);
+        complete(&package, &stock, one, &[("C:\\vlc".into(), "w".into())]).unwrap();
+        let is_here = drives.is_here(".var/app/org.videolan.VLC/config/vlc/vlcrc");
+        apps::tests::OPEN.set(Vec::new());
+        assert_eq!(first, Err(CLOSE.to_owned()));
+        assert!(!is_here);
+        complete(&package, &stock, one, &[("C:\\vlc".into(), "w".into())]).unwrap();
+        assert!(drives.is_here(".var/app/org.videolan.VLC/config/vlc/vlcrc"));
     }
 
     #[test]

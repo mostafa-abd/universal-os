@@ -347,6 +347,10 @@ pub fn remove(id: &str, keep: bool) -> Answer<Value> {
 
 /// Names of the Linux apps that are open.
 pub fn open_now() -> HashSet<String> {
+    #[cfg(test)]
+    if let Some(open) = tests::OPEN.with_borrow(|open| (!open.is_empty()).then(|| open.iter().cloned().collect())) {
+        return open;
+    }
     let list = flatpak(&["ps", "--columns=application"], 20).unwrap_or_default();
     list.lines().map(|line| line.trim().to_owned()).filter(|id| good_id(id).is_ok()).collect()
 }
@@ -449,8 +453,13 @@ pub fn open_alone(url: &str, profile: &str) -> Answer<Value> {
 }
 
 #[cfg(test)]
-mod tests {
+pub mod tests {
     use super::*;
+
+    thread_local! {
+        /// The apps that are open, for one test.
+        pub static OPEN: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
+    }
 
     #[test]
     fn names_of_apps_are_checked() {
