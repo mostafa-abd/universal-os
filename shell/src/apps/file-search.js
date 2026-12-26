@@ -19,6 +19,8 @@ let hooks = { current: () => 'home', go() {}, redraw() {}, leave() {} };
 let nextId = 1;
 /** True while the field shows and nothing was typed yet. */
 let isOpen = false;
+/** What stands in that field, until the search begins with it. */
+let typed = '';
 let timer;
 /** By place: the function that stops its search. */
 const stops = new Map();
@@ -110,7 +112,7 @@ export function startSearch(query, base = hooks.current()) {
 export function searchField(place, isFront) {
   if (!(isOpen && isFront) && !isSearch(place))
     return toolGroup([{ action: 'files:find', label: 'Search', icon: 'search' }]);
-  const text = queryOf(place)?.text ?? '';
+  const text = isSearch(place) ? queryOf(place).text : typed;
   return `<label class="search-field files-find">${symbol('search', 2)}<input type="search" id="files-find" value="${esc(text)}" placeholder="Search" aria-label="Search for files" autocomplete="off" spellcheck="false" maxlength="300"></label>`;
 }
 
@@ -166,6 +168,7 @@ function changeQuery(change) {
 
 function onType(text) {
   clearTimeout(timer);
+  typed = text;
   const place = hooks.current();
   if (isSearch(place)) {
     folders[place].query = { ...folders[place].query, text };
@@ -190,7 +193,7 @@ function focusField(atEnd = false) {
 
 /** Shows the field, with the caret in it. */
 function openField() {
-  if (!isSearch(hooks.current())) isOpen = true;
+  if (!isSearch(hooks.current()) && !isOpen) [isOpen, typed] = [true, ''];
   hooks.redraw();
   focusField();
 }

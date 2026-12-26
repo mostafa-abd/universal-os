@@ -37,6 +37,11 @@ setAppRenderer((id) => {
 });
 files.init();
 const field = () => /id=\\"files-find\\" value=\\"(.*?)\\"/.exec(shown)?.[1];
+const type = (value) => {
+  const target = Object.assign(node(), { id: 'files-find', value });
+  heard.input.forEach((listener) => listener({ target }));
+};
+
 const { folders } = await import('../shell/src/data/folders.js');
 const { closeWindow } = await import('../shell/src/shell/windows.js');
 const searches = () => Object.keys(folders).filter((id) => id.startsWith('search-')).length;
@@ -49,4 +54,20 @@ test('a search in an open window is shown there, and is forgotten with the windo
   closeWindow('files');
   await new Promise((resolve) => setTimeout(resolve, 50));
   assert.equal(searches(), 0);
+});
+
+test('the first letters of a search stay when Files draws itself again', async () => {
+  runAction('files:go', 'home');
+  runAction('files:find');
+  assert.equal(field(), '');
+  type('rep');
+  // A copy goes on in this folder, or a disk was plugged in.
+  runAction('files:unfold', 'documents');
+  assert.equal(field(), 'rep');
+  await new Promise((resolve) => setTimeout(resolve, 250));
+  assert.equal(field(), 'rep', 'the search has begun');
+  // The next search begins with an empty field.
+  runAction('files:go', 'home');
+  runAction('files:find');
+  assert.equal(field(), '');
 });
