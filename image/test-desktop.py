@@ -379,7 +379,51 @@ def files(machine):
     check('Files opens one window', found['before'] == 1, found)
     check('Files opens a second window', found['after'] == 2, found)
     check('the alias is in the folder', 'One' in json.dumps(found['page']), found['page'])
+    # In a window that is open already, as a person types it.
+    seen = machine.page('''
+      act('files:find');
+      const field = await until(() => one('#files-find'));
+      if (!field) return 'no field';
+      field.focus();
+      field.value = 'letter';
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+      const list = () => all('.window[data-window^="files"]').map((win) => win.innerText).join('\\n');
+      await until(() => list().includes('letter.txt'), 20000);
+      return list();
+    ''', 40)
+    machine.shot('files-search')
+    check('a search finds a file in another folder', 'letter.txt' in seen, seen[:600])
     machine.close_all()
+
+
+def comes_back(machine):
+    """The page stops during a copy, and then the program below all windows."""
+    machine.user('mkdir -p Long/From Long/To; dd if=/dev/urandom of=Long/From/large bs=1M count=40 status=none')
+    # It rests from its first moment, so it is there for as long as the trial needs it.
+    machine.page('''
+      await call('files.pause', 7, true);
+      call('files.transfer', { job: 7, kind: 'copy', paths: ['Long/From'], to: 'Long/To' }).catch(() => {});
+      await wait(1500);
+    ''')
+    machine.run('pkill -9 -f type=[r]enderer')
+    time.sleep(3)
+    ready(machine)
+    text = machine.page("await until(() => one('#file-jobs'), 15000); return one('#file-jobs')?.innerText ?? ''", 30)
+    machine.shot('copy-goes-on')
+    check('a copy that goes on has its panel again', 'Copying files' in text and 'Continue' in text, text)
+    machine.page("""one('#file-jobs [data-action="jobs:pause"]')?.click(); await until(() => !one('#file-jobs'), 20000)""", 40)
+    same = machine.user('cmp Long/From/large Long/To/From/large && echo same || true').strip()
+    check('it can be continued, and the copy is whole', same == 'same', same)
+
+    before = machine.run('pgrep -x labwc | head -1').strip()
+    for _ in range(2):
+        machine.run('pkill -9 -x labwc; sleep 3')
+        ready(machine)
+    after = machine.run('pgrep -x labwc | head -1').strip()
+    check('the desktop comes back when everything below it stops', after and after != before, (before, after))
+    said = machine.run('journalctl -b --no-pager -o cat | grep -c "did not end by itself\\|could not be moved away" || true').strip()
+    print(f'  the browser from before had to be ended {said} times')
+    machine.shot('desktop-again')
 
 
 def tags(machine):
@@ -1196,7 +1240,7 @@ def small_pictures(machine):
     close_terminals(machine)
 
 
-PARTS = [every_page, every_app, show_desktop, small_pictures, files, tags, share, disk_image, notes, tabs, terminal, drawing, music, automations, words, spelling, sound_check, emoji, right_click, services, airplane, activity, reach, chats, files_of_apps, unknown_programs, arabic, locked, reports, robot, robot_arabic, long_running, full_memory]
+PARTS = [every_page, every_app, show_desktop, small_pictures, files, comes_back, tags, share, disk_image, notes, tabs, terminal, drawing, music, automations, words, spelling, sound_check, emoji, right_click, services, airplane, activity, reach, chats, files_of_apps, unknown_programs, arabic, locked, reports, robot, robot_arabic, long_running, full_memory]
 
 
 def main():
