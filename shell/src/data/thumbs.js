@@ -29,8 +29,9 @@ let isLarge = false;
 /** Icons of this size are drawn next. Large ones need larger pictures. */
 export const drawsThumbsAt = (size) => (isLarge = size * (globalThis.devicePixelRatio ?? 1) > 256);
 
-/** A picture that was turned or edited keeps its date. */
-const dateOf = ({ path, modified }) => changedAt(path) ?? Number(modified);
+/** A picture that was turned or edited here keeps its date. Other programs give it a new one. */
+const dateOf = ({ path, modified }) =>
+  [Number(modified), changedAt(path)].filter(Boolean).join('-');
 const keyOf = (item, large) => `${item.path}|${dateOf(item)}|${large ? 'l' : 's'}`;
 const picture = (item, address) =>
   `<img class="file-thumb of-${frameOf[endOf(item.name)] ?? 'photo'}" src="${esc(address)}" alt="" loading="lazy" decoding="async" draggable="false">`;
