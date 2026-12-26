@@ -4,7 +4,7 @@
 //! packs it as a file that every program knows. The picture of a film is not made anew for that.
 
 use crate::capture::{decode, free_room, new_file, short};
-use crate::files::{existing, free, home, throw_away, why};
+use crate::files::{exchange, existing, free, home, why};
 use crate::run::{run, Answer};
 use crate::safe;
 use serde_json::{json, Value};
@@ -294,10 +294,12 @@ fn trim(path: &str, from: f64, to: f64, as_copy: bool) -> Answer<Value> {
     let target = part.to_string_lossy();
     let cut = run("ffmpeg", &["-nostdin", "-v", "error", "-y", "-ss", &from, "-to", &to, "-i", &source, "-map", "0", "-c", "copy", &target], 600);
     let cut = cut.and_then(|_| File::open(&part).and_then(|file| file.sync_all()).map_err(why));
-    let done = cut.and_then(|()| if as_copy { Ok(Value::Null) } else { throw_away(path) });
-    done.inspect_err(|_| drop(fs::remove_file(&part)))?;
-    let new = free(folder, &name);
-    fs::rename(&part, &new).map_err(why)?;
+    let place = || {
+        let new = free(folder, &name);
+        fs::rename(&part, &new).map_err(why).map(|()| new)
+    };
+    let done = cut.and_then(|()| if as_copy { place() } else { exchange(path, place) });
+    let new = done.inspect_err(|_| drop(fs::remove_file(&part)))?;
     safe::settle(folder);
     Ok(short(&new))
 }

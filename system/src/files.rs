@@ -712,6 +712,16 @@ pub fn throw_away(path: &str) -> Answer<Value> {
     Ok(json!({ "name": name_of(&target), "disk": bin.id() }))
 }
 
+/// Moves an item to the Trash so that `place` can put another one there. When that does not work, the
+/// item comes back.
+pub fn exchange<T>(path: &str, place: impl FnOnce() -> Answer<T>) -> Answer<T> {
+    let kept = throw_away(path)?;
+    place().map_err(|reason| match kept["name"].as_str().map(|name| put_back(name, kept["disk"].as_u64())) {
+        Some(Err(_)) => format!("{reason}. The previous one is in the Trash"),
+        _ => reason,
+    })
+}
+
 /// Deletes an item of a disk for good. Items in the home folder always go through the Trash.
 pub fn erase(path: &str) -> Answer<Value> {
     let full = item(path)?;
@@ -922,6 +932,23 @@ mod tests {
             assert_eq!(base64(bytes.as_bytes()), text);
         }
         assert_eq!(base64(&[0xff, 0xfe, 0xfd]), "//79");
+    }
+
+    #[test]
+    fn what_cannot_be_replaced_comes_back() {
+        let made = std::env::temp_dir().join(format!("uos-exchange-{}", std::process::id()));
+        fs::create_dir_all(made.join("Documents")).unwrap();
+        HOME.set(Some(made.clone()));
+        let file = made.join("Documents/Plan.txt");
+        fs::write(&file, "my work").unwrap();
+        let failed = exchange("Documents/Plan.txt", || Err::<(), _>("The disk is full".into()));
+        let back = fs::read_to_string(&file);
+        let done = exchange("Documents/Plan.txt", || fs::write(&file, "earlier").map_err(why));
+        HOME.set(None);
+        assert_eq!((failed, back.unwrap().as_str()), (Err("The disk is full".into()), "my work"));
+        assert_eq!((done, fs::read_to_string(&file).unwrap().as_str()), (Ok(()), "earlier"));
+        assert_eq!(fs::read_to_string(made.join(".local/share/Trash/files/Plan.txt")).unwrap(), "my work");
+        fs::remove_dir_all(made).unwrap();
     }
 
     #[test]

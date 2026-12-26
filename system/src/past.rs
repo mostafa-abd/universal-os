@@ -197,10 +197,8 @@ pub fn restore(time: u64, path: &str, note: &str) -> Answer<Value> {
     let new = safe::beside(&to);
     let copied = run("cp", &["--archive", "--reflink=auto", "-T", "--", &from.to_string_lossy(), &new.to_string_lossy()], 3600);
     let done = copied.and_then(|_| carry::settle(&new)).and_then(|()| {
-        if to.symlink_metadata().is_ok() {
-            files::throw_away(path)?;
-        }
-        fs::rename(&new, &to).map_err(why)
+        let place = || fs::rename(&new, &to).map_err(why);
+        if to.symlink_metadata().is_ok() { files::exchange(path, place) } else { place() }
     });
     safe::settle(&folder);
     if let Err(reason) = done {

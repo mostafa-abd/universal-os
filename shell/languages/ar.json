@@ -8406,6 +8406,7 @@
     "{t}. The arrow keys move it": "{}. تحركه مفاتيح الأسهم",
     "{t}. The last update failed on this computer, so updates wait until {}. Update Now ends this.": "{}. لم ينجح التحديث الأخير على هذا الحاسوب، لذا تنتظر التحديثات حتى {}. «تحديث الآن» ينهي ذلك.",
     "{t}. The previous one is from {}": "{}. النسخة السابقة من {}",
+    "{t}. The previous one is in the Trash": "{}. النسخة السابقة في سلة المهملات",
     "{t}. The update will be installed {}, if the computer is on and connected to power. Update Now ends this.": "{}. يُثبَّت التحديث {}، إذا كان الحاسوب يعمل وموصولًا بالكهرباء. «تحديث الآن» ينهي ذلك.",
     "{t}. They are saved as pictures in the folder for scans.": "{}. إنها صور في مجلد المسح الضوئي.",
     "{t}. Try again later.": "{}. حاول مجددًا لاحقًا.",
