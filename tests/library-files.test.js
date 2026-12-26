@@ -107,6 +107,11 @@ const rename = async (path, name) => {
 };
 
 test('changes to a picture that are not saved are there again after a restart', async () => {
+  // The desktop can stop again while they come back.
+  await saveAll();
+  assert.equal(prefs.photoEdit?.path, 'Pictures/Cat.png');
+  // Somebody was faster and wants to change another picture.
+  runAction('photos:edit', 'Pictures/Boat.png');
   await rest();
   assert.equal(prefs.photoEdit, null);
   assert.deepEqual(open(), ['Pictures/Cat.png']);

@@ -524,6 +524,8 @@ export function homePhotos() {
   const editingTab = () => tabStates(APP).find((tab) => tab.state.editing);
 
   function startEdit(path, before) {
+    // The changes of the last time come first. There is only one place for them.
+    if (comesBack && !before) return comesBack.then(() => startEdit(path));
     const [one] = targets(path);
     if (!one || isCard()) return;
     const busyTab = editingTab();
@@ -555,24 +557,37 @@ export function homePhotos() {
     if (made && !vaultAround(made.path)) setPref('photoEdit', made);
   }
 
-  /** Changes that were not saved when the desktop stopped. */
-  async function goOn() {
+  /** Until the changes of the last time are on their picture again. */
+  let comesBack = null;
+  function goOn() {
+    comesBack = bringBack().finally(() => (comesBack = null));
+    return comesBack;
+  }
+
+  /**
+   * Changes that were not saved when the desktop stopped. They are only let go when the editor has
+   * them, because the desktop can stop again before that.
+   */
+  async function bringBack() {
     const made = prefs.photoEdit;
     if (!made) return;
-    setPref('photoEdit', null);
     const { path, mark, isSaving, edit: before } = made;
     await findHome();
     // They were made for this version of the picture, and fit no other one.
-    if ((await markNow(path)) !== mark)
-      return isSaving
-        ? undefined
-        : notify(
-            APP,
-            'Your unsaved changes to a picture could not be restored',
-            `${nameOf(path)} was moved, deleted or changed in the meantime.`,
-          );
+    if ((await markNow(path)) !== mark) {
+      setPref('photoEdit', null);
+      if (isSaving) return;
+      return notify(
+        APP,
+        'Your unsaved changes to a picture could not be restored',
+        `${nameOf(path)} was moved, deleted or changed in the meantime.`,
+      );
+    }
     show(path);
     await startEdit(path, before);
+    // The picture could not be read this time, and the reason was said.
+    if (!editingTab()) return setPref('photoEdit', made);
+    setPref('photoEdit', null);
     notify(
       APP,
       'Your unsaved changes to a picture have been restored',
@@ -823,7 +838,7 @@ export function homePhotos() {
       'photos:trash': trash,
       'photos:rotate': rotate,
       'photos:copy': copy,
-      'photos:edit': startEdit,
+      'photos:edit': (path) => startEdit(path),
       'photos:draw': (path) => {
         const [one] = targets(path);
         if (one && !isCard() && !isEditing()) runAction('drawing:open', one);
