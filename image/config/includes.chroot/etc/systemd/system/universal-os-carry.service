@@ -1,7 +1,8 @@
-# After going back to an older version, the one of now runs until the restart. When it stops, this
+# After going back to an older version, the one of now runs until the restart. After an update, the one
+# from before starts again if the new one does not show the desktop. When the computer turns off, this
 # takes the last changes along: networks, passwords, printers. Started only by the keeper.
 [Unit]
-Description=Take the settings to the older version
+Description=Take the settings to the version that can start next
 ConditionPathExists=/etc/universal-os/installed.json
 
 [Service]

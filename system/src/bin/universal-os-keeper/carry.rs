@@ -4,7 +4,8 @@
 //! version takes these along. The full list is in docs/data.md.
 
 use crate::run::{run, Answer};
-use crate::{safe, update};
+use crate::{safe, trial, update};
+use serde_json::Value;
 use std::ffi::CString;
 use std::fs;
 use std::io::ErrorKind;
@@ -234,22 +235,32 @@ const UNIT: &str = "universal-os-carry.service";
 
 /// After going back, the version of now runs until the restart, and somebody may still add a
 /// network or change a password. The service takes the last state along when the computer turns off.
+/// The same after an update or a new driver: if the desktop does not come, the version from before
+/// goes on, and the one of now is deleted with everything that only it knows.
 pub fn watch() {
     if let Err(reason) = run("systemctl", &["start", UNIT], 20) {
         eprintln!("What changes until the restart is not taken along: {reason}");
     }
 }
 
+/// The version that takes the settings along: the normal one when an older one runs until the restart,
+/// and the one from before when what was changed has not shown the desktop yet.
+fn goes_to(is_old: bool, waits: Option<&Value>, is_kept: impl Fn(&str) -> bool) -> Option<String> {
+    if is_old {
+        return Some("@".into());
+    }
+    let before = waits?["before"].as_str().filter(|name| is_kept(name))?;
+    Some(format!("@snapshots/{before}"))
+}
+
 /// The work of that service, while the computer turns off.
 pub fn last() -> bool {
-    let work = || -> Answer<()> {
+    let work = |version: &str| -> Answer<()> {
         let top = update::Top::open()?;
-        carry(Path::new("/"), &top.folder.join("@"))
+        carry(Path::new("/"), &top.folder.join(version))
     };
-    if !update::on_old_version() {
-        return true;
-    }
-    let result = work();
+    let Some(version) = goes_to(update::on_old_version(), trial::pending().as_ref(), update::is_kept) else { return true };
+    let result = work(&version);
     if let Err(reason) = &result {
         eprintln!("The last settings were not taken along: {reason}");
     }
@@ -344,6 +355,17 @@ mod tests {
         assert_eq!(names(&subgid), ["mona", "ali"]);
         // The same people: nothing changes.
         assert_eq!(merge(&now(), &now()), now());
+    }
+
+    #[test]
+    fn the_version_that_can_start_next_takes_the_settings() {
+        let waits = serde_json::json!({ "before": "2026-12-27-1", "update": "new" });
+        let to = |is_old, waits| goes_to(is_old, waits, |name| name == "2026-12-27-1");
+        assert_eq!(to(false, Some(&waits)).as_deref(), Some("@snapshots/2026-12-27-1"));
+        assert_eq!(to(true, Some(&waits)).as_deref(), Some("@"));
+        assert_eq!(to(true, None).as_deref(), Some("@"));
+        assert_eq!(to(false, None), None);
+        assert_eq!(to(false, Some(&serde_json::json!({ "before": "../x" }))), None);
     }
 
     /// The one who looks stands for the power: whenever it goes, the networks are there.

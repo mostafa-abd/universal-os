@@ -11,7 +11,7 @@
 
 use crate::repair;
 use crate::run::{run, Answer};
-use crate::{base, safe, update};
+use crate::{base, carry, safe, update};
 use serde_json::{json, Value};
 use std::fs;
 use std::path::Path;
@@ -87,7 +87,9 @@ fn joined(before: &str, boot: &str, fix: &[String], update: Option<&str>, old: O
 pub fn begin_drivers(before: &str, fix: &[String]) -> Answer<()> {
     write(&joined(before, &update::boot_id(), fix, None, pending()))?;
     run("update-grub", &[], 300)?;
-    tell_menu(1, before)
+    tell_menu(1, before)?;
+    carry::watch();
+    Ok(())
 }
 
 /// Before the first file of an update changes. The menu needs the entry of that version first.
@@ -107,8 +109,14 @@ pub fn begin_base(before: &str, base: &str) -> Answer<()> {
 /// All of the update is there.
 pub fn end_update(before: &str) -> Answer<()> {
     settle();
-    write(&joined(before, &update::boot_id(), &[], Some("new"), pending()))?;
-    tell_menu(0, before)
+    let notes = joined(before, &update::boot_id(), &[], Some("new"), pending());
+    write(&notes)?;
+    tell_menu(0, before)?;
+    // Nobody works while the whole base changes, and the restart comes at once.
+    if notes["base"].is_null() {
+        carry::watch();
+    }
+    Ok(())
 }
 
 /// The update has changed nothing. What waited before it goes on waiting.

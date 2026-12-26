@@ -124,7 +124,7 @@ Not in the backup: the Trash, caches, apps from the Store (a list of them is kep
 
 ## In the system
 
-These go along when somebody goes back to an older version, and when an update is taken back (`carry.rs` in the keeper). It copies them at every shutdown of the version that is left, so what was changed last counts.
+These go along when somebody goes back to an older version, and when an update is taken back (`carry.rs` in the keeper). It copies them when the version that is left shuts down, and at the shutdown between an update and its first start, so what was changed last counts. A power cut instead of that shutdown leaves them as they were before the update.
 
 | What                                                                                                         | Where                                                                                                                                                           |
 | ------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
