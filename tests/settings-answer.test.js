@@ -32,3 +32,25 @@ test('the firewall is not called on before the system has said so', async () => 
   await rest();
   assert.ok(firewallPane().includes('The warden does not answer'));
 });
+
+test('a list of networks or passwords that failed is not called empty', async () => {
+  const { vpnPane, openVpnPane } = await import('../shell/src/apps/vpn-pane.js');
+  const { knownPane } = await import('../shell/src/apps/connection-pane.js');
+  const { passwordsPane, openPasswordsPane } = await import('../shell/src/apps/passwords-pane.js');
+  answers['net.list'] = refuse('NetworkManager does not answer');
+  answers['passwords.list'] = refuse('The key ring does not answer');
+  openVpnPane();
+  openPasswordsPane();
+  await rest();
+  for (const pane of [vpnPane, knownPane])
+    assert.ok(pane().includes('NetworkManager does not answer') && !/No (VPN|net)/.test(pane()));
+  assert.ok(passwordsPane().includes('The key ring does not answer'));
+  assert.ok(!passwordsPane().includes('No password is saved yet'));
+  answers['net.list'] = () => [];
+  answers['passwords.list'] = () => ({});
+  openVpnPane();
+  openPasswordsPane();
+  await rest();
+  assert.ok(vpnPane().includes('No VPN yet') && knownPane().includes('No networks yet'));
+  assert.ok(passwordsPane().includes('No password is saved yet'));
+});

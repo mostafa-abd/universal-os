@@ -22,17 +22,24 @@ import {
   value,
 } from './settings-rows.js';
 
-const state = { id: '', link: null, list: null, error: '', busy: false };
+const state = { id: '', link: null, list: null, problem: '', error: '', busy: false };
 const draw = () => renderWindow('settings');
 
 export const connections = () => state.list ?? [];
+/** What stands where no connection is: `text` only when the system has said that there is none. */
+export const noConnection = (text) =>
+  state.list ? value(text, '') : state.problem ? value(esc(state.problem), '') : LOOKING;
 const listeners = [];
 /** Tells about every new look at the list. */
 export const onConnections = (listener) => listeners.push(listener);
 
 export async function loadConnections() {
   if (!system) return;
-  state.list = await call('net.list').catch(() => state.list);
+  try {
+    Object.assign(state, { list: await call('net.list'), problem: '' });
+  } catch ({ message }) {
+    state.problem = message;
+  }
   listeners.forEach((listener) => listener());
   draw();
 }
@@ -226,7 +233,7 @@ export function knownPane() {
     intro(
       'known-networks',
       'When several networks are in range, the first one in this list is used.',
-    ) + group(...(list.length ? list.map(knownRow) : [value('No networks yet', '')]))
+    ) + group(...(list.length ? list.map(knownRow) : [noConnection('No networks yet')]))
   );
 }
 

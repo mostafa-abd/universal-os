@@ -21,6 +21,7 @@ const MANY = 8;
 const SHOWN_FOR = 60_000;
 
 let saved = system ? null : samples;
+let problem = '';
 let search = '';
 let hiding = 0;
 
@@ -28,7 +29,12 @@ const draw = () => windows.has('settings') && renderWindow('settings');
 
 async function load() {
   if (!system) return;
-  saved = await call('passwords.list').catch(() => saved ?? {});
+  try {
+    saved = await call('passwords.list');
+    problem = '';
+  } catch ({ message }) {
+    problem = message;
+  }
   draw();
 }
 
@@ -53,7 +59,8 @@ function closedPart({ closed }) {
 
 export function passwordsPane() {
   const head = intro('passwords', 'What you have saved, for web pages, networks and apps.');
-  if (!saved) return head + group(LOOKING);
+  const trouble = problem && `<p class="setting-problem" role="alert">${esc(problem)}</p>`;
+  if (!saved) return head + (trouble || group(LOOKING));
   const all = partsOf(saved).reduce((sum, { list }) => sum + list.length, 0);
   const parts = partsOf(saved, all > MANY ? search : '');
   const field =
@@ -62,7 +69,7 @@ export function passwordsPane() {
       : '';
   const lists = parts.map(({ title, list }) => heading(title) + group(...list.map(entry))).join('');
   const nothing = all ? 'No password contains these letters' : 'No password is saved yet';
-  return `${head}${closedPart(saved)}${field}${lists || group(row(nothing, ''))}${heading('Brave')}${group(
+  return `${head}${trouble}${closedPart(saved)}${field}${lists || group(row(nothing, ''))}${heading('Brave')}${group(
     switchRow(
       'Offer to save passwords',
       saved.offers !== false,

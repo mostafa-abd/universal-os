@@ -6,7 +6,7 @@ import { attempt } from '../shell/device.js';
 import { notify } from '../shell/notifications.js';
 import { renderWindow } from '../shell/windows.js';
 import { chooseFile } from './file-dialog.js';
-import { connections, loadConnections } from './connection-pane.js';
+import { connections, loadConnections, noConnection } from './connection-pane.js';
 import { openForm, secret, send } from './password-dialog.js';
 import { button, group, heading, intro, row, value } from './settings-rows.js';
 
@@ -26,7 +26,7 @@ function vpnRow({ id, name, on: isOn, busy: starts }) {
 
 export function vpnPane() {
   const all = list();
-  return `${intro('vpn', 'Connects to the internet, or to your company, through an encrypted tunnel that no one in between can read.')}${group(...(all.length ? all.map(vpnRow) : [value(system ? 'No VPN yet' : 'VPN', system ? '' : 'Only available on Universal OS')]))}<div class="setting-end"><span class="setting-buttons">${button('vpn:paste', '', 'Paste…')}${button('vpn:add', '', 'Add from File…')}</span></div>${heading('Where the file comes from')}<p class="setting-note">Your VPN provider, your company or your router provides a file for WireGuard (.conf) or OpenVPN (.ovpn). On the website of a provider, look for “manual setup” or “router”. A VPN hides your activity from the network, but the provider of the VPN can see it.</p>`;
+  return `${intro('vpn', 'Connects to the internet, or to your company, through an encrypted tunnel that no one in between can read.')}${group(...(all.length ? all.map(vpnRow) : [system ? noConnection('No VPN yet') : value('VPN', 'Only available on Universal OS')]))}<div class="setting-end"><span class="setting-buttons">${button('vpn:paste', '', 'Paste…')}${button('vpn:add', '', 'Add from File…')}</span></div>${heading('Where the file comes from')}<p class="setting-note">Your VPN provider, your company or your router provides a file for WireGuard (.conf) or OpenVPN (.ovpn). On the website of a provider, look for “manual setup” or “router”. A VPN hides your activity from the network, but the provider of the VPN can see it.</p>`;
 }
 
 function askWho({ id, name }) {
