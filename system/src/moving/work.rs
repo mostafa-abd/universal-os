@@ -360,7 +360,10 @@ pub fn state() -> Value {
 fn begin_with(package: &Package, runs: bool) -> Answer<Value> {
     change(|all| {
         if all["mark"] != package.mark().as_str() {
-            *all = json!({ "version": 1, "mark": package.mark(), "seen": all["seen"], "forgotten": all["forgotten"], "items": {}, "sites": {} });
+            // The accounts of one computer stay apart from each other, also when a newer package comes.
+            let of = format!("{} {}", package.serial, package.user);
+            let profiles = if all["of"] == of.as_str() { all["profiles"].take() } else { Value::Null };
+            *all = json!({ "version": 1, "mark": package.mark(), "of": of, "profiles": profiles, "seen": all["seen"], "forgotten": all["forgotten"], "items": {}, "sites": {} });
         }
         if runs {
             all["running"] = true.into();
@@ -1761,6 +1764,21 @@ mod tests {
         assert!(!is_here);
         complete(&package, &stock, one, &[("C:\\vlc".into(), "w".into())]).unwrap();
         assert!(drives.is_here(".var/app/org.videolan.VLC/config/vlc/vlcrc"));
+    }
+
+    #[test]
+    fn a_newer_package_of_the_same_computer_uses_the_same_profiles() {
+        let _drives = Drives::new("profiles");
+        let known = |made_at: &str, serial: &str| {
+            let list = json!({ "version": 1, "made": made_at, "from": { "drive": "C", "serial": serial, "user": "C:\\Users\\Sam" } });
+            let made = Made::new("profiles-of", &list, &[]);
+            begin_with(&Package::open(&made.package()).unwrap(), false).unwrap()["profiles"].take()
+        };
+        let chosen = json!({ "brave/edge/Default": "Default", "brave/chrome/Default": "Profile 1" });
+        known("1", "AABB-CCDD");
+        change(|all| all["profiles"] = chosen.clone()).unwrap();
+        assert_eq!(known("2", "AABB-CCDD"), chosen);
+        assert_eq!(known("3", "1111-2222"), Value::Null);
     }
 
     #[test]
