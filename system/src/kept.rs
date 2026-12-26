@@ -604,6 +604,10 @@ pub fn look(list: &Value, root: &Path, home: &Path, owner: u32, serial: &str, la
     let since = last.map_or(i64::MIN, |(at, _)| i64::try_from(at).unwrap_or(i64::MAX).saturating_sub(CLOCKS));
     let is_given = |path: &[String]| nearest(&given, path).is_some();
 
+    // A link in the home folder can lead back to the old partition. What is found there goes with it.
+    let real = fs::canonicalize(root).unwrap_or_else(|_| root.to_owned());
+    let goes_too = |new: &Path| fs::canonicalize(new).map_or(true, |place| place.starts_with(&real));
+
     let (mut pairs, mut missing, mut unclear) = (Vec::new(), Vec::new(), Unclear::default());
     // Also what came to the drive after the list was made.
     let choices = Choices::read(&with_rest(list, root, &mut unclear)["files"], drive);
@@ -633,7 +637,7 @@ pub fn look(list: &Value, root: &Path, home: &Path, owner: u32, serial: &str, la
             let went = nearest(&went, path)?;
             let below = went.place(old.strip_prefix(root).ok()?);
             let (new, sum) = (home.join(&below), sums.get(below.to_str()?)?.clone());
-            let now = open(&new)?.metadata().ok()?;
+            let now = open(&new).filter(|_| !goes_too(&new))?.metadata().ok()?;
             let is_same = now.len() == about.len() && time(&now) == time(about);
             let is_newer = now.len() > 0 && time(&now) > time(about);
             (is_same || is_newer || now.len() == about.len()).then(|| {
@@ -936,6 +940,21 @@ pub mod tests {
         let moved = Moved::new("twice");
         fs::write(moved.windows.0.join("FILM.mkv"), "other").unwrap();
         assert_eq!(moved.look().problems.len(), 1);
+    }
+
+    #[test]
+    fn what_lies_on_the_old_partition_has_not_arrived() {
+        let moved = Moved::new("leads-back");
+        let new = moved.home.0.join("Videos");
+        fs::remove_dir_all(&new).unwrap();
+        link(moved.windows.0.join("users/Mona/Videos"), new.clone());
+        assert_eq!(moved.look().problems.len(), 2, "both files are only in Windows");
+        // Another disk of the person stays.
+        let disk = Sample::new("leads-away-disk", &[]);
+        fs::remove_file(&new).unwrap();
+        assert!(std::process::Command::new("cp").arg("-a").arg(moved.windows.0.join("users/Mona/Videos")).arg(disk.0.join("Films")).status().unwrap().success());
+        link(disk.0.join("Films"), new);
+        assert_eq!(moved.look().problems, [""; 0]);
     }
 
     #[test]
