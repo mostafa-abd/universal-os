@@ -10,6 +10,7 @@ import { LOOKING, button, group, heading, intro, menuRow, row, value } from './s
 import { askComputer, computer, loadComputer } from './warden.js';
 
 let heard = null;
+let problem = '';
 
 const about = {
   on: 'No one from the internet can connect. Devices in your own network only reach what you have turned on: linked phones, shared folders and the ports below.',
@@ -33,6 +34,12 @@ function heardRow(all, door) {
       : button('door:let', `${kind} ${port} ${doorName(door)}`, 'Allow…'),
     `Port ${port} (${kind.toUpperCase()})${reach ? '' : ', closed by the firewall'}`,
   );
+}
+
+function heardPart(all) {
+  if (problem) return `<p class="setting-problem" role="alert">${esc(problem)}</p>`;
+  if (!heard) return group(LOOKING);
+  return group(...(heard.length ? heard.map((door) => heardRow(all, door)) : [value('None', '')]));
 }
 
 export function firewallPane() {
@@ -59,7 +66,7 @@ export function firewallPane() {
       ],
       mode,
     ),
-  )}<p class="${mode === 'off' ? 'setting-problem' : 'setting-note'}">${about[mode]}</p>${heading('Open ports')}${group(...(doors.length ? doors : [value('None', '')]))}<div class="setting-end">${button('door:open', '', 'Open a Port…')}</div>${heading('Programs that wait for connections')}${group(...(heard ? (heard.length ? heard.map((door) => heardRow(all, door)) : [value('None', '')]) : [LOOKING]))}`;
+  )}<p class="${mode === 'off' ? 'setting-problem' : 'setting-note'}">${about[mode]}</p>${heading('Open ports')}${group(...(doors.length ? doors : [value('None', '')]))}<div class="setting-end">${button('door:open', '', 'Open a Port…')}</div>${heading('Programs that wait for connections')}${heardPart(all)}`;
 }
 
 /** Whatever opens a door asks for the password, in the same dialog. */
@@ -89,7 +96,13 @@ async function submit(form) {
 }
 
 async function loadHeard() {
-  heard = await call('computer.ask', 'heard').catch(() => heard ?? []);
+  try {
+    heard = await call('computer.ask', 'heard');
+    problem = '';
+  } catch ({ message }) {
+    // An empty list would say that no program waits.
+    problem = message;
+  }
   renderWindow('settings');
 }
 

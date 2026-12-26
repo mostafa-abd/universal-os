@@ -104,7 +104,11 @@ export function networkPane() {
     group(wirelessRow(network), cableRow(network), ...otherRows()) +
     group(
       row('VPN', open('vpn', 'Open…'), vpns.length ? `On: ${esc(vpns.join(', '))}` : 'Off'),
-      row('Firewall', open('firewall', 'Open…'), firewallText[all?.firewall.mode] ?? 'On'),
+      row(
+        'Firewall',
+        open('firewall', 'Open…'),
+        all ? firewallText[all.firewall.mode] : 'Not known yet',
+      ),
     ) +
     group(
       row(
