@@ -43,6 +43,7 @@ globalThis.FileReader = class {
 };
 
 const { runAction } = await import('../shell/src/core/actions.js');
+const { saveAll } = await import('../shell/src/core/prefs.js');
 const { closeWindow } = await import('../shell/src/shell/windows.js');
 const { screenshot } = await import('../shell/src/apps/screenshot.js');
 screenshot.init();
@@ -122,4 +123,33 @@ test('a text that is still being written is asked about before the window closes
   closeWindow('screenshot');
   await rest();
   assert.equal(asks(), before + 1);
+});
+
+test('marks that are not saved are kept when the computer turns off', async () => {
+  Object.assign(answers, { 'drawing.keep': () => null, 'drawing.forget': () => null });
+  answers['pictures.mark'] = () => 'a mark';
+  answers['capture.save'] = () => null;
+  const told = (name) => calls.filter(([one]) => one === name);
+  runAction('screenshot:save');
+  await rest();
+  await openPicture();
+  await saveAll();
+  assert.equal(told('drawing.keep').length, 0, 'nothing was drawn');
+  runAction('screenshot:tool', 'arrow');
+  drawArrow();
+  await saveAll();
+  const [[, number, about, files]] = told('drawing.keep');
+  assert.deepEqual([about.path, about.fileMark], ['Pictures/a.png', 'a mark']);
+  assert.deepEqual(Object.keys(files), [about.layers[0].file]);
+  assert.match(about.layers[0].file, /^[\d-]{1,40}\.png$/);
+  // The computer stayed on, and the marks are in the file now.
+  runAction('screenshot:save');
+  await rest();
+  assert.deepEqual(told('drawing.forget').at(-1), ['drawing.forget', number]);
+  // A picture that was only copied is in no file.
+  await runAction('screenshot:open', ':copied');
+  await rest();
+  drawArrow();
+  await saveAll();
+  assert.equal(told('drawing.keep').at(-1)[2].path, null);
 });

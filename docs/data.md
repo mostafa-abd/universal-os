@@ -58,7 +58,7 @@ Each part has a number that goes up with every change. At the start, the higher 
 | Contacts, and the list as it was before the last change                         | `~/.local/share/universal-os/contacts.vcf`, `contacts.vcf.before`                                |
 | Pictures in notes. Those of a locked note are not encrypted                     | `~/.local/share/universal-os/notes/`                                                             |
 | Pictures as they were before the first change                                   | `~/.local/share/universal-os/originals/`                                                         |
-| A drawing that was not saved yet                                                | `~/.local/share/universal-os/drawing/`. Of a picture in a folder with a password: in that folder |
+| A drawing, or marks on a screenshot, not saved yet                              | `~/.local/share/universal-os/drawing/`. Of a picture in a folder with a password: in that folder |
 | Photos, films and recordings that are being made                                | `~/.local/share/universal-os/takes/`                                                             |
 | Which folders screenshots, recordings, photos and documents go to               | `~/.config/universal-os/places.json`, `~/.config/user-dirs.dirs`                                 |
 | Fonts that somebody added                                                       | `~/.local/share/fonts/`                                                                          |

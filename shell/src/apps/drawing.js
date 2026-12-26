@@ -244,9 +244,10 @@ async function restore() {
   const kept = await keptDrawings().catch(() => []);
   const isOver = ({ number }) => finished.has(number);
   kept.filter(isOver).forEach(({ number }) => forgetDrawing(number).catch(() => {}));
-  const [list] = kept.filter((one) => !isOver(one) && one.number !== doc?.number).slice(-1);
-  // There is one drawing at a time, so this one waits until the window closes.
-  isWaiting = Boolean(list && doc);
+  const left = kept.filter((one) => !isOver(one) && one.number !== doc?.number);
+  const [list] = left.slice(-1);
+  // There is one drawing at a time, so the others wait until the window closes.
+  isWaiting = left.length > (doc ? 0 : 1);
   if (!list || doc) return;
   try {
     const { width, height, paper, path, fileMark, name, layers } = list;

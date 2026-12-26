@@ -14,7 +14,13 @@ const node = () => ({
   ...{ style: {}, dataset: {}, hidden: true, childNodes: [], attributes: [], isConnected: true },
   classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
   ...{ append() {}, remove() {}, addEventListener() {}, setAttribute() {}, removeAttribute() {} },
-  ...{ focus() {}, blur() {}, select() {}, animate: () => ({}), getAnimations: () => [] },
+  ...{
+    focus() {},
+    blur() {},
+    select() {},
+    animate: () => ({ finished: Promise.resolve() }),
+    getAnimations: () => [],
+  },
   ...{ matches: () => false, content: { childNodes: [] }, insertBefore() {}, after() {} },
   ...{ toggleAttribute() {}, contains: () => false, closest: () => null, scrollTo() {} },
   ...{ querySelector: () => node(), querySelectorAll: () => [], value: '', children: [] },
@@ -78,6 +84,9 @@ let mark = 'a mark';
 const missing = (path) => {
   if (!at(path)) throw new Error('This item no longer exists');
 };
+const tell = (event, news) => globalThis.host.listeners[event].forEach((listen) => listen(news));
+globalThis.host.listeners = {};
+globalThis.host.on = (event, listen) => (globalThis.host.listeners[event] ??= []).push(listen);
 Object.assign(answers, {
   'files.picture': () => 'AAAA',
   'pictures.mark': (path) => (missing(path), mark),
@@ -93,13 +102,17 @@ Object.assign(answers, {
 at('Pictures').items['Boat.png'] = { bytes: 4 };
 
 const { drawing } = await import('../shell/src/apps/drawing.js');
+const { initEditorDialogs } = await import('../shell/src/apps/editor-dialogs.js');
 const { initFileDialog } = await import('../shell/src/apps/file-dialog.js');
 const { runAction } = await import('../shell/src/core/actions.js');
-const { setAppRenderer } = await import('../shell/src/shell/windows.js');
+const { closeWindow, setAppRenderer } = await import('../shell/src/shell/windows.js');
+const { prefs } = await import('../shell/src/core/prefs.js');
+prefs.notices = false;
 // Nobody looks at it, so nothing is painted.
 setAppRenderer(() => ({ ...drawing.render(), ready() {} }));
 drawing.init();
 initFileDialog();
+initEditorDialogs(() => {});
 const rest = () => new Promise((resolve) => setTimeout(resolve, 40));
 
 test('a picture that another program changed is read again when it is opened again', async () => {
@@ -127,6 +140,27 @@ test('a picture whose file was deleted can be saved under the same name', async 
   heard.submit.forEach((listener) => listener({ target, preventDefault() {} }));
   await rest();
   assert.deepEqual(names('Pictures'), ['Boat.png']);
+});
+
+test('of two drawings that were not saved, the other one comes when the first is closed', async () => {
+  const kept = (number, name) => {
+    const layers = [{ file: `${number}-1.png`, name: 'Layer 1', isActive: true }];
+    return { number, name, path: null, width: 8, height: 8, paper: null, layers };
+  };
+  answers['drawing.kept'] = () => [kept(1, 'First'), kept(2, 'Second')];
+  answers['drawing.read'] = () => 'AAAA';
+  tell('vault', { opened: 'Documents/Secret' });
+  await rest();
+  closeWindow('drawing');
+  await rest();
+  assert.match(drawing.render().heading, /Second/);
+  // Nobody wants this one.
+  answers['drawing.kept'] = () => [kept(1, 'First')];
+  closeWindow('drawing');
+  await rest();
+  runAction('editor:answer', 'drop');
+  await rest();
+  assert.match(drawing.render().heading, /First/);
 });
 
 test('the copy of a layer is named like every other copy', () => {

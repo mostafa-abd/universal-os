@@ -4,13 +4,16 @@
  */
 import { registerActions, runAction } from '../core/actions.js';
 import { $, esc, on } from '../core/dom.js';
+import { t } from '../core/language.js';
 import { isRightToLeft } from '../core/lines.js';
 import { between, colors, drawStep, Steps, textSize } from '../core/marks.js';
-import { prefs } from '../core/prefs.js';
+import { beforeEnd, prefs } from '../core/prefs.js';
 import { call, system } from '../core/system.js';
 import { symbol } from '../art/icons.js';
 import { thumbnail } from '../art/wallpapers.js';
+import { forgetDrawing, keepDrawing, packLayer } from '../data/drawing-files.js';
 import { fileUrl, findHome } from '../data/home-files.js';
+import { markNow } from '../data/picture-files.js';
 import { placeOfKind } from '../data/places.js';
 import { item, line } from '../shell/menu.js';
 import { notify } from '../shell/notifications.js';
@@ -42,7 +45,10 @@ const tools = [
   ['crop', 'Cut out a part', 'crop'],
 ];
 
-/** The picture that is open: { path, name, image, steps, canvas, still }. */
+/**
+ * The picture that is open: { path, name, image, steps, canvas, still, fileMark, kept }. `kept` is the
+ * number under which the computer keeps it, see `keepMarks`.
+ */
 let open = null;
 let recent = [];
 let tool = 'arrow';
@@ -71,15 +77,16 @@ async function read(path) {
 async function show(path) {
   if (open) finishText();
   if (open?.steps.isChanged && !(await mayLeave())) return;
-  open = null;
+  letGo();
   problem = '';
   openWindow(APP);
   try {
+    const fileMark = isFile(path) ? await markNow(path) : null;
     const image = await read(path);
     const canvas = document.createElement('canvas');
     canvas.dataset.extra = 'picture';
     listen(canvas);
-    open = { path, name: nameOf(path), image, steps: new Steps(), canvas, still: null };
+    open = { path, name: nameOf(path), image, steps: new Steps(), canvas, still: null, fileMark };
     redraw();
   } catch ({ message }) {
     problem = message;
@@ -108,6 +115,8 @@ async function save() {
     if (mine.path === SAMPLE) return notify(APP, mine.name, 'The sample cannot be saved.');
     await call('capture.save', mine.path, picture);
     mine.steps.keep(last);
+    if (isFile(mine.path)) mine.fileMark = await markNow(mine.path);
+    if (!mine.steps.isChanged) forgetMarks(mine);
     renderWindow(APP);
     return !mine.steps.isChanged;
   } catch (error) {
@@ -139,9 +148,47 @@ async function remove() {
 
 /** Back to the start, where the last pictures are. */
 function leave() {
-  open = live = null;
+  letGo();
   look();
   renderWindow(APP);
+}
+
+/* ---------- What is not saved when the computer turns off ---------- */
+
+const isFile = (path) => ![COPIED, SAMPLE].includes(path);
+
+/**
+ * The picture with what is on it waits in Drawing, as every other drawing that was not saved. The
+ * file may have older marks of ours already, and a copied picture is in no file at all, so the marks
+ * alone would not be enough.
+ */
+async function keepMarks() {
+  if (!system || !open) return;
+  finishText();
+  const mine = open;
+  if (!mine.steps.isChanged || mine.path === SAMPLE) return;
+  mine.kept ??= Date.now();
+  const { path, name, canvas, fileMark, kept } = mine;
+  const { width, height } = canvas;
+  const file = `${kept}-1.png`;
+  const about = {
+    path: isFile(path) ? path : null,
+    ...{ fileMark, width, height, paper: null, name: isFile(path) ? name : t(name) },
+    layers: [{ file, name: 'Layer 1', isShown: true, opacity: 1, isActive: true }],
+  };
+  await keepDrawing(kept, about, { [file]: await packLayer(canvas) });
+}
+
+/** The computer stayed on after all, and the marks were saved here or are not wanted. */
+function forgetMarks(mine) {
+  if (!mine?.kept) return;
+  forgetDrawing(mine.kept).catch(() => {});
+  mine.kept = null;
+}
+
+function letGo() {
+  forgetMarks(open);
+  open = live = null;
 }
 
 async function mayLeave() {
@@ -163,7 +210,7 @@ function holdWindow() {
   if (!open?.steps.isChanged) return false;
   mayLeave().then((may) => {
     if (!may) return;
-    open = null;
+    letGo();
     closeWindow(APP);
   });
   return true;
@@ -432,10 +479,11 @@ export const screenshot = {
   menus,
   init() {
     guardClose(APP, holdWindow);
+    beforeEnd(keepMarks);
     onWindowsChange(() => {
       const isHere = windows.has(APP);
       if (isHere && !wasHere) look();
-      if (!isHere) open = live = null;
+      if (!isHere) letGo();
       wasHere = isHere;
     });
     // The keys of the Edit menu belong to the picture while it is in front.
