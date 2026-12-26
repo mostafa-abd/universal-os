@@ -18,10 +18,15 @@ export const chargeLog = () => log;
 
 const setMode = (mode) => call('computer.ask', 'energy', { mode });
 
+/** Once for each time without the plug. Whoever chooses another mode after that keeps it. */
+let hasSaved = false;
+
 /** Saves energy below 20 percent, and goes back to what was before when the plug is in again. */
 function save({ charge, state }) {
+  if (state !== 'Discharging') hasSaved = false;
   if (state === 'Discharging' && charge <= 20) {
-    if (!prefs.saverAlone || prefs.saverBefore) return;
+    if (!prefs.saverAlone || prefs.saverBefore || hasSaved) return;
+    hasSaved = true;
     call('computer.state')
       .then(({ energy }) => {
         if (!energy.can || energy.mode === 'saver') return;
