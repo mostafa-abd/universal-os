@@ -75,16 +75,19 @@ fn put_aside(folder: &Path, part: &str, text: &str, time: u64) -> std::io::Resul
         time += 1;
     }
     safe::write(&folder.join(format!("older/{part}.{time}.json")), text.as_bytes(), 0o600)?;
-    for (_, path) in older(folder, part).into_iter().skip(KEPT) {
+    // Those from a time that has not come yet are from a day when the clock was wrong, or it is wrong
+    // now. Neither may push out the others.
+    let (later, before): (Vec<_>, Vec<_>) = older(folder, part).into_iter().partition(|(at, _)| *at > time);
+    for (_, path) in later.into_iter().skip(KEPT).chain(before.into_iter().skip(KEPT)) {
         let _ = fs::remove_file(path);
     }
     Ok(())
 }
 
 /// Whether the text of now is worth keeping before a new one takes its place: once a day, and when
-/// most of it is about to go.
+/// most of it is about to go. `last` is when that was done last, and never a time that is to come.
 fn is_worth(last: Option<u64>, old: &str, new: &str, now: u64) -> bool {
-    last.is_none_or(|last| last > now || now - last >= DAY) || (old.len() > 400 && new.len() < old.len() / 2)
+    last.is_none_or(|last| now.saturating_sub(last) >= DAY) || (old.len() > 400 && new.len() < old.len() / 2)
 }
 
 fn write_in(folder: &Path, part: &str, text: &str, now: u64) -> Answer<()> {
@@ -101,7 +104,8 @@ fn write_in(folder: &Path, part: &str, text: &str, now: u64) -> Answer<()> {
         if was != is {
             safe::write(&folder.join(format!("older/{part}.format-{was}.json")), old_text.as_bytes(), 0o600).map_err(why)?;
         }
-        if old["data"] != new["data"] && is_worth(older(folder, part).first().map(|(time, _)| *time), &old_text, text, now) {
+        let last = older(folder, part).into_iter().map(|(time, _)| time).find(|time| *time <= now);
+        if old["data"] != new["data"] && is_worth(last, &old_text, text, now) {
             put_aside(folder, part, &old_text, now).map_err(why)?;
         }
     }
@@ -142,7 +146,9 @@ fn read_in(folder: &Path, now: u64) -> Map<String, Value> {
         }
         eprintln!("{} is broken. An older one takes its place", file.display());
         let _ = fs::rename(&file, folder.join(format!("older/{part}.broken-{now}.json")));
-        let whole = older(folder, part).into_iter().find_map(|(_, path)| parse(&fs::read_to_string(path).ok()?));
+        // The number says which one is the newest. The time can come from a wrong clock.
+        let all_older = older(folder, part).into_iter().rev().filter_map(|(_, path)| parse(&fs::read_to_string(path).ok()?));
+        let whole = all_older.max_by_key(|value| value["number"].as_u64());
         if let Some(value) = whole {
             all.insert(part.into(), value);
         }
@@ -278,6 +284,30 @@ mod tests {
         assert_eq!(parse(&fs::read_to_string(&older(&folder, "notes")[0].1).unwrap()).unwrap()["data"]["notes"], json!([18]));
         assert!(write_in(&folder, "notes", "{}", 1).is_err() && write_in(&folder, "notes", "[]", 1).is_err());
         assert_eq!(read("notes")["number"], 22);
+        fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn a_clock_that_was_wrong_for_a_day_does_not_cost_the_older_ones() {
+        let folder = room("clock");
+        let write = |number: u64, now: u64| write_in(&folder, "notes", &text(1, number, json!({ "notes": [number] })), now).unwrap();
+        for day in 1..=6 {
+            write(day, day * DAY);
+        }
+        // The battery of the clock is empty, and it says a time that is years ahead. Then it is right again.
+        write(7, 9000 * DAY);
+        write(8, 9000 * DAY + 5);
+        for minute in 1..=20 {
+            write(8 + minute, 7 * DAY + minute * 60);
+        }
+        let times: Vec<u64> = older(&folder, "notes").into_iter().map(|(time, _)| time / DAY).collect();
+        assert_eq!(times, [9000, 7, 6, 5, 4, 3, 2]);
+        write(40, 8 * DAY + 3600);
+        let times: Vec<u64> = older(&folder, "notes").into_iter().map(|(time, _)| time / DAY).collect();
+        assert_eq!(times, [9000, 8, 7, 6, 5, 4, 3, 2]);
+        // The newest of them takes the place of a broken file, and not the one with the highest time.
+        fs::write(folder.join("notes.json"), "{").unwrap();
+        assert_eq!(read_in(&folder, 0)["notes"]["number"], 28);
         fs::remove_dir_all(folder).unwrap();
     }
 
