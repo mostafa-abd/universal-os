@@ -12,6 +12,8 @@
 //! { "ask": "back" }   puts Windows back as it was, on the disk that is named as for "look"
 //! { "ask": "skip" }   ends the download of updates. They come after the first start instead.
 
+#[path = "../../asleep.rs"]
+mod asleep;
 mod careful;
 mod disks;
 mod install;

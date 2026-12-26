@@ -14,7 +14,7 @@
 use crate::people::Person;
 use crate::run::{run, Answer};
 use crate::undo::{self, Ends, To, Undo};
-use crate::{account, has_windows, joined, kept, safe, Facts};
+use crate::{account, asleep, has_windows, joined, kept, safe, Facts};
 use serde_json::{json, Value};
 use std::fs::{self, OpenOptions};
 use std::io::Read;
@@ -38,6 +38,9 @@ const MOST_START: u64 = 2 << 30;
 const START_SCRIPT: &str = "scripts/local-premount/universal-os-joined";
 const START_MENU: &str = "/etc/default/grub.d/universal-os.cfg";
 const COMPARE_FIRST: &str = "Windows can only be removed after every file was compared without a problem. Compare the files first";
+const HIBERNATED: &str = "Windows is in hibernation, so its newest files may not be visible here. Fast Startup has the same effect. Start Windows, hold the Shift key while you choose Shut down, and then compare the files again";
+const UNCLEAN: &str = "Windows was not shut down properly, so its newest files may not be visible here. Start Windows, hold the Shift key while you choose Shut down, and then compare the files again";
+const WANTS_CHECK: &str = "Windows must check its drive first, because some of its files may not be visible here. Start Windows, wait until the check is complete, hold the Shift key while you choose Shut down, and then compare the files again";
 const GONE: &str = "The partition of Windows is no longer on this disk";
 
 /* ---------- What is known ---------- */
@@ -238,15 +241,48 @@ fn is_as_before(look: &kept::Look, compare: &Value) -> bool {
     look.compared == look.files || compare["seen"] == look.seen.as_str()
 }
 
-fn look(note: &Value, asker: &Person, last: Option<(u64, Instant)>, tell: &mut dyn FnMut(u64, u64) -> bool) -> Answer<kept::Look> {
+/// Why files of Windows may be hidden here. The installer refuses the same states.
+fn hidden(code: i32) -> Option<&'static str> {
+    match code {
+        0 => None,
+        asleep::HIBERNATED => Some(HIBERNATED),
+        asleep::UNCLEAN => Some(UNCLEAN),
+        _ => Some(WANTS_CHECK),
+    }
+}
+
+fn is_hidden(reason: &str) -> bool {
+    [HIBERNATED, UNCLEAN, WANTS_CHECK].contains(&reason)
+}
+
+/// For the page, which then also has a way for a Windows that cannot start any more.
+fn failed(reason: &str) -> Value {
+    json!({ "error": reason, "asleep": is_hidden(reason) })
+}
+
+/// Until the next start of the computer, no Windows can have changed anything.
+fn this_start() -> Value {
+    fs::read_to_string("/proc/sys/kernel/random/boot_id").map_or(Value::Null, |id| id.trim().into())
+}
+
+/// The person has said that this Windows cannot start any more, and the computer did not start since.
+fn is_accepted(compare: &Value, start: &Value) -> bool {
+    !start.is_null() && compare["accepted"] == *start
+}
+
+/// With `accepted`, also when Windows has not let go of its drive.
+fn look(note: &Value, asker: &Person, last: Option<(u64, Instant)>, accepted: bool, tell: &mut dyn FnMut(u64, u64) -> bool) -> Answer<kept::Look> {
     let list = fs::read_to_string(notes().join("move.json")).ok().and_then(|text| serde_json::from_str::<Value>(&text).ok());
     let list = list.filter(|list| list["version"] == 1 && list["files"].is_array()).ok_or("The list of what you keep could not be read, so Windows remains")?;
+    if let Some(reason) = hidden(asleep::code(&windows_here(note)?)?).filter(|_| !accepted) {
+        return Err(reason.into());
+    }
     open(asker, true)?;
     Ok(kept::look(&list, Path::new(PLACE), Path::new(&asker.home), asker.uid, note["serial"].as_str().unwrap_or_default(), last, tell))
 }
 
 /// Compares the content of every file, however long it takes. "state" tells how far it is.
-pub fn compare(asker: &Person, on: bool) -> Answer<()> {
+pub fn compare(asker: &Person, on: bool, accepted: bool) -> Answer<()> {
     if !on {
         STOP.store(true, Ordering::SeqCst);
         return Ok(());
@@ -267,11 +303,11 @@ pub fn compare(asker: &Person, on: bool) -> Answer<()> {
             }
             !STOP.load(Ordering::SeqCst)
         };
-        let looked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| look(&note, &asker, None, &mut tell))).unwrap_or_else(|_| Err("The comparison stopped unexpectedly".into()));
-        let result = match looked {
-            Ok(look) => words(&look),
-            Err(reason) => json!({ "error": reason }),
-        };
+        let looked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| look(&note, &asker, None, accepted, &mut tell))).unwrap_or_else(|_| Err("The comparison stopped unexpectedly".into()));
+        let mut result = looked.map_or_else(|reason| failed(&reason), |look| words(&look));
+        if accepted {
+            result["accepted"] = this_start();
+        }
         remember(result, &note, STOP.load(Ordering::SeqCst));
     });
     Ok(())
@@ -401,7 +437,12 @@ pub fn erase(facts: &Facts, asker: &Person, request: &Value) -> Answer<Value> {
             // Everything that can fail comes before the first change.
             start_image_knows_it(facts)?;
             let last = (compared()["at"].as_u64().unwrap_or_default(), Instant::now() + LAST_LOOK);
-            let look = look(&note, asker, Some(last), &mut |_, _| true)?;
+            let accepted = is_accepted(&compared(), &this_start());
+            let look = look(&note, asker, Some(last), accepted, &mut |_, _| true).inspect_err(|reason| {
+                if is_hidden(reason) {
+                    remember(failed(reason), &note, false);
+                }
+            })?;
             seen = words(&look);
             if !look.problems.is_empty() {
                 // What was compared before is not true any more.
@@ -725,6 +766,22 @@ mod tests {
             bad[key] = value;
             assert!(!is_whole(&bad, "01D7AAAAAABBCCDD"), "{key}");
         }
+    }
+
+    #[test]
+    fn a_windows_that_is_asleep_hides_files() {
+        assert_eq!(hidden(0), None);
+        for (code, word) in [(14, "Fast Startup"), (15, "not shut down properly"), (13, "check"), (-1, "check")] {
+            let reason = hidden(code).unwrap();
+            assert!(reason.contains(word) && reason.contains("Shift"), "{code}");
+            assert!(failed(reason)["asleep"] == true && !is_whole(&failed(reason), ""));
+        }
+        assert_eq!(failed(GONE)["asleep"], false);
+        // The yes counts until the computer starts again, because Windows could start then.
+        let compare = json!({ "accepted": "one" });
+        assert!(is_accepted(&compare, &"one".into()));
+        assert!(!is_accepted(&compare, &"two".into()) && !is_accepted(&json!({}), &Value::Null) && !is_accepted(&json!({}), &"one".into()));
+        assert!(this_start().is_string());
     }
 
     #[test]

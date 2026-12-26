@@ -50,7 +50,8 @@ function sampleRound(done = 0) {
   if (done < all) state.timer = setTimeout(sampleRound, 300, done + 600);
 }
 
-async function compare(isOn) {
+/** `asleep`: also when Windows was not shut down, because it cannot start any more. */
+async function compare(isOn, asleep = false) {
   if (!system) {
     if (isOn) return sampleRound();
     clearTimeout(state.timer);
@@ -59,7 +60,7 @@ async function compare(isOn) {
   }
   let reason = '';
   try {
-    await call('windows-old.compare', { on: isOn });
+    await call('windows-old.compare', { on: isOn, asleep });
   } catch ({ message }) {
     reason = message;
   }
@@ -101,6 +102,13 @@ function comparePart({ compare: now, moved }) {
       ),
       now?.changed
         ? row('Files that you have changed since then', value('', esc(String(now.changed))))
+        : '',
+      now?.asleep
+        ? row(
+            'Windows cannot start any more',
+            button('old-windows:compare', 'asleep', 'Compare Anyway', !moved),
+            'Only what is visible here is compared. If Windows may start again after you go back to it, do that first',
+          )
         : '',
     ) +
     (now?.problems?.length
@@ -243,7 +251,7 @@ async function back(form) {
 
 function init() {
   registerActions({
-    'old-windows:compare': (what) => compare(what === 'start'),
+    'old-windows:compare': (what) => compare(what !== 'stop', what === 'asleep'),
     'old-windows:erase': askErase,
     'old-windows:back': askBack,
   });

@@ -34,7 +34,8 @@
 //! { "ask": "add-browser", "browser" }       brings a browser or a tool, see browsers.rs
 //! { "ask": "windows" }                      the Windows from before that still waits, see windows.rs
 //! { "ask": "windows-open", "on" }           shows its files, only for reading
-//! { "ask": "windows-compare", "on" }        compares every file that is kept, "off" stops it
+//! { "ask": "windows-compare", "on" }        compares every file that is kept, "off" stops it. "asleep": also
+//!                                           when Windows was not shut down and cannot start any more
 //! { "ask": "windows-erase", "part", "serial", "size", "password" }   the last yes
 //! { "ask": "windows-back", "part", "serial", "size", "password" }    back to Windows, and restarts
 //! { "ask": "drivers" }                      what is known about drivers that were installed
@@ -80,6 +81,8 @@
 //! universal-os-keeper --hardware: writes down what the kernel said about drivers
 
 mod account;
+#[path = "../../asleep.rs"]
+mod asleep;
 #[path = "../../base64.rs"]
 mod base64;
 mod base;
@@ -333,7 +336,7 @@ fn answer(facts: &Facts, uid: u32, request: &Value) -> Answer<Value> {
         // The files went to the home folder of the first account.
         "windows" | "windows-open" | "windows-compare" | "windows-erase" | "windows-back" if uid != FIRST => Err(format!("Only {} can do that", facts.name)),
         "windows" => windows::state(&asker),
-        "windows-compare" => windows::compare(&asker, request["on"] == true).map(done),
+        "windows-compare" => windows::compare(&asker, request["on"] == true, request["asleep"] == true).map(done),
         "windows-open" | "windows-erase" | "windows-back" => {
             let _one = CHANGES.lock().unwrap();
             match ask {

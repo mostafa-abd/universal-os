@@ -1,9 +1,9 @@
 //! The partition of Windows: in which state it is, how small it can get, and the commands that make
 //! it smaller or give it its size back. ntfsresize moves the files out of the way and loses none.
 
+use crate::asleep::{self, HIBERNATED, UNCLEAN};
 use crate::plan::Command;
 use crate::run::Answer;
-use std::process::{Command as Program, Stdio};
 
 /// Windows makes these again when it starts. Nothing else on its partition is ever deleted.
 pub const PAGE_FILES: [&str; 3] = ["pagefile.sys", "swapfile.sys", "hiberfil.sys"];
@@ -16,8 +16,8 @@ pub fn problem_of(code: i32) -> Option<String> {
     Some(match code {
         0 => return None,
         12 => "This is not a partition of Windows".into(),
-        14 => format!("Windows is in hibernation and was not shut down completely. Fast Startup has the same effect. {SHUT_DOWN}"),
-        15 => format!("Windows was not shut down properly. {SHUT_DOWN}"),
+        HIBERNATED => format!("Windows is in hibernation and was not shut down completely. Fast Startup has the same effect. {SHUT_DOWN}"),
+        UNCLEAN => format!("Windows was not shut down properly. {SHUT_DOWN}"),
         16 => "This partition is in use right now".into(),
         17 => "This partition belongs to a group of disks (RAID)".into(),
         _ => WANTS_CHECK.to_owned(),
@@ -76,14 +76,7 @@ pub fn mount(part: &str, place: &str, write: bool) -> Command {
 
 /// Asks whether the partition could be written, without writing.
 pub fn state(part: &str) -> Answer<Option<String>> {
-    let status = Program::new("ntfs-3g.probe")
-        .args(["--readwrite", part])
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status()
-        .map_err(|error| format!("ntfs-3g.probe did not start: {error}"))?;
-    Ok(problem_of(status.code().unwrap_or(-1)))
+    asleep::code(part).map(problem_of)
 }
 
 #[cfg(test)]
