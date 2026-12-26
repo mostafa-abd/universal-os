@@ -2,7 +2,7 @@
 import { symbol } from '../art/icons.js';
 import { $, esc, on } from '../core/dom.js';
 import { call, onSystem } from '../core/system.js';
-import { closeLayer, openLayer } from '../shell/overlays.js';
+import { closeLayer, isFillingIn, openLayer } from '../shell/overlays.js';
 
 let address = '';
 let dialog = null;
@@ -57,8 +57,10 @@ function show(about, nameOf) {
     $('.pair-code', dialog).outerHTML = digits(about.type, about.typed);
     return;
   }
+  // A device can ask by itself, while somebody writes in another dialog.
+  const above = !dialog?.isConnected && isFillingIn();
   dialog = null;
-  openLayer(pairingDialog(about, nameOf(address)), { dim: true });
+  openLayer(pairingDialog(about, nameOf(address)), { dim: true, above });
   dialog = $('#layer .pair-dialog');
   ($('input', dialog) ?? $('.primary', dialog))?.focus();
 }

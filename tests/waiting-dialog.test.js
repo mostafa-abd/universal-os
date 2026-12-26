@@ -47,6 +47,9 @@ class Element {
       this.childNodes.push(one);
     }
   }
+  get isConnected() {
+    return layer.contains(this);
+  }
   contains(one) {
     return one === this || Boolean(one?.parent && this.contains(one.parent));
   }
@@ -89,6 +92,7 @@ globalThis.document = {
   addEventListener() {},
   querySelector(selector) {
     if (selector === '#layer') return layer;
+    if (selector === '#layer .pair-dialog') return layer.childNodes[0];
     if (selector.startsWith('#layer > '))
       return (
         layer.childNodes.find(
@@ -183,6 +187,21 @@ test('an app that is ready or fails minutes later does not take the dialog away'
   await all;
   assert.equal(layer.childNodes.length, 2, 'it says what went wrong');
   closeLayer();
+  assert.deepEqual(layer.childNodes, [dialog]);
+  closeLayer();
+});
+
+test('a device that asks to connect lets the dialog wait', async () => {
+  const { initPairing } = await import('../shell/src/apps/pair-device.js');
+  let ask;
+  globalThis.host.on = (event, listener) => event === 'pairing' && (ask = listener);
+  initPairing(() => 'Phone');
+  const { dialog } = typeInDialog();
+  ask({ address: '00:11', allow: true });
+  assert.ok(layer.contains(dialog) && layer.childNodes[0] !== dialog);
+  // It asks for something else, and then it is done.
+  ask({ address: '00:11', same: '123456' });
+  ask({ address: '00:11', end: true });
   assert.deepEqual(layer.childNodes, [dialog]);
   closeLayer();
 });
