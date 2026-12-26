@@ -1,6 +1,7 @@
 /** Clock: the time in other cities, alarms, a stopwatch and timers. */
 import { registerActions } from '../core/actions.js';
 import { $, $$, esc, on } from '../core/dom.js';
+import { signOf } from '../core/keys.js';
 import { t } from '../core/language.js';
 import { prefs, setPref } from '../core/prefs.js';
 import { dateText, firstDay } from '../core/region.js';
@@ -435,7 +436,7 @@ export const clock = {
       if (event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey) return;
       if (event.target.closest('button, input')) return;
       if (event.key === ' ') runWatch();
-      else if (event.key.toLowerCase() === 'l' && watch().since) lap();
+      else if (signOf(event) === 'L' && watch().since) lap();
       else return;
       event.preventDefault();
     });

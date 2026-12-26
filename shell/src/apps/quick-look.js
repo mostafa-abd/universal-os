@@ -1,5 +1,6 @@
 import { registerActions, runAction } from '../core/actions.js';
 import { $, $$, esc, on } from '../core/dom.js';
+import { signOf } from '../core/keys.js';
 import { along } from '../core/language.js';
 import { timings } from '../core/motion.js';
 import { reducedMotion } from '../core/prefs.js';
@@ -285,24 +286,26 @@ function zoomBy(factor) {
 /** The keys while it is open. Answers whether it was one of them. */
 export function quickLookKey(event) {
   const { key } = event;
+  // Letters count by their place, so an Arabic keyboard does the same.
+  const letter = signOf(event);
   const isHeld = event.ctrlKey || event.metaKey;
   // The keys of a film belong to the film.
   if (event.target.closest?.('#quick-look video, #quick-look audio') && key !== 'Escape')
     return false;
   const way = { ArrowUp: -1, ArrowDown: 1 }[key] ?? along(key);
-  if (key === 'F11' || key.toLowerCase() === 'f') widen();
+  if (key === 'F11' || letter === 'F') widen();
   else if (key === 'Enter' && isHeld) toggleSheet();
   else if (key === '+' || key === '=') zoomBy(1.25);
   else if (key === '-') zoomBy(0.8);
   else if (key === '0') zoomBy(0);
-  else if (isHeld && key.toLowerCase() !== 'y') return false;
+  else if (isHeld && letter !== 'Y') return false;
   else if (key === 'PageDown' || key === 'PageUp') {
     const area = $('#quick-look > div');
     area.scrollBy({ top: (key === 'PageDown' ? 0.9 : -0.9) * area.clientHeight });
   } else if (way) step(way);
   else if (key === 'Enter' && isSheet) toggleSheet();
   else if (key === 'Escape' && $('#quick-look').classList.contains('wide')) widen();
-  else if ([' ', 'Escape', 'y', 'Y'].includes(key)) closeQuickLook();
+  else if ([' ', 'Escape'].includes(key) || letter === 'Y') closeQuickLook();
   else return false;
   return true;
 }

@@ -4,6 +4,7 @@
  */
 import { registerActions, runAction } from '../core/actions.js';
 import { $, esc, on } from '../core/dom.js';
+import { signOf } from '../core/keys.js';
 import { dateText, numberText } from '../core/region.js';
 import { call, system } from '../core/system.js';
 import { isArchive, sample, sampleFind, sampleList, wayInside } from '../data/archives.js';
@@ -421,7 +422,7 @@ function onKey(event) {
   const { chosen, items } = doc;
   const at = chosen.lead ? Number(chosen.lead.slice(3)) : -1;
   const order = items.map((_, i) => refAt(i));
-  if (command && event.key.toLowerCase() === 'a')
+  if (command && signOf(event) === 'A')
     choose(order.length ? { refs: order, lead: order.at(-1), anchor: order[0] } : nothing);
   else if (command && event.key === 'ArrowUp') up();
   else if (command) return;

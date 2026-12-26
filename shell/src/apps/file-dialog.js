@@ -5,6 +5,7 @@
  */
 import { registerActions } from '../core/actions.js';
 import { $, esc, on } from '../core/dom.js';
+import { signOf } from '../core/keys.js';
 import { patch } from '../core/patch.js';
 import { prefs } from '../core/prefs.js';
 import { system } from '../core/system.js';
@@ -380,7 +381,7 @@ const pathAt = (target) => target.closest?.('.file-dialog [data-path]')?.dataset
 function press(event) {
   if (!box || !event.target.closest?.('.file-dialog')) return;
   const { key, target } = event;
-  if (key.toLowerCase() === 'h' && event.ctrlKey && box.isForApp) {
+  if (signOf(event) === 'H' && event.ctrlKey && box.isForApp) {
     box.dots = !box.dots;
     event.preventDefault();
     event.stopPropagation();
@@ -393,7 +394,7 @@ function press(event) {
   } else if (key === 'Escape' && target.matches('[type="search"]') && target.value) {
     target.value = '';
     search('');
-  } else if (key.toLowerCase() === 'f' && (event.metaKey || event.ctrlKey)) {
+  } else if (signOf(event) === 'F' && (event.metaKey || event.ctrlKey)) {
     $('[type="search"]', frame()).focus();
   } else if (key === 'ArrowUp' || key === 'ArrowDown') {
     if (target.matches('select') || target.name === 'folder') return;

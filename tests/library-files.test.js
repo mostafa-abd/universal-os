@@ -180,3 +180,9 @@ test('a picture can be saved as another size in its own place', async () => {
   assert.ok(at('Pictures').items['Cat.png']);
   assert.ok(!calls.some(([name]) => name === 'files.trash'));
 });
+
+test('Quick Look knows its keys on an Arabic keyboard', async () => {
+  const { quickLookKey } = await import('../shell/src/apps/quick-look.js');
+  assert.ok(quickLookKey({ key: 'غ', code: 'KeyY', ctrlKey: true, target: {} }));
+  assert.ok(!quickLookKey({ key: 'ش', code: 'KeyA', target: {} }));
+});
