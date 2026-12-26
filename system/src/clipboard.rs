@@ -193,16 +193,6 @@ impl History {
         self.things.iter().find(|thing| thing.id == id).ok_or_else(|| "It no longer exists".into())
     }
 
-    fn remove(&mut self, id: u32) {
-        self.things.retain(|thing| {
-            let stays = thing.id != id;
-            if !stays {
-                forget_picture(thing);
-            }
-            stays
-        });
-    }
-
     fn clear(&mut self) {
         self.things.retain(|thing| {
             if !thing.pinned {
@@ -280,6 +270,21 @@ fn set_pinned(history: &mut History, id: u32, is_on: bool, shelf: &Path, memory:
     };
     let _ = useless.map(fs::remove_file);
     done
+}
+
+/// Takes a thing away. A pinned one leaves the list on the disk first: otherwise it would come back
+/// without its picture at the next start.
+fn take_away(history: &mut History, id: u32, shelf: &Path) -> std::io::Result<()> {
+    let Some(at) = history.things.iter().position(|thing| thing.id == id) else { return Ok(()) };
+    let thing = history.things.remove(at);
+    if thing.pinned {
+        if let Err(error) = write_pinned(shelf, history) {
+            history.things.insert(at, thing);
+            return Err(error);
+        }
+    }
+    forget_picture(&thing);
+    Ok(())
 }
 
 fn stamp() -> u128 {
@@ -632,8 +637,7 @@ pub fn pin(id: u32, is_on: bool) -> Answer<Value> {
 
 pub fn remove(id: u32) -> Answer<Value> {
     let mut state = board()?.state.lock().unwrap();
-    state.history.remove(id);
-    write_pinned(&shelf(), &state.history).map_err(|error| error.to_string())?;
+    take_away(&mut state.history, id, &shelf()).map_err(|error| error.to_string())?;
     Ok(state.history.view())
 }
 
@@ -766,6 +770,28 @@ mod tests {
         assert!(!history.things[0].pinned && !kept.exists());
         assert!(history.things[0].picture.as_ref().is_some_and(|now| now.starts_with(&memory) && now.is_file()));
         fs::remove_dir_all(top).unwrap();
+    }
+
+    #[test]
+    fn a_pinned_thing_is_only_gone_when_the_list_knows_it() {
+        let shelf = folder("removed");
+        let picture = shelf.join("one.png");
+        fs::write(&picture, b"\x89PNG").unwrap();
+        let mut history = History::default();
+        history.add(Thing { picture: Some(picture.clone()), pinned: true, ..Thing::default() });
+        history.add(Thing::of_text("two"));
+        // Nothing can be written under this name.
+        fs::create_dir_all(shelf.join("pinned.json/full")).unwrap();
+        assert!(take_away(&mut history, 1, &shelf).is_err());
+        assert!(history.things.len() == 2 && history.things[1].pinned && picture.is_file());
+        take_away(&mut history, 2, &shelf).unwrap();
+        assert_eq!(history.things.len(), 1, "what is not pinned needs no list");
+        fs::remove_dir_all(shelf.join("pinned.json")).unwrap();
+        write_pinned(&shelf, &history).unwrap();
+        take_away(&mut history, 1, &shelf).unwrap();
+        assert!(history.things.is_empty() && !picture.exists());
+        assert_eq!(fs::read_to_string(shelf.join("pinned.json")).unwrap(), "[]");
+        fs::remove_dir_all(shelf).unwrap();
     }
 
     #[test]
