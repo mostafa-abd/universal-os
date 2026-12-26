@@ -7,12 +7,16 @@ import { ask } from '../data/phone-ask.js';
 import { isApple, shortTime } from '../data/phone.js';
 import { app, button, current, draw, emptyPage, fail } from './phone-state.js';
 
-/** `drafts` is what is typed under each notification, until it is sent. */
-const state = { drafts: {}, notices: null };
+/** `drafts` is what is typed under each notification of a phone, until it is sent. */
+const state = { drafts: {}, notices: null, device: '' };
 
 export async function loadNotices() {
   const device = current()?.wifi?.id;
-  state.notices = device ? await ask('notices', { device }).catch(() => []) : [];
+  if (state.device !== device) Object.assign(state, { device, notices: null });
+  const notices = device ? await ask('notices', { device }).catch(() => []) : [];
+  // Another phone was chosen meanwhile, and an answer to one of these would go to that one.
+  if (state.device !== device) return;
+  state.notices = notices;
   draw();
 }
 
@@ -20,8 +24,10 @@ export function heardNotices({ device }) {
   if (app.tab === 'notices' && current()?.wifi?.id === device) loadNotices();
 }
 
+const draftKey = (id) => `notice ${state.device} ${id}`;
+
 function notice(one) {
-  const key = `notice ${one.id}`;
+  const key = draftKey(one.id);
   const actions = one.actions.map((action, i) =>
     button('phone:press', JSON.stringify([one.id, i]), action),
   );
@@ -62,7 +68,9 @@ export function noticesPage(phone) {
       button('phone:rules', '', 'Permissions…'),
     );
   // What the app for messages on the phone reports is about texts, and those can be locked.
-  const list = state.notices?.filter(({ texts }) => !texts || !isAppLocked('messages'));
+  const isOther = state.device && state.device !== phone.wifi.id;
+  const mine = isOther ? null : state.notices;
+  const list = mine?.filter(({ texts }) => !texts || !isAppLocked('messages'));
   if (!list) return '<p class="empty">Loading…</p>';
   if (!list.length)
     return emptyPage(
@@ -76,7 +84,7 @@ export function noticesPage(phone) {
 }
 
 const noticeCall = (title, name, about) =>
-  ask(name, { device: current()?.wifi?.id, ...about }).then(loadNotices, fail(title));
+  ask(name, { device: state.device, ...about }).then(loadNotices, fail(title));
 
 /* ---------- Start ---------- */
 
@@ -104,10 +112,10 @@ export function initPhoneTalk() {
     const text = $('textarea', target).value.trim();
     const { notice } = target.dataset;
     if (!text) return;
-    const key = `notice ${notice}`;
+    const key = draftKey(notice);
     delete state.drafts[key];
     $('textarea', target).value = '';
-    ask('reply', { device: current()?.wifi?.id, notice, text }).then(loadNotices, (error) => {
+    ask('reply', { device: state.device, notice, text }).then(loadNotices, (error) => {
       fail('The answer was not sent')(error);
       // Nobody wants to type it twice.
       state.drafts[key] = [text, state.drafts[key]].filter(Boolean).join('\n');
