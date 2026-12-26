@@ -1083,7 +1083,7 @@ with open('{PLACE}-door/trial', 'wb') as file:
 
 def paper(red, blue, field):
     """A PDF with one page: a red and a blue square, a line of text, and a field for a name."""
-    drawn = f'0.784 0.118 0.157 rg {red} re f 0.118 0.235 0.784 rg {blue} re f BT /F 20 Tf 0 g 70 700 Td (A form of the trial) Tj ET'
+    drawn = f'0.784 0.118 0.157 rg {red} re f 0.118 0.235 0.784 rg {blue} re f BT /F 20 Tf 0 g 70 770 Td (A form of the trial) Tj ET'
     left, bottom, width, height = map(int, field.split())
     things = [
         '<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [6 0 R] /DR << /Font << /F 5 0 R >> >> /DA (/F 14 Tf 0 g) >> >>',
@@ -1122,7 +1122,7 @@ def pdf(machine):
     """Writes on a PDF, fills in its field, saves it, and looks for both in the file."""
     machine.put(f'{PLACE}/inside.py', INSIDE.encode(), owner='root', mode='644')
     machine.user('mkdir -p Trial')
-    machine.put(f'{HOME}/Trial/form.pdf', paper('70 560 40 40', '70 400 40 40', '130 405 200 30'), owner='live')
+    machine.put(f'{HOME}/Trial/form.pdf', paper('70 700 40 40', '70 640 40 40', '130 645 200 30'), owner='live')
     is_open = "until(async () => (await call('windows.list')).find(({ title, app }) => /form.pdf|^PDF/.test(title) || /pdf/.test(app)), 30000)"
     machine.page("act('files:open-path', 'Trial/form.pdf')")
     window = machine.page(f'return {is_open}', 40)
