@@ -579,10 +579,18 @@ fn finish(disk: &Disk, note: &Value, system: &str, key: Option<&str>, folder: &P
     if is_joined(system, &device)? { Ok(()) } else { Err("The space of Windows has not been added to this system yet".into()) }
 }
 
-/// Without Windows there is nothing to choose when the computer starts.
+/// Without Windows there is nothing to choose when the computer starts. Another one, on another disk, is
+/// only reached from there, so the menu also stays when nobody can say now whether there is one.
+fn start_menu(text: &str, another: &Answer<bool>) -> String {
+    if *another != Ok(false) {
+        return text.to_owned();
+    }
+    text.replace("GRUB_TIMEOUT_STYLE=menu\nGRUB_TIMEOUT=5\n", "GRUB_TIMEOUT_STYLE=hidden\nGRUB_TIMEOUT=1\n")
+}
+
 fn hide_menu() -> Answer<()> {
     let text = fs::read_to_string(START_MENU).map_err(|error| error.to_string())?;
-    let new = text.replace("GRUB_TIMEOUT_STYLE=menu\nGRUB_TIMEOUT=5\n", "GRUB_TIMEOUT_STYLE=hidden\nGRUB_TIMEOUT=1\n");
+    let new = start_menu(&text, &another_windows());
     if new != text {
         safe::write(Path::new(START_MENU), new.as_bytes(), 0o644).map_err(|error| error.to_string())?;
     }
@@ -749,6 +757,14 @@ mod tests {
         assert_eq!(any(&[Some(false), Some(false)]), Ok(false));
         assert_eq!(any(&[None, Some(true)]), Ok(true));
         assert!(any(&[Some(false), None, Some(false)]).is_err(), "it is asked again later");
+    }
+
+    #[test]
+    fn the_start_menu_waits_for_as_long_as_there_is_a_windows() {
+        let text = "GRUB_DISTRIBUTOR=x\nGRUB_TIMEOUT_STYLE=menu\nGRUB_TIMEOUT=5\nGRUB_DISABLE_OS_PROBER=true\n";
+        assert_eq!(start_menu(text, &Ok(true)), text);
+        assert_eq!(start_menu(text, &Err("/dev/sdb1 could not be read".into())), text);
+        assert!(start_menu(text, &Ok(false)).contains("GRUB_TIMEOUT_STYLE=hidden\nGRUB_TIMEOUT=1\n"));
     }
 
     /// The disk that a script has made for a trial: UOS_DISK, its notes in UOS_NOTE, and where the
