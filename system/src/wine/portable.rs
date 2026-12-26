@@ -75,8 +75,7 @@ pub(super) fn bring(space: &Path, drive: &Drive, full: &Path, own: &Path, whole:
         write(&both)?;
     }
     for (from, place) in &files {
-        let is_part = place.extension().is_some_and(|end| PARTS.contains(&&*end.to_string_lossy().to_lowercase()));
-        if let Some(here) = drive.file(place).filter(|_| place != own && !is_part) {
+        if let Some(here) = drive.file(place).filter(|_| place != own && !is_part(place)) {
             let sum = sum_of(here)?;
             if new[&key(place)].contains(&sum) {
                 continue;
@@ -90,7 +89,36 @@ pub(super) fn bring(space: &Path, drive: &Drive, full: &Path, own: &Path, whole:
         }
         drive.put_in(from, place)?;
     }
+    // What only older versions had is still there, and still not of the person.
+    for (place, sums) in known.into_iter().flatten() {
+        new.entry(place).or_insert(sums);
+    }
     write(&new)
+}
+
+/// What the person has changed or saved beside such a program. It goes to Documents with the rest when
+/// the program is removed. Without notes nobody can tell.
+pub(super) fn added(space: &Path, drive: &Drive) -> io::Result<Vec<(PathBuf, u64)>> {
+    let Some(known) = safe::json(&space.join(BROUGHT)).and_then(|value| serde_json::from_value::<Sums>(value).ok()) else { return Ok(Vec::new()) };
+    if drive.at(Path::new(APP)).is_none() {
+        return Ok(Vec::new());
+    }
+    let mut all = Vec::new();
+    for (path, size) in drive.files(Path::new(APP))? {
+        let is_makers = match known.get(&*path.to_string_lossy()) {
+            Some(sums) => is_part(&path) || sums.contains(&sum_of(drive.file(&path).ok_or(io::ErrorKind::NotFound)?)?),
+            None => false,
+        };
+        if !is_makers {
+            all.push((path, size));
+        }
+    }
+    all.sort();
+    Ok(all)
+}
+
+fn is_part(path: &Path) -> bool {
+    path.extension().is_some_and(|end| PARTS.contains(&&*end.to_string_lossy().to_lowercase()))
 }
 
 #[cfg(test)]
@@ -132,6 +160,13 @@ mod tests {
                 assert_eq!(read(file), format!("{file} {number}"));
             }
         }
+        // What goes to Documents when the program is removed.
+        let added = added(&base, &drive).unwrap();
+        let to = base.join("kept");
+        assert_eq!(added.iter().map(|(path, _)| path.to_str().unwrap()).collect::<Vec<_>>(), ["App/Letter.txt", "App/pad (before the update).ini", "App/pad.ini"]);
+        keep_documents(&drive, &added[..1], &to).unwrap();
+        assert_eq!(fs::read_to_string(to.join("App/Letter.txt")).unwrap(), "Dear");
+        fs::write(app.join("Letter.txt"), "Dear").unwrap();
         // The power went in the middle of the last one: some files are new, and the notes know both.
         let old = safe::json(&base.join(BROUGHT)).unwrap();
         version("4");

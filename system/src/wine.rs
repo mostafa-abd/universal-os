@@ -262,6 +262,15 @@ impl Space {
         !self.processes().is_empty()
     }
 
+    /// What somebody saved in this space, also beside a program that needs no installer.
+    fn documents(&self, drive: &Drive) -> Answer<Vec<(PathBuf, u64)>> {
+        let all = drive.documents().and_then(|mut all| {
+            all.extend(portable::added(&self.folder(), drive)?);
+            Ok(all)
+        });
+        all.map_err(|error| format!("Its documents could not be read: {error}"))
+    }
+
     /// Wine goes on for some seconds after its last program.
     fn wait_until_quiet(&self, seconds: u64) -> bool {
         let end = Instant::now() + Duration::from_secs(seconds);
@@ -815,7 +824,8 @@ impl Drive {
 /// "Documents/x.txt" there, and a second file with the same name gets a number.
 fn keep_documents(drive: &Drive, documents: &[(PathBuf, u64)], folder: &Path) -> std::io::Result<()> {
     for (path, _) in documents {
-        let place = folder.join(path.iter().skip(2).collect::<PathBuf>());
+        // Of "users/name/Documents/x.txt" only the end, of "App/x.txt" all.
+        let place = folder.join(path.iter().skip(if path.starts_with(APP) { 0 } else { 2 }).collect::<PathBuf>());
         let parent = place.parent().unwrap_or(folder);
         fs::create_dir_all(parent)?;
         let name = place.file_name().unwrap_or_default().to_string_lossy();
@@ -826,8 +836,7 @@ fn keep_documents(drive: &Drive, documents: &[(PathBuf, u64)], folder: &Path) ->
 }
 
 /// The same for all documents of a space, in a new folder with this name. Returns it if there are any.
-fn keep_all(drive: &Drive, name: &str, parent: &Path) -> Answer<Option<PathBuf>> {
-    let documents = drive.documents().map_err(|error| format!("Its documents could not be read: {error}"))?;
+fn keep_all(drive: &Drive, documents: &[(PathBuf, u64)], name: &str, parent: &Path) -> Answer<Option<PathBuf>> {
     if documents.is_empty() {
         return Ok(None);
     }
@@ -838,7 +847,7 @@ fn keep_all(drive: &Drive, name: &str, parent: &Path) -> Answer<Option<PathBuf>>
     };
     let free = names(name).find(|name| parent.join(name).symlink_metadata().is_err());
     let folder = parent.join(free.unwrap_or_default());
-    keep_documents(drive, &documents, &folder).map_err(|error| format!("Its documents could not be moved: {error}"))?;
+    keep_documents(drive, documents, &folder).map_err(|error| format!("Its documents could not be moved: {error}"))?;
     Ok(Some(folder))
 }
 
@@ -851,7 +860,7 @@ fn give_up(space: &Space, reason: String) -> String {
     }
     // What moves here from Windows is a copy.
     let has_own = !space.name.starts_with("moved-");
-    let kept = match space.drive().filter(|_| has_own).map(|drive| keep_all(&drive, &space.name, &home().join("Documents"))) {
+    let kept = match space.drive().filter(|_| has_own).map(|drive| keep_all(&drive, &space.documents(&drive)?, &space.name, &home().join("Documents"))) {
         Some(Err(problem)) => {
             eprintln!("The space {} stays: {problem}", space.name);
             return reason;
@@ -876,7 +885,7 @@ fn used_spaces() -> Vec<Space> {
 /// last program of all, `support` is what Wine takes, because nothing needs it then.
 pub fn weigh(id: &str) -> Answer<Value> {
     let space = Space::of(id)?;
-    let documents = space.drive().and_then(|drive| drive.documents().ok()).unwrap_or_default();
+    let documents = space.drive().and_then(|drive| space.documents(&drive).ok()).unwrap_or_default();
     let data: u64 = documents.iter().map(|(_, size)| size).sum();
     let is_last = used_spaces().iter().all(|other| other.name == space.name);
     let support = if is_last && is_installed() { apps::weigh(WINE)? } else { Value::Null };
@@ -902,7 +911,7 @@ pub fn remove(id: &str, keep: bool, support: bool) -> Answer<Value> {
         let drive = space.drive().ok_or("The space of this program is damaged, so its documents cannot be moved")?;
         let programs = read_programs(&space);
         let name = programs.iter().find(|program| program.id == id).map_or(&*space.name, |program| &*program.name);
-        if let Some(folder) = keep_all(&drive, name, &home().join("Documents"))? {
+        if let Some(folder) = keep_all(&drive, &space.documents(&drive)?, name, &home().join("Documents"))? {
             kept = folder.strip_prefix(home()).unwrap_or(&folder).to_string_lossy().into();
         }
     }
@@ -1621,12 +1630,12 @@ mod tests {
         put(&wine, "users/me/Desktop/Designer.lnk", b"x");
         put(&wine, "users/me/AppData/Local/Temp/x", b"x");
         let (drive, parent) = (Drive::open(&wine).unwrap(), wine.join("mine"));
-        let folder = keep_all(&drive, "setup-designer", &parent).unwrap().unwrap();
+        let folder = keep_all(&drive, &drive.documents().unwrap(), "setup-designer", &parent).unwrap().unwrap();
         assert_eq!(folder, parent.join("setup-designer"));
         assert_eq!(fs::read(folder.join("Documents/Plan.txt")).unwrap(), b"plan");
-        assert_eq!(keep_all(&drive, "setup-designer", &parent).unwrap(), None, "nothing is left, so there is no second folder");
+        assert_eq!(keep_all(&drive, &drive.documents().unwrap(), "setup-designer", &parent).unwrap(), None, "nothing is left, so there is no second folder");
         put(&wine, "users/me/Documents/Plan.txt", b"later");
-        assert_eq!(keep_all(&drive, "../setup-designer", &parent).unwrap().unwrap().parent(), Some(&*parent));
+        assert_eq!(keep_all(&drive, &drive.documents().unwrap(), "../setup-designer", &parent).unwrap().unwrap().parent(), Some(&*parent));
         fs::remove_dir_all(wine).unwrap();
     }
 
