@@ -435,6 +435,12 @@ fn is_right(before: &Value, after: &Value, plan: &Plan) -> bool {
     others(&before) == others(&after) && new.len() == 1 && is_new(new[0])
 }
 
+/// Two Windows of one computer start from the same small partition. It only goes with the last one, so it
+/// also stays when nobody can say now whether there is another one.
+fn start_that_goes(start: &Value, another: &Answer<bool>) -> Value {
+    if *another == Ok(false) { start.clone() } else { Value::Null }
+}
+
 /// The request names what the person has seen on the page.
 fn is_meant(request: &Value, now: &Value) -> bool {
     let same = |key: &str| !now[key].is_null() && request[key] == now[key];
@@ -480,8 +486,11 @@ pub fn erase(facts: &Facts, asker: &Person, request: &Value) -> Answer<Value> {
             }
             let disk = Disk::find()?;
             note["new"] = run("cat", &["/proc/sys/kernel/random/uuid"], 5)?.trim().to_uppercase().into();
+            let own = windows_here(&note)?;
+            // It is written down, so a removal that is continued after a power cut decides the same.
+            note["start"] = start_that_goes(&note["start"], &another_windows(Some(&own)));
             plan(&disk.table, &note, disk.sector)?;
-            close(&windows_here(&note)?)?;
+            close(&own)?;
             note["state"] = "erasing".into();
             write_note(&note)?;
         }
@@ -514,7 +523,7 @@ pub fn erase(facts: &Facts, asker: &Person, request: &Value) -> Answer<Value> {
 pub fn settle_clock() {
     let _one = CLOCK.lock().unwrap();
     let Some(mut note) = note_in(&notes()).filter(waits_for_clock) else { return };
-    let settled = another_windows().and_then(|is_there| {
+    let settled = another_windows(None).and_then(|is_there| {
         note["clock"] = if is_there { "local" } else { "utc" }.into();
         if !is_there {
             run("timedatectl", &["--no-ask-password", "set-local-rtc", "0"], 60)?;
@@ -532,12 +541,19 @@ fn waits_for_clock(note: &Value) -> bool {
     note["state"] == "done" && note["clock"].is_null()
 }
 
-/// Whether any disk of this computer still has a Windows. An error when that cannot be seen now.
-fn another_windows() -> Answer<bool> {
+/// Two names of one partition count as one.
+fn is_node(part: &str, own: Option<&str>) -> bool {
+    let real = |node: &str| fs::canonicalize(node).unwrap_or_else(|_| node.into());
+    own.is_some_and(|own| real(own) == real(part))
+}
+
+/// Whether any disk of this computer still has a Windows, besides the partition `own`. An error when
+/// that cannot be seen now.
+fn another_windows(own: Option<&str>) -> Answer<bool> {
     let list = run("lsblk", &["--json", "--tree", "--output", "NAME,KNAME,PATH,TYPE,RM,HOTPLUG,TRAN,FSTYPE"], 20)?;
     let list: Value = serde_json::from_str(&list).map_err(|error| error.to_string())?;
     let folder = work_folder()?;
-    is_any(has_windows::partitions(&list).iter().map(|(part, format)| (part.as_str(), has_windows::holds(part, format, &folder))))
+    is_any(has_windows::partitions(&list).iter().filter(|(part, _)| !is_node(part, own)).map(|(part, format)| (part.as_str(), has_windows::holds(part, format, &folder))))
 }
 
 fn is_any<'a>(parts: impl Iterator<Item = (&'a str, Option<bool>)>) -> Answer<bool> {
@@ -694,7 +710,7 @@ fn start_menu(text: &str, another: &Answer<bool>) -> String {
 
 fn hide_menu() -> Answer<()> {
     let text = fs::read_to_string(START_MENU).map_err(|error| error.to_string())?;
-    let new = start_menu(&text, &another_windows());
+    let new = start_menu(&text, &another_windows(None));
     if new != text {
         safe::write(Path::new(START_MENU), new.as_bytes(), 0o644).map_err(|error| error.to_string())?;
     }
@@ -750,6 +766,20 @@ mod tests {
         assert!(!script.contains("/dev/sda1 ") && !script.contains("uuid=W"));
         assert!(script.contains("/dev/sda2 : start=2048, size=102048, type=0FC63DAF-8483-4772-8E79-3D69D8477DE4, uuid=N-1, name=\"Universal OS\"\n"));
         assert!(script.contains(DUMP.lines().find(|line| line.contains("uuid=D")).unwrap()), "others keep their names and marks");
+    }
+
+    #[test]
+    fn what_starts_another_windows_stays() {
+        for another in [Ok(true), Err("/dev/sdb1 could not be read".to_owned())] {
+            let mut note = note();
+            note["start"] = start_that_goes(&note["start"], &another);
+            let plan = plan(&table(), &note, 512).unwrap();
+            assert_eq!(plan, Plan { number: 2, start: 4096, size: 100_000, uuid: "N-1".into(), gone: vec![2] });
+            assert!(script(DUMP, &plan).contains("/dev/sda1 : start=2048, size=2048, type=T, uuid=S\n"));
+        }
+        assert_eq!(start_that_goes(&note()["start"], &Ok(false)), note()["start"]);
+        // The one that goes is no other one, also by another name.
+        assert!(is_node("/dev/null", Some("/dev/../dev/null")) && !is_node("/dev/null", Some("/dev/zero")) && !is_node("/dev/null", None));
     }
 
     #[test]
