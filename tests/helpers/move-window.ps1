@@ -46,7 +46,8 @@ $rows = @(
     (New-Made 'C:\Old laptop' 'files' '~/From Windows/Drive C/Old laptop' -1), (New-Made 'E:\Series' 'files' '~/From Windows/Drive E/Series' 88GB),
     (New-Made "$me\AppData\Roaming\Code" 'settings' '~/From Windows/Drive C/Users/Sam/AppData/Roaming/Code' 4GB),
     (New-Made "$me\AppData\Local\Old Game" 'settings' '~/From Windows/Drive C/Users/Sam/AppData/Local/Old Game' 3GB),
-    (New-Made "$me\AppData\Local\Microsoft\Office" 'settings' '~/From Windows/Drive C/Users/Sam/AppData/Local/Microsoft/Office' 2GB)
+    (New-Made "$me\AppData\Local\Microsoft\Office" 'settings' '~/From Windows/Drive C/Users/Sam/AppData/Local/Microsoft/Office' 2GB),
+    (New-Made 'E:\My music' 'files' '~/Music' 7GB)
 )
 Set-Decision $rows[0] $true; Set-Decision $documents $true; Set-Decision $documents.Children[1] $false
 Set-Decision $rows[2] $false; Set-Decision $rows[3] $true

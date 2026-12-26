@@ -121,6 +121,9 @@ test('every page is there in both languages', options, () => {
   const files = pages['2-files-en'];
   assert.ok(files.includes('C:\\Family trip.mp4'));
   assert.ok(files.includes('2.3 GB, not decided, therefore kept'));
+  // A folder of the person on another drive stays there, so nothing else is said about it.
+  assert.ok(files.indexOf('E:\\My music') > files.indexOf('Drive E:'));
+  assert.ok(files.indexOf('Drive E:') > files.indexOf('Your folders'));
   // The folders of programs have three groups, each with its size.
   for (const text of [
     'Folders that belong to no listed program',
