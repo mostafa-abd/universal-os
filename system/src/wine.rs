@@ -822,6 +822,47 @@ fn keep_documents(drive: &Drive, documents: &[(PathBuf, u64)], folder: &Path) ->
     Ok(())
 }
 
+/// The same for all documents of a space, in a new folder with this name. Returns it if there are any.
+fn keep_all(drive: &Drive, name: &str, parent: &Path) -> Answer<Option<PathBuf>> {
+    let documents = drive.documents().map_err(|error| format!("Its documents could not be read: {error}"))?;
+    if documents.is_empty() {
+        return Ok(None);
+    }
+    let name = name.replace('/', " ");
+    let name = match name.trim_start_matches(['.', ' ']) {
+        "" => "Windows program",
+        name => name,
+    };
+    let free = names(name).find(|name| parent.join(name).symlink_metadata().is_err());
+    let folder = parent.join(free.unwrap_or_default());
+    keep_documents(drive, &documents, &folder).map_err(|error| format!("Its documents could not be moved: {error}"))?;
+    Ok(Some(folder))
+}
+
+/// Deletes the space of a program that was not installed. It can have been no installer but a program
+/// with such a name, and somebody has worked with it. What was saved there moves to Documents first.
+/// When that is not possible, the space stays until the next time.
+fn give_up(space: &Space, reason: String) -> String {
+    if !space.stop() {
+        return reason;
+    }
+    // What moves here from Windows is a copy.
+    let has_own = !space.name.starts_with("moved-");
+    let kept = match space.drive().filter(|_| has_own).map(|drive| keep_all(&drive, &space.name, &home().join("Documents"))) {
+        Some(Err(problem)) => {
+            eprintln!("The space {} stays: {problem}", space.name);
+            return reason;
+        }
+        Some(Ok(kept)) => kept,
+        None => None,
+    };
+    let _ = space.delete();
+    match kept {
+        Some(folder) => format!("{reason}. What was saved with it is now in {}", folder.strip_prefix(home()).unwrap_or(&folder).display()),
+        None => reason,
+    }
+}
+
 /// Spaces that hold programs, and not only what is left of one.
 fn used_spaces() -> Vec<Space> {
     let names = fs::read_dir(spaces()).into_iter().flatten().flatten().filter_map(|entry| entry.file_name().into_string().ok());
@@ -856,16 +897,9 @@ pub fn remove(id: &str, keep: bool, support: bool) -> Answer<Value> {
     given::finish(&space)?;
     if keep {
         let drive = space.drive().ok_or("The space of this program is damaged, so its documents cannot be moved")?;
-        let documents = drive.documents().map_err(|error| format!("Its documents could not be read: {error}"))?;
-        if !documents.is_empty() {
-            let programs = read_programs(&space);
-            let name = programs.iter().find(|program| program.id == id).map_or(&*space.name, |program| &*program.name);
-            let name = name.replace('/', " ");
-            let name = name.trim_start_matches(['.', ' ']);
-            let parent = home().join("Documents");
-            let free = names(if name.is_empty() { &space.name } else { name }).find(|name| parent.join(name).symlink_metadata().is_err());
-            let folder = parent.join(free.unwrap_or_default());
-            keep_documents(&drive, &documents, &folder).map_err(|error| format!("Its documents could not be moved: {error}"))?;
+        let programs = read_programs(&space);
+        let name = programs.iter().find(|program| program.id == id).map_or(&*space.name, |program| &*program.name);
+        if let Some(folder) = keep_all(&drive, name, &home().join("Documents"))? {
             kept = folder.strip_prefix(home()).unwrap_or(&folder).to_string_lossy().into();
         }
     }
@@ -990,7 +1024,7 @@ fn forget_unfinished() {
     for entry in fs::read_dir(spaces()).into_iter().flatten().flatten() {
         let space = entry.file_name().to_str().and_then(|name| Space::new(name).ok());
         if let Some(space) = space.filter(|space| is_unfinished(&space.folder()) && !space.is_running()) {
-            let _ = space.delete();
+            give_up(&space, String::new());
         }
     }
 }
@@ -1015,12 +1049,11 @@ pub fn run_file(path: &str, whole: bool) -> Answer<Value> {
         return Err("There is not enough free space. Every Windows program requires about 400 MB for its own space".into());
     }
     let space = Space::free(&name);
-    let done = install(&space, &full, &name, more.is_some(), None);
-    if done.is_err() {
-        let _ = space.delete();
+    install(&space, &full, &name, more.is_some(), None).map_err(|reason| {
+        let reason = give_up(&space, reason);
         tell(json!({ "changed": true }));
-    }
-    done
+        reason
+    })
 }
 
 /// A program from a catalogue, already loaded and checked, that installs without questions.
@@ -1054,11 +1087,14 @@ pub fn install_loaded(program: &Loaded, id: &str) -> Answer<Value> {
         return Err("This program is open. First quit it".into());
     }
     let name = program.file.file_name().and_then(|name| name.to_str()).unwrap_or("setup.exe");
-    let done = install(&space, &program.file, name, program.whole, Some(program));
-    if done.is_err() && is_new {
-        let _ = space.delete();
+    let done = install(&space, &program.file, name, program.whole, Some(program)).map_err(|reason| {
+        if !is_new {
+            return reason;
+        }
+        let reason = give_up(&space, reason);
         tell(json!({ "changed": true }));
-    }
+        reason
+    });
     if done.is_ok() {
         let _ = traces::replace(&space.folder().join("from.json"), &program.from.to_string());
         tell(json!({ "changed": true }));
@@ -1565,6 +1601,23 @@ mod tests {
         assert!(secret.join("drive_c/secret.txt").exists());
         fs::remove_dir_all(wine).unwrap();
         fs::remove_dir_all(secret).unwrap();
+    }
+
+    /// "Setup Designer.exe" is no installer, and a plan was drawn with it.
+    #[test]
+    fn what_was_saved_in_a_space_that_goes_is_kept() {
+        let wine = place("given-up");
+        put(&wine, "users/me/Documents/Plan.txt", b"plan");
+        put(&wine, "users/me/Desktop/Designer.lnk", b"x");
+        put(&wine, "users/me/AppData/Local/Temp/x", b"x");
+        let (drive, parent) = (Drive::open(&wine).unwrap(), wine.join("mine"));
+        let folder = keep_all(&drive, "setup-designer", &parent).unwrap().unwrap();
+        assert_eq!(folder, parent.join("setup-designer"));
+        assert_eq!(fs::read(folder.join("Documents/Plan.txt")).unwrap(), b"plan");
+        assert_eq!(keep_all(&drive, "setup-designer", &parent).unwrap(), None, "nothing is left, so there is no second folder");
+        put(&wine, "users/me/Documents/Plan.txt", b"later");
+        assert_eq!(keep_all(&drive, "../setup-designer", &parent).unwrap().unwrap().parent(), Some(&*parent));
+        fs::remove_dir_all(wine).unwrap();
     }
 
     #[test]

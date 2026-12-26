@@ -8379,6 +8379,7 @@
     "{t} Without the password, no one can read it, on this computer or on another one. {t}": "{} بدون كلمة السر لا يستطيع أحد قراءته، لا على هذا الحاسوب ولا على غيره. {}",
     "{t} Without the password, no one can read them, on this computer or on another one.": "{} بدون كلمة السر لا يستطيع أحد قراءتها، لا على هذا الحاسوب ولا على غيره.",
     "{t} Without the password, no one can read them, on this computer or on another one. {t}": "{} بدون كلمة السر لا يستطيع أحد قراءتها، لا على هذا الحاسوب ولا على غيره. {}",
+    "{t}. What was saved with it is now in {}": "{}. ما حُفظ به موجود الآن في {}",
     "{t} a day": "{} في اليوم",
     "{t} a day in this week": "{} في اليوم هذا الأسبوع",
     "{t} and 1 shared part, up to {}": "{} وجزء مشترك واحد، حتى {}",
