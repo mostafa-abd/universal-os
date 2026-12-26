@@ -481,7 +481,7 @@ const listItems = (action, value) => {
     .filter((list) => !isSmart(list))
     .toSorted((a, b) => byName(a.name, b.name));
   const one = ({ id, name }) =>
-    item(esc(name), action, JSON.stringify([id, value]), { icon: 'songList' });
+    item(esc(name), action, JSON.stringify([id, value]), { icon: 'songList', isOwn: true });
   return (
     lists.map(one).join('') +
     (lists.length ? line : '') +

@@ -213,6 +213,7 @@ const moveMenu = (note) =>
       .map(({ id, name }) =>
         item(esc(name), 'notes:move', JSON.stringify([note.id, id]), {
           checked: folderName(note.folder) === name,
+          isOwn: id !== 0,
         }),
       )
       .join(''),

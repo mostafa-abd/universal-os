@@ -144,7 +144,7 @@ export function officeDockRows() {
   const open = openDocuments();
   const front = realWindows().at(-1)?.id;
   const rows = open.map(({ id, name }) =>
-    item(esc(name), 'office:window', id, { checked: id === front }),
+    item(esc(name), 'office:window', id, { checked: id === front, isOwn: true }),
   );
   return (
     (rows.length ? rows.join('') + line : '') +

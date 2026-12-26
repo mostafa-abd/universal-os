@@ -318,7 +318,10 @@ export function homePhotos() {
   const albumItems = (paths) =>
     prefs.photoAlbums
       .map(({ id, name }) =>
-        item(esc(name), 'photos:album-add', JSON.stringify([id, paths]), { icon: 'images' }),
+        item(esc(name), 'photos:album-add', JSON.stringify([id, paths]), {
+          icon: 'images',
+          isOwn: true,
+        }),
       )
       .join('') +
     (prefs.photoAlbums.length ? line : '') +

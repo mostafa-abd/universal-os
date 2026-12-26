@@ -44,6 +44,7 @@ function rowsFor(place) {
       esc(kind === 'folder' ? name : bare(name)),
       'files:new-file',
       `template=${place}=${name}`,
+      { isOwn: true },
     ),
   );
   return (

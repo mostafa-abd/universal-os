@@ -294,6 +294,7 @@ function menuFor(id) {
         .map((list) =>
           menuItem(esc(list.name), 'reminders:move', JSON.stringify([item.id, list.id]), {
             checked: listOf(item).id === list.id,
+            isOwn: list.id !== FIRST.id,
           }),
         )
         .join(''),

@@ -34,6 +34,7 @@ function rows(id, { files, actions }) {
   const recent = namedFiles(files).map((file) =>
     item(esc(file.label), 'dock:recent', `${id}\n${file.with}\n${file.path}`, {
       icon: 'documents',
+      isOwn: true,
     }),
   );
   return [recent, realActions(id, actions).map(row)]

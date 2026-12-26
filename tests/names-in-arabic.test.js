@@ -64,3 +64,15 @@ test('a new automation has an Arabic name', async () => {
   await runAction('automations:new');
   assert.equal(prefs.automations.at(-1).name, 'أتمتة جديدة');
 });
+
+test('a name that a person gave is not translated in a menu', async () => {
+  const { playlistMenu } = await import('../shell/src/apps/music.js');
+  const { files } = await import('../shell/src/apps/files.js');
+  setPref('playlists', [{ id: 1, name: 'Music', songs: [] }]);
+  setPref('recentFolders', ['~/Documents/Pictures']);
+  assert.match(playlistMenu(['a.mp3']), /<span translate="no">Music</);
+  const rows = JSON.stringify(files.menus()).replaceAll('\\"', '"');
+  assert.match(rows, /<span translate="no">Pictures</);
+  // Our own words in the same menu are.
+  assert.match(playlistMenu(['a.mp3']), /<span>New Playlist…</);
+});

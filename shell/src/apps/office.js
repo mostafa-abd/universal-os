@@ -202,7 +202,10 @@ const menus = () => ({
   File:
     newDocumentRows() +
     openDocuments()
-      .map(({ id, name }, i) => (i ? '' : line) + item(esc(name), 'office:window', id))
+      .map(
+        ({ id, name }, i) =>
+          (i ? '' : line) + item(esc(name), 'office:window', id, { isOwn: true }),
+      )
       .join(''),
   View: [
     ...Object.entries(officeApps).map(([id, { docs }]) => [id, docs]),

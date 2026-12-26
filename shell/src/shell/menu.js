@@ -12,8 +12,9 @@ const check = `<i class="check">${symbol('check', 2.8)}</i>`;
 export const item = (label, action, value = '', { keys = '', ...more } = {}) =>
   row(label, action, value, menuKeys(action, value, keys), more);
 
-const row = (label, action, value, keys, { disabled = false, icon = '', checked = false }) =>
-  `<button role="menuitem" ${on(action, value)} ${keys ? `data-keys="${esc(keys)}"` : ''} ${disabled ? 'disabled' : ''}>${checked ? check : ''}${icon ? `<i>${symbol(icon, 2)}</i>` : ''}<span>${label}</span>${keys ? `<kbd>${esc(keys)}</kbd>` : ''}</button>`;
+/** `isOwn` says that a person gave the name, so it is not translated. */
+const row = (label, action, value, keys, { disabled, icon, checked, isOwn }) =>
+  `<button role="menuitem" ${on(action, value)} ${keys ? `data-keys="${esc(keys)}"` : ''} ${disabled ? 'disabled' : ''}>${checked ? check : ''}${icon ? `<i>${symbol(icon, 2)}</i>` : ''}<span${isOwn ? ' translate="no"' : ''}>${label}</span>${keys ? `<kbd>${esc(keys)}</kbd>` : ''}</button>`;
 
 /** A row that opens another menu beside it. See submenu.js. */
 export const submenu = (label, items, { disabled = false, icon = '' } = {}) =>

@@ -21,7 +21,9 @@ function draw() {
 
 const menu = () =>
   known()
-    .map(({ id, name, on: isOn }) => item(esc(name), 'vpn:turn', id, { checked: isOn }))
+    .map(({ id, name, on: isOn }) =>
+      item(esc(name), 'vpn:turn', id, { checked: isOn, isOwn: true }),
+    )
     .join('') +
   line +
   item('VPN Settings…', 'settings:open', 'vpn') +

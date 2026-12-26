@@ -1336,7 +1336,9 @@ function menus() {
 /** Folders that were open last, for the menu Go. */
 const recentFolderItems = () =>
   prefs.recentFolders
-    .map((entry) => menuItem(esc(nameOfEntry(entry)), 'files:go-entry', entry, { icon: 'folder' }))
+    .map((entry) =>
+      menuItem(esc(nameOfEntry(entry)), 'files:go-entry', entry, { icon: 'folder', isOwn: true }),
+    )
     .join('') +
   line +
   menuItem('Clear Menu', 'files:forget-folders');

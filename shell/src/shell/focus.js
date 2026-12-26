@@ -93,8 +93,12 @@ export function stopFocus() {
 
 const menu = () =>
   modesOf(prefs.focusModes)
-    .map(({ id, name, look }) =>
-      item(esc(name), 'focus:toggle', id, { icon: look, checked: now?.mode.id === id }),
+    .map(({ id, name, look, isOwn }) =>
+      item(esc(name), 'focus:toggle', id, {
+        icon: look,
+        checked: now?.mode.id === id,
+        isOwn: isOwn && name !== 'My Focus',
+      }),
     )
     .join('') +
   line +

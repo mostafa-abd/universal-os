@@ -331,7 +331,9 @@ function menus() {
         submenu(
           'Show',
           phones()
-            .map((one) => item(esc(one.name), 'phone:device', one.id, { checked: one === phone }))
+            .map((one) =>
+              item(esc(one.name), 'phone:device', one.id, { checked: one === phone, isOwn: true }),
+            )
             .join(''),
           { disabled: !phones().length },
         ) +
