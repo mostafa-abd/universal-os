@@ -37,6 +37,7 @@ const LINUX: &str = "0FC63DAF-8483-4772-8E79-3D69D8477DE4";
 const MOST_START: u64 = 2 << 30;
 const START_SCRIPT: &str = "scripts/local-premount/universal-os-joined";
 const START_MENU: &str = "/etc/default/grub.d/universal-os.cfg";
+const COMPARE_FIRST: &str = "Windows can only be removed after every file was compared without a problem. Compare the files first";
 const GONE: &str = "The partition of Windows is no longer on this disk";
 
 /* ---------- What is known ---------- */
@@ -229,7 +230,12 @@ fn is_whole(compare: &Value, serial: &str) -> bool {
 }
 
 fn words(look: &kept::Look) -> Value {
-    json!({ "files": look.files, "compared": look.compared, "changed": look.changed, "problems": look.problems })
+    json!({ "files": look.files, "compared": look.compared, "changed": look.changed, "problems": look.problems, "seen": look.seen })
+}
+
+/// A short look does not compare everything, so it only counts for the files that were compared before.
+fn is_as_before(look: &kept::Look, compare: &Value) -> bool {
+    look.compared == look.files || compare["seen"] == look.seen.as_str()
 }
 
 fn look(note: &Value, asker: &Person, last: Option<(u64, Instant)>, tell: &mut dyn FnMut(u64, u64) -> bool) -> Answer<kept::Look> {
@@ -390,7 +396,7 @@ pub fn erase(facts: &Facts, asker: &Person, request: &Value) -> Answer<Value> {
     match now["state"].as_str() {
         Some("waiting") => {
             if now["ready"] != true {
-                return Err("Windows can only be removed after every file was compared without a problem. Compare the files first".into());
+                return Err(COMPARE_FIRST.into());
             }
             // Everything that can fail comes before the first change.
             start_image_knows_it(facts)?;
@@ -402,6 +408,10 @@ pub fn erase(facts: &Facts, asker: &Person, request: &Value) -> Answer<Value> {
                 remember(seen.clone(), &note, false);
                 seen["erased"] = false.into();
                 return Ok(seen);
+            }
+            if !is_as_before(&look, &compared()) {
+                remember(seen, &note, false);
+                return Err(COMPARE_FIRST.into());
             }
             let disk = Disk::find()?;
             note["new"] = run("cat", &["/proc/sys/kernel/random/uuid"], 5)?.trim().to_uppercase().into();
@@ -715,6 +725,16 @@ mod tests {
             bad[key] = value;
             assert!(!is_whole(&bad, "01D7AAAAAABBCCDD"), "{key}");
         }
+    }
+
+    #[test]
+    fn files_that_changed_since_the_comparison_are_compared_again() {
+        let look = |files, compared, seen: &str| kept::Look { files, compared, seen: seen.into(), ..kept::Look::default() };
+        assert!(is_as_before(&look(7, 3, "a"), &json!({ "seen": "a" })));
+        assert!(!is_as_before(&look(7, 3, "b"), &json!({ "seen": "a" })));
+        assert!(!is_as_before(&look(7, 3, "b"), &json!({})), "from an older version");
+        assert!(is_as_before(&look(7, 7, "b"), &json!({ "seen": "a" })), "everything was compared just now");
+        assert!(!is_whole(&json!({ "serial": "S", "files": 7, "compared": 3, "problems": [], "stopped": false }), "S"));
     }
 
     #[test]

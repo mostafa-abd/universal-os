@@ -23,6 +23,7 @@ use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
 use std::fs::{self, Metadata, OpenOptions};
 use std::io::{self, ErrorKind, Read};
+use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
 use std::path::{Component, Path, PathBuf};
 use std::time::Instant;
@@ -486,6 +487,9 @@ pub struct Look {
     pub changed: u64,
     /// Everything that keeps Windows, in words for people. Empty when it can go.
     pub problems: Vec<String>,
+    /// The names, sizes and times of the files in Windows, as one number. Any change there gives another
+    /// one, also when a clock was wrong.
+    pub seen: String,
 }
 
 /// Opens a file, and nothing that a link leads to.
@@ -518,6 +522,16 @@ fn sum_of(path: &Path) -> Option<String> {
 /// The time of the last change. NTFS counts in steps of 100 nanoseconds.
 fn time(about: &Metadata) -> (i64, i64) {
     (about.mtime(), about.mtime_nsec() / 100)
+}
+
+/// One file for the number of all of them, in whatever order they are found.
+fn add_seen(seen: &mut [u8; 32], path: &Path, about: &Metadata) {
+    let mut sum = Context::new(&SHA256);
+    sum.update(path.as_os_str().as_bytes());
+    for number in [about.len() as i64, about.mtime(), about.mtime_nsec(), about.ctime(), about.ctime_nsec()] {
+        sum.update(&number.to_le_bytes());
+    }
+    seen.iter_mut().zip(sum.finish().as_ref()).for_each(|(all, one)| *all ^= one);
 }
 
 /// Where a kept folder went: its old path in small letters, and its new one below the home folder.
@@ -670,6 +684,7 @@ pub fn look(list: &Value, root: &Path, home: &Path, owner: u32, serial: &str, la
     let goes_too = |new: &Path| fs::canonicalize(new).map_or(true, |place| place.starts_with(&real));
 
     let (mut pairs, mut missing, mut unclear) = (Vec::new(), Vec::new(), Unclear::default());
+    let mut seen = [0; 32];
     // Also what came to the drive after the list was made.
     let choices = Choices::read(&with_rest(list, root, &mut unclear)["files"], drive);
     // What the person has left out does not matter.
@@ -692,7 +707,11 @@ pub fn look(list: &Value, root: &Path, home: &Path, owner: u32, serial: &str, la
             Found::Link(place) if is_known_link(root, place, path, drive, &choices) => return,
             Found::Link(_) => return missing.push((path.join("\\"), Why::UnknownLink)),
             Found::Unreadable(_) => return missing.push((path.join("\\"), Why::Unreadable)),
-            Found::File(..) | Found::Closed(_) => result.files += 1,
+            Found::File(_, about) => {
+                add_seen(&mut seen, place.strip_prefix(root).unwrap_or(place), about);
+                result.files += 1;
+            }
+            Found::Closed(_) => result.files += 1,
         }
         let mut pair = || {
             let Found::File(old, about) = found else { return None };
@@ -714,6 +733,7 @@ pub fn look(list: &Value, root: &Path, home: &Path, owner: u32, serial: &str, la
         }
     });
 
+    result.seen = seen.iter().map(|byte| format!("{byte:02x}")).collect();
     // Nobody can tell which files a short look will compare.
     let mut order = std::hash::RandomState::new();
     let by = &mut order;
@@ -788,6 +808,10 @@ pub mod tests {
 
     const SERIAL: &str = "01D7AAAAAABBCCDD";
 
+    fn numbers(look: Look) -> (u64, u64, u64, Vec<String>) {
+        (look.files, look.compared, look.changed, look.problems)
+    }
+
     struct Moved {
         windows: Sample,
         home: Sample,
@@ -837,7 +861,7 @@ pub mod tests {
     #[test]
     fn windows_goes_only_when_every_file_has_arrived() {
         let moved = Moved::new("goes");
-        assert_eq!(moved.look(), Look { files: 3, compared: 3, changed: 0, problems: vec![] });
+        assert_eq!(numbers(moved.look()), (3, 3, 0, vec![]));
         let (old, new) = (moved.windows.0.join("users/Mona/Videos"), moved.home.0.join("Videos"));
         let bad = |what: &str| assert_eq!(moved.look().problems.len(), 1, "{what}");
 
@@ -880,7 +904,7 @@ pub mod tests {
         let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs();
         let short = |at: u64| look(&moved.list, &moved.windows.0, &moved.home.0, unsafe { libc::geteuid() }, SERIAL, Some((at, Instant::now())), &mut |_, _| true);
         let later = now + 2 * CLOCKS as u64;
-        assert_eq!(short(later), Look { files: 3, compared: 0, changed: 0, problems: vec![] }, "nothing has changed, and there is no time");
+        assert_eq!(numbers(short(later)), (3, 0, 0, vec![]), "nothing has changed, and there is no time");
         for at in [0, now] {
             assert_eq!(short(at).compared, 3, "these can have changed since");
         }
@@ -893,6 +917,26 @@ pub mod tests {
         assert_eq!(short(later).problems.len(), 1, "with its new time");
         set(was);
         assert_eq!(short(now).problems.len(), 1, "with the old time again");
+    }
+
+    #[test]
+    fn any_change_in_windows_is_seen_also_with_a_wrong_clock() {
+        let moved = Moved::new("clock");
+        let file = moved.windows.0.join("users/Mona/Videos/a.mp4");
+        let was = file.metadata().unwrap().modified().unwrap();
+        let seen = moved.look().seen;
+        assert_eq!((seen.len(), &seen), (64, &moved.look().seen));
+        // The same size, the time that the copy has too, and a clock that says it is long ago.
+        fs::write(&file, "0123456789").unwrap();
+        fs::File::options().write(true).open(&file).unwrap().set_modified(was).unwrap();
+        let far = u64::MAX;
+        let short = look(&moved.list, &moved.windows.0, &moved.home.0, unsafe { libc::geteuid() }, SERIAL, Some((far, Instant::now() - std::time::Duration::from_secs(1))), &mut |_, _| true);
+        assert_eq!((short.files, short.compared, short.problems.len()), (3, 0, 0), "the times alone say nothing");
+        assert_ne!(short.seen, seen);
+        // What nobody keeps can change.
+        let seen = moved.look().seen;
+        fs::write(moved.windows.0.join("Work/no.txt"), "more").unwrap();
+        assert_eq!(moved.look().seen, seen);
     }
 
     const CLOUD: &str = "unsupported reparse tag 0x9000601a";
@@ -1082,7 +1126,7 @@ pub mod tests {
             });
         };
         given(json!([r"C:\old", r"C:\users\Mona\AppData"]));
-        assert_eq!(moved.look(), Look { files: 4, compared: 4, changed: 0, problems: vec![] });
+        assert_eq!(numbers(moved.look()), (4, 4, 0, vec![]));
         // New in Windows, and then damaged here.
         fs::write(old.join("b.txt"), "x").unwrap();
         assert_eq!(moved.look().problems.len(), 1);
