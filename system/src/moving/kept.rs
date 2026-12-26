@@ -1308,7 +1308,7 @@ mod tests {
     }
 
     const UNREAD: &str = "cannot be read";
-    const CASES: [Case; 28] = [
+    const CASES: [Case; 29] = [
         case("link-at-top", |root| link(root, "Mine", "{}/Program Files/Mine"), &[("C:\\Mine", UNKNOWN_LINK)]),
         case("link-other-spelling", |root| link(root, "Mine", "{}/.NTFS-3G/c:/Program Files/Mine"), &[("C:\\Mine", UNKNOWN_LINK)]),
         case("link-to-a-volume", |root| link(root, "Volume", "{}/.NTFS-3G/Volume{1234}/x"), &[("C:\\Volume", UNKNOWN_LINK)]),
