@@ -24,7 +24,7 @@ const canChange = () => knownAccount()?.admin !== false;
 const kinds = {
   settings: {
     title: 'Reset, and keep the files?',
-    text: 'After a restart, the desktop is as new. Your files, notes, reminders, events, contacts and saved servers stay. Settings, other accounts, passwords in the browser, apps and their data are set aside, and you can restore them for 30 days. Enter your password.',
+    text: 'After a restart, the desktop is as new. Your files, notes, reminders, events, contacts and saved servers stay. Settings, hidden files, other accounts, passwords in the browser, apps and their data are set aside, and you can restore them for 30 days. Enter your password.',
     go: 'Reset',
   },
   everything: {
@@ -34,7 +34,7 @@ const kinds = {
   },
   undo: {
     title: 'Restore the settings and apps?',
-    text: 'After a restart, settings, accounts and apps are as they were before the reset. Everything that was set up or installed since then will be removed. Files, notes, reminders, events, contacts and saved servers stay as they are now. Enter your password.',
+    text: 'After a restart, settings, hidden files, accounts and apps are as they were before the reset. Everything that was set up or installed since then will be removed. Files, notes, reminders, events, contacts and saved servers stay as they are now. Enter your password.',
     go: 'Bring Back',
   },
   forget: {
