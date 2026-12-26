@@ -74,8 +74,10 @@ texts.initTexts({ onShow() {}, onPhone() {} });
 const rest = () => new Promise((resolve) => setTimeout(resolve, 20));
 const key = () => /data-text-draft="([^"]*)"/.exec(texts.textBody())[1];
 const typed = () => /<textarea[^>]*>([^<]*)</.exec(texts.textBody())[1];
+const receivers = () =>
+  /data-text-to="([^"]*)"/.exec(texts.textBody())?.[1].replaceAll('&#34;', '"');
 const type = (value) => {
-  const target = { dataset: { textDraft: key() }, value };
+  const target = { dataset: { textDraft: key(), textTo: receivers() }, value };
   listeners.input.forEach((listener) => listener({ target }));
   return target;
 };
@@ -166,4 +168,30 @@ test('an answer without the app that was not sent goes to its conversation', asy
     kept.map((one) => one.text),
     ['On my way'],
   );
+});
+
+test('what is typed while the phone changes its link stays with its conversation', async () => {
+  threads.push({
+    id: 't2',
+    people: [{ name: 'Hal', number: '12' }],
+    text: 'Hi',
+    date: 2,
+    read: true,
+  });
+  await texts.loadTexts();
+  runAction('texts:open', 't2');
+  await rest();
+  const field = type('See you');
+  // Until the list is there again, the field is still on the page.
+  app.data.devices[0].id = 'p2';
+  texts.heardPhone();
+  field.value = 'See you soon';
+  listeners.input.forEach((listener) => listener({ target: field }));
+  await rest();
+  runAction('texts:open', 't2');
+  await rest();
+  assert.equal(typed(), 'See you soon');
+  await saveAll();
+  assert.ok(prefs.textDrafts.every(({ to }) => to.length));
+  assert.equal(prefs.textDrafts.at(-1).name, 'Hal');
 });

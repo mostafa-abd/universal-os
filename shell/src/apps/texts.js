@@ -205,11 +205,8 @@ function draft(to, change) {
   timer = setTimeout(keepDrafts, PAUSE);
 }
 
-/** To whom goes what is typed in the field with this key: "new", or the id of a conversation. */
-function receiversOf(key) {
-  if (key === 'new') return state.fresh?.person ? [state.fresh.person.number] : [];
-  return numbersOf(state.threads?.find(({ id }) => String(id) === key)?.people ?? []);
-}
+/** The field itself says who gets its text, as the list is away while the phone changes its link. */
+const receiversOf = ({ dataset }) => JSON.parse(dataset.textTo ?? '[]');
 
 /** The text stays when another receiver is chosen. */
 function moveDraft(from, to, name = '') {
@@ -364,7 +361,7 @@ function bubble(message, i, all) {
 }
 
 const writeLine = (key, to, disabled, placeholder) =>
-  `<form class="write-line" data-form="text" data-key="write ${esc(key)}"><textarea rows="1" name="text" data-text-draft="${esc(key)}" placeholder="${placeholder}" aria-label="${placeholder}" maxlength="5000" dir="auto" ${disabled ? 'disabled' : ''}>${esc(draftFor(state.drafts, to)?.text ?? '')}</textarea><button aria-label="Send" title="Send" ${disabled || state.sending ? 'disabled' : ''}>${symbol('up', 2.4)}</button></form>`;
+  `<form class="write-line" data-form="text" data-key="write ${esc(key)}"><textarea rows="1" name="text" data-text-draft="${esc(key)}" data-text-to="${esc(JSON.stringify(to))}" placeholder="${placeholder}" aria-label="${placeholder}" maxlength="5000" dir="auto" ${disabled ? 'disabled' : ''}>${esc(draftFor(state.drafts, to)?.text ?? '')}</textarea><button aria-label="Send" title="Send" ${disabled || state.sending ? 'disabled' : ''}>${symbol('up', 2.4)}</button></form>`;
 
 function receivers() {
   const { typed, person } = state.fresh;
@@ -491,7 +488,7 @@ async function sendDraft(form) {
       const all = together(text, draftFor(state.drafts, to)?.text);
       draft(to, { text: all });
       const now = $('textarea[data-text-draft]');
-      if (now && samePeople(receiversOf(now.dataset.textDraft ?? ''), to)) now.value = all;
+      if (now && samePeople(receiversOf(now), to)) now.value = all;
     },
   );
   draft(to, { sending: '' });
@@ -566,7 +563,7 @@ export function initTexts({ onShow, onPhone }) {
       $('.window.messages .talk textarea')?.focus();
     },
     'texts:no-receiver'() {
-      moveDraft(receiversOf('new'), []);
+      moveDraft([state.fresh.person.number], []);
       state.fresh.person = null;
       draw();
       $('#text-receiver')?.focus();
@@ -590,8 +587,9 @@ export function initTexts({ onShow, onPhone }) {
   document.addEventListener('input', ({ target }) => {
     const { textDraft } = target.dataset;
     if (textDraft) {
-      const name = textDraft === 'new' ? (state.fresh?.person?.name ?? '') : textTitle();
-      draft(receiversOf(textDraft), { name, text: target.value });
+      const { name } =
+        textDraft === 'new' ? (state.fresh?.person ?? {}) : { name: threadHere() && textTitle() };
+      draft(receiversOf(target), { ...(name && { name }), text: target.value });
     }
     if (target.id === 'text-receiver' && state.fresh) {
       state.fresh.typed = target.value;
