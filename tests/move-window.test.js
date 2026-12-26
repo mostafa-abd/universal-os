@@ -285,6 +285,7 @@ test('the buttons lead from the choice to a finished package', options, async ()
     ]);
     assert.deepEqual([done.Error, done.Files, done.Page], [null, 5, 'Summary']);
     // Each wrong file is refused with its reason.
+    assert.equal(done.Early, false, 'a file that is still being checked is not forgotten');
     assert.equal(done.Told.pop(), false, 'only what is in the package can be deleted');
     assert.deepEqual(
       done.Told.map((text) => text.split('.')[0]),

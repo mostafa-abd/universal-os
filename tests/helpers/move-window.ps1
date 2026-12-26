@@ -327,13 +327,15 @@ if ($Pack) {
             Start-Check $other $other.Profiles[0] "$Pack\chrome.uosmove"
             Wait-For { -not $Check }
             Start-Check $other $other.Profiles[1] "$Pack\one\file.txt"
-            Start-Check $other $other.Profiles[1] "$Pack\chrome.uosmove"
-            Wait-For { -not $Check }
             Set-PasswordFile $other $other.Profiles[1] "$Pack\one\file.txt"
             Set-PasswordFile $other $other.Profiles[1] "$Pack\passwords.csv"
             Set-PasswordFile $other $other.Profiles[0] "$Pack\passwords.csv"
             $told = @($Boxes); $Boxes.Clear()
+            Start-Check $other $other.Profiles[1] "$Pack\chrome.uosmove"
         }
+        # The package waits for the file whose password is still being tried.
+        $early = $Next.IsEnabled
+        Wait-For { -not $Check }
         Push-Button $Next
         Wait-For { $State.Page -eq 'End' }
         $words = @(Get-Words $Body)
@@ -342,7 +344,7 @@ if ($Pack) {
         $told += [bool] (Find-Button 'Delete these files permanently')
         $other.Keep = $true; Show-Page
         if ($State.Passwords.Count) { Push-Button (Find-Button 'Delete these files permanently') }
-        $first = @{ Told = $told; Offered = $words -contains 'Delete the exported passwords'; Gone = -not (Test-Path "$Pack\passwords.csv"); After = @(Get-Words $Body); Seen = $seen; Error = $State.Error; Folder = $State.Done.Folder; Files = $State.Done.Files }
+        $first = @{ Told = $told; Early = $early; Offered = $words -contains 'Delete the exported passwords'; Gone = -not (Test-Path "$Pack\passwords.csv"); After = @(Get-Words $Body); Seen = $seen; Error = $State.Error; Folder = $State.Done.Folder; Files = $State.Done.Files }
         # A second package in the same place is refused, and Back leads to the choices again.
         if (-not $Disk) {
             $State.Page = 'Summary'; Show-Page

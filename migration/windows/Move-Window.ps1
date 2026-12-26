@@ -623,7 +623,7 @@ function Complete-Check {
         Remove-Chosen 'SignIns' $one.Item.Id $one.Profile.Folder
         $State.SignIns += [pscustomobject]@{ Program = $one.Item.Id; Folder = $one.Profile.Folder; Profile = $one.Profile.Name; File = $one.File }
     }
-    if ($State.Page -eq 'Sign-ins') { Show-Page }
+    if ($State.Page -in 'Sign-ins', 'Summary') { Show-Page }
     if ($problem) { Show-Message $problem }
 }
 
@@ -850,8 +850,9 @@ function Update-Need {
     $enough = $free -ge $sum + $Spare
     $Live.Free.Text = $(if ($enough) { T 'Available: {0}' (Get-SizeText $free) } else { T 'Available: {0}. This is not sufficient.' (Get-SizeText $free) })
     $Live.Free.Foreground = Get-Brush $Colors[$(if ($enough) { 'good' } else { 'bad' })]
-    # Without a password, it has to be said that some files stay out.
-    $Next.IsEnabled = $enough -and ($State.Password -or $State.NoLock)
+    # Without a password, it has to be said that some files stay out. A file whose password is still
+    # being tried would not be in the package.
+    $Next.IsEnabled = $enough -and ($State.Password -or $State.NoLock) -and -not $Check
     $counted = @($State.Found.Programs | Where-Object { $null -ne $_.Sizes }).Count
     if ($Live.Counted -ne $counted) { $Live.Counted = $counted; Show-Space }
     Update-Fit ($sum + $Spare)
