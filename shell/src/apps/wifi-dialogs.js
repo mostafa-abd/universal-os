@@ -69,7 +69,7 @@ async function share(id) {
     return notify('settings', 'The password cannot be shown', message);
   }
   openLayer(
-    `<div class="dialog wifi-share glass thick" role="dialog" aria-label="Share the network"><h2>${esc(found.name)}</h2><p>Point the camera of a phone at this code, and it joins the network.</p>${qrCode(found.code, 'Code for the network')}${found.password ? `<code>${esc(found.password)}</code>` : '<p>This network has no password.</p>'}<div>${found.password ? `<button ${on('wifi:copy-password', found.password)}>Copy Password</button>` : ''}<button class="primary" ${on('layer:close')}>Done</button></div></div>`,
+    `<div class="dialog wifi-share glass thick" role="dialog" aria-label="Share the network"><h2>${esc(found.name)}</h2><p>Point the camera of a phone at this code, and it joins the network.</p>${qrCode(found.code, 'Code for the network')}${found.password ? `<code>${esc(found.password)}</code>` : '<p>This network has no password.</p>'}<div>${found.password ? `<button ${on('wifi:copy-password', id)}>Copy Password</button>` : ''}<button class="primary" ${on('layer:close')}>Done</button></div></div>`,
     { dim: true },
   );
 }
@@ -92,10 +92,15 @@ export function initWifiDialogs() {
     'wifi:other': () => openOther(),
     'wifi:company': (name) => openOther(name, 'company'),
     'wifi:share': share,
-    'wifi:copy-password': (password) => {
-      navigator.clipboard.writeText(password);
+    'wifi:copy-password': async (id) => {
       closeLayer();
-      notify('settings', 'Copied', 'The password was copied to the clipboard.');
+      try {
+        // The system copies it itself, so that it stays out of the history of the clipboard.
+        const done = await withProof(() => call('passwords.copy', 'network', id).then(() => true));
+        if (done) notify('settings', 'Copied', 'The password was copied to the clipboard.');
+      } catch ({ message }) {
+        notify('settings', 'The password was not copied', message);
+      }
     },
   });
   document.addEventListener('submit', ({ target }) => {
