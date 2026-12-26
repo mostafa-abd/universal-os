@@ -75,3 +75,17 @@ test('a letter that could not be moved counts as unread again', async () => {
   await rest();
   assert.equal(unread(), before);
 });
+
+test('a letter whose account was removed gets another sender, and says so', async () => {
+  runAction('mail:write-to', 'noor@example.org');
+  await rest();
+  assert.ok(mail.render().body.includes('class="compose"'));
+  answers['mail.accounts'] = () => [{ id: 'b@example.org', address: 'b@example.org', name: 'B' }];
+  runAction('mail:start');
+  await rest();
+  assert.ok(mail.render().body.includes('The account of this message was removed.'));
+  answers['mail.send'] = () => ({ saved: true });
+  runAction('mail:send');
+  await rest();
+  assert.equal(sent('mail.send')?.account, 'b@example.org');
+});

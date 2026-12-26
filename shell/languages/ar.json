@@ -114,6 +114,8 @@
     "Only one of them is locked, or each has its own password. The one from the backup is called “{}”.": "أحدهما فقط مقفل، أو لكل منهما كلمة سر خاصة به. اسم المجلد المستعاد من النسخة الاحتياطية «{}».",
     "Send it, or close it to keep it in Drafts.": "أرسلها، أو أغلقها لتبقى في المسودات.",
     "Some files are not in the backup": "بعض الملفات ليست في النسخة الاحتياطية",
+    "The account of this message was removed. It now has another sender, and files that only the removed account had are no longer attached.": "أُزيل حساب هذه الرسالة، وأصبح لها الآن مرسل آخر، ولم تعد مرفقةً بها الملفات التي لم تكن إلا في الحساب المُزال.",
+    "The account of this message was removed. It now has another sender.": "أُزيل حساب هذه الرسالة، وأصبح لها الآن مرسل آخر.",
     "The folder that this file belongs to is locked": "المجلد الذي ينتمي إليه هذا الملف مقفل",
     "The item is in the folder that it would replace. Move it to another folder first.": "العنصر موجود داخل المجلد الذي سيحل محله. انقله إلى مجلد آخر أولًا.",
     "The key could not be created": "لم يُنشأ مفتاح",

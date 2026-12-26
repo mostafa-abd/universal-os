@@ -85,19 +85,38 @@ function keepLetters() {
   if (JSON.stringify(next) !== JSON.stringify(prefs.mailLetters)) setPref('mailLetters', next);
 }
 
+/** Whoever wrote has to know that another address is the sender now, and what is not there any more. */
+const movedText = (lost) =>
+  lost
+    ? 'The account of this message was removed. It now has another sender, and files that only the removed account had are no longer attached.'
+    : 'The account of this message was removed. It now has another sender.';
+
+/** The account of a letter that is open can be removed while somebody writes. */
+function moveLetters() {
+  const ids = accounts().map(({ id }) => id);
+  for (const letter of underway) {
+    if (letter.busy || !ids.length || ids.includes(letter.account)) continue;
+    const [{ account, answered, draft, lost }] = lettersAgain([letter], ids);
+    Object.assign(letter, { account, answered, draft, saved: {}, problem: movedText(lost) });
+  }
+}
+
 /** Shows them again when the accounts are known. */
 export function restoreLetters() {
+  moveLetters();
   const back = lettersAgain(
     older,
     accounts().map(({ id }) => id),
   );
   if (!back.length) return;
   older = [];
-  for (const { wasSent, ...about } of back) {
+  for (const { wasSent, isMoved, lost, ...about } of back) {
     // Nobody heard the answer of the server.
     const problem = wasSent
       ? 'This message may already have been sent. Look in Sent before you send it again.'
-      : '';
+      : isMoved
+        ? movedText(lost)
+        : '';
     newTab(APP, { writing: begun({ ...about, saved: {}, problem }) });
   }
   notify(
@@ -220,6 +239,7 @@ async function send() {
     onChange(account, 'sent');
   } catch ({ message }) {
     Object.assign(letter, { busy: false, problem: message });
+    moveLetters();
     // Its tab was closed meanwhile.
     if (!holderOf(letter)) bringBack(letter);
   }

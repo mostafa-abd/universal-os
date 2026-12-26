@@ -231,8 +231,8 @@ export function lettersAgain(kept, accounts) {
     if (accounts.includes(account)) return { account, draft, answered, wasSent };
     const files = draft.files.filter(({ uid }) => !uid);
     return {
-      ...{ account: accounts[0], answered: null, wasSent },
-      draft: { ...draft, draft: null, files },
+      ...{ account: accounts[0], answered: null, wasSent, isMoved: true },
+      ...{ draft: { ...draft, draft: null, files }, lost: draft.files.length - files.length },
     };
   });
 }
