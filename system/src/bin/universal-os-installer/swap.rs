@@ -345,6 +345,12 @@ fn back(disk: &Disk) -> Answer<Value> {
         all.push((part, undo));
     }
     let (part, undo) = right_one(all, &table).ok_or("This disk has no saved state of Windows to return to")?;
+    // An old kind of table came from a Windows that cannot start now, so it can do nothing about this.
+    if undo.gpt || !undo.is_switched(&table) {
+        if let Some(problem) = ntfs::state(&part.path)? {
+            return Err(problem);
+        }
+    }
     if undo.is_switched(&table) {
         undo.fits(&table, Path::new(FOLDER))?;
         undo.go_back(&disk.path, disk.size)?;
@@ -424,6 +430,12 @@ mod tests {
         settle();
         let disk = made_up();
         let what = std::env::var("UOS_DO").unwrap();
+        if what == "back-asleep" {
+            // The script has put a sleep file on it. Windows would wake up on another partition than it knows.
+            let table = disks::table_of(&disk.path).unwrap();
+            assert!(back(&disk).unwrap_err().contains("hibernation"));
+            return assert_eq!(disks::table_of(&disk.path).unwrap(), table);
+        }
         if what == "back" {
             careful::resume(&disk).unwrap();
             back(&made_up()).unwrap();
