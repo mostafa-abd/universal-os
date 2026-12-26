@@ -304,6 +304,14 @@ pub fn put(source: &Source, to: &Path, on_bytes: &mut dyn FnMut(u64) -> bool) ->
             return Err(reason);
         }
     }
+    // An unfinished copy can be older than what is brought now. A journal in it that belongs to another
+    // state of a database would destroy that one.
+    if is_folder {
+        let own: HashSet<PathBuf> = files.iter().map(|(path, _)| long_name::fit_path(path)).collect();
+        for (path, _) in files_at(&new, Path::new(""))?.into_iter().filter(|(path, _)| !own.contains(path)) {
+            fs::remove_file(new.join(path)).map_err(why)?;
+        }
+    }
     settle(&new);
     done.aside = set_aside(to)?;
     fs::rename(&new, to).map_err(why)?;
@@ -545,6 +553,17 @@ pub mod tests {
         put(&at(&package, &sums, "data/a/1"), &to, &mut go).unwrap();
         assert_eq!(fs::read_to_string(to.join("in/two")).unwrap(), "22");
         assert_eq!(fs::read_dir(made.home()).unwrap().count(), 1);
+    }
+
+    #[test]
+    fn what_another_copy_has_left_does_not_come_along() {
+        let (made, package, sums) = made("left-over");
+        let to = made.home().join("a");
+        // Before the power cut, the program had one more file, such as the journal of a database.
+        fs::create_dir_all(beside(&to).join("in")).unwrap();
+        fs::write(beside(&to).join("in/two-journal"), "old").unwrap();
+        put(&at(&package, &sums, "data/a/1"), &to, &mut go).unwrap();
+        assert_eq!(walk(&to, Path::new("")).unwrap().len(), 2);
     }
 
     #[test]
