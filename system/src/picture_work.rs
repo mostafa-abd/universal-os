@@ -93,9 +93,27 @@ fn upright(way: u16) -> &'static str {
     }
 }
 
+/// Where a picture of any format says how it was taken.
+fn notes_of(picture: &[u8]) -> Option<&[u8]> {
+    match format_of(picture)? {
+        "png_pipe" => png_parts(picture).into_iter().find(|part| &part[4..8] == b"eXIf").map(|part| &part[8..part.len() - 4]),
+        "webp_pipe" => {
+            let (_, notes) = webp_parts(picture).into_iter().find(|(name, _)| *name == b"EXIF")?;
+            Some(notes.strip_prefix(b"Exif\0\0").unwrap_or(notes))
+        }
+        _ => properties::camera_notes(picture).map(|place| &picture[place]),
+    }
+}
+
+/// The filter that turns the points of a picture that also says how it stands. It is still mirrored
+/// after that when it was before, and in a mirror right is left.
+fn turning(way: u16, is_right: bool) -> &'static str {
+    if is_right != [2, 4, 5, 7].contains(&way) { "transpose=1" } else { "transpose=2" }
+}
+
 fn way_of(picture: &[u8]) -> u16 {
-    let way = properties::camera_notes(picture).and_then(|place| {
-        let notes = Notes::new(&picture[place]);
+    let way = notes_of(picture).and_then(|notes| {
+        let notes = Notes::new(notes);
         let first = notes.table(notes.long(4)? as usize);
         first.iter().find(|entry| entry.tag == WAY).and_then(|entry| notes.small(entry.at))
     });
@@ -171,7 +189,7 @@ pub fn turn(path: &str, way: &str) -> Answer<Value> {
             stand(&picture, next).ok_or("The information in this picture is damaged, so it was not turned")?
         }
         "png_pipe" | "webp_pipe" | "bmp_pipe" if !moves(&picture) => {
-            draw(&full, format, if quarters == 1 { "transpose=1" } else { "transpose=2" }, format.trim_end_matches("_pipe"), true)?
+            draw(&full, format, turning(way_of(&picture), quarters == 1), format.trim_end_matches("_pipe"), true)?
         }
         _ => return Err("This type of picture cannot be turned here. First convert it to PNG".into()),
     };
@@ -450,6 +468,37 @@ mod tests {
         let part = |(name, bytes): &(&[u8], &[u8])| [name, &(bytes.len() as u32).to_le_bytes()[..], bytes, &[0][..bytes.len() % 2]].concat();
         let body: Vec<u8> = parts.iter().flat_map(part).collect();
         [b"RIFF", &(body.len() as u32 + 4).to_le_bytes()[..], b"WEBP", &body].concat()
+    }
+
+    #[test]
+    fn a_mirrored_picture_turns_to_the_side_that_was_wanted() {
+        // Three points wide and two high, each with its own number, turned like ffmpeg does it.
+        type Points = Vec<Vec<u8>>;
+        let flip = |points: &Points| -> Points { points.iter().map(|row| row.iter().rev().copied().collect()).collect() };
+        let swap = |points: &Points| -> Points { (0..points[0].len()).map(|at| points.iter().map(|row| row[at]).collect()).collect() };
+        let vflip = |points: &Points| -> Points { points.iter().rev().cloned().collect() };
+        let draw = |filter: &str, points: &Points| {
+            filter.split(',').fold(points.clone(), |points, step| match step {
+                "hflip" => flip(&points),
+                "vflip" => vflip(&points),
+                "transpose=0" => swap(&points),
+                "transpose=1" => flip(&swap(&points)),
+                "transpose=2" => vflip(&swap(&points)),
+                "transpose=3" => flip(&vflip(&swap(&points))),
+                _ => points,
+            })
+        };
+        let points: Points = vec![vec![1, 2, 3], vec![4, 5, 6]];
+        for way in 1..=8 {
+            for (is_right, wanted) in [(true, "transpose=1"), (false, "transpose=2")] {
+                let seen = draw(upright(way), &draw(turning(way, is_right), &points));
+                assert_eq!(seen, draw(wanted, &draw(upright(way), &points)), "{way} {is_right}");
+            }
+        }
+        let notes = b"MM\0\x2A\0\0\0\x08\0\x01\x01\x12\0\x03\0\0\0\x01\0\x05\0\0\0\0\0\0";
+        assert_eq!(way_of(&png(&[(b"IHDR", b"x"), (b"eXIf", notes), (b"IEND", b"")])), 5);
+        assert_eq!(way_of(&webp(&[(b"VP8L", b"x"), (b"EXIF", &[b"Exif\0\0", &notes[..]].concat())])), 5);
+        assert_eq!(way_of(&webp(&[(b"EXIF", notes)])), 5);
     }
 
     #[test]
