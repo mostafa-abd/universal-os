@@ -56,45 +56,81 @@ export function togglePopover(selector, trigger) {
   return true;
 }
 
-/** A dialog that waits below what came above it: { place, isDim, field }. */
-let waiting = null;
+/** Dialogs that wait below what came above them, the last one on top: { place, isDim, field }. */
+const waiting = [];
+/** Forms that were sent, or in which a button was pressed. What opens next belongs to them. */
+const answered = new WeakSet();
+/** Forms in which somebody typed something. */
+const written = new WeakSet();
+
+/** So long after a press what opens still belongs to it. A form that was sent has more time. */
+const ANSWER_TIME = 3000;
+
+const placeOf = (dialog) => waiting.findIndex(({ place }) => place.contains(dialog));
+const kindOf = (dialog) => `${dialog?.className} ${dialog?.getAttribute('aria-label')}`;
 
 /** Puts the open dialog aside with everything that was typed in it. */
 function letDialogWait(layer) {
-  if (layer.hidden || waiting || !$('#layer > .dialog')) return;
+  if (layer.hidden || !$('#layer > .dialog')) return;
   const place = document.createElement('div');
-  waiting = { place, isDim: layer.classList.contains('dim'), field: document.activeElement };
+  const field = document.activeElement;
   place.className = 'waiting-dialog';
-  place.append(...layer.childNodes);
+  place.append(
+    ...[...layer.childNodes].filter((node) => !waiting.some((one) => one.place === node)),
+  );
   place.hidden = true;
+  waiting.push({ place, isDim: layer.classList.contains('dim'), field });
+}
+
+/** Whoever asked something in a dialog that waits still finds it on the page. */
+const showWaiting = (layer) => waiting.forEach(({ place }) => layer.append(place));
+
+/** The next step of a dialog takes its place, also while it waits below something else. */
+function putInstead(layer, html, isDim, at) {
+  const place = document.createElement('div');
+  place.className = 'waiting-dialog';
+  place.hidden = true;
+  place.innerHTML = html;
+  waiting[at].place.remove();
+  waiting[at] = { place, isDim, field: null };
+  showWaiting(layer);
+  return place.querySelector('.dialog');
 }
 
 /**
- * Shows something in front of everything. With `above`, a dialog that is open already comes back
- * after it: that is for what a key opens anywhere, and for what opens by itself.
+ * Shows something in front of everything, and returns its dialog. With `above`, a dialog that is
+ * open already comes back after it: that is for what a key opens anywhere, and for what opens by
+ * itself. A form that somebody fills in waits in any case, unless what opens is its answer.
+ * `instead` is the dialog of which this is the next step.
  */
-export function openLayer(html, { dim = false, above = false } = {}) {
+export function openLayer(html, { dim = false, above = false, instead = null } = {}) {
   const layer = $('#layer');
-  if (above) letDialogWait(layer);
+  const at = instead ? placeOf(instead) : -1;
+  if (at >= 0) return putInstead(layer, html, dim, at);
+  if (above || (!instead && isFillingIn() && !answered.has($('#layer > form'))))
+    letDialogWait(layer);
   layer.innerHTML = html;
-  // Whoever asked something there still finds it on the page.
-  if (waiting) layer.append(waiting.place);
+  const dialog = $('#layer > .dialog');
+  // The same question a second time, such as from a key that was pressed twice.
+  const last = waiting.at(-1);
+  if (dialog && last && kindOf(last.place.querySelector('.dialog')) === kindOf(dialog))
+    waiting.pop();
+  showWaiting(layer);
   layer.classList.toggle('dim', dim);
   layer.removeAttribute('data-behind');
   layer.hidden = false;
   // The keyboard works in what opened, not in what lies behind it.
-  const dialog = layer.querySelector('.dialog');
-  if (!dialog) return;
+  if (!dialog) return null;
   dialog.tabIndex = -1;
   dialog.focus({ preventScroll: true });
+  return dialog;
 }
 
 /** The dialog that waited below is the open one again. */
 function bringBack(layer) {
-  const { place, isDim, field } = waiting;
-  waiting = null;
+  const { place, isDim, field } = waiting.pop();
   layer.classList.toggle('dim', isDim);
-  layer.replaceChildren(...place.childNodes);
+  layer.replaceChildren(...place.childNodes, ...waiting.map((one) => one.place));
   (layer.contains(field) ? field : $('#layer > .dialog')).focus({ preventScroll: true });
 }
 
@@ -107,7 +143,7 @@ export function closeLayer() {
     old.id = '';
     old.inert = true;
     old.classList.add('layer-leaving');
-    old.querySelector('.waiting-dialog')?.remove();
+    old.querySelectorAll('.waiting-dialog').forEach((place) => place.remove());
     old.querySelectorAll('[id]:not(svg *)').forEach((node) => node.removeAttribute('data-action'));
     layer.after(old);
     old
@@ -115,15 +151,62 @@ export function closeLayer() {
       .finished.catch(() => {})
       .then(() => old.remove());
   }
-  if (waiting) return bringBack(layer);
+  if (waiting.length) return bringBack(layer);
   layer.hidden = true;
   layer.innerHTML = '';
 }
 
-/** Also a dialog that waits below, for the lock and the end of the day. */
+/**
+ * Closes this dialog and no other one: also while it waits below something, and not at all when
+ * it is gone already. For a dialog that ends by itself, or after an answer that took a while.
+ */
+export function closeDialog(dialog) {
+  if (!dialog?.isConnected) return;
+  const at = placeOf(dialog);
+  if (at < 0) return closeLayer();
+  const [{ place }] = waiting.splice(at, 1);
+  place.remove();
+}
+
+/** Also the dialogs that wait below, for the end of the day. */
 export function closeLayers() {
+  for (const { place } of waiting.splice(0)) place.remove();
   closeLayer();
-  closeLayer();
+}
+
+/** What somebody wrote is still there after the lock, but no password and no question. */
+export function closeForLock() {
+  const staying = (dialog) => written.has(dialog) && !dialog.matches('.password-dialog');
+  for (const { place } of [...waiting]) {
+    const dialog = place.querySelector('.dialog');
+    if (!staying(dialog)) closeDialog(dialog);
+  }
+  for (let left = waiting.length; left >= 0 && layerIsOpen(); left--)
+    if (!staying($('#layer > form'))) closeLayer();
+}
+
+/** For what opens a window: panels and questions go, but not a form that somebody fills in. */
+export function closeForWindow() {
+  if (!isFillingIn()) closeLayer();
+}
+
+/**
+ * For what needs the whole screen for a while, such as Mission Control. Answers with a function
+ * that shows the form again that somebody was filling in.
+ */
+export function putAside() {
+  const layer = $('#layer');
+  closeForWindow();
+  if (!isFillingIn()) return () => {};
+  letDialogWait(layer);
+  showWaiting(layer);
+  layer.hidden = true;
+  const mine = waiting.at(-1);
+  return () => {
+    if (!layer.hidden || !mine || waiting.at(-1) !== mine) return;
+    layer.hidden = false;
+    bringBack(layer);
+  };
 }
 
 /**
@@ -149,6 +232,11 @@ export function answerWithEnter(event) {
 
 export function initOverlays() {
   onBeforeAction((event, element) => {
+    const form = element?.closest('#layer > form');
+    if (form) {
+      answered.add(form);
+      setTimeout(() => answered.delete(form), ANSWER_TIME);
+    }
     if (element?.closest(menus.join())) {
       element.classList.add('picked');
       closePopovers({ picked: true });
@@ -157,8 +245,19 @@ export function initOverlays() {
       !event.target.closest('.popover:not(#stack), #menu-bar, .banner')
     )
       closePopovers();
-    if (event.target.id === 'layer' || event.target.dataset.backdrop === 'true') closeLayer();
+    // A click beside a form does not throw away what was written in it. Cancel and Escape do.
+    const isBeside = event.target.id === 'layer' || event.target.dataset.backdrop === 'true';
+    if (isBeside && !written.has($('#layer > form'))) closeLayer();
   });
   registerActions({ 'layer:close': closeLayer });
+  // Before the form does its work, and again as soon as somebody goes on writing in it.
+  document.addEventListener('submit', ({ target }) => answered.add(target), true);
+  const onInput = ({ target }) => {
+    const form = target.closest?.('#layer > form');
+    if (!form) return;
+    answered.delete(form);
+    written.add(form);
+  };
+  document.addEventListener('input', onInput, true);
   document.addEventListener('keydown', answerWithEnter);
 }

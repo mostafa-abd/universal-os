@@ -30,7 +30,7 @@ import { problemWithNew, stayFor } from '../data/vaults.js';
 import { onScreenLock } from './lock-screen.js';
 import { item } from './menu.js';
 import { notify } from './notifications.js';
-import { closeLayer, layerIsOpen } from './overlays.js';
+import { closeDialog, layerIsOpen } from './overlays.js';
 import { frontApp, onRealWindows, openApps, realWindows, setGate } from './real-windows.js';
 import {
   activeApp,
@@ -256,13 +256,14 @@ async function submitFirst(form) {
     text: 'It opens your locked apps if you forget the password. Without both, encrypted data will be lost, and no one can restore it. Keep it on paper, away from this computer.',
     fields: `${keyView(key)}${lastGroup('id="last-group" required')}`,
     go: 'Lock App',
+    instead: form,
   });
   // The password never outlives its dialog.
   afterForm('app-lock-key', () => (plan = null));
 }
 
 async function submitKey(form) {
-  if (!plan) return closeLayer();
+  if (!plan) return closeDialog(form);
   const problem = problemWithLastGroup(plan.key, valueOf(form, 'last-group'));
   if (problem) return refuse(form, problem);
   const { app, password, encrypt, key } = plan;

@@ -7,7 +7,7 @@ import { registerActions } from '../core/actions.js';
 import { $, esc, on } from '../core/dom.js';
 import { call, onSystem, system } from '../core/system.js';
 import { notify } from '../shell/notifications.js';
-import { closeLayer } from '../shell/overlays.js';
+import { closeDialog } from '../shell/overlays.js';
 import { renderWindow, windows } from '../shell/windows.js';
 import { button, row, switchRow } from './settings-rows.js';
 import { afterForm, openForm, secret, send } from './password-dialog.js';
@@ -57,6 +57,7 @@ export async function askComputer(title, what, values = {}, why = '') {
         text: why || 'This changes who can reach this computer.',
         fields: secret('warden-password', 'Password'),
         go: 'Continue',
+        instead: form,
       });
       // Nobody typed it, so a menu shows again what is true.
       afterForm('warden-password', () => {
@@ -67,7 +68,7 @@ export async function askComputer(title, what, values = {}, why = '') {
       });
     });
   }
-  if (form?.isConnected) closeLayer();
+  closeDialog(form);
   await loadComputer();
   return true;
 }

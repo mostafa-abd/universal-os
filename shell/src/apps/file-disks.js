@@ -10,7 +10,7 @@ import { noteOpened } from '../data/file-history.js';
 import { setDiskPlaces } from '../data/folders.js';
 import { item as menuItem, line } from '../shell/menu.js';
 import { notify } from '../shell/notifications.js';
-import { closeLayer, layerIsOpen, openLayer } from '../shell/overlays.js';
+import { closeDialog, openLayer } from '../shell/overlays.js';
 import { askName } from './file-ask.js';
 import { diskIconRow, diskPicture } from './file-icons.js';
 import { openRows } from './file-rows.js';
@@ -145,7 +145,7 @@ async function unlock(form) {
   try {
     const id = await call('disks.unlock', Number(form.dataset.disk), field.value);
     if (!form.isConnected) return;
-    closeLayer();
+    closeDialog(form);
     await load();
     show(id);
   } catch ({ message }) {
@@ -257,8 +257,7 @@ function accept({ disks, lost = [] }) {
   const form = $('[data-form="disk-password"]');
   // While it unlocks, the answer closes the dialog and shows the disk.
   const isUnlocking = $('.primary', form ?? document)?.disabled;
-  if (form && layerIsOpen() && !isUnlocking && findDisk(form.dataset.disk)?.state !== 'locked')
-    closeLayer();
+  if (form && !isUnlocking && findDisk(form.dataset.disk)?.state !== 'locked') closeDialog(form);
   for (const disk of disks)
     if (disk.readOnly && disk.note && !before.some(({ id, note }) => id === disk.id && note))
       notify('files', disk.name, disk.note);

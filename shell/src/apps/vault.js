@@ -24,7 +24,7 @@ import {
 import { onScreenLock } from '../shell/lock-screen.js';
 import { item as row, line, submenu } from '../shell/menu.js';
 import { notify } from '../shell/notifications.js';
-import { closeLayer, openLayer } from '../shell/overlays.js';
+import { closeDialog, closeLayer, openLayer } from '../shell/overlays.js';
 import { earlierButton, hasEarlier, initEarlier, stillReadable } from './earlier.js';
 import { afterForm, openForm, refuse, secret, send } from './password-dialog.js';
 import { withLock } from './previews.js';
@@ -184,13 +184,14 @@ async function submitLock(form) {
     text: `It opens ${quoted(path)} if you forget the password. Without both, the files will be lost, and no one can restore them. Keep it on paper, away from this computer.`,
     fields: `${keyView(key)}<button type="button" class="link-button" ${on('vault:print')}>Print…</button>${lastGroup('id="last-group" required')}`,
     go: 'Lock Folder',
+    instead: form,
   });
   // The password never outlives its dialog.
   afterForm('vault-key', () => (plan = null));
 }
 
 async function submitKey(form) {
-  if (!plan) return closeLayer();
+  if (!plan) return closeDialog(form);
   const problem = problemWithLastGroup(plan.key, valueOf(form, 'last-group'));
   if (problem) return refuse(form, problem);
   const { path, password, stay, key } = plan;
@@ -460,7 +461,7 @@ export function initVaults({ leave: letGo, changed }) {
     if (!locked) return;
     for (const { path, state, stay } of vaults().folders)
       if (state === 'open' && stay !== 'close') leave(path);
-    if ($('#layer [data-form^="vault-"]')) closeLayer();
+    closeDialog($('#layer [data-form^="vault-"]')?.closest('.dialog'));
   });
   update();
 }

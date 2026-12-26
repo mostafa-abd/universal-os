@@ -1,7 +1,7 @@
 /** Opening .exe and .msi files on Universal OS itself. Wine is downloaded the first time. */
 import { symbol } from '../art/icons.js';
 import { registerActions } from '../core/actions.js';
-import { $, esc, on } from '../core/dom.js';
+import { esc, on } from '../core/dom.js';
 import { findApp } from '../data/catalog.js';
 import { formatBytes } from '../data/home-files.js';
 import {
@@ -14,7 +14,7 @@ import {
   windowsSupport,
 } from '../data/real-apps.js';
 import { notify } from '../shell/notifications.js';
-import { closeLayer } from '../shell/overlays.js';
+import { closeDialog, closeLayer } from '../shell/overlays.js';
 import { renderWindow } from '../shell/windows.js';
 import { dialog, endProgress, fail, progress, showProgress, startApp } from './installer.js';
 import { hasRoom } from './store-room.js';
@@ -31,8 +31,6 @@ let support = null;
 
 const cancel = `<button ${on('layer:close')}>Cancel</button>`;
 const nameOf = (path) => path.slice(path.lastIndexOf('/') + 1);
-/** Changes a dialog only as long as it is still the one on the screen. */
-const isShown = (dialog) => Boolean(dialog) && $('#layer > .dialog') === dialog;
 
 /** Asks before anything is downloaded or started. */
 async function open(path) {
@@ -131,7 +129,7 @@ async function run(path, whole = false) {
 function onStep({ step, id }) {
   if (current) current.id = id;
   // From here on the program shows its own window.
-  if (current && step !== 'prepare' && isShown(current.dialog)) closeLayer();
+  if (step !== 'prepare') closeDialog(current?.dialog);
 }
 
 const busy = () =>

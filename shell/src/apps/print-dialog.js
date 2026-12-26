@@ -16,7 +16,7 @@ import { placeOfKind } from '../data/places.js';
 import { folderName, nameOf, showChange, throwAway } from '../data/text-files.js';
 import { symbol } from '../art/icons.js';
 import { notify } from '../shell/notifications.js';
-import { closeLayer, openLayer } from '../shell/overlays.js';
+import { closeDialog, closeLayer, openLayer } from '../shell/overlays.js';
 import { chooseTarget } from './file-dialog.js';
 
 const plain = { papers: PDF_PAPERS, paper: 'A4', canColor: true, color: true, canBoth: false };
@@ -229,7 +229,7 @@ async function print() {
   const shown = form();
   try {
     await call('print.start', wish);
-    if (shown.isConnected) closeLayer();
+    closeDialog(shown);
   } catch ({ message }) {
     if (!shown.isConnected) return notify(source.app, 'Not printed', message);
     status.textContent = message;

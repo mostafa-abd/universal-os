@@ -1,13 +1,13 @@
 /** Privacy & Security: what protects the computer at a glance, and the ways to change it. */
 import { registerActions } from '../core/actions.js';
-import { esc, on } from '../core/dom.js';
+import { $, esc, on } from '../core/dom.js';
 import { prefs } from '../core/prefs.js';
 import { call, installed, system } from '../core/system.js';
 import { symbol } from '../art/icons.js';
 import { listsText, lookUpPage, overview, summary } from '../data/safety.js';
 import { knownAccount, loadAccount } from '../shell/account.js';
 import { notify } from '../shell/notifications.js';
-import { closeLayer, openLayer } from '../shell/overlays.js';
+import { closeDialog, closeLayer, openLayer } from '../shell/overlays.js';
 import { nowUsed } from '../shell/uses-signs.js';
 import { renderWindow } from '../shell/windows.js';
 import { chooseAnything, chooseFile } from './file-dialog.js';
@@ -173,8 +173,9 @@ function showFound({ files, found }) {
 async function trash(path, button) {
   try {
     await call('files.trash', path);
+    const dialog = button.closest('.found-bad');
     button.closest('.pick-row').remove();
-    if (!document.querySelector('.found-bad .pick-row')) closeLayer();
+    if (!$('.pick-row', dialog)) closeDialog(dialog);
   } catch ({ message }) {
     button.disabled = true;
     notify('settings', 'It could not be moved', message);

@@ -1,6 +1,6 @@
 import { symbol } from '../art/icons.js';
 import { registerActions, runAction } from '../core/actions.js';
-import { $, esc, on } from '../core/dom.js';
+import { esc, on } from '../core/dom.js';
 import { prefs, setPref } from '../core/prefs.js';
 import { system } from '../core/system.js';
 import { iconFor } from '../data/apps.js';
@@ -106,11 +106,10 @@ function install(id) {
  * ready, or fail, minutes later, when somebody writes in another dialog. That one comes back.
  */
 export function dialog(id, title, text, buttons, more = '') {
-  openLayer(
+  return openLayer(
     `<div class="dialog ${more ? 'versions' : ''} glass thick" role="alertdialog" aria-label="${title}">${iconFor(id)}<h2>${title}</h2><p>${text}</p>${more}<div>${buttons}</div></div>`,
     { dim: true, above: isFillingIn() },
   );
-  return $('#layer > .dialog');
 }
 
 /** Finds the versions of an app and offers first what runs on this computer alone. */
@@ -118,13 +117,12 @@ async function chooseVersion(id) {
   const app = findApp(id);
   const fromApple = app.source === 'apple';
   if (!canSearch() || wayOf(app) === 'direct' || (system && canStart(app))) return install(id);
-  dialog(
+  const looking = dialog(
     id,
     app.name,
     'Searching for a version that runs on this computer…',
     `<button ${on('layer:close')}>Cancel</button>`,
   );
-  const looking = document.querySelector('.dialog');
   let problem = '';
   const others = await otherVersions(id).catch(({ message }) => ((problem = message), []));
   // The dialog was closed, or another one took its place.
@@ -159,10 +157,9 @@ async function chooseVersion(id) {
       ? 'This is a package that only Windows itself can open.'
       : `${sources[app.source]} apps cannot start on this computer.`;
   const text = system ? `${reason} ${today ?? found}` : found;
-  closeLayer();
   openLayer(
     `<div class="dialog versions glass thick" role="dialog" aria-label="${app.name}">${iconFor(id)}<h2>${app.name}</h2><p>${text}</p>${others.map(choice).join('')}${inPlay}${choice(app)}<div><button ${on('layer:close')}>Cancel</button></div></div>`,
-    { dim: true },
+    { dim: true, instead: looking },
   );
 }
 

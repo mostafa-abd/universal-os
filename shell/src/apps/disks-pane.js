@@ -15,7 +15,7 @@ import {
   newFormats,
 } from '../data/storage.js';
 import { notify } from '../shell/notifications.js';
-import { closeLayer, openLayer } from '../shell/overlays.js';
+import { closeDialog, closeLayer, openLayer } from '../shell/overlays.js';
 import { renderWindow, windows } from '../shell/windows.js';
 import { chooseFile } from './file-dialog.js';
 import { choice, openForm, refuse } from './password-dialog.js';
@@ -143,7 +143,7 @@ async function finish(form, title, job) {
   Object.assign(go, { disabled: true, textContent: 'Please wait…' });
   try {
     await job();
-    closeLayer();
+    closeDialog(form);
     return true;
   } catch ({ message }) {
     const text = message === 'password' ? 'This password is not correct' : message;

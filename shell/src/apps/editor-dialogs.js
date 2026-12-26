@@ -2,16 +2,17 @@
 import { registerActions } from '../core/actions.js';
 import { $, esc, on } from '../core/dom.js';
 import { iconFor } from '../data/apps.js';
-import { closeLayer, openLayer } from '../shell/overlays.js';
+import { closeDialog, openLayer } from '../shell/overlays.js';
 
-let answer = () => {};
+/** What to do with the answer of each dialog. Another one can lie above it, or wait below. */
+const answers = new WeakMap();
+const answer = (value, dialog = $('#layer > .dialog')) => answers.get(dialog)?.(value);
 /** Gives the focus back to the text after every dialog. */
 let goBack = () => {};
 
 /** Shows a dialog and waits for the answer. It is null when the dialog closes in another way. */
 function show(html) {
-  openLayer(html, { dim: true });
-  const dialog = $('#layer .dialog');
+  const dialog = openLayer(html, { dim: true });
   return new Promise((resolve) => {
     const watcher = new MutationObserver(() => dialog.isConnected || done(null));
     const done = (value) => {
@@ -20,11 +21,10 @@ function show(html) {
       setTimeout(goBack);
     };
     watcher.observe($('#layer'), { childList: true });
-    answer = (value) => {
-      if (!dialog.isConnected) return;
+    answers.set(dialog, (value) => {
       done(value);
-      closeLayer();
-    };
+      closeDialog(dialog);
+    });
   });
 }
 

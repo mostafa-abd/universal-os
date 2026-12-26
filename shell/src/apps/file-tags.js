@@ -20,7 +20,7 @@ import {
 } from '../data/tags.js';
 import { item as menuItem, line, submenu } from '../shell/menu.js';
 import { notify } from '../shell/notifications.js';
-import { closeLayer, openLayer } from '../shell/overlays.js';
+import { closeDialog, closeLayer, openLayer } from '../shell/overlays.js';
 import { hides } from './file-sidebar.js';
 import { foldout } from './foldout.js';
 import { tagDot, tagName } from './previews.js';
@@ -138,7 +138,7 @@ async function save(form) {
   if (!name.trim()) return;
   try {
     const tag = await saveTag(id, name, color);
-    closeLayer();
+    closeDialog(form);
     if (refs.length) await hooks.give(refs, tag.id);
   } catch ({ message }) {
     const problem = $('.problem', form);

@@ -211,7 +211,7 @@ function finish(value, folder) {
   box.stop?.();
   clearTimeout(timer);
   rememberFolder(placeOf(folder));
-  give(value);
+  give(value, frame());
 }
 
 function save() {

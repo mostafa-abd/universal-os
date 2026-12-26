@@ -4,7 +4,7 @@ import { $, esc, on } from '../core/dom.js';
 import { call, onSystem, system } from '../core/system.js';
 import { symbol } from '../art/icons.js';
 import { notify } from './notifications.js';
-import { closeLayer, openLayer } from './overlays.js';
+import { closeDialog, closeLayer, openLayer } from './overlays.js';
 
 /** Long enough that a click or a key that was meant for something else does not say yes. */
 const PAUSE = 700;
@@ -15,7 +15,7 @@ let waits = false;
 function ask(displays) {
   if (!displays.length) {
     waits = false;
-    return isOpen() && closeLayer();
+    return closeDialog($('#layer .share-screen'));
   }
   const one = displays.length === 1;
   const choices = displays

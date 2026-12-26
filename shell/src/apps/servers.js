@@ -26,7 +26,7 @@ import {
 import { addContextMenu } from '../shell/context-menu.js';
 import { item as menuItem, line } from '../shell/menu.js';
 import { notify } from '../shell/notifications.js';
-import { closeLayer, openLayer } from '../shell/overlays.js';
+import { closeDialog, closeLayer, openLayer } from '../shell/overlays.js';
 import { showDisk } from './file-disks.js';
 
 let redraw = () => {};
@@ -216,7 +216,7 @@ async function submit(form) {
     });
     if (folders) return form.isConnected && chooseFolder(form, folders);
     if (form.isConnected) {
-      closeLayer();
+      closeDialog(form);
       showDisk(id);
     } else notify('files', findServer(id)?.name ?? 'Files', 'It is now connected.');
   } catch ({ message }) {
@@ -298,7 +298,7 @@ async function signIn(form) {
   };
   try {
     const { id } = await signInTo(kind, listen);
-    if (form.isConnected) closeLayer();
+    closeDialog(form);
     showDisk(id);
   } catch ({ message }) {
     if (!form.isConnected) return;

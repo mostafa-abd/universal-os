@@ -31,17 +31,18 @@ import {
 import { loadSynced, syncedCalendars, syncedEvents } from '../data/synced.js';
 import { knownAccount } from '../shell/account.js';
 import { notify } from '../shell/notifications.js';
-import { closeLayer, openLayer } from '../shell/overlays.js';
+import { closeDialog, closeLayer, openLayer } from '../shell/overlays.js';
 
 /** Who the dialog is about: { id, name, address, kind } */
 let person = {};
 /** Which providers let this system in on their websites: { google, microsoft } */
 let known = {};
 
-const dialog = (form, label, content, buttons) =>
+/** `instead` is the dialog of which this is the next step. */
+const dialog = (form, label, content, buttons, instead) =>
   openLayer(
     `<form class="dialog mail-dialog glass thick" data-form="${form}" role="dialog" aria-label="${label}">${content}<p class="problem" role="alert"></p><div><button type="button" ${on('layer:close')}>Cancel</button>${buttons}</div></form>`,
-    { dim: true },
+    { dim: true, instead },
   );
 
 const field = (label, name, value, more = '') =>
@@ -113,9 +114,9 @@ const goesTo = ({ imap, smtp, calendar, contacts: people }) => [
 ];
 
 /** `found` is what the program behind the shell knows: { kind, imap, smtp, calendar, contacts } */
-function askPassword(found) {
+function askPassword(found, instead) {
   const provider = providers[found.kind];
-  if (known[found.kind]) return askWebsite(found.kind);
+  if (known[found.kind]) return askWebsite(found.kind, instead);
   if (!found.imap && !found.calendar && !found.contacts) {
     const { name, text, page } = provider ?? providers.oauth;
     dialog(
@@ -125,6 +126,7 @@ function askPassword(found) {
       page
         ? `<button type="button" class="primary" ${on('mail:go', page)}>Open Website</button>`
         : '',
+      instead,
     );
     return;
   }
@@ -140,13 +142,14 @@ function askPassword(found) {
     'Password of the account',
     `<h2>${provider ? provider.name : 'Sign in'}</h2>${note}${field(provider ? 'App password' : 'Password', 'password', '', 'type="password" required maxlength="1000"')}<p>It is sent only to <span dir="ltr">${esc(hosts.join(', '))}</span>.</p><details ${guess ? 'open' : ''}><summary>Servers</summary><p>Leave a server empty if you do not need it.</p>${server('imap', 'Incoming mail (IMAP)', found.imap)}${server('smtp', 'Outgoing mail (SMTP)', found.smtp)}${found.kind === 'google' ? '' : places}</details>`,
     '<button class="primary">Sign In</button>',
+    instead,
   );
   $('.mail-dialog [name="password"]').focus();
 }
 
 /* ---------- The website ---------- */
 
-function askWebsite(kind) {
+function askWebsite(kind, instead) {
   const name = providerName(kind);
   person.kind = kind;
   dialog(
@@ -154,14 +157,15 @@ function askWebsite(kind) {
     name,
     `<h2>${name}</h2><p>You sign in on the website of ${name}, in your browser. Your password is not entered here.</p>${kind === 'microsoft' ? `<p>${providers.microsoft.limits}</p>` : ''}`,
     '<button class="primary">Open Website</button>',
+    instead,
   );
   $('.mail-dialog .primary').focus();
 }
 
-function showWaiting() {
+function showWaiting(instead) {
   openLayer(
     `<div class="dialog mail-dialog glass thick" data-waiting role="dialog" aria-label="Sign in"><h2>Sign in in your browser</h2><p>This continues automatically when you have finished there.</p><p class="problem" role="alert"></p><div><button type="button" ${on('accounts:leave')}>Cancel</button></div></div>`,
-    { dim: true },
+    { dim: true, instead },
   );
 }
 
@@ -171,7 +175,7 @@ async function visit(form) {
     await ask('visit', { provider, address, name });
     return true;
   });
-  if (done) showWaiting();
+  if (done) showWaiting(form);
 }
 
 function signedIn({ problem, ...result }) {
@@ -181,7 +185,7 @@ function signedIn({ problem, ...result }) {
     else notify('settings', 'The account was not added', problem);
     return;
   }
-  if (waiting) closeLayer();
+  closeDialog(waiting);
   finished(result);
 }
 
@@ -212,7 +216,7 @@ async function submitPerson(form) {
     known = await ask('known');
     return ask('find', { address: person.address });
   });
-  if (found && form.isConnected) askPassword(found);
+  if (found && form.isConnected) askPassword(found, form);
 }
 
 /** Says what does not work of an account that was added. */
@@ -227,7 +231,7 @@ function finished({ id, works, problems }) {
 async function add(form, account) {
   const result = await work(form, 'Signing in…', () => ask('add', account));
   if (!result) return;
-  if (form.isConnected) closeLayer();
+  closeDialog(form);
   finished(result);
 }
 

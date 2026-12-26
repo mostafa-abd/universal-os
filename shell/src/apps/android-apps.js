@@ -4,7 +4,7 @@
  */
 import { symbol } from '../art/icons.js';
 import { registerActions } from '../core/actions.js';
-import { $, esc, on } from '../core/dom.js';
+import { esc, on } from '../core/dom.js';
 import { prefs } from '../core/prefs.js';
 import { formatBytes } from '../data/home-files.js';
 import { ANDROID } from '../data/live-apps.js';
@@ -18,7 +18,7 @@ import {
 } from '../data/real-apps.js';
 import { shellId } from '../data/store-ids.js';
 import { notify } from '../shell/notifications.js';
-import { closeLayer, openLayer } from '../shell/overlays.js';
+import { closeDialog, closeLayer, openLayer } from '../shell/overlays.js';
 import { renderWindow } from '../shell/windows.js';
 import { openPlay } from './google-play.js';
 import { dialog, endProgress, fail, progress, showProgress } from './installer.js';
@@ -37,8 +37,6 @@ let installing = null;
 const cancel = `<button ${on('layer:close')}>Cancel</button>`;
 const close = `<button class="primary" ${on('layer:close')}>OK</button>`;
 const nameOf = (path) => path.slice(path.lastIndexOf('/') + 1);
-/** Changes a dialog only as long as it is still the one on the screen. */
-const isShown = (dialog) => Boolean(dialog) && $('#layer > .dialog') === dialog;
 
 /** Fresh facts, or null after a dialog has said why there are none or why Android cannot run.
  * With `also: 'busy'` they come while it is being set up too. */
@@ -69,7 +67,6 @@ function choose(next = {}) {
     : 'Android apps run in a real Android inside Universal OS. It is';
   const slow = support.warning ? ` ${esc(support.warning)}` : '';
   const title = 'Set up Android apps?';
-  closeLayer();
   openLayer(
     `<div class="dialog versions glass thick" role="dialog" aria-label="${title}"><span class="way-icon">${symbol('android')}</span><h2>${title}</h2><p>${what} downloaded once from the servers of the Waydroid project. Not every app works in it.${slow}</p>${kind('free', 'Without Google', 'Apps come from F-Droid, a store of free apps, or from .apk files.', support.free)}${kind('play', 'With Google Play', 'Needs a Google account, and you register this computer with Google once.', support.play)}<div>${cancel}</div></div>`,
     { dim: true },
@@ -172,7 +169,7 @@ async function install(path) {
   );
   try {
     const app = await installApk(path);
-    if (isShown(waiting)) closeLayer();
+    closeDialog(waiting);
     const where = app ? 'You can find it in the dock and in Apps.' : 'It has no window of its own.';
     notify(app?.id ?? ANDROID, app?.name ?? name, `Installed. ${where}`);
   } catch ({ message }) {

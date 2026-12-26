@@ -15,7 +15,7 @@ import {
   tryKeys,
 } from '../shell/input.js';
 import { notify } from '../shell/notifications.js';
-import { closeLayer, openLayer } from '../shell/overlays.js';
+import { closeDialog, openLayer } from '../shell/overlays.js';
 import { renderWindow } from '../shell/windows.js';
 import { keysButton, record, recorderNote, recordingOf } from './keys-recorder.js';
 import { actionMenu, appMenu, kindOf, problemWithKeys } from './mouse-buttons.js';
@@ -226,7 +226,7 @@ let clock;
 function askToKeep(left) {
   clearInterval(clock);
   if (left == null) {
-    if ($('#keep-keys')) closeLayer();
+    closeDialog($('#keep-keys'));
     return draw();
   }
   const end = performance.now() + left * 1000;

@@ -10,7 +10,7 @@ import { prefs, reducedMotion } from '../core/prefs.js';
 import { call, installed, onSystem, system } from '../core/system.js';
 import { fileUrl, findHome } from '../data/home-files.js';
 import { wallpaperThumb } from './appearance.js';
-import { closeLayer, closePopovers } from './overlays.js';
+import { closeForWindow, closePopovers } from './overlays.js';
 
 export const savers = {
   clock: { name: 'Clock' },
@@ -119,7 +119,7 @@ const starts = {
 export function startSaver(kind = prefs.saver) {
   if (screen || document.body.classList.contains('locked') || !$('#power').hidden) return;
   closePopovers();
-  closeLayer();
+  closeForWindow();
   begun = Date.now();
   const known = savers[kind] ? kind : 'clock';
   const hasClock = known === 'clock' || (prefs.saverClock && known !== 'black');

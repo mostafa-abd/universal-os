@@ -17,7 +17,7 @@ import {
 } from '../data/picture.js';
 import { attempt } from '../shell/device.js';
 import { notify } from '../shell/notifications.js';
-import { closeLayer, openLayer } from '../shell/overlays.js';
+import { closeDialog, openLayer } from '../shell/overlays.js';
 import { canChangePicture, cannotChangePicture, mostBrightness } from '../shell/picture.js';
 import { renderWindow } from '../shell/windows.js';
 import {
@@ -369,7 +369,7 @@ function askToKeep(seconds) {
 function onView(next) {
   view = next;
   if (view?.left != null) askToKeep(view.left);
-  else if ($('#keep-display')) closeLayer();
+  else closeDialog($('#keep-display'));
   draw();
 }
 
@@ -399,7 +399,7 @@ export function initDisplaysPane() {
   registerActions({
     'displays:keep': () =>
       call('displays.keep').catch(({ message }) => {
-        closeLayer();
+        closeDialog($('#keep-display'));
         notify('settings', 'The display was not changed', message);
       }),
     'displays:back': () => call('displays.back').catch(() => {}),

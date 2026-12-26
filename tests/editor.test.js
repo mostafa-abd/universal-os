@@ -45,7 +45,8 @@ Object.assign(globalThis, {
 });
 globalThis.document = {
   ...{ ...node(), body: node(), documentElement: node(), createElement: node },
-  querySelector: (selector) => ({ '#layer': layer, '.file-dialog': frame })[selector] ?? node(),
+  querySelector: (selector) =>
+    ({ '#layer': layer, '#layer > .dialog': frame, '.file-dialog': frame })[selector] ?? node(),
   addEventListener: (event, listener) => (heard[event] ??= []).push(listener),
 };
 

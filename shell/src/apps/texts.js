@@ -24,7 +24,7 @@ import {
   shortTime,
 } from '../data/phone.js';
 import { notify } from '../shell/notifications.js';
-import { closeLayer, openLayer } from '../shell/overlays.js';
+import { closeDialog, openLayer } from '../shell/overlays.js';
 import { frontApp } from '../shell/real-windows.js';
 import { getActive, isSeen, onWindowsChange, openWindow, renderWindow } from '../shell/windows.js';
 import { app, button, emptyPage, phones } from './phone-state.js';
@@ -449,7 +449,7 @@ async function sendReply(form) {
   go.disabled = true;
   try {
     await ask(answer.notice ? 'reply' : 'text', { ...answer, text });
-    if (form.isConnected) closeLayer();
+    closeDialog(form);
   } catch ({ message }) {
     go.disabled = false;
     if (form.isConnected) $('.problem', form).textContent = message;

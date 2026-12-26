@@ -2,7 +2,7 @@
 import { $, esc, on } from '../core/dom.js';
 import { symbol } from '../art/icons.js';
 import { notify } from '../shell/notifications.js';
-import { closeLayer, openLayer } from '../shell/overlays.js';
+import { closeDialog, openLayer } from '../shell/overlays.js';
 
 export const secret = (id, label) =>
   `<input id="${id}" type="password" placeholder="${label}" aria-label="${label}" autocomplete="off" spellcheck="false" required maxlength="128">`;
@@ -11,11 +11,11 @@ export const secret = (id, label) =>
 export const choice = (id, label, options, now = '') =>
   `<label class="select"><select id="${id}" aria-label="${label}">${options.map(([value, name]) => `<option value="${esc(value)}" ${value === now ? 'selected' : ''}>${esc(name)}</option>`).join('')}</select>${symbol('select', 2.2)}</label>`;
 
-/** The first field gets the keyboard. */
-export function openForm(name, { title, text, fields, go, data = '' }) {
+/** The first field gets the keyboard. `instead` is the dialog of which this is the next step. */
+export function openForm(name, { title, text, fields, go, data = '', instead }) {
   openLayer(
     `<form class="dialog password-dialog glass thick" data-form="${name}" ${data} role="dialog" aria-label="${title}"><h2>${title}</h2><p role="status">${text}</p>${fields}<div><button type="button" ${on('layer:close')}>Cancel</button><button class="primary">${go}</button></div></form>`,
-    { dim: true },
+    { dim: true, instead },
   );
   $('.password-dialog :is(input, select, .primary)').focus();
 }
@@ -60,7 +60,7 @@ export async function send(form, busy, work) {
     return !problem;
   }
   if (!problem) {
-    closeLayer();
+    closeDialog(form);
     return true;
   }
   go.disabled = false;

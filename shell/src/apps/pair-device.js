@@ -2,7 +2,7 @@
 import { symbol } from '../art/icons.js';
 import { $, esc, on } from '../core/dom.js';
 import { call, onSystem } from '../core/system.js';
-import { closeLayer, isFillingIn, openLayer } from '../shell/overlays.js';
+import { closeDialog, isFillingIn, openLayer } from '../shell/overlays.js';
 
 let address = '';
 let dialog = null;
@@ -45,11 +45,9 @@ const watcher = globalThis.MutationObserver
 
 function show(about, nameOf) {
   if (about.end) {
-    if (dialog?.isConnected) {
-      dialog = null;
-      closeLayer();
-    }
-    return;
+    const mine = dialog;
+    dialog = null;
+    return closeDialog(mine);
   }
   ({ address } = about);
   // Each key that is pressed on the keyboard tells the same code again.
@@ -71,7 +69,7 @@ function submit(form) {
   const words = $('input', form)?.value.trim() ?? '';
   if ($('input', form) && !words) return;
   reply(words);
-  closeLayer();
+  closeDialog(form);
 }
 
 /** `nameOf` gives the name of a device by its address. */

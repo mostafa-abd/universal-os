@@ -70,7 +70,7 @@ globalThis.document = {
     // Nobody writes a text into the picture.
     selector === '.draw-field'
       ? null
-      : ({ '#layer': layer, '.file-dialog': frame }[selector] ?? node()),
+      : ({ '#layer': layer, '#layer > .dialog': frame, '.file-dialog': frame }[selector] ?? node()),
   addEventListener: (event, listener) => (heard[event] ??= []).push(listener),
 };
 

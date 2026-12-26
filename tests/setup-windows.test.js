@@ -17,7 +17,7 @@ Object.assign(globalThis, {
   matchMedia: () => ({ matches: true, addEventListener() {} }),
   document: {
     addEventListener() {},
-    querySelector: (name) => ({ '#layer': layer, '#layer .dialog': dialog })[name] ?? null,
+    querySelector: (name) => ({ '#layer': layer, '#layer > .dialog': dialog })[name] ?? null,
     querySelectorAll: () => [],
     documentElement: { dataset: {}, style: { setProperty() {} } },
   },

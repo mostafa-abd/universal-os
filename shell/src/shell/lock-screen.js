@@ -6,7 +6,7 @@ import { call, installed, onSystem, system } from '../core/system.js';
 import { avatar } from '../art/icons.js';
 import { dressLock } from './lock-picture.js';
 import { notify } from './notifications.js';
-import { closeLayers, closePopovers } from './overlays.js';
+import { closeForLock, closePopovers } from './overlays.js';
 
 let timer;
 const isLocked = () => document.body.classList.contains('locked');
@@ -38,7 +38,7 @@ function drawTime() {
 
 function closeAll() {
   closePopovers();
-  closeLayers();
+  closeForLock();
 }
 
 /**

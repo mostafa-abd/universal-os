@@ -13,7 +13,7 @@ import {
   switchWifi,
 } from '../shell/device.js';
 import { notify } from '../shell/notifications.js';
-import { closeLayer, openLayer } from '../shell/overlays.js';
+import { closeDialog, openLayer } from '../shell/overlays.js';
 import { renderWindow } from '../shell/windows.js';
 import { initAccountPane, openAccountPane } from './account-pane.js';
 import { initAppUpdates, openAppUpdates } from './app-updates.js';
@@ -155,7 +155,7 @@ async function submitPassword(form) {
   go.textContent = 'Joining…';
   const reason = await joinNetwork(network, field.value);
   if (!form.isConnected) return reason && notify('settings', network, reason);
-  if (!reason) return closeLayer();
+  if (!reason) return closeDialog(form);
   go.disabled = false;
   go.textContent = 'Join';
   $('p', form).textContent = reason;

@@ -5,26 +5,26 @@ import { formatOf, formats, levels, nameFor, partSizes, problemOf } from '../dat
 import { iconFor } from '../data/apps.js';
 import { folderName } from '../data/text-files.js';
 import { symbol } from '../art/icons.js';
-import { closeLayer, openLayer } from '../shell/overlays.js';
+import { closeDialog, openLayer } from '../shell/overlays.js';
 import { chooseFolder } from './file-dialog.js';
 
-let answer = () => {};
+/** What to do with the answer of each dialog. Another one can lie above it, or wait below. */
+const answers = new WeakMap();
+const answer = (value, dialog = $('#layer > .dialog')) => answers.get(dialog)?.(value);
 const cancel = `<button type="button" ${on('layer:close')}>Cancel</button>`;
 
 /** Shows a dialog and waits for the answer. It is null when the dialog closes in another way. */
 function show(html) {
-  openLayer(html, { dim: true });
-  const dialog = $('#layer .dialog');
+  const dialog = openLayer(html, { dim: true });
   $('[autofocus]', dialog)?.focus();
   return new Promise((resolve) => {
     const watcher = new MutationObserver(() => dialog.isConnected || done(null));
     const done = (value) => (watcher.disconnect(), resolve(value));
     watcher.observe($('#layer'), { childList: true });
-    answer = (value) => {
-      if (!dialog.isConnected) return;
+    answers.set(dialog, (value) => {
       done(value);
-      closeLayer();
-    };
+      closeDialog(dialog);
+    });
   });
 }
 

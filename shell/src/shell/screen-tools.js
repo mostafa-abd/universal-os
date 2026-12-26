@@ -9,7 +9,7 @@ import { readQr } from '../data/qr-read.js';
 import { chooseArea } from './capture.js';
 import { chosenLayouts } from './input.js';
 import { notify } from './notifications.js';
-import { closeLayer, closePopovers, openLayer } from './overlays.js';
+import { closeLayer, closePopovers, openLayer, putAside } from './overlays.js';
 
 const LENS = 11;
 const ZOOM = 12;
@@ -92,6 +92,7 @@ const drawTool = () => (tool.kind === 'color' ? drawLens() : drawSize());
 
 function closeTool() {
   tool?.screen.remove();
+  tool?.comeBack();
   tool = null;
   document.body.classList.remove('picking');
 }
@@ -116,10 +117,13 @@ async function openTool(kind) {
       'A browser does not allow a page to see the screen.',
     );
   closePopovers();
-  closeLayer();
+  const comeBack = putAside();
   // Menus and Control Center must not be on the picture.
   await wait(260);
-  const still = await pictureOf(null);
+  const still = await pictureOf(null).catch((error) => {
+    comeBack();
+    throw error;
+  });
   const screen = document.createElement('section');
   screen.id = 'screen-tool';
   screen.dataset.kind = kind;
@@ -132,7 +136,7 @@ async function openTool(kind) {
     `<p class="hint">${HINTS[kind]} <kbd>Esc</kbd> ends this.</p>`;
   still.className = 'still';
   screen.prepend(still);
-  tool = { kind, still, screen, x: innerWidth / 2, y: innerHeight / 2, from: null };
+  tool = { kind, still, screen, comeBack, x: innerWidth / 2, y: innerHeight / 2, from: null };
   document.body.append(screen);
   document.body.classList.add('picking');
   screen.focus();

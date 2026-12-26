@@ -9,7 +9,7 @@ import { call, system } from '../core/system.js';
 import { partsOf, samples } from '../data/saved-passwords.js';
 import { attempt } from '../shell/device.js';
 import { notify } from '../shell/notifications.js';
-import { closeLayer, openLayer } from '../shell/overlays.js';
+import { closeDialog, closeLayer, openLayer } from '../shell/overlays.js';
 import { renderWindow, windows } from '../shell/windows.js';
 import { openForm, secret, send } from './password-dialog.js';
 import { initProof, withProof } from './proof.js';
@@ -98,7 +98,7 @@ async function show(wanted) {
   );
   const dialog = $('#layer .wifi-share');
   clearTimeout(hiding);
-  hiding = setTimeout(() => dialog?.isConnected && closeLayer(), SHOWN_FOR);
+  hiding = setTimeout(() => closeDialog(dialog), SHOWN_FOR);
 }
 
 async function copy(wanted) {

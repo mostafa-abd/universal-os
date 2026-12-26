@@ -7,7 +7,7 @@ import { isAppLocked } from '../data/app-locks.js';
 import { appName, iconFor } from '../data/apps.js';
 import { appOf } from '../data/system-apps.js';
 import { wallpaperThumb } from './appearance.js';
-import { closeLayer, closePopovers } from './overlays.js';
+import { closePopovers, putAside } from './overlays.js';
 import { pictureOf } from './real-full.js';
 import {
   frontApp,
@@ -196,6 +196,9 @@ function whenArrived(then) {
 
 poses.push((id) => (open && layout.get(id)) || null);
 
+/** Shows the dialog again that was open before. */
+let comeBack = () => {};
+
 export function closeOverview(pick) {
   if (!open) return;
   open = false;
@@ -210,6 +213,7 @@ export function closeOverview(pick) {
   document.body.classList.remove('overview');
   $('#overview-labels').innerHTML = '';
   drawCards('');
+  comeBack();
   if (pick) focusWindow(pick);
   repose();
 }
@@ -219,7 +223,7 @@ function openOverview(app) {
   if (isSmallScreen()) return;
   only = windowsOf(app).length || realWindows().some(({ key }) => key === app) ? app : null;
   closePopovers();
-  closeLayer();
+  comeBack = putAside();
   finishSpaceSlide();
   returnWindows(null);
   open = true;
@@ -363,7 +367,10 @@ export function initMissionControl() {
     true,
   );
   document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape') closeOverview();
+    if (event.key !== 'Escape' || !open) return;
+    // The next Escape is for the dialog that comes back.
+    event.preventDefault();
+    closeOverview();
   });
   addEventListener('resize', () => closeOverview());
 }

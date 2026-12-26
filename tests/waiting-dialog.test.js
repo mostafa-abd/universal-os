@@ -30,6 +30,7 @@ class Element {
         ? [
             Object.assign(new Element(/class="([\w-]+)/.exec(html)?.[1]), {
               isForm: html.startsWith('<form'),
+              html,
             }),
           ]
         : []),
@@ -47,6 +48,16 @@ class Element {
       this.childNodes.push(one);
     }
   }
+  remove() {
+    this.parent.childNodes = this.parent.childNodes.filter((node) => node !== this);
+    this.parent = null;
+  }
+  get className() {
+    return this.html ? /class="([^"]*)/.exec(this.html)[1] : this.name;
+  }
+  matches(selector) {
+    return ` ${this.className} `.includes(` ${selector.slice(1)} `);
+  }
   get isConnected() {
     return layer.contains(this);
   }
@@ -63,13 +74,14 @@ class Element {
     return [];
   }
   replaceWith() {}
-  closest() {
-    return null;
+  closest(selector) {
+    if (selector !== '#layer > form') return null;
+    return this.isForm && this.parent === layer ? this : (this.parent?.closest(selector) ?? null);
   }
   removeAttribute() {}
-  /** The page is in Arabic. */
-  getAttribute() {
-    return 'جارٍ التحضير';
+  /** The page is in Arabic, so no name is what the code wrote. */
+  getAttribute(name) {
+    return `بالعربية ${new RegExp(`${name}="([^"]*)`).exec(this.html ?? '')?.[1] ?? ''}`;
   }
   setAttribute() {}
   addEventListener() {}
@@ -91,12 +103,14 @@ Object.assign(globalThis, {
   addEventListener() {},
 });
 globalThis.matchMedia = () => ({ matches: true, addEventListener() {} });
+const listeners = {};
+const happens = (type, target) => listeners[type]?.forEach((listener) => listener({ target }));
 globalThis.document = {
   ...{ documentElement: new Element(), body: new Element() },
   querySelectorAll: () => [],
   activeElement: null,
   createElement: () => new Element(),
-  addEventListener() {},
+  addEventListener: (type, listener) => (listeners[type] ??= []).push(listener),
   querySelector(selector) {
     if (selector === '#layer') return layer;
     if (selector === '#layer .pair-dialog') return layer.childNodes[0];
@@ -115,16 +129,19 @@ globalThis.document = {
 Object.assign(answers, {
   ...{ 'apps.list': () => [], 'wine.list': () => [], 'android.list': () => [] },
 });
-const { closeLayer, closeLayers, layerIsOpen, openLayer } =
-  await import('../shell/src/shell/overlays.js');
+const overlays = await import('../shell/src/shell/overlays.js');
+const { closeDialog, closeForLock, closeForWindow, closeLayer, closeLayers } = overlays;
+const { initOverlays, layerIsOpen, openLayer, putAside } = overlays;
+initOverlays();
 
-const typeInDialog = () => {
-  openLayer('<form class="dialog"></form>', { dim: true });
+const typeInDialog = (name = 'dialog') => {
+  openLayer(`<form class="${name}" aria-label="Event"></form>`, { dim: true });
   const dialog = layer.childNodes[0];
   const field = new Element('field');
   dialog.append(field);
   field.value = 'Bring the old pictures';
   field.focus();
+  happens('input', field);
   return { dialog, field };
 };
 
@@ -151,23 +168,105 @@ test('one panel after another leaves it there', () => {
   closeLayer();
 });
 
-test('the lock closes both, and another dialog takes the place of the first', () => {
+test('the end of the day closes both', () => {
   typeInDialog();
   openLayer('<div class="spotlight"></div>', { above: true });
   closeLayers();
   assert.ok(!layerIsOpen());
-  typeInDialog();
-  openLayer('<div class="dialog"></div>');
+});
+
+test('only the next step of a form takes its place', () => {
+  const { dialog, field } = typeInDialog();
+  openLayer('<div class="dialog" aria-label="Malicious files"></div>');
+  closeLayer();
+  assert.deepEqual(layer.childNodes, [dialog]);
+  happens('submit', dialog);
+  // It said what is wrong, and somebody goes on writing.
+  happens('input', field);
+  openLayer('<div class="dialog" aria-label="Malicious files"></div>');
+  closeLayer();
+  assert.deepEqual(layer.childNodes, [dialog]);
+  happens('submit', dialog);
+  openLayer('<div class="dialog" aria-label="Which days"></div>');
   closeLayer();
   assert.ok(!layerIsOpen());
 });
 
+test('a dialog that ends by itself closes only itself', () => {
+  const { dialog } = typeInDialog();
+  openLayer('<div class="spotlight"></div>', { above: true });
+  const [search] = layer.childNodes;
+  closeDialog(dialog);
+  assert.deepEqual(layer.childNodes, [search], 'what lies above it stays');
+  closeDialog(dialog);
+  assert.deepEqual(layer.childNodes, [search], 'it was gone already');
+  closeLayer();
+  assert.ok(!layerIsOpen(), 'it does not come back');
+});
+
+test('the next step of a dialog waits where the dialog waited', () => {
+  const { dialog } = typeInDialog();
+  openLayer('<div class="spotlight"></div>', { above: true });
+  const [search] = layer.childNodes;
+  const next = openLayer('<form class="dialog" aria-label="Password"></form>', { instead: dialog });
+  assert.equal(layer.childNodes[0], search);
+  assert.ok(!dialog.isConnected && next.isConnected);
+  closeLayer();
+  assert.deepEqual(layer.childNodes, [next]);
+  closeLayer();
+  assert.ok(!layerIsOpen());
+});
+
+test('two dialogs wait below a third one, and the same question comes only once', () => {
+  const { dialog } = typeInDialog();
+  const ask = (name) =>
+    openLayer(`<div class="dialog" aria-label="${name}"></div>`, { above: true });
+  const first = ask('Shut down?');
+  const second = ask('Shut down?');
+  assert.ok(!first.isConnected);
+  ask('The device is here');
+  closeLayer();
+  assert.equal(layer.childNodes[0], second);
+  closeLayer();
+  assert.deepEqual(layer.childNodes, [dialog]);
+  closeLayer();
+  assert.ok(!layerIsOpen());
+});
+
+test('the lock keeps what was written, but no password and no question', () => {
+  const { dialog } = typeInDialog();
+  typeInDialog('dialog password-dialog');
+  openLayer('<div class="spotlight"></div>', { above: true });
+  closeForLock();
+  assert.deepEqual(layer.childNodes, [dialog]);
+  closeLayer();
+  openLayer('<form class="dialog" aria-label="Alarm"></form>');
+  closeForLock();
+  assert.ok(!layerIsOpen(), 'nothing was written');
+});
+
+test('a window that a key opens, and Mission Control, leave a form there', () => {
+  const { dialog } = typeInDialog();
+  openLayer('<div class="spotlight"></div>', { above: true });
+  closeForWindow();
+  closeForWindow();
+  assert.deepEqual(layer.childNodes, [dialog]);
+  const comeBack = putAside();
+  assert.ok(!layerIsOpen() && dialog.isConnected);
+  comeBack();
+  assert.ok(layerIsOpen());
+  assert.deepEqual(layer.childNodes, [dialog]);
+  closeLayer();
+  openLayer('<div class="dialog"></div>');
+  putAside()();
+  assert.ok(!layerIsOpen(), 'a question does not come back');
+});
+
 test('an app that is ready or fails minutes later does not take the dialog away', async () => {
   const { store } = await import('../shell/src/apps/store.js');
-  const { runAction, registerActions } = await import('../shell/src/core/actions.js');
+  const { runAction } = await import('../shell/src/core/actions.js');
   const { prefs } = await import('../shell/src/core/prefs.js');
   const { initInstaller } = await import('../shell/src/apps/installer.js');
-  registerActions({ 'layer:close': closeLayer });
   initInstaller();
   store.init();
   let answer;
