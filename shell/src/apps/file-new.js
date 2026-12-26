@@ -1,6 +1,6 @@
 /** New files and folders: small documents, what lies in Templates, and a folder for the selection. */
 import { registerActions, runAction } from '../core/actions.js';
-import { esc } from '../core/dom.js';
+import { $, $$, esc } from '../core/dom.js';
 import { call, system } from '../core/system.js';
 import {
   createFile,
@@ -27,19 +27,17 @@ const kinds = {
 
 /** What the user put into Templates: { name, kind }. */
 let templates = [];
-export const readTemplates = () =>
-  system
-    ? call('files.templates').then(
-        (list) => (templates = list),
-        () => {},
-      )
-    : null;
+async function readTemplates() {
+  if (!system) return;
+  const list = await call('files.templates').catch(() => templates);
+  const isNew = JSON.stringify(list) !== JSON.stringify(templates);
+  templates = list;
+  if (isNew) renew();
+}
 
 const bare = (name) => name.replace(/(.)\.[^.]+$/, '$1');
 
-/** The rows for a new item. They stand in the menu of a folder, of the desktop and in the menu bar. */
-export function newFileMenu(place, disabled = false) {
-  readTemplates();
+function rowsFor(place) {
   const row = ([kind, [name]]) => menuItem(name, 'files:new-file', `${kind}=${place}`);
   const own = templates.map(({ name, kind }) =>
     menuItem(
@@ -48,13 +46,28 @@ export function newFileMenu(place, disabled = false) {
       `template=${place}=${name}`,
     ),
   );
-  return submenu(
-    'New File',
+  return (
     Object.entries(kinds).map(row).join('') +
-      (own.length ? line + own.join('') : '') +
-      (system ? line + menuItem('Templates Folder', 'files:templates') : ''),
-    { disabled },
+    (own.length ? line + own.join('') : '') +
+    (system ? line + menuItem('Templates Folder', 'files:templates') : '')
   );
+}
+
+/** A menu is there before the folder was read again, so what is new comes into it afterwards. */
+function renew() {
+  const LAST = '[data-action="files:templates"]';
+  const inside = $$('template').filter(({ content }) => $(LAST, content));
+  const open = $(`#submenu ${LAST}`)?.parentElement;
+  for (const holder of open ? [...inside, open] : inside) {
+    const { value } = $('[data-action="files:new-file"]', holder.content ?? holder).dataset;
+    holder.innerHTML = rowsFor(value.split('=')[1]);
+  }
+}
+
+/** The rows for a new item. They stand in the menu of a folder, of the desktop and in the menu bar. */
+export function newFileMenu(place, disabled = false) {
+  readTemplates();
+  return submenu('New File', rowsFor(place), { disabled });
 }
 
 /** A folder for what is chosen, as on a Mac. */
