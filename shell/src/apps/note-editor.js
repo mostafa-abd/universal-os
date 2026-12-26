@@ -35,6 +35,8 @@ for (const [name, value] of Object.entries({
 /** The note on the sheet, and its text as it was read or written last. */
 let shown = { id: null, text: '' };
 let timer = null;
+/** Counts the drawings, because saving draws the window again. */
+let drawing = 0;
 let save = () => {};
 /** Where the caret was, for a button or a menu that took the focus. */
 let caret = null;
@@ -88,7 +90,14 @@ export const stillNote = (note) =>
 
 /** Puts the sheet into its place in the window, with this note on it. */
 export function showNote(holder, note, locked) {
-  if (sheet.parentNode !== holder) holder.append(sheet);
+  const mine = ++drawing;
+  if (sheet.parentNode !== holder) {
+    // A sheet that moves loses the focus, and that would save in the middle of the move. What was saved
+    // is drawn by then, and `note` is older than it.
+    saveNow();
+    if (mine !== drawing) return;
+    holder.append(sheet);
+  }
   const mode = locked ? 'false' : 'true';
   if (sheet.contentEditable !== mode) sheet.contentEditable = mode;
   sheet.style.cssText = styleOf(note);
