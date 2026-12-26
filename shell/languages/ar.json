@@ -6261,6 +6261,7 @@
     "The map only works in the installed system.": "لا تعمل الخريطة إلا في النظام المثبّت.",
     "The marked components must be changed first.": "يجب تغيير الأجزاء المميّزة أولًا.",
     "The menu bar then offers a right click, two clicks, or holding. It also clicks after you stop typing, so it is best combined with the keyboard on the screen.": "عندها يعرض شريط القوائم النقر الأيمن أو النقر المزدوج أو الضغط المستمر. وينقر أيضًا بعد توقفك عن الكتابة، لذا فالأفضل استخدامه مع لوحة المفاتيح على الشاشة.",
+    "The message was not deleted": "لم تُحذف الرسالة",
     "The message was not moved": "لم تُنقل الرسالة",
     "The message was not saved": "لم تُحفظ الرسالة",
     "The message was not saved: {t}": "لم تُحفظ الرسالة: {}",

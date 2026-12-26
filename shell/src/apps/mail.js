@@ -430,9 +430,18 @@ function moveTo(role, uid = state.uid) {
 
 const askErase = (uid) =>
   openLayer(
-    `<div class="dialog glass thick" role="alertdialog" aria-label="Delete the message"><h2>Delete this message forever?</h2><p>It will also be deleted on the server. This cannot be undone.</p><div><button ${on('layer:close')}>Cancel</button><button class="primary" ${on('mail:erase', uid)}>Delete</button></div></div>`,
+    `<div class="dialog glass thick" role="alertdialog" aria-label="Delete the message"><h2>Delete this message forever?</h2><p>It will also be deleted on the server. This cannot be undone.</p><div><button ${on('layer:close')}>Cancel</button><button class="primary" ${on('mail:erase', JSON.stringify(here(uid)))}>Delete</button></div></div>`,
     { dim: true },
   );
+
+/** The question can stay open for a while, and then the list may show another mailbox or new numbers. */
+function erase(place) {
+  const isShown = isSame(state.place, place) && state.place.validity === place.validity;
+  if (isShown && rowOf(place.uid)) return takeAway(place.uid, (now) => ask('erase', now));
+  ask('erase', place)
+    .catch(fail('The message was not deleted'))
+    .then(() => reloadAt(place));
+}
 
 /** Writes to the people of the open letter. */
 function answer(all) {
@@ -928,9 +937,9 @@ export const mail = {
         const [role, uid] = value.split(' ');
         moveTo(role, uidOf(uid));
       },
-      'mail:erase': (uid) => {
+      'mail:erase': (value) => {
         closeLayer();
-        takeAway(Number(uid), (place) => ask('erase', place));
+        erase(JSON.parse(value));
       },
       'mail:flag': (value) => mark('flagged', !rowOf(uidOf(value))?.flagged, uidOf(value)),
       'mail:unread': (value) => mark('read', !rowOf(uidOf(value))?.read, uidOf(value)),

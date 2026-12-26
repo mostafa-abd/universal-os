@@ -1,6 +1,6 @@
 /** Mail: the number of a letter only counts together with the numbering that it came with. */
 import { answers, calls } from './pretend-home.js';
-import './pretend-page.js';
+import { drawn } from './pretend-page.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
@@ -74,6 +74,42 @@ test('a letter that could not be moved counts as unread again', async () => {
   assert.notEqual(unread(), before);
   await rest();
   assert.equal(unread(), before);
+});
+
+test('the question before the end of a letter is about that letter, also when the numbers are new', async () => {
+  answers['mail.boxes'] = () => [
+    { name: 'INBOX', title: 'INBOX', role: 'inbox', unread: 0 },
+    { name: 'Trash', title: 'Trash', role: 'trash', unread: 0 },
+  ];
+  list = { items: [row(5), row(4)], count: 2, more: false, validity: 3 };
+  runAction('mail:refresh');
+  runAction('mail:box', JSON.stringify({ account: 'a@example.org', box: 'Trash' }));
+  await rest();
+  runAction('mail:move-one', 'trash 5');
+  const about = () =>
+    /data-action="mail:erase" data-value="([^"]*)"/
+      .exec(drawn.findLast((one) => one.includes('mail:erase')))[1]
+      .replaceAll('&#34;', '"');
+  const asked = about();
+  // The server numbers its letters anew while the question is open.
+  list = { items: [row(5), row(4)], count: 2, more: false, validity: 9 };
+  runAction('mail:refresh');
+  await rest();
+  answers['mail.erase'] = () => {
+    throw new Error('The mailbox has changed');
+  };
+  runAction('mail:erase', asked);
+  assert.deepEqual(shown(), [5, 4], 'the letter that has the number now does not go');
+  await rest();
+  assert.deepEqual(sent('mail.erase'), {
+    ...{ account: 'a@example.org', box: 'Trash', uid: 5, validity: 3 },
+  });
+  answers['mail.erase'] = () => null;
+  runAction('mail:move-one', 'trash 4');
+  runAction('mail:erase', about());
+  assert.deepEqual(shown(), [5]);
+  await rest();
+  assert.equal(sent('mail.erase').validity, 9);
 });
 
 test('a letter whose account was removed gets another sender, and says so', async () => {
