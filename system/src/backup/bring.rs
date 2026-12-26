@@ -183,12 +183,25 @@ pub(super) fn bring_now(store: &Store, time: u64, with_files: bool, with_setting
     if with_settings {
         show("settings", None);
         let place = home.join(BRINGING);
-        let _ = vault::twin::remove(&place);
-        fs::create_dir_all(place.join("new")).map_err(why)?;
-        restore("settings", &version, &place.join("new"), &["--include", "/.*"]).inspect_err(|_| drop(vault::twin::remove(&place)))?;
+        make_place(&place).map_err(why)?;
+        restore("settings", &version, &place.join("new"), &["--include", "/.*"]).inspect_err(|_| drop(vault::twin::remove(&place.join("new"))))?;
         safe::write(&place.join("ready"), b"", 0o600).map_err(why)?;
     }
     Ok(())
+}
+
+/// The folder for what comes. What an earlier time has replaced stays for its week, because only that
+/// is of the person: when the first version was the wrong one, a second one follows soon.
+fn make_place(place: &Path) -> std::io::Result<()> {
+    match fs::remove_file(place.join("ready")) {
+        Err(error) if error.kind() != std::io::ErrorKind::NotFound => return Err(error),
+        _ => {}
+    }
+    let _ = vault::twin::remove(&place.join("new"));
+    if place.join("old").exists() {
+        fs::rename(place.join("old"), files::free(place, "old"))?;
+    }
+    fs::create_dir_all(place.join("new"))
 }
 
 /// Puts what has come in its place, before the browser and the apps start. It can be stopped at any
@@ -281,6 +294,25 @@ mod tests {
         let old = home.join(BRINGING).join("old/.var/app/org.example.Diary");
         assert!(vault::is_locked(&old) && old.metadata().unwrap().permissions().mode() & 0o777 == 0o500);
         vault::twin::remove(&home).unwrap();
+    }
+
+    #[test]
+    fn bringing_back_twice_does_not_lose_what_was_there_first() {
+        let home = std::env::temp_dir().join(format!("uos-bring-twice-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&home);
+        let place = home.join(BRINGING);
+        fs::create_dir_all(home.join(".config")).unwrap();
+        fs::write(home.join(".config/app"), "mine").unwrap();
+        for version in ["wrong one", "right one"] {
+            make_place(&place).unwrap();
+            fs::create_dir_all(place.join("new/.config")).unwrap();
+            fs::write(place.join("new/.config/app"), version).unwrap();
+            settle_in(&home, &place, Path::new("")).unwrap();
+            assert_eq!(fs::read_to_string(home.join(".config/app")).unwrap(), version);
+        }
+        let read = |path: &str| fs::read_to_string(place.join(path).join(".config/app")).unwrap();
+        assert_eq!((&*read("old 2"), &*read("old")), ("mine", "wrong one"));
+        fs::remove_dir_all(home).unwrap();
     }
 
     #[test]

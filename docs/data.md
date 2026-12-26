@@ -120,7 +120,7 @@ There are three kinds, and each helps with something else:
 
 Not in the backup: the Trash, caches, apps from the Store (a list of them is kept, with everything that they have saved), Android apps, folders that the user leaves out, and the system itself.
 
-**Restore Everything** writes the files at once. A file that is there already and different becomes the one from the backup, and nothing is deleted. Settings and what apps have saved cannot be replaced while those apps run. They are made ready in `bringing/`, checked, and take their places at the next start before the desktop does. What was there before stays in `bringing/old` for a week.
+**Restore Everything** writes the files at once. A file that is there already and different becomes the one from the backup, and nothing is deleted. Settings and what apps have saved cannot be replaced while those apps run. They are made ready in `bringing/`, checked, and take their places at the next start before the desktop does. What was there before stays in `bringing/old` for a week, also when a second version is brought back in that time.
 
 ## In the system
 
