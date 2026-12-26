@@ -455,7 +455,7 @@ impl Displays {
             }
             let file = fs::read(&path).map_err(|error| error.to_string())?;
             let profile = Profile::read(&file)?;
-            fs::write(profile_file(), &file).map_err(|error| format!("The profile was not saved: {error}"))?;
+            crate::safe::write(&profile_file(), &file, 0o644).map_err(|error| format!("The profile was not saved: {error}"))?;
             Some(profile)
         };
         let mut state = self.state.lock().unwrap();
