@@ -320,8 +320,11 @@ async function rename() {
 
 async function cutNow(asCopy) {
   const { cut, selected } = state;
-  if (!cut) return;
+  // It takes a while. A second press would cut the part that is left once more.
+  if (!cut || state.saving) return;
   stopSound();
+  state.saving = true;
+  draw();
   try {
     const path = await call('takes.trim', selected, cut.from, cut.to, asCopy);
     state.cut = null;
@@ -332,6 +335,8 @@ async function cutNow(asCopy) {
   } catch (error) {
     fail('The recording was not cut')(error);
   }
+  state.saving = false;
+  draw();
 }
 
 async function throwAway() {
