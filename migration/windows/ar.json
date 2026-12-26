@@ -317,5 +317,7 @@
   "It cannot start until the missing space is available on the Windows drive ({0}).": "لا يمكن أن يبدأ حتى تتوفر المساحة الناقصة على قرص Windows ({0}).",
   "You can also move large files to another drive. To leave something behind, create the package again.": "يمكنك أيضًا نقل الملفات الكبيرة إلى قرص آخر. إذا أردت ترك بعض الملفات، فأنشئ الحزمة من جديد.",
   "When there is enough space on the Windows drive, start this computer from the USB drive that contains Universal OS.": "عند توفر مساحة كافية على قرص Windows، شغّل هذا الحاسوب من وحدة USB التي تحتوي على Universal OS.",
-  "The storage page of Windows could not be opened. Open the settings of Windows and select \"System\", then \"Storage\".": "تعذَّر فتح صفحة التخزين في Windows. افتح إعدادات Windows، ثم اختر «النظام» ثم «التخزين»."
+  "The storage page of Windows could not be opened. Open the settings of Windows and select \"System\", then \"Storage\".": "تعذَّر فتح صفحة التخزين في Windows. افتح إعدادات Windows، ثم اختر «النظام» ثم «التخزين».",
+  "Folders on your network": "مجلدات على شبكتك",
+  "These folders are not on this computer. They remain where they are, and you connect to them again on Universal OS.": "هذه المجلدات ليست على هذا الحاسوب. تبقى في مكانها، وتتصل بها من جديد في Universal OS."
 }

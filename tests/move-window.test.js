@@ -124,6 +124,7 @@ test('every page is there in both languages', options, () => {
   // A folder of the person on another drive stays there, so nothing else is said about it.
   assert.ok(files.indexOf('E:\\My music') > files.indexOf('Drive E:'));
   assert.ok(files.indexOf('Drive E:') > files.indexOf('Your folders'));
+  assert.ok(files.includes('Folders on your network') && files.includes('\\\\server\\Sam'));
   // The folders of programs have three groups, each with its size.
   for (const text of [
     'Folders that belong to no listed program',

@@ -76,7 +76,7 @@ $programs = @(foreach ($id in 'edge', 'chrome', 'telegram', 'vscode', 'github-cl
 $rows[7].Owners = @($programs | Where-Object { $_.Id -eq 'vscode' })
 $rows[9].Owners = @($programs | Where-Object { $_.Id -eq 'office' })
 $temporary = [pscustomobject]@{ Keep = $false; Decided = $false; Nodes = @(New-Made "$me\AppData\Local\Temp" 'temporary' '~/From Windows/Drive C/Users/Sam/AppData/Local/Temp' 5.2GB) }
-$State.Found = @{ Programs = $programs; Owned = @{}; System = 'C:'; User = $me; Personal = @(); Internal = @('E:', 'F:'); Files = $rows; Temporary = $temporary }
+$State.Found = @{ Programs = $programs; Owned = @{}; System = 'C:'; User = $me; Personal = @('\\server\Sam'); Internal = @('E:', 'F:'); Files = $rows; Temporary = $temporary }
 $code = $programs | Where-Object { $_.Id -eq 'vscode' }
 $code.Sizes += New-Size "$me\.vscode\extensions" 2.6GB $false $true
 $code.Out = @("$me\.vscode\extensions")

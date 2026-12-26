@@ -479,6 +479,12 @@ function Show-Files {
         $text = T 'This drive remains unchanged. Your choices here apply only to a trial, in which files are copied.'
         Add-Body (New-Section (T 'Drive {0}' (Get-Fixed $group.Name)) $text $group.Group $false)
     }
+    $far = @($found.Personal | Where-Object { $_ -like '\\*' })
+    if ($far.Count) {
+        $lines = @((New-Text (T 'Folders on your network') 17 'text' $true), (New-Text (T 'These folders are not on this computer. They remain where they are, and you connect to them again on Universal OS.') 13 'soft'))
+        $lines += @($far | ForEach-Object { New-Text (Get-Fixed $_) 13 'text' })
+        Add-Body (New-Card (New-Stack 'Vertical' $lines))
+    }
     Add-Body (New-TemporaryCard)
     $Live.Sorted = [bool] ($Shared -and $Shared.Near)
     $settings = @($found.Files | Where-Object { $_.Kind -eq 'settings' } | Sort-Object { -$_.Bytes }, Path)
