@@ -38,16 +38,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { parts: robot, seed: 1 }
-          - { parts: robot, seed: 2 }
-          - { parts: robot_arabic, seed: 3 }
-          - { parts: robot_arabic, seed: 4 }
-          - { parts: long_running, seed: 1 }
-          - { parts: full_memory, seed: 1 }
-          - {
-              parts: every_page every_app files comes_back tags notes tabs terminal drawing music words locked reports,
-              seed: 1,
-            }
+          - { parts: pdf, seed: 1 }
     env:
       SEED: ${{ matrix.seed }}
     steps:

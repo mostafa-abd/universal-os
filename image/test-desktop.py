@@ -1081,6 +1081,91 @@ with open('{PLACE}-door/trial', 'wb') as file:
     machine.close_all()
 
 
+def paper(red, blue, field):
+    """A PDF with one page: a red and a blue square, a line of text, and a field for a name."""
+    drawn = f'0.784 0.118 0.157 rg {red} re f 0.118 0.235 0.784 rg {blue} re f BT /F 20 Tf 0 g 70 700 Td (A form of the trial) Tj ET'
+    left, bottom, width, height = map(int, field.split())
+    things = [
+        '<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [6 0 R] /DR << /Font << /F 5 0 R >> >> /DA (/F 14 Tf 0 g) >> >>',
+        '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+        '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Annots [6 0 R] /Resources << /Font << /F 5 0 R >> >> >>',
+        f'<< /Length {len(drawn)} >>\nstream\n{drawn}\nendstream',
+        '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+        f'<< /Type /Annot /Subtype /Widget /FT /Tx /T (name) /F 4 /P 3 0 R /DA (/F 14 Tf 0 g) /Rect [{left} {bottom} {left + width} {bottom + height}] >>',
+    ]
+    text, places = '%PDF-1.7\n', []
+    for number, thing in enumerate(things, 1):
+        places.append(len(text))
+        text += f'{number} 0 obj\n{thing}\nendobj\n'
+    start = len(text)
+    text += f'xref\n0 {len(things) + 1}\n0000000000 65535 f \n' + ''.join(f'{place:010} 00000 n \n' for place in places)
+    return (text + f'trailer << /Size {len(things) + 1} /Root 1 0 R >>\nstartxref\n{start}\n%%EOF\n').encode()
+
+
+INSIDE = r"""
+import re, sys, zlib
+data = open(sys.argv[1], 'rb').read()
+found = [data]
+for part in re.finditer(rb'stream\r?\n', data):
+    try:
+        found.append(zlib.decompressobj().decompress(data[part.end():]))
+    except zlib.error:
+        pass
+text = b'\n'.join(found)
+# Words can be written with two bytes for each letter, and as numbers.
+numbers = b'\n'.join(bytes.fromhex(one.decode()) for one in re.findall(rb'<((?:[0-9A-Fa-f]{2})+)>', text))
+print({word: any(form in text + numbers for form in (word.encode(), word.encode('utf-16-be'))) for word in sys.argv[2:]}, len(data))
+"""
+
+
+def pdf(machine):
+    """Writes on a PDF, fills in its field, saves it, and looks for both in the file."""
+    machine.put(f'{PLACE}/inside.py', INSIDE.encode(), owner='root', mode='644')
+    machine.user('mkdir -p Trial')
+    machine.put(f'{HOME}/Trial/form.pdf', paper('70 560 40 40', '70 400 40 40', '130 405 200 30'), owner='live')
+    is_open = "until(async () => (await call('windows.list')).find(({ title, app }) => /form.pdf|^PDF/.test(title) || /pdf/.test(app)), 30000)"
+    machine.page("act('files:open-path', 'Trial/form.pdf')")
+    window = machine.page(f'return {is_open}', 40)
+    check('a PDF opens', bool(window), window)
+    time.sleep(4)
+    places = places_of(machine, 'pdf-1')
+    check('its page is drawn', set(places) == set(COLORS), places)
+    red, blue = places['red'], places['blue']
+    wide = red[2] - red[0]
+    middle = lambda box: ((box[0] + box[2]) / 2, (box[1] + box[3]) / 2)
+
+    # The field, which is beside the blue square.
+    x, y = middle(blue)
+    machine.step(f'click:{x + wide * 2},{y}')
+    time.sleep(1)
+    machine.types('mona')
+    time.sleep(1)
+    machine.shot('pdf-2')
+    # A text beside the red square, with a tool that is found by its name.
+    machine.step('key:esc')
+    machine.step('key:ctrl-k')
+    time.sleep(1)
+    machine.types('add a text box')
+    time.sleep(1)
+    machine.shot('pdf-3')
+    machine.step('key:ret')
+    time.sleep(1)
+    x, y = middle(red)
+    machine.step(f'click:{x + wide * 2},{y}')
+    time.sleep(1)
+    machine.shot('pdf-4')
+    machine.types('hello')
+    time.sleep(1)
+    machine.shot('pdf-5')
+    machine.step('key:esc')
+    machine.step('key:ctrl-s')
+    time.sleep(4)
+    machine.shot('pdf-6')
+    look = lambda *words: machine.run(f"python3 {PLACE}/inside.py {HOME}/Trial/form.pdf {' '.join(words)}; ls -la {HOME}/Trial")
+    print(look('mona', 'hello', 'trial'))
+    print(machine.page("return call('windows.list')"))
+
+
 def arabic(machine):
     settings(machine, 'settings', language='ar')
     found = machine.page('''
@@ -1240,7 +1325,7 @@ def small_pictures(machine):
     close_terminals(machine)
 
 
-PARTS = [every_page, every_app, show_desktop, small_pictures, files, comes_back, tags, share, disk_image, notes, tabs, terminal, drawing, music, automations, words, spelling, sound_check, emoji, right_click, services, airplane, activity, reach, chats, files_of_apps, unknown_programs, arabic, locked, reports, robot, robot_arabic, long_running, full_memory]
+PARTS = [every_page, every_app, show_desktop, small_pictures, files, comes_back, tags, share, disk_image, notes, tabs, terminal, drawing, music, automations, words, spelling, sound_check, emoji, right_click, services, airplane, activity, reach, chats, files_of_apps, unknown_programs, arabic, pdf, locked, reports, robot, robot_arabic, long_running, full_memory]
 
 
 def main():
