@@ -135,7 +135,7 @@ function Get-FolderReport {
         $path = $folder.Path
         $drive = Get-DriveName $path
         # A network folder is left alone, even to see if it is there.
-        $exists = $(if ($drive -eq 'network') { $null } else { Test-Path -LiteralPath $path -PathType Container })
+        $exists = $(if ($drive -eq 'network') { $null } else { [IO.Directory]::Exists($path) })
         $report = [ordered]@{
             name       = $folder.Name
             drive      = $drive

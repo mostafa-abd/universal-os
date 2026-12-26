@@ -1,5 +1,9 @@
 # What the scripts in this folder share. It only reads.
 
+# Something in a folder of another person is not an error. It is only not there. For folders this
+# does not help, so they are asked for with [IO.Directory]::Exists.
+$PSDefaultParameterValues = @{ 'Test-Path:ErrorAction' = 'SilentlyContinue' }
+
 function Format-Size([double] $Bytes) {
     $culture = [Globalization.CultureInfo]::InvariantCulture
     if ($Bytes -ge 1GB) { return [string]::Format($culture, '{0:N1} GB', $Bytes / 1GB) }
@@ -44,7 +48,7 @@ function Get-ServicePath {
 function Get-CopyAdvice($Program, [string[]] $Services) {
     if ($Program.Kind -eq 'store') { return 'no', 'Store packages do not run in Wine.' }
     if ($Program.Kind -eq 'web') { return 'no', 'It is a website in a window of its own.' }
-    if (-not $Program.Folder -or -not (Test-Path -LiteralPath $Program.Folder -PathType Container)) {
+    if (-not $Program.Folder -or -not [IO.Directory]::Exists($Program.Folder)) {
         return 'unknown', 'Its folder was not found.'
     }
     $start = "$($Program.Folder)\"

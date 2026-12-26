@@ -113,7 +113,7 @@ function Get-FileTree([string] $System, [string] $UserFolder, [string[]] $Drives
     $rows = New-Object Collections.Generic.List[object]
     $known = New-Object 'Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
     foreach ($folder in $Personal) {
-        if ($folder.Path -notmatch '^[A-Za-z]:\\.' -or -not (Test-Path -LiteralPath $folder.Path -PathType Container)) { continue }
+        if ($folder.Path -notmatch '^[A-Za-z]:\\.' -or -not [IO.Directory]::Exists($folder.Path)) { continue }
         if ($known.Add($folder.Path)) {
             $name = $(if ($folder.Name -eq 'OneDrive') { Split-Path $folder.Path -Leaf } else { $folder.Name })
             $rows.Add((New-FileNode $folder.Path $true 'files' "~/$name" $null))

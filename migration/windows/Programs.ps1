@@ -339,7 +339,7 @@ function Get-RunningProcess {
 function Get-RunningName($Bundle, $Processes) {
     if (-not $Bundle.InstallFolder) { return }
     # A single settings file is safe to copy while the program runs.
-    $folders = @($Bundle.Data | Where-Object { Test-Path -LiteralPath $_.Path -PathType Container })
+    $folders = @($Bundle.Data | Where-Object { [IO.Directory]::Exists($_.Path) })
     if (-not $Bundle.Folder -and -not $folders.Count) { return }
     $Processes | Where-Object { Test-Inside $_.Path $Bundle.InstallFolder } | ForEach-Object { $_.Name } | Sort-Object -Unique
 }
