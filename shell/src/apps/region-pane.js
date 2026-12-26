@@ -160,8 +160,21 @@ async function getFarFont() {
 
 const draw = () => windows.has('settings') && renderWindow('settings');
 
+/** Apps go back to plain formats, also those that already had the ones of the region. */
+async function untellApps() {
+  if (apps === 'none') return draw();
+  try {
+    await call('region.set', null);
+    apps = 'none';
+  } catch ({ message }) {
+    notify('settings', 'The setting was not changed', message);
+  }
+  draw();
+}
+
 async function tellApps() {
-  if (!system || !prefs.regionInApps) return draw();
+  if (!system) return draw();
+  if (!prefs.regionInApps) return untellApps();
   apps = 'working';
   draw();
   apps = await call('region.set', appLocales()).then(

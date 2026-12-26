@@ -62,3 +62,15 @@ test('new downloads are sorted from the moment of the switch, and no longer afte
   await rest();
   assert.deepEqual(told('places.sort'), ['true', 'false']);
 });
+
+test('apps get plain formats again when they shall not follow the region', async () => {
+  initRegionPane();
+  await openRegionPane();
+  setPref('regionInApps', false);
+  await rest(1000);
+  assert.deepEqual(told('region.set'), ['null']);
+  setPref('regionInApps', true);
+  await rest(1000);
+  assert.match(told('region.set')[1], /LC_TIME/);
+  assert.match(regionPane(), /after they are opened again/);
+});

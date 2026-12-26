@@ -65,6 +65,7 @@ pub fn call(name: &str, args: &[Value]) -> Answer<Value> {
         "region.state" => Ok(json!({ "ready": !words(&chosen(), &made()).is_empty(), "font": far_font().is_file() })),
         "region.font" => get_far_font(),
         "region.language" => language(args.first().and_then(Value::as_str).unwrap_or_default()),
+        "region.set" if args.first().is_some_and(Value::is_null) => forget(),
         "region.set" => set(args.first().unwrap_or(&Value::Null)),
         _ => Err(format!("Unknown request: {name}")),
     }
@@ -135,6 +136,25 @@ fn set(wish: &Value) -> Answer<Value> {
     Ok(json!({ "ready": true }))
 }
 
+/// What apps get when they shall not follow the region. The bridge itself may have started with a
+/// region, and what is not named here would go on to every app. An empty name counts as none.
+fn plain() -> Vec<(String, String)> {
+    let rest = KINDS.iter().filter(|kind| **kind != "LANG").chain(&["LOCPATH"]);
+    [("LANG".into(), "C.UTF-8".into())].into_iter().chain(rest.map(|kind| ((*kind).to_owned(), String::new()))).collect()
+}
+
+/// Apps get the plain formats again.
+fn forget() -> Answer<Value> {
+    match fs::remove_file(file()) {
+        Err(error) if error.kind() != std::io::ErrorKind::NotFound => return Err(why(error)),
+        _ => {}
+    }
+    let words = plain();
+    tell_bus(&words);
+    set_words(words);
+    Ok(json!({ "ready": false }))
+}
+
 fn make(name: &str, sources: &Path) -> Answer<()> {
     let target = made().join(format!("{name}.utf8"));
     if target.join("LC_TIME").is_file() {
@@ -153,11 +173,16 @@ fn make(name: &str, sources: &Path) -> Answer<()> {
     fs::rename(new, target).map_err(why)
 }
 
-/// Apps that D-Bus starts, those from Flathub, and the clocks of GTK.
-fn tell_others(chosen: &Map<String, Value>, words: &[(String, String)], clock: Option<&str>) {
+/// Apps that D-Bus starts.
+fn tell_bus(words: &[(String, String)]) {
     let pairs: Vec<String> = words.iter().map(|(name, value)| format!("{name}={value}")).collect();
     let args = [&["--systemd"], pairs.iter().map(String::as_str).collect::<Vec<_>>().as_slice()].concat();
     let _ = run("dbus-update-activation-environment", &args, 10);
+}
+
+/// Apps that D-Bus starts, those from Flathub, and the clocks of GTK.
+fn tell_others(chosen: &Map<String, Value>, words: &[(String, String)], clock: Option<&str>) {
+    tell_bus(words);
     if let Some(format @ ("12h" | "24h")) = clock {
         let _ = run("gsettings", &["set", "org.gnome.desktop.interface", "clock-format", format], 5);
     }
@@ -189,6 +214,15 @@ mod tests {
             assert!(!is_name(name), "{name}");
         }
         assert!(set(&json!({ "LANG": ["../../etc"] })).is_err());
+    }
+
+    #[test]
+    fn plain_formats_take_the_place_of_every_word_of_a_region() {
+        let plain = plain();
+        for kind in KINDS.iter().chain(&["LOCPATH"]) {
+            let (_, value) = plain.iter().find(|(name, _)| name == kind).unwrap();
+            assert_eq!(value, if *kind == "LANG" { "C.UTF-8" } else { "" }, "{kind}");
+        }
     }
 
     #[test]
