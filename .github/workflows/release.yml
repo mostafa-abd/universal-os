@@ -34,6 +34,7 @@ jobs:
           cache: npm
       - run: npm ci && npm run build
       - run: rustup toolchain install stable --profile minimal
+      - run: sudo apt-get update -q && sudo apt-get install -qy --no-install-recommends ntfs-3g-dev libfuse-dev > /dev/null
       - run: ./image/package.sh out
       # Fails if the version in package.json is not the one of the tag.
       - run: test -f "out/universal-os_${GITHUB_REF_NAME#v}_amd64.deb" && test -f image/package/update-keys.asc
