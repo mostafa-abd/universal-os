@@ -11,6 +11,8 @@ const node = () => ({
   ...{ matches: () => false, content: { childNodes: [] }, insertBefore() {}, value: '' },
   ...{ querySelector: () => null, querySelectorAll: () => [], replaceChildren() {} },
 });
+const listeners = {};
+const listen = (event, listener) => (listeners[event] ??= []).push(listener);
 class Watcher {
   observe() {}
 }
@@ -18,13 +20,16 @@ Object.assign(globalThis, {
   ...{ ResizeObserver: Watcher, MutationObserver: Watcher, IntersectionObserver: Watcher },
   ...{ CSS: { supports: () => false }, innerWidth: 1200, innerHeight: 800 },
   matchMedia: () => ({ matches: true, addEventListener() {} }),
-  addEventListener() {},
+  addEventListener: listen,
   getComputedStyle: () => ({ height: '0', transform: 'none', getPropertyValue: () => '' }),
 });
+const rule = node();
 globalThis.document = {
   ...{ ...node(), body: node(), documentElement: node(), createElement: node },
   // Every element is there, except for a dialog.
   querySelector: (selector) => (/:active|form/.test(selector) ? null : node()),
+  querySelectorAll: (selector) => (selector === '.setting.rule' ? [rule] : []),
+  addEventListener: listen,
 };
 const offer = { name: 'Jet', address: 'dnssd://Jet', driverless: true, known: false };
 Object.assign(answers, {
@@ -41,13 +46,14 @@ Object.assign(answers, {
   'region.set': () => ({ ready: true }),
 });
 
-const { setPref } = await import('../shell/src/core/prefs.js');
+const { prefs, setPref } = await import('../shell/src/core/prefs.js');
 const { runAction } = await import('../shell/src/core/actions.js');
 const { initPlaces } = await import('../shell/src/apps/places-pane.js');
 const { initPrintersPane, openPrintersPane, printersPane } =
   await import('../shell/src/apps/printers-pane.js');
 const { initRegionPane, openRegionPane, regionPane } =
   await import('../shell/src/apps/region-pane.js');
+const { initTextPane, textPane } = await import('../shell/src/apps/text-pane.js');
 const { openWindow, setAppRenderer } = await import('../shell/src/shell/windows.js');
 setAppRenderer(() => ({ body: '' }));
 openWindow('settings');
@@ -88,4 +94,14 @@ test('a printer that was refused can be added again', async () => {
   runAction('printers:add', '0');
   await rest(100);
   assert.match(printersPane(), /Added/);
+});
+
+test('a replacement that is still being typed is kept when the page ends', () => {
+  initTextPane();
+  textPane(() => '');
+  const target = { value: 'on my long way', dataset: { rule: 'to' }, closest: () => rule };
+  listeners.input.at(-1)({ target });
+  assert.equal(prefs.replacements[0].to, 'on my way');
+  listeners.pagehide.forEach((listener) => listener());
+  assert.equal(prefs.replacements[0].to, 'on my long way');
 });

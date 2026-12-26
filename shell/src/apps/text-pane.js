@@ -1,7 +1,7 @@
 /** Text & Clipboard: what was copied, signs, and short words that turn into longer ones. */
 import { registerActions } from '../core/actions.js';
 import { $, $$, esc, on } from '../core/dom.js';
-import { prefs, setPref } from '../core/prefs.js';
+import { beforeEnd, prefs, setPref } from '../core/prefs.js';
 import { call, system } from '../core/system.js';
 import { symbol } from '../art/icons.js';
 import { clearCopies, copies, onClipboard } from '../data/clipboard.js';
@@ -25,6 +25,8 @@ import {
 let count = null;
 /** The rows that are being written, also those that are not complete. */
 let rows = null;
+/** Whether something was typed in them that is not kept yet. */
+let isTyped = false;
 
 const TONES = ['', '🏻', '🏼', '🏽', '🏾', '🏿'];
 
@@ -208,7 +210,12 @@ async function showCount() {
   renderWindow('settings');
 }
 
-const keepRules = () => setPref('replacements', goodRules(rows));
+function keepRules() {
+  isTyped = false;
+  setPref('replacements', goodRules(rows));
+}
+/** The page can end while a row still has the cursor, and it says nothing of a change then. */
+const keepTyped = () => isTyped && keepRules();
 
 export function initTextPane() {
   registerActions({
@@ -245,11 +252,15 @@ export function initTextPane() {
     const { rule } = target.dataset ?? {};
     if (!rule) return;
     const at = $$('.setting.rule').indexOf(target.closest('.rule'));
-    if (rows?.[at]) rows[at][rule] = target.value;
+    if (!rows?.[at]) return;
+    rows[at][rule] = target.value;
+    isTyped = true;
   });
   document.addEventListener('change', ({ target }) => {
     if (target.dataset?.rule) keepRules();
   });
+  beforeEnd(keepTyped);
+  addEventListener('pagehide', keepTyped);
   document.addEventListener('submit', (event) => {
     if (event.target.dataset.form !== 'own-word') return;
     event.preventDefault();
