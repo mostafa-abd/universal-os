@@ -7066,6 +7066,7 @@
     "This disk cannot be opened. It is damaged, or it was disconnected.": "لا يمكن فتح هذا القرص. إنه تالف، أو سُحب.",
     "This disk cannot be read. It is damaged, or it was disconnected too early.": "لا يمكن قراءة هذا القرص. إنه تالف، أو سُحب قبل الأوان.",
     "This disk cannot hold a backup": "لا يمكن حفظ نسخة احتياطية على هذا القرص",
+    "This disk cannot hold both “{}” and “{}”. Extract to a folder on this computer": "لا يمكن حفظ «{}» و«{}» معًا على هذا القرص. استخرج الأرشيف إلى مجلد على هذا الحاسوب",
     "This disk has errors that could not be repaired. Copy all files that can still be read, then erase it": "في هذا القرص أخطاء تعذّر إصلاحها. انسخ ما زال قابلًا للقراءة، ثم امسحه",
     "This disk has no Trash for the older file. Choose another name.": "ليس لهذا القرص سلة مهملات للملف الأقدم. اختر اسمًا آخر.",
     "This disk has no Trash, so the new item was not deleted": "ليس لهذا القرص سلة مهملات، لذا لم يُحذف العنصر الجديد",

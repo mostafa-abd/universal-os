@@ -344,6 +344,30 @@ fn a_damaged_archive_leaves_nothing_half_done() {
 }
 
 #[test]
+fn two_items_with_one_name_both_come_out() {
+    if !has_tools() {
+        return;
+    }
+    let place = Place::new("twins");
+    let path = place.write("a.zip", &zip(&[(b"d/a.txt", b"one", 0o100644), (b"d/a.txt", b"two", 0o100644), (b"d/A.txt", b"three", 0o100644)]));
+    let about = open_with(&path, None).unwrap();
+    fs::create_dir(place.0.join("out")).unwrap();
+    take(&about["id"], &[], &place.0.join("out"), true).unwrap();
+    let mut inside: Vec<_> = place.tree("out/d").iter().map(|item| item.rsplit(' ').next().unwrap().to_owned()).collect();
+    inside.sort();
+    assert_eq!(inside, ["one", "three", "two"]);
+
+    // A disk from Windows cannot hold both, and one would silently take the place of the other.
+    let path = place.write("b.tar", &tar(&[(b"d/a.txt", b'0', "", b"one", 0o644), (b"d/A.txt", b'0', "", b"two", 0o644)]));
+    let about = open_with(&path, None).unwrap();
+    fs::create_dir(place.0.join("more")).unwrap();
+    let taken = take(&about["id"], &[], &place.0.join("more"), true).map(|_| place.tree("more/d").len()).map_err(|reason| reason.contains("cannot hold both"));
+    place.write("case", b"");
+    let is_blind = place.0.join("CASE").exists();
+    assert_eq!(taken, if is_blind { Err(true) } else { Ok(2) });
+}
+
+#[test]
 fn a_stopped_job_leaves_nothing() {
     if !has_tools() {
         return;

@@ -9,7 +9,7 @@ use super::{names_like, Nest, Opened, BSDTAR, SEVEN};
 use crate::carry::move_new;
 use crate::files::why;
 use crate::run::Answer;
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{hash_map::Entry, BTreeSet, HashMap};
 use std::ffi::{OsStr, OsString};
 use std::fs::{self, File, FileTimes, Permissions};
 use std::os::unix::ffi::OsStrExt;
@@ -57,19 +57,49 @@ fn quoted(name: &OsStr) -> OsString {
     std::os::unix::ffi::OsStringExt::from_vec(bytes)
 }
 
+/// Two items whose names differ only in capital letters. In a tar archive, the same name twice is a
+/// newer version of one file, so that is none.
+fn twins(items: &[Item], names: &[OsString]) -> Option<(String, String)> {
+    let mut known: HashMap<String, &Item> = HashMap::new();
+    let wanted = items.iter().filter(|item| names.is_empty() || names.iter().any(|name| Path::new(&item.tool).starts_with(name)));
+    for item in wanted {
+        match known.entry(item.tool.to_string_lossy().trim_end_matches('/').to_lowercase()) {
+            Entry::Occupied(other) if other.get().tool != item.tool && !(item.folder && other.get().folder) => {
+                return Some((other.get().tool.to_string_lossy().into_owned(), item.tool.to_string_lossy().into_owned()));
+            }
+            Entry::Occupied(_) => {}
+            Entry::Vacant(free) => drop(free.insert(item)),
+        }
+    }
+    None
+}
+
+/// Whether "a" and "A" are one name on this disk, as on those from Windows.
+fn is_case_blind(folder: &Path) -> bool {
+    let (small, large) = (folder.join("case"), folder.join("CASE"));
+    let is_blind = File::create_new(&small).is_ok() && large.exists();
+    let _ = fs::remove_file(small);
+    is_blind
+}
+
 /// Lets the tool write everything, or what was chosen, into the nest.
 fn unpack(archive: &Opened, names: &[OsString], nest: &Path, job: &Arc<Job>, tell: &dyn Fn(f64)) -> Answer<Done> {
     let room = Room::new().open(nest, "/out");
     match archive.tool {
         Tool::Seven(_) => {
-            // Links are written as they are, because here they lead nowhere, and are judged later.
-            let mut args: Vec<OsString> = ["x", "-o/out", "-spd", "-snld20", "-bso0", "-bsp1", "-y"].map(Into::into).to_vec();
+            // Links are written as they are, because here they lead nowhere, and are judged later. Of two
+            // items with one name, or with names that are one for the disk, the second gets a number.
+            let mut args: Vec<OsString> = ["x", "-o/out", "-spd", "-snld20", "-bso0", "-bsp1", "-y", "-aou"].map(Into::into).to_vec();
             args.extend(archive.type_options());
             args.extend(["--".into(), archive.inside()]);
             args.extend(names.iter().cloned());
             run(Input::Text(archive.password_line()), vec![archive.show_in(room).command(SEVEN, args)], Output::Text, job, tell)
         }
         Tool::Tar | Tool::Deb => {
+            // bsdtar would write the second one over the first.
+            if let Some((one, other)) = twins(&archive.items, names).filter(|_| is_case_blind(nest)) {
+                return Err(format!("This disk cannot hold both “{one}” and “{other}”. Extract to a folder on this computer"));
+            }
             let mut args: Vec<OsString> = ["-xpf", "-", "-C", "/out", "--"].map(Into::into).to_vec();
             args.extend(names.iter().map(|name| quoted(name)));
             let mut commands = archive.before_tar();
@@ -272,6 +302,16 @@ mod tests {
         assert_eq!(chosen(&items, None, &[steps("c.txt"), steps("a/bc.txt")]), ["a/bc.txt", "c.txt"]);
         assert!(chosen(&items, None, &[steps("nothing")]).is_empty());
         assert_eq!(quoted(OsStr::new("a*[1].txt")), "a\\*\\[1\\].txt");
+    }
+
+    #[test]
+    fn names_that_are_one_for_some_disks_are_found() {
+        let item = |path: &str, folder: bool| Item { tool: path.into(), folder, ..Item::default() };
+        let items = [item("d", true), item("D", true), item("d/Plan.txt", false), item("d/plan.txt", false), item("d/plan.txt", false)];
+        assert_eq!(twins(&items, &[]), Some(("d/Plan.txt".into(), "d/plan.txt".into())));
+        assert_eq!(twins(&items, &["d/plan.txt".into()]), None);
+        assert_eq!(twins(&items[..3], &[]), None, "two folders become one, and nothing is lost");
+        assert!(!is_case_blind(&std::env::temp_dir()));
     }
 
     #[test]
