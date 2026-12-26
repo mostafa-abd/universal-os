@@ -40,7 +40,7 @@ import {
 /** Everybody with a standard account, as the keeper knows them. Null before the first answer. */
 let children = null;
 /** Whose limits are open, the day that was clicked in a chart, and what was wrong with a site. */
-const state = { open: null, day: null, problem: '' };
+const state = { open: null, day: null, problem: '', noList: '' };
 
 const draw = () => windows.has('settings') && renderWindow('settings');
 const dayDate = (day) => new Date(`${day}T12:00`);
@@ -48,7 +48,12 @@ const clock = (minutes) => timeText(new Date(2026, 0, 1, 0, minutes));
 
 export async function openFamilyPane() {
   if (!installed || knownAccount()?.admin === false) return draw();
-  children = await call('family.list').catch(() => children);
+  try {
+    children = await call('family.list');
+    state.noList = '';
+  } catch ({ message }) {
+    state.noList = message;
+  }
   draw();
 }
 
@@ -216,10 +221,23 @@ function siteRows({ mode, sites, safe }) {
   );
 }
 
+/** The keeper lets nobody in without a parent then, so somebody has to choose the limits again. */
+const unknownPart = ({ unknown }) =>
+  unknown
+    ? group(
+        row(
+          'The limits of this account cannot be read',
+          button('family:again', '', 'Use These Limits'),
+          'Until they are chosen again, only the password of a parent opens it. Please check everything below first',
+        ),
+      )
+    : '';
+
 function childPart(child) {
   const { rules } = child;
   const day = (key) => child.days[key];
   return (
+    unknownPart(child) +
     week(
       lastDays(dayDate(child.today)),
       (key) => day(key)?.used ?? 0,
@@ -256,7 +274,10 @@ function childRow(child) {
   const used = child.days[child.today]?.used ?? 0;
   const about = [
     `${lengthText(used)} today`,
-    child.left !== null && (child.left ? `${lengthText(child.left)} left` : 'the time has ended'),
+    child.unknown && 'the limits cannot be read',
+    !child.unknown &&
+      child.left !== null &&
+      (child.left ? `${lengthText(child.left)} left` : 'the time has ended'),
   ];
   return `<button class="setting person" ${on('family:open', child.user)} aria-expanded="${isOpen}">${avatar(esc(initialsOf(child.name)), hueOfPerson(child.uid))}<span><b dir="auto">${esc(child.name)}</b><small>${about.filter(Boolean).join(' · ')}</small></span><span class="value">${isOpen ? 'Close' : 'Limits'}</span></button>`;
 }
@@ -274,6 +295,7 @@ function childrenPart() {
         'Every standard account can have limits. Those who manage the computer have none',
       ),
     ) +
+    problem(state.noList) +
     (open ? childPart(open) : '') +
     (open
       ? '<p class="setting-note">Limits apply within this system. Anyone who starts the computer from another disk can bypass them.</p>'
@@ -352,6 +374,7 @@ export function initFamilyPane() {
       draw();
     },
     'family:rest': () => change({ rest: openChild().rules.rest ? null : [21 * 60, 7 * 60] }),
+    'family:again': () => change({}),
     'family:store': () => change({ store: !openChild().rules.store }),
     'family:safe': () => change({ safe: !openChild().rules.safe }),
     'family:more': async (wish) => {

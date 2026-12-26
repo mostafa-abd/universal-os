@@ -49,11 +49,13 @@ pub struct Rules {
     sites: Vec<String>,
     /// Search engines leave out what is not for children.
     safe: bool,
+    /// Nobody can read what a parent chose. Then only the password of a parent opens the desktop.
+    unknown: bool,
 }
 
 impl Default for Rules {
     fn default() -> Self {
-        Rules { day: None, free: None, weekend: Vec::new(), rest: None, apps: BTreeMap::new(), store: true, mode: "off".into(), sites: Vec::new(), safe: false }
+        Rules { day: None, free: None, weekend: Vec::new(), rest: None, apps: BTreeMap::new(), store: true, mode: "off".into(), sites: Vec::new(), safe: false, unknown: false }
     }
 }
 
@@ -69,7 +71,14 @@ fn is_site(site: &str) -> bool {
 }
 
 impl Rules {
+    fn unknown() -> Self {
+        Rules { store: false, mode: "only".into(), safe: true, unknown: true, ..Rules::default() }
+    }
+
     fn read(value: &Value) -> Answer<Self> {
+        if !value.is_object() {
+            return Err("This rule is not known".into());
+        }
         let limit = |value: &Value, most: u32| -> Answer<Option<u32>> {
             match value.as_u64() {
                 None if value.is_null() => Ok(None),
@@ -112,6 +121,7 @@ impl Rules {
             mode: mode.to_owned(),
             sites: sites.into_iter().collect(),
             safe: value["safe"] == true,
+            unknown: false,
         })
     }
 
@@ -149,15 +159,40 @@ impl Rules {
     }
 }
 
-fn all_rules() -> Map<String, Value> {
-    let text = fs::read_to_string(RULES).unwrap_or_default();
-    serde_json::from_str::<Value>(&text).ok().and_then(|value| value.as_object().cloned()).unwrap_or_default()
+/// The rules of all people. Without a file there are none, but one that cannot be read is no answer.
+fn all_rules(file: &Path) -> Option<Map<String, Value>> {
+    match fs::read(file) {
+        Ok(bytes) => serde_json::from_slice::<Value>(&bytes).ok().and_then(|value| value.as_object().cloned()),
+        Err(error) => (error.kind() == std::io::ErrorKind::NotFound).then(Map::new),
+    }
 }
 
-/// The rules of a person, if there are any and the person cannot simply change them.
+fn rules_in(all: Option<&Map<String, Value>>, user: &str) -> Option<Rules> {
+    let Some(all) = all else { return Some(Rules::unknown()) };
+    let rules = Rules::read(all.get(user)?).unwrap_or_else(|_| Rules::unknown());
+    (rules != Rules::default()).then_some(rules)
+}
+
+/// The rules of a person, if there are any and the person cannot simply change them. Who manages the
+/// computer has none, whatever is in the file.
 fn rules_of(person: &Person) -> Option<Rules> {
-    let rules = Rules::read(all_rules().get(&person.user)?).ok()?;
-    (rules != Rules::default() && !household::is_admin(person)).then_some(rules)
+    if household::is_admin(person) {
+        return None;
+    }
+    rules_in(all_rules(Path::new(RULES)).as_ref(), &person.user)
+}
+
+/// Writes the rules of one person. When those of the others cannot be read, they stay unknown until
+/// somebody chooses them again, and the damaged file is set aside.
+fn change_rules(file: &Path, user: &str, rules: &Rules, others: impl FnOnce() -> Vec<String>) -> Answer<()> {
+    let mut all = all_rules(file).unwrap_or_else(|| {
+        let mut name = file.file_name().unwrap_or_default().to_owned();
+        name.push(".damaged");
+        let _ = fs::copy(file, file.with_file_name(name));
+        others().into_iter().map(|other| (other, Value::Null)).collect()
+    });
+    all.insert(user.to_owned(), rules.shown());
+    write(&file.to_string_lossy(), &all.into(), None)
 }
 
 /* ---------- Time ---------- */
@@ -259,19 +294,24 @@ fn rests(rest: Option<(u32, u32)>, minute: u32) -> bool {
 
 /// How many minutes are left, and what ends them: "day" or "rest". Nothing when there is no limit.
 fn left(rules: &Rules, book: &Book, now: &Now) -> Option<(u32, &'static str)> {
+    let unknown = rules.unknown.then_some((0, "unknown"));
     let limit = if rules.weekend.contains(&now.weekday) { rules.free } else { rules.day };
     let of_day = limit.map(|limit| (limit.saturating_sub(book.today(now).0), "day"));
     let of_night = rules.rest.map(|(from, _)| {
         let left = if rests(rules.rest, now.minute) { 0 } else { (from + DAY - now.minute) % DAY };
         (left, "rest")
     });
-    let (minutes, why) = [of_day, of_night].into_iter().flatten().min_by_key(|(minutes, _)| *minutes)?;
+    let (minutes, why) = [unknown, of_day, of_night].into_iter().flatten().min_by_key(|(minutes, _)| *minutes)?;
     let given = book.pass.saturating_sub(now.seconds).div_ceil(60).min(u64::from(DAY)) as u32;
     Some((minutes.max(given), why))
 }
 
 fn over(why: &str) -> &'static str {
-    if why == "rest" { "The computer is resting at this time" } else { "The time for today has ended" }
+    match why {
+        "rest" => "The computer is resting at this time",
+        "unknown" => "The limits of this account cannot be read",
+        _ => "The time for today has ended",
+    }
 }
 
 /* ---------- Files ---------- */
@@ -302,8 +342,13 @@ pub fn unit_line(person: &Person) -> String {
 
 /// The file stays the same one and only its text changes, so an open desktop sees it.
 pub fn write_policy(person: &Person) -> Answer<()> {
-    let policy = rules_of(person).unwrap_or_default().policy();
+    let rules = rules_of(person).unwrap_or_default();
     let file = sites_file(&person.user);
+    // What was written last is nearer to what a parent chose.
+    if rules.unknown && Path::new(&file).exists() {
+        return Ok(());
+    }
+    let policy = rules.policy();
     let done = fs::create_dir_all(SITES)
         .and_then(|()| fs::write(&file, format!("{policy}\n")))
         .and_then(|()| fs::set_permissions(&file, fs::Permissions::from_mode(0o644)));
@@ -440,9 +485,10 @@ pub fn list() -> Value {
     let list: Vec<Value> = all
         .map(|person| {
             let rules = rules_of(&person).unwrap_or_default();
+            let is_unknown = rules.unknown;
             let book = Book::of(&person.user);
             json!({
-                "user": person.user, "name": person.name, "uid": person.uid, "guest": person.uid == GUEST, "rules": rules.shown(),
+                "user": person.user, "name": person.name, "uid": person.uid, "guest": person.uid == GUEST, "rules": if is_unknown { Rules::default().shown() } else { rules.shown() }, "unknown": is_unknown,
                 "days": book.shown()["days"], "left": left(&rules, &book, &now).map(|(minutes, _)| minutes), "today": now.day,
                 "on": sessions::is_on(&person), "apps": flatpaks_of(&person),
             })
@@ -462,9 +508,8 @@ fn limited(user: &str) -> Answer<Person> {
 pub fn set(user: &str, wish: &Value) -> Answer<()> {
     let person = limited(user)?;
     let rules = Rules::read(wish)?;
-    let mut all = all_rules();
-    all.insert(person.user.clone(), rules.shown());
-    write(RULES, &all.into(), None)?;
+    let others = || people::all().into_iter().filter(|other| !household::is_admin(other)).map(|other| other.user).collect();
+    change_rules(Path::new(RULES), &person.user, &rules, others)?;
     refresh(&person)
 }
 
@@ -495,9 +540,11 @@ pub fn give(user: &str, minutes: u64) -> Answer<()> {
 
 /// The account is gone.
 pub fn forget(person: &Person) {
-    let mut all = all_rules();
-    if all.remove(&person.user).is_some() {
-        let _ = write(RULES, &all.into(), None);
+    // Without the others nothing is written, because theirs would be gone too.
+    if let Some(mut all) = all_rules(Path::new(RULES)) {
+        if all.remove(&person.user).is_some() {
+            let _ = write(RULES, &all.into(), None);
+        }
     }
     for file in [sites_file(&person.user), book_file(&person.user), note_file(person.uid)] {
         let _ = fs::remove_file(file);
@@ -534,6 +581,31 @@ mod tests {
         ] {
             assert!(Rules::read(&bad).is_err(), "{bad}");
         }
+    }
+
+    #[test]
+    fn rules_that_cannot_be_read_are_not_the_same_as_none() {
+        let folder = std::env::temp_dir().join(format!("uos-family-{}", std::process::id()));
+        fs::create_dir_all(&folder).unwrap();
+        let file = folder.join("family.json");
+        let of = |user: &str| rules_in(all_rules(&file).as_ref(), user);
+        assert_eq!(of("lina"), None, "nobody made a rule");
+        for damaged in ["", "{\"lina\":{\"da", "[]"] {
+            fs::write(&file, damaged).unwrap();
+            assert_eq!(of("lina"), Some(Rules::unknown()), "{damaged}");
+        }
+        assert_eq!(left(&Rules::unknown(), &Book::default(), &at(1, 600)), Some((0, "unknown")));
+        let given = Book { pass: 1_000_000 + 30 * 60, ..Book::default() };
+        assert_eq!(left(&Rules::unknown(), &given, &at(1, 600)), Some((30, "unknown")), "a parent opened it");
+        assert_eq!(Rules::unknown().policy()["URLBlocklist"], json!(["*"]));
+        // New limits for one child do not free the other one.
+        let children = || vec!["lina".to_owned(), "omar".to_owned()];
+        change_rules(&file, "lina", &rules(), children).unwrap();
+        assert_eq!((of("lina"), of("omar")), (Some(rules()), Some(Rules::unknown())));
+        assert_eq!(fs::read_to_string(folder.join("family.json.damaged")).unwrap(), "[]");
+        change_rules(&file, "omar", &Rules::default(), children).unwrap();
+        assert_eq!((of("lina"), of("omar")), (Some(rules()), None));
+        fs::remove_dir_all(folder).unwrap();
     }
 
     #[test]

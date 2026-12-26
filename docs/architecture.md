@@ -470,7 +470,7 @@ The app "Bring Your Things" (`shell/src/apps/things.js`, bridge `system/src/movi
 
 ### Limits for children
 
-`family.rs` of the keeper keeps the rules in `/etc/universal-os/family.json`. A timer counts a minute, but only while the desktop of somebody with limits is open. What that person may know lies in `/run`, where the bridge reads it and refuses apps that are not allowed. When the time is over the desktop is locked, and the password of a parent gives half an hour. Rules for sites are a policy of Brave, which systemd puts over an empty file in the desktop of this person alone. Nothing of it leaves the computer.
+`family.rs` of the keeper keeps the rules in `/etc/universal-os/family.json`. A timer counts a minute, but only while the desktop of somebody with limits is open. What that person may know lies in `/run`, where the bridge reads it and refuses apps that are not allowed. When the time is over the desktop is locked, and the password of a parent gives half an hour. Rules that cannot be read are not taken for "no rules": then only a parent opens the desktop of a standard account, until the limits are chosen again. Accounts that manage the computer never have any. Rules for sites are a policy of Brave, which systemd puts over an empty file in the desktop of this person alone. Nothing of it leaves the computer.
 
 The own week in Screen Time is counted by the page (`usage.js`) and stays in its storage. It is off until somebody turns it on.
 
