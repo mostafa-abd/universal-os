@@ -243,10 +243,11 @@ async function edit(value) {
   // Meanwhile the account can have deleted it. Nothing that somebody wrote is lost then.
   const keep = (change, next, { day = null, scope } = {}) => {
     if (eventWith(found.id)) return finish(change(), day);
-    if (isGuestOf(found)) return notify('calendar', found.title, 'It no longer exists');
+    if (isGuestOf(found))
+      return notify('calendar', found.title, 'It no longer exists', { theirs: ['title'] });
     finish(addAgain(ownEvents(), next, scope));
     const text = 'It was deleted in the meantime. Your version was saved as a new event.';
-    notify('calendar', next.title, text);
+    notify('calendar', next.title, text, { theirs: ['title'] });
   };
   const about = {
     isGuest: isGuestOf(found),

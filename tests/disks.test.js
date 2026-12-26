@@ -1,4 +1,5 @@
 /** Settings > Disks: another stick must not take the place of the one that was asked about. */
+/* global document */
 import { answers, calls } from './pretend-home.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -14,6 +15,7 @@ const node = () => ({
     addEventListener() {},
     setAttribute() {},
     removeAttribute() {},
+    getAttribute: () => null,
     closest: () => null,
   },
   ...{ focus() {}, select() {}, animate: () => ({}), getAnimations: () => [], after() {} },
@@ -33,9 +35,15 @@ Object.assign(globalThis, {
   requestAnimationFrame: (work) => setTimeout(work),
   getComputedStyle: () => ({ height: '0', transform: 'none', getPropertyValue: () => '' }),
 });
+/** What stands at a place of the page. Another dialog there is another node. */
+const places = new Map();
 globalThis.document = {
   ...{ ...node(), body: node(), documentElement: node(), createElement: node },
   addEventListener: (event, listener) => (listeners[event] ??= []).push(listener),
+  querySelector(find) {
+    if (!places.has(find)) places.set(find, node());
+    return places.get(find);
+  },
 };
 const heard = {};
 globalThis.host.on = (event, listener) => (heard[event] = listener);
@@ -55,8 +63,12 @@ const { disksPane, initDisksPane, openDisksPane } = await import('../shell/src/a
 const { runAction } = await import('../shell/src/core/actions.js');
 initDisksPane(() => true);
 const rest = (time = 20) => new Promise((resolve) => setTimeout(resolve, time));
-const send = async (form) => {
-  const target = { ...node(), dataset: { form, disk: '/dev/sdb' } };
+const formOf = (name) => {
+  const form = document.querySelector(`#layer > [data-form="${name}"]`);
+  form.dataset.form = name;
+  return form;
+};
+const send = async (target) => {
   listeners.submit.forEach((listener) => listener({ target, preventDefault() {} }));
   await rest();
 };
@@ -78,12 +90,27 @@ test('a stick that took the place of another one is not erased', async () => {
   await rest();
   runAction('disk:erase', '/dev/sdb');
   connected = stick('PHOTOS', '2');
-  await send('disk-erase');
+  await send(formOf('disk-erase'));
   assert.deepEqual(jobs(), []);
   // Asked about anew, it is.
   runAction('disk:erase', '/dev/sdb1');
-  await send('disk-erase');
+  await send(formOf('disk-erase'));
   assert.equal(jobs().length, 1);
+});
+
+test('a question that comes back is still about its own disk', async () => {
+  const before = jobs().length;
+  runAction('disk:erase', '/dev/sdb');
+  const first = formOf('disk-erase');
+  places.clear();
+  runAction('disk:erase', '/dev/sdb1');
+  await send(first);
+  assert.deepEqual(
+    jobs()
+      .slice(before)
+      .map(([, , { disk }]) => disk),
+    ['/dev/sdb'],
+  );
 });
 
 test('the page follows sticks that come and go', async () => {

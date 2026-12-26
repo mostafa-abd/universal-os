@@ -28,8 +28,8 @@ let error = '';
 /** { device, text } while something is done with a disk. */
 let work = null;
 let timer = 0;
-/** The disk or the part that the open question is about, as it was when it was asked. */
-let asked = null;
+/** For each open question, the disk or the part that it is about, as it was when it was asked. */
+const asked = new WeakMap();
 let isOpen = () => false;
 
 const draw = () => windows.has('settings') && renderWindow('settings');
@@ -165,14 +165,18 @@ async function finish(form, title, job) {
   }
 }
 
+function openQuestion(one, name, about) {
+  openForm(name, about);
+  asked.set($(`#layer > [data-form="${name}"]`), one);
+}
+
 function askErase(device) {
   const one = find(device);
   if (!one) return;
-  asked = one;
   const whole = !one.on;
   const inside = whole && one.parts.map(nameOf).join(', ');
   const options = newFormats.map(([id, name]) => [id, name]);
-  openForm('disk-erase', {
+  openQuestion(one, 'disk-erase', {
     title: whole ? 'Erase this disk?' : 'Erase this part?',
     text: `Everything on “${esc(nameOf(one))}” (${formatBytes(one.size)}${inside ? `: ${esc(inside)}` : ''}) will be deleted permanently. It will not be moved to the Trash.`,
     fields: `<label class="field">New name<input id="erase-name" value="${esc(one.on ? one.name : '')}" autocomplete="off" maxlength="32" placeholder="Disk"></label>${choice('erase-format', 'Format', options, 'exfat')}<small id="erase-about">${newFormats[0][2]}</small>${
@@ -197,8 +201,7 @@ function askErase(device) {
 function askLabel(device) {
   const one = find(device);
   if (!one) return;
-  asked = one;
-  openForm('disk-label', {
+  openQuestion(one, 'disk-label', {
     title: 'Name of the disk',
     text: 'Other computers also see this name.',
     fields: `<label class="field">Name<input id="label-name" value="${esc(one.name)}" autocomplete="off" required maxlength="32"></label>${passwordField(one)}`,
@@ -209,9 +212,8 @@ function askLabel(device) {
 async function repair(device) {
   const one = find(device);
   if (!one) return;
-  asked = one;
   if (needsPassword(one))
-    return openForm('disk-repair', {
+    return openQuestion(one, 'disk-repair', {
       title: `Check “${esc(nameOf(one))}”?`,
       text: 'Errors in its list of files are repaired. This can take some minutes.',
       fields: passwordField(one),
@@ -235,9 +237,8 @@ const told = (one, answer) =>
 function askWrite(device, file) {
   const one = find(device);
   if (!one || !file) return;
-  asked = one;
   const name = file.slice(file.lastIndexOf('/') + 1);
-  openForm('disk-write', {
+  openQuestion(one, 'disk-write', {
     title: 'Write this image?',
     text: `“${esc(name)}” uses the whole of “${esc(nameOf(one))}” (${formatBytes(one.size)}). Everything that is on it now will be deleted permanently.`,
     fields: '',
@@ -285,7 +286,7 @@ function write(one, file) {
 /* ---------- Start ---------- */
 
 function submit(form) {
-  const one = asked;
+  const one = asked.get(form);
   const password = $('#disk-owner')?.value ?? '';
   const kind = form.dataset.form;
   if (kind === 'disk-write') return write(one, form.dataset.file);
