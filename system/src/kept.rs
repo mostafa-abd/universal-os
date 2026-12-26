@@ -589,11 +589,13 @@ pub fn open_items(home: &Path, owner: u32, serial: &str, drive: &str) -> (Vec<Va
 struct Given<'a> {
     root: &'a Path,
     names: HashSet<String>,
+    /// What the person chose by its own name. A yes for the folder around it says nothing about that.
+    chosen: Choices,
 }
 
 impl<'a> Given<'a> {
-    fn read(list: &Value, root: &'a Path, drive: &str) -> Self {
-        let mut given = Given { root, names: HashSet::new() };
+    fn read(list: &Value, root: &'a Path, drive: &str, chosen: Choices) -> Self {
+        let mut given = Given { root, names: HashSet::new(), chosen };
         for names in list.as_array().into_iter().flatten().filter_map(|from| names_in(from.as_str()?, drive)) {
             let name = match at(root, &names) {
                 At::Is(place) | At::Link(place) | At::Unreadable(place) => Some(given.name(&place)).filter(|_| place.strip_prefix(root).is_ok_and(|below| below.components().count() == names.len())),
@@ -608,9 +610,14 @@ impl<'a> Given<'a> {
         place.strip_prefix(self.root).unwrap_or(place).components().map(|name| name.as_os_str().to_string_lossy()).collect::<Vec<_>>().join("\\")
     }
 
-    /// Also when a folder around it was meant.
+    /// Also when a folder around it was meant, and nothing in between has an answer of its own.
     fn has(&self, place: &Path) -> bool {
-        !self.names.is_empty() && place.ancestors().take_while(|above| *above != self.root).any(|above| self.names.contains(&self.name(above)))
+        let mut around = place.ancestors().take_while(|above| !self.names.is_empty() && *above != self.root);
+        around.find_map(|above| {
+            let is_given = self.names.contains(&self.name(above));
+            let is_chosen = || self.chosen.entries.get(&small_path(self.root, above)) == Some(&true);
+            (is_given || is_chosen()).then_some(is_given)
+        }) == Some(true)
     }
 }
 
@@ -644,7 +651,7 @@ pub fn look(list: &Value, root: &Path, home: &Path, owner: u32, serial: &str, la
         result.problems.push("The files and programs that you keep have not all been transferred yet".into());
         return result;
     };
-    let given = Given::read(&note["given"], root, drive);
+    let given = Given::read(&note["given"], root, drive, Choices::read(&list["files"], drive));
     let paths = note["paths"].as_array().into_iter().flatten().filter(|path| path["moved"] == true);
     let went: HashMap<Vec<String>, Went> = paths
         .filter_map(|path| {
@@ -1040,6 +1047,39 @@ pub mod tests {
             moved.note(|note| note["given"] = json!([r"C:\Old", format!(r"C:\{twin}")]));
             assert_eq!(moved.look().problems, [""; 0], "{twin} is given up too");
         }
+    }
+
+    #[test]
+    fn a_yes_for_a_folder_is_none_for_what_was_chosen_inside_of_it() {
+        // The rest of a folder with programs always needs a yes, and a folder in it can be kept.
+        let mut moved = Moved::new("inside");
+        let (old, new) = (moved.windows.0.join("users/Mona/AppData/Local/Notes"), moved.home.0.join("Notes"));
+        for (folder, name) in [(&old, "a.txt"), (&new, "a.txt")] {
+            fs::create_dir_all(folder).unwrap();
+            fs::write(folder.join(name), "mine").unwrap();
+        }
+        fs::write(old.join("../rest"), "x").unwrap();
+        let time = old.join("a.txt").metadata().unwrap().modified().unwrap();
+        fs::File::options().write(true).open(new.join("a.txt")).unwrap().set_modified(time).unwrap();
+        let sums = moved.notes().join("kept.sha256");
+        fs::write(&sums, fs::read_to_string(&sums).unwrap() + &format!("{}  Notes/a.txt\n", sum_of(&new.join("a.txt")).unwrap())).unwrap();
+        moved.list["files"].as_array_mut().unwrap().push(json!({ "from": r"C:\Users\Mona\AppData\Local\Notes", "keep": true }));
+        let given = |all: Value| {
+            moved.note(|note| {
+                note["given"] = all.clone();
+                note["paths"].as_array_mut().unwrap().push(json!({ "from": r"C:\Users\Mona\AppData\Local\Notes", "to": "~/Notes", "moved": true }));
+            });
+        };
+        given(json!([r"C:\old", r"C:\users\Mona\AppData"]));
+        assert_eq!(moved.look(), Look { files: 4, compared: 4, changed: 0, problems: vec![] });
+        // New in Windows, and then damaged here.
+        fs::write(old.join("b.txt"), "x").unwrap();
+        assert_eq!(moved.look().problems.len(), 1);
+        fs::remove_file(old.join("b.txt")).unwrap();
+        fs::remove_file(new.join("a.txt")).unwrap();
+        assert_eq!(moved.look().problems.len(), 1);
+        given(json!([r"C:\old", r"C:\users\Mona\AppData", r"C:\users\Mona\AppData\Local\Notes"]));
+        assert_eq!(moved.look().problems, [""; 0], "this one was meant");
     }
 
     #[test]
