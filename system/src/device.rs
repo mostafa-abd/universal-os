@@ -170,11 +170,22 @@ pub fn list_networks(search: bool) -> Answer<Value> {
     let text = nmcli(&["--fields", "IN-USE,SIGNAL,SECURITY,SSID", "device", "wifi", "list", "--rescan", scan], 25)?;
     let known = nmcli(&["--fields", "TYPE,NAME", "connection"], 5).unwrap_or_default();
     let known: Vec<String> = known.lines().map(fields).filter(|line| line[0].contains("wireless")).map(|line| line[1..].concat()).collect();
+    Ok(read_networks(&text, &known).into())
+}
+
+fn read_networks(text: &str, known: &[String]) -> Vec<Value> {
     let mut networks: Vec<Value> = Vec::new();
     for line in text.lines().map(fields) {
         let [used, signal, security, name] = &line[..] else { continue };
-        // One network often has several stations. The list comes with the strongest first.
-        if name.is_empty() || networks.iter().any(|network| network["name"] == name.as_str()) {
+        if name.is_empty() {
+            continue;
+        }
+        // One network often has several stations. The list comes with the strongest first, and that
+        // needs not be the one that is used: a router with 2.4 and 5 GHz has two.
+        if let Some(network) = networks.iter_mut().find(|network| network["name"] == name.as_str()) {
+            if used == "*" {
+                network["used"] = true.into();
+            }
             continue;
         }
         networks.push(json!({
@@ -183,7 +194,7 @@ pub fn list_networks(search: bool) -> Answer<Value> {
             "company": security.contains("802.1X"),
         }));
     }
-    Ok(networks.into())
+    networks
 }
 
 pub fn join_network(name: &str, password: &str) -> Answer<Value> {
@@ -359,6 +370,15 @@ mod tests {
         let state = read_network("ethernet:connected:Cable\n", "disabled:enabled");
         assert_eq!(state, json!({ "wired": true, "adapter": false, "wifi": false, "name": null, "mobile": null }));
         assert_eq!(read_network("", "")["wifi"], false);
+    }
+
+    #[test]
+    fn a_network_with_several_stations_is_used_when_one_of_them_is() {
+        let text = " :100:WPA2:Home\n*:82:WPA2:Home\n :60:WPA2 802.1X:Uni\n :55::Café\n :40:WPA2:\n";
+        let networks = read_networks(text, &["Home".into()]);
+        let short: Vec<_> = networks.iter().map(|one| (one["name"].as_str().unwrap(), one["signal"].as_u64().unwrap(), one["used"] == true, one["known"] == true)).collect();
+        assert_eq!(short, [("Home", 100, true, true), ("Uni", 60, false, false), ("Café", 55, false, false)]);
+        assert!(networks[1]["company"] == true && networks[2]["secured"] == false);
     }
 
     #[test]
