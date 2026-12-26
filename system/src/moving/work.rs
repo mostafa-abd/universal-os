@@ -522,8 +522,8 @@ fn put_item(package: &Package, locked: &Locked, item: &Item, items: &Value, open
     }
 }
 
-/// A part from another drive took the place of a folder with protected items, which the password from
-/// Windows has opened. They go back into it, instead of the ones that only Windows can open.
+/// A part took the place of a folder with protected items, which the password from Windows has opened: it
+/// came from another drive, or once more. They go back into it, and nobody would bring them again.
 fn keep_opened(places: &Value, to: &Path, aside: &Path) -> Answer<()> {
     for place in places.as_array().into_iter().flatten().filter_map(|place| Path::new(place.as_str()?).strip_prefix(to).ok()) {
         let from = place::within(aside, place);
@@ -750,7 +750,7 @@ fn bring_part(package: &Package, stock: &Stock, part: &Part, to: &Path, came: &m
             return Ok(());
         }
     };
-    if let Some(aside) = put.aside.as_ref().filter(|_| is_later(package, part)) {
+    if let Some(aside) = &put.aside {
         if let Err(reason) = keep_opened(&read()["places"], to, aside) {
             eprintln!("A protected item stayed in {}: {reason}", aside.display());
         }
@@ -1630,6 +1630,22 @@ mod tests {
         assert!(package.check_names().is_ok());
         fs::remove_file(made.package().join("signin/chrome-1.uosmove")).unwrap();
         assert!(package.check_names().unwrap_err().contains("missing: signin/chrome"));
+    }
+
+    #[test]
+    fn protected_items_stay_when_a_program_is_brought_once_more() {
+        let drives = Drives::new("opened-again");
+        let home = drives.made.home();
+        drives.round(1000);
+        fs::write(home.join(".set/key"), "opened with the password").unwrap();
+        fs::write(home.join(".set/a"), "changed").unwrap();
+        change(|all| {
+            all["places"] = json!([home.join(".set/key")]);
+            all["items"]["python"] = anew(&all["items"]["python"], false);
+        }).unwrap();
+        drives.round(1000);
+        assert_eq!(fs::read_to_string(home.join(".set/a")).unwrap(), "set");
+        assert_eq!(fs::read_to_string(home.join(".set/key")).unwrap(), "opened with the password");
     }
 
     #[test]
