@@ -164,6 +164,8 @@ foreach ($from in $sources | Sort-Object -Unique) {
     & robocopy.exe $from $to /E /SJ /SL /COPY:DAT /DCOPY:DAT /R:1 /W:1 /NFL /NDL /NJH /NJS /NP | Out-Null
     if ($LASTEXITCODE -ge 8) { throw "$from was not copied: $LASTEXITCODE" }
 }
+# These have to lead to the same places as on a real drive C.
+& fsutil.exe reparsepoint query 'W:\Work\To documents' | Out-Host
 [void] [IO.Directory]::CreateDirectory('W:\Windows\System32\config')
 & reg.exe save HKLM\SYSTEM 'W:\Windows\System32\config\SYSTEM' /y | Out-Null
 & reg.exe save HKLM\SOFTWARE 'W:\Windows\System32\config\SOFTWARE' /y | Out-Null

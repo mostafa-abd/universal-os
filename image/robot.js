@@ -55,6 +55,8 @@ globalThis.robot ??= (() => {
       box.right > 0 &&
       box.top < innerHeight &&
       box.left < innerWidth &&
+      // A window that fades away takes no press.
+      getComputedStyle(node).pointerEvents !== 'none' &&
       node.checkVisibility({ opacityProperty: true, visibilityProperty: true })
     );
   };

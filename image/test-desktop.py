@@ -284,13 +284,23 @@ APPS = ('files archives office mail calendar contacts reminders notes photos dra
 STAYS = os.environ.get('STAYS', r'^[\w.+-]+@|https?:|^[A-Z][\w-]*( [A-Z0-9][\w.-]*)*$|\.(txt|svg|png|js|desktop)$')
 
 
+MEMORY = r'''while sleep 3; do
+  { date +%T; awk '/MemAvailable|SwapFree|^Shmem:/ {printf "%s %d MB  ", $1, $2 / 1024}' /proc/meminfo; grep some /proc/pressure/memory
+    ps -eo rss,comm,args --sort=-rss --no-headers | head -4 | cut -c1-130; } > /dev/ttyS0
+done'''
+
+
 def visit(machine, name):
     """Presses whatever is there, in every app. SEED=2 presses other things, and SECONDS is the time for one app."""
     with open(f'{here}/robot.js', encoding='utf-8') as file:
         robot = file.read()
     seconds, seed = int(os.environ.get('SECONDS', 20)), int(os.environ.get('SEED', 1))
     problems, english, few = [], {}, []
+    # When the computer stops to answer, serial.txt still says what its memory was like.
+    machine.put(f'{PLACE}/memory', MEMORY.encode(), owner='root')
+    machine.run(f'systemd-run --quiet --collect --unit=trial-memory --property=Nice=-15 --property=OOMScoreAdjust=-1000 sh {PLACE}/memory || true')
     for app in APPS:
+        machine.run(f'echo "--- {app}" > /dev/ttyS0')
         try:
             done = machine.page(f"{robot}\nreturn robot.visit('{app}', {seconds}, {seed})", seconds + 40)
             found = machine.page('return robot.report()')
@@ -556,10 +566,10 @@ def music(machine):
             machine.put(f'{HOME}/Music/{number}.flac', file.read(), owner='live', mode='644')
     text = machine.page('''
       act('window:open', 'music');
-      await until(() => one('.window[data-window="music"]').innerText.includes('Sea'), 20000);
+      await until(() => one('.window[data-window="music"]').innerText.includes('Mona'), 20000);
       return one('.window[data-window="music"]').innerText;
     ''', 40)
-    check('the albums have the names from the files', 'Sea' in text and 'مساء' in text, text[:400])
+    check('the albums have the names from the files', 'Mona' in text and 'مساء' in text, text[:400])
     state = machine.page('''
       one('[data-action="music:go"][data-value^="albums "]').click();
       await until(() => one('[data-action="music:play"]'));
@@ -692,7 +702,7 @@ def reports(machine):
     text = machine.page("return all('.window[data-window=\"report\"] textarea').map((field) => field.value).join('\\n')")
     print('  report: ' + text.replace('\n', ' | ')[:900])
     name = machine.run('hostname').strip()
-    check('the report says what stopped', 'Stopped by itself' in text and 'Version' in text, text)
+    check('the report says what stopped', 'Stopped unexpectedly: ' in text and 'Version' in text, text)
     check('it has no names and places', not any(word in text for word in (HOME, 'Private Papers', name)), text)
     buttons = machine.page("return all('.window[data-window=\"report\"] button').map((button) => button.innerText.trim()).filter(Boolean)")
     check('the ways are there', any('GitHub' in button for button in buttons) and any('Copy' in button for button in buttons), buttons)

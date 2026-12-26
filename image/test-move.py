@@ -319,6 +319,8 @@ def decide(machine, truth):
             break
         for one in left:
             print('   left:', one['from'], '|', one['why'], flush=True)
+        if any('It is a link' in one['why'] for one in left):
+            print(machine.run("find /run/universal-os/old-windows -maxdepth 5 -type l -printf '%p -> %l\\n' 2>&1 | head -20; findmnt -t fuseblk,fuse || true"), flush=True)
         own = [one['from'] for one in left if any(one['from'].lower() == file['from'].lower() for file in truth['files'])]
         check('no file of the person is left behind', not own, own[:10])
         for one in left:
@@ -449,11 +451,13 @@ def one_compare(machine):
     return machine.page('''
       const go = one('[data-action="old-windows:compare"][data-value="start"]:not([disabled])');
       if (!go) return false;
+      const stop = () => one('[data-action="old-windows:compare"][data-value="stop"]');
       go.click();
-      await wait(1500);
-      await until(() => !one('[data-action="old-windows:compare"][data-value="stop"]'), 600000);
+      // The page says that it runs only after the keeper has answered.
+      await until(stop, 30000);
+      await until(() => !stop(), 600000);
       return true;
-    ''', 620)
+    ''', 640)
 
 
 def outside(work, truth):
