@@ -15,6 +15,16 @@ $used = [IO.DriveInfo]::GetDrives() | ForEach-Object { $_.Name.Substring(0, 1) }
 $gone = [char[]] (90..68) | Where-Object { "$_" -notin $used } | Select-Object -First 1
 $result = [ordered]@{}
 
+# Folders that a program names as its own, although other things lie there too.
+$key = [pscustomobject]@{ Icon = '' }
+$key | Add-Member ScriptMethod GetValue { param($Name) if ($Name -eq 'DisplayIcon') { $this.Icon } }
+function Get-RegistryValue($Path, $Name) { if ($Name -eq 'Personal') { "$Root\Data\Mine" } }
+$common = @(Get-CommonFolder)
+$result.Folders = @(foreach ($name in 'Downloads', 'Downloads\Tool', 'AppData\Local', 'AppData\Local\Programs', 'AppData\Local\Programs\Tool', '..', '..\..\Data\Mine') {
+    $key.Icon = "$([IO.Path]::GetFullPath("$me\$name"))\tool.exe,0"
+    "$name $(if (Get-ProgramFolder $key $common) { 'own' } else { 'shared' })"
+})
+
 # A program and the games on a drive that was pulled out, but Windows still lists them.
 function Find-RegistryKey { }
 $known = [pscustomobject]@{ IsPart = $false; Rule = $null; Program = [pscustomobject]@{ Name = 'Old Game'; Version = '1'; Kind = 'desktop'; Folder = "${gone}:\Games\Old"; Publisher = '' } }

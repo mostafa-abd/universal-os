@@ -16,8 +16,15 @@ function Get-RegistryValue([string] $Path, [string] $Name) {
     return $null
 }
 
-# Where a program is installed, if it has a folder of its own.
-function Get-ProgramFolder($Key) {
+# Folders with things of the person and of many programs.
+function Get-CommonFolder {
+    $env:USERPROFILE, $env:PUBLIC, "$env:PUBLIC\Desktop", $env:APPDATA, "$env:LOCALAPPDATA\Programs", $env:ProgramData
+    Get-PersonalFolder | ForEach-Object { $_.Path }
+}
+
+# Where a program is installed, if it has a folder of its own. $Common: what Get-CommonFolder gave,
+# because a program that was opened from the downloads names them as its folder.
+function Get-ProgramFolder($Key, [string[]] $Common) {
     $folder = "$($Key.GetValue('InstallLocation'))".Trim().Trim('"').TrimEnd('\')
     if (-not $folder) {
         $icon = "$($Key.GetValue('DisplayIcon'))".Trim() -replace ',-?\d+$', ''
@@ -28,6 +35,7 @@ function Get-ProgramFolder($Key) {
     $shared = @($env:SystemRoot, "$env:SystemRoot\System32", $env:ProgramFiles, ${env:ProgramFiles(x86)})
     if ($folder -notmatch '^[A-Za-z]:\\.+' -or $shared -contains $folder -or
         $folder -like "$env:SystemRoot\*") { return $null }
+    foreach ($place in $Common) { if ("$place\".StartsWith("$folder\", 'OrdinalIgnoreCase')) { return $null } }
     return $folder
 }
 
@@ -62,6 +70,7 @@ function Get-DesktopProgram {
     $places = @(
         @('LocalMachine', 'Registry64'), @('LocalMachine', 'Registry32'), @('CurrentUser', 'Default')
     )
+    $common = @(Get-CommonFolder)
     foreach ($place in $places) {
         $base = [Microsoft.Win32.RegistryKey]::OpenBaseKey($place[0], $place[1])
         $list = $base.OpenSubKey('SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall')
@@ -79,7 +88,7 @@ function Get-DesktopProgram {
                 $isWeb = "$($key.GetValue('UninstallString'))" -match ' --uninstall-app-id='
                 [pscustomobject]@{
                     Name = $name; Version = "$($key.GetValue('DisplayVersion'))"; Kind = $(if ($isWeb) { 'web' } else { 'desktop' })
-                    Folder = $(if ($isWeb) { $null } else { Get-ProgramFolder $key })
+                    Folder = $(if ($isWeb) { $null } else { Get-ProgramFolder $key $common })
                     Publisher = "$($key.GetValue('Publisher'))".Trim()
                 }
             }

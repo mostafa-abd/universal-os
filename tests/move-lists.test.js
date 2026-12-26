@@ -27,3 +27,15 @@ test('a program on a drive that is gone does not stop the search', options, () =
   const { Gone, Games } = look();
   assert.deepEqual([Gone, Games], ['old-game ', 0]);
 });
+
+test('the downloads never belong to a program that was opened from there', options, () => {
+  assert.deepEqual(look().Folders, [
+    'Downloads shared',
+    'Downloads\\Tool own',
+    'AppData\\Local shared',
+    'AppData\\Local\\Programs shared',
+    'AppData\\Local\\Programs\\Tool own',
+    '.. shared',
+    '..\\..\\Data\\Mine shared',
+  ]);
+});
