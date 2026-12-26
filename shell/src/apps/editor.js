@@ -351,7 +351,7 @@ async function store(doc) {
             ['save', 'Save As…'],
           ],
         );
-        return choice ? storeAs(doc) : false;
+        return choice ? storeAs(doc, { isGone: true }) : false;
       }
       const choice = await askUser(
         `“${doc.name}” was changed by another program`,
@@ -372,12 +372,13 @@ async function store(doc) {
   }
 }
 
-async function storeAs(doc) {
+/** `isGone` says that there is no file any more, so its own name is as good as a new one. */
+async function storeAs(doc, { isGone = false } = {}) {
   const target = await chooseTarget(folderFor(doc), withEnd(doc.name), KINDS);
   setTimeout(focusText);
   if (!target) return false;
   const { folder, name, path, replaces } = target;
-  if (path === doc.path && !doc.readOnly) return store(doc);
+  if (path === doc.path && !doc.readOnly && !isGone) return store(doc);
   const other = tabOf(path);
   if (other && other.state.doc !== doc)
     return failed(doc, { message: `“${name}” is open in another tab.` });
