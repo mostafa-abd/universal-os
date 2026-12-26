@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Packs everything that we make ourselves as the Debian package "universal-os". The image is built
 # from this package, and installed systems get its next versions as updates: ../docs/releasing.md.
-# Usage: ./package.sh /folder/for/the/package   (needs dist/universal-os.html, cargo and dpkg-deb)
+# Usage: ./package.sh /folder/for/the/package   (needs dist/universal-os.html, cargo,
+# cc, ntfs-3g-dev, libfuse-dev and dpkg-deb)
 set -euo pipefail
 umask 022
 export LC_ALL=C.UTF-8
@@ -54,7 +55,7 @@ END
 }
 
 main() {
-  [ $# = 1 ] || { sed -n '2,4s/^# //p' "${BASH_SOURCE[0]}"; exit 2; }
+  [ $# = 1 ] || { sed -n '2,5s/^# //p' "${BASH_SOURCE[0]}"; exit 2; }
   [ -f "$page" ] || { echo 'dist/universal-os.html is missing. Run: npm ci && npm run build' >&2; exit 1; }
   mkdir -p "$1"
   out="$(cd "$1" && pwd)"
@@ -87,6 +88,7 @@ main() {
   cp -r "$repo/player" "$root/usr/share/universal-os/player"
   rm -r "$root/usr/share/universal-os/player/tests"
   install -D "$here/measure.sh" "$root/usr/bin/universal-os-measure"
+  "$repo/system/ntfs/build.sh" "$root/usr/lib/x86_64-linux-gnu/ntfs-3g"
   install -D "$repo/LICENSE" "$root/usr/share/doc/universal-os/copyright"
   echo "$version" > "$root/usr/share/universal-os/version"
   # "What is new" in System Settings reads it.

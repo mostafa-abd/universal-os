@@ -39,6 +39,16 @@ jobs:
       - run: sudo sysctl --write net.ipv4.ip_local_reserved_ports=53317,53318
       - run: cargo test --locked --manifest-path system/Cargo.toml
 
+  # Files of OneDrive on a drive of Windows.
+  ntfs:
+    runs-on: ubuntu-latest
+    container: { image: debian:13, options: --privileged }
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - run: apt-get update -qq && apt-get install -y -qq --no-install-recommends ntfs-3g ntfs-3g-dev libfuse-dev gcc libc6-dev python3 > /dev/null
+      - run: bash system/ntfs/test.sh
+
   terminal:
     runs-on: ubuntu-latest
     container: debian:13

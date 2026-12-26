@@ -24,7 +24,7 @@ runs:
         docker run --rm --privileged -v "$PWD:/repo" -v "$RUNNER_TEMP/work:/work" -w /repo/image debian:13 bash -euc '
           apt-get update -q
           apt-get install -qy --no-install-recommends live-build debootstrap debian-archive-keyring gpgv rsync \
-            rustup gcc libc6-dev git ca-certificates curl cpio dosfstools mtools xorriso squashfs-tools \
+            rustup gcc libc6-dev ntfs-3g-dev libfuse-dev git ca-certificates curl cpio dosfstools mtools xorriso squashfs-tools \
             pngquant python3-fonttools python3-pil > /dev/null
           rustup toolchain install stable --profile minimal
           WORK=/work/build ./build.sh' > "$RUNNER_TEMP/build.log" 2>&1 || { tail -n 80 "$RUNNER_TEMP/build.log"; exit 1; }
