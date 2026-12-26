@@ -1547,7 +1547,8 @@ export const files = {
     initSidebar({ redraw: drawAll });
     initTags({ targets, give: tagAll, changed: tagsChanged });
     initPlaces({ redraw: drawAll });
-    onWindowsChange(() => sweepSearches(allTabs().flatMap(shownIn)));
+    // A new search first brings the window to the front, and only then a tab shows it.
+    onWindowsChange(() => queueMicrotask(() => sweepSearches(allTabs().flatMap(shownIn))));
     initServers({ changed: drawAll });
     /** Shows nothing of a disk or of a folder any more. `to` is where the window goes. */
     const leave = (path, to = 'home') => {
