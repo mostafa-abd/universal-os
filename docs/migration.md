@@ -154,4 +154,6 @@ These claims come from the makers' pages and source code, and some from forums. 
 - Programs that work only on Windows, such as some CAD programs and games with strict anti-cheat
 - Logins that Windows encrypts for one computer, unless the whole old Windows moves. Sign in again, or use the sync of your browser or password manager
 - Files encrypted by Windows (EFS), unless you decrypt them first
+- Additional data streams of NTFS files, such as the note that a file came from the internet. The
+  contents of the files themselves are transferred in full
 - Files that exist only online, until they are downloaded
