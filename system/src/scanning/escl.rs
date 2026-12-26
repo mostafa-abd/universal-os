@@ -178,6 +178,52 @@ fn place_of(base: &str, location: &str) -> Option<String> {
     good.then(|| format!("{}/{}", base[..base.len() - folder.len()].trim_end_matches('/'), path.trim_end_matches('/')))
 }
 
+/// What the scanner says about its feeder, for people. Only what keeps paper from coming in.
+fn feeder_trouble(status: &str) -> Option<&'static str> {
+    match part(status, "AdfState")? {
+        "ScannerAdfJam" => Some("There is a paper jam"),
+        "ScannerAdfHatchOpen" | "ScannerAdfDoorOpen" => Some("The scanner is open"),
+        "ScannerAdfMultipickDetected" => Some("The scanner took in several pages at once"),
+        "ScannerAdfMispick" | "ScannerAdfInputTrayFailed" | "ScannerAdfInputTrayOverloaded" => Some("The scanner could not take in the next page"),
+        "ScannerAdfDuplexPageTooShort" | "ScannerAdfDuplexPageTooLong" => Some("The size of a page does not fit the feeder"),
+        _ => None,
+    }
+}
+
+/// Why no page came after the question for page number `page`: 404, 409 and 410 are the usual end, but
+/// some scanners answer the same after a jam, and only their status tells the two apart. `None` means
+/// that the next page is still on its way.
+fn ending(code: u16, status: &str, place: &str, source: &str, page: usize) -> Option<Answer<String>> {
+    let last = |address: &str| address.trim_end_matches('/').rsplit('/').next().map(str::to_owned);
+    let job = parts(status, "JobInfo").into_iter().find(|job| part(job, "JobUri").is_some_and(|address| last(address) == last(place)));
+    let state = job.and_then(|job| part(job, "JobState")).unwrap_or_default();
+    let is_end = matches!(code, 404 | 409 | 410);
+    let is_glass = source == "Platen";
+    let usual = Some(Ok(if page == 1 && !is_glass { "sane_start: Document feeder out of documents".into() } else { String::new() }));
+    if state == "Completed" && page > 1 && (is_end || job.is_some_and(|job| count(job, "ImagesToTransfer") == 0.0)) {
+        return usual;
+    }
+    if let Some(trouble) = feeder_trouble(status).filter(|_| !is_glass) {
+        return Some(Err(trouble.into()));
+    }
+    let feeder = part(status, "AdfState").filter(|_| !is_glass);
+    match state {
+        // Some give up like this when there was no paper from the beginning.
+        "Aborted" | "Canceled" if is_end && page == 1 && feeder == Some("ScannerAdfEmpty") => usual,
+        "Aborted" => Some(Err("The scanner ended the scan too early".into())),
+        "Canceled" => Some(Err("The scan was canceled at the scanner".into())),
+        "Processing" | "Pending" if is_end && feeder == Some("ScannerAdfLoaded") => None,
+        _ if is_end => usual,
+        _ if code == 503 => Some(Err("The scanner is busy. Try again in a moment".into())),
+        _ => Some(Err(format!("The scanner reported an error ({code})"))),
+    }
+}
+
+/// An empty text when the scanner has no status, or does not give it.
+fn status_of(base: &str) -> String {
+    curl(&[], &format!("{base}/ScannerStatus"), None, 8).ok().filter(|(code, _)| *code == 200).map(|(_, text)| text).unwrap_or_default()
+}
+
 /// Brings the pages into the folder as "1", "2" and so on, and returns why it ended.
 pub fn scan(base: &str, job: &Job, folder: &Path, stopped: impl Fn() -> bool, mut tell: impl FnMut(usize)) -> Answer<String> {
     let begin = || curl(&[], &format!("{base}/ScanJobs"), Some(&words(job)), 30);
@@ -192,37 +238,46 @@ pub fn scan(base: &str, job: &Job, folder: &Path, stopped: impl Fn() -> bool, mu
     }
     let place = match code {
         201 => place_of(base, &location).ok_or("The answer of the scanner was not understood")?,
-        409 => return Ok("sane_start: Document feeder out of documents".into()),
+        409 => return ending(409, &status_of(base), "", &job.source, 1).unwrap_or_else(|| Err("The scanner is busy. Try again in a moment".into())),
         503 => return Err("The scanner is busy. Try again in a moment".into()),
         _ => return Err(format!("The scanner did not start ({code})")),
     };
     let (mut page, mut waited) = (1, 0);
-    let reason = loop {
+    // It only gets the name of a page when it is whole.
+    let new = folder.join("part");
+    let result = loop {
         if stopped() {
-            break String::new();
+            break Ok(String::new());
         }
         tell(page);
-        let file = folder.join(page.to_string());
-        let (code, _) = curl(&["--output", &file.to_string_lossy()], &format!("{place}/NextDocument"), None, 180)?;
-        match code {
-            200 => (page, waited) = (page + 1, 0),
-            503 if waited < 60 => {
-                waited += 1;
-                std::thread::sleep(Duration::from_secs(1));
+        let code = match curl(&["--output", &new.to_string_lossy()], &format!("{place}/NextDocument"), None, 180) {
+            Ok((code, _)) => code,
+            Err(reason) => break Err(reason),
+        };
+        if code == 200 {
+            if let Err(error) = fs::rename(&new, folder.join(page.to_string())) {
+                break Err(crate::files::why(error));
             }
-            // No page is left.
-            _ => {
-                let _ = fs::remove_file(&file);
-                break if page == 1 { "sane_start: Document feeder out of documents".into() } else { String::new() };
+            (page, waited) = (page + 1, 0);
+        } else {
+            let end = if code == 503 && waited < 60 { None } else { ending(code, &status_of(base), &place, &job.source, page) };
+            match end {
+                Some(end) => break end,
+                None if waited >= 60 => break Err("The scanner ended the scan too early".into()),
+                None => {
+                    waited += 1;
+                    std::thread::sleep(Duration::from_secs(1));
+                }
             }
         }
         // The glass has one page, and some scanners would wait for the next one.
         if code == 200 && job.source == "Platen" {
-            break String::new();
+            break Ok(String::new());
         }
     };
+    let _ = fs::remove_file(new);
     let _ = curl(&["--request", "DELETE"], &place, None, 10);
-    Ok(reason)
+    result
 }
 
 #[cfg(test)]
@@ -246,6 +301,84 @@ mod tests {
         assert_eq!(scanner.size.0.round(), 216.0);
         assert!(read("http://1.2.3.4:80/eSCL", "x", "<html></html>").is_none());
         assert_eq!(resolutions("<a:XResolutionRange><a:Min>50</a:Min><a:Max>250</a:Max></a:XResolutionRange>"), [75, 100, 150, 200]);
+    }
+
+    fn status(adf: &str, state: &str) -> String {
+        format!(
+            "<scan:ScannerStatus><pwg:State>Idle</pwg:State><scan:AdfState>{adf}</scan:AdfState><scan:Jobs>\
+            <scan:JobInfo><pwg:JobUri>/eSCL/ScanJobs/6</pwg:JobUri><pwg:JobState>Aborted</pwg:JobState></scan:JobInfo>\
+            <scan:JobInfo><pwg:JobUri>/eSCL/ScanJobs/7</pwg:JobUri><pwg:JobState>{state}</pwg:JobState></scan:JobInfo></scan:Jobs></scan:ScannerStatus>"
+        )
+    }
+
+    #[test]
+    fn the_end_of_the_paper_is_told_from_a_fault() {
+        let place = "http://192.168.1.9:80/eSCL/ScanJobs/7";
+        let end = |code, status: &str, page| ending(code, status, place, "Feeder", page);
+        let empty = Some(Ok("sane_start: Document feeder out of documents".to_owned()));
+        for code in [404, 409, 410] {
+            assert_eq!(end(code, &status("ScannerAdfEmpty", "Completed"), 3), Some(Ok(String::new())), "{code}");
+            // A scanner without a status, or without jobs in it.
+            assert_eq!((end(code, "", 3), end(code, "", 1)), (Some(Ok(String::new())), empty.clone()), "{code}");
+            assert_eq!(end(code, &status("ScannerAdfJam", "Aborted"), 3), Some(Err("There is a paper jam".into())), "{code}");
+            assert_eq!(end(code, &status("ScannerAdfJam", "Aborted"), 1), Some(Err("There is a paper jam".into())), "{code}");
+        }
+        assert_eq!(end(404, &status("ScannerAdfEmpty", "Aborted"), 1), empty);
+        assert_eq!(end(410, &status("ScannerAdfEmpty", "Aborted"), 3), Some(Err("The scanner ended the scan too early".into())));
+        assert_eq!(end(404, &status("ScannerAdfEmpty", "Processing"), 3), Some(Ok(String::new())));
+        assert_eq!(end(404, &status("ScannerAdfLoaded", "Processing"), 3), None, "the next page is not ready yet");
+        assert_eq!(end(500, "", 3), Some(Err("The scanner reported an error (500)".into())));
+        assert_eq!(end(500, "", 1), Some(Err("The scanner reported an error (500)".into())));
+        // The feeder says nothing about a page on the glass.
+        assert_eq!(ending(404, &status("ScannerAdfJam", ""), place, "Platen", 1), Some(Ok(String::new())));
+    }
+
+    /// A scanner that gives each of these answers to one question for a page.
+    fn pretend(pages: Vec<(u16, &'static str, usize)>, status: String) -> String {
+        use std::io::{BufRead, BufReader, Read, Write};
+        let door = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let base = format!("http://{}/eSCL", door.local_addr().unwrap());
+        std::thread::spawn(move || {
+            let mut pages = pages.into_iter();
+            for stream in door.incoming() {
+                let mut stream = BufReader::new(stream.unwrap());
+                let (mut first, mut line, mut length) = (String::new(), String::new(), 0);
+                stream.read_line(&mut first).unwrap();
+                while stream.read_line(&mut line).unwrap() > 2 {
+                    length = line.to_ascii_lowercase().strip_prefix("content-length:").map_or(length, |text| text.trim().parse().unwrap());
+                    line.clear();
+                }
+                stream.read_exact(&mut vec![0; length]).unwrap();
+                let (code, body, long) = match first.split(' ').nth(1).unwrap() {
+                    "/eSCL/ScanJobs" => (201, "", 0),
+                    "/eSCL/ScannerStatus" => (200, status.as_str(), status.len()),
+                    "/eSCL/ScanJobs/7/NextDocument" => pages.next().unwrap(),
+                    _ => (200, "", 0),
+                };
+                let head = format!("HTTP/1.1 {code} x\r\nlocation: /eSCL/ScanJobs/7\r\ncontent-length: {long}\r\nconnection: close\r\n\r\n");
+                stream.get_mut().write_all(format!("{head}{body}").as_bytes()).unwrap();
+            }
+        });
+        base
+    }
+
+    #[test]
+    fn a_jam_after_two_pages_is_told() {
+        let folder = std::env::temp_dir().join(format!("uos-escl-{}", std::process::id()));
+        let job = Job { source: "Feeder".into(), mode: "gray".into(), resolution: 300, area: (0.0, 0.0, 210.0, 297.0) };
+        let run = |pages, status| {
+            let _ = fs::remove_dir_all(&folder);
+            fs::create_dir_all(&folder).unwrap();
+            let result = scan(&pretend(pages, status), &job, &folder, || false, |_| {});
+            (result, fs::read_dir(&folder).unwrap().count())
+        };
+        let two = vec![(200, "one", 3), (200, "two", 3), (404, "", 0)];
+        assert_eq!(run(two.clone(), status("ScannerAdfEmpty", "Completed")), (Ok(String::new()), 2));
+        assert_eq!(run(two, status("ScannerAdfJam", "Aborted")), (Err("There is a paper jam".into()), 2));
+        // The connection breaks in the middle of a page. Half of it is not a page.
+        let (result, count) = run(vec![(200, "one", 3), (200, "tw", 300)], String::new());
+        assert!(result.is_err() && count == 1);
+        fs::remove_dir_all(folder).unwrap();
     }
 
     #[test]
