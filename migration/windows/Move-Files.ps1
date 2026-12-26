@@ -35,6 +35,9 @@ function New-FileNode([string] $Path, [bool] $Folder, [string] $Kind, [string] $
 
 function Test-Hidden($Item) { ([int] $Item.Attributes -band 0x6) -eq 0x6 }
 
+# Windows hides its folders "Boot" and "Recovery". One that anybody can see was made by the person.
+function Test-WindowsOwn($Item) { $WindowsOwn -contains $Item.Name -and ($Item.Name -notin 'Boot', 'Recovery' -or (Test-Hidden $Item)) }
+
 function Get-Entry([string] $Path) {
     $folder = New-Object IO.DirectoryInfo $(if ($Path.EndsWith(':')) { "$Path\" } else { $Path })
     try { $folder.GetFileSystemInfos() | Sort-Object { $_ -isnot [IO.DirectoryInfo] }, Name } catch { return }
@@ -145,7 +148,7 @@ function Get-FileTree([string] $System, [string] $UserFolder, [string[]] $Drives
         $isSystem = $drive -eq $System
         foreach ($item in Get-Entry $drive) {
             if ($EveryDrive -contains $item.Name -or $known.Contains($item.FullName) -or (Test-Link $item)) { continue }
-            if ($isSystem -and ($WindowsOwn -contains $item.Name -or $item.FullName -eq $users)) { continue }
+            if ($isSystem -and ((Test-WindowsOwn $item) -or $item.FullName -eq $users)) { continue }
             $rows.Add((New-FileNode $item.FullName ($item -is [IO.DirectoryInfo]) 'files' (Get-OtherPlace $item.FullName) $null))
         }
         if (-not $isSystem) { continue }
@@ -292,7 +295,7 @@ function Get-SkippedItem($Choice, [string] $System, [string] $UserFolder) {
         foreach ($item in $items) {
             # Hidden links with old names of folders belong to Windows.
             if (-not ([int] $item.Attributes -band 0x400) -or (Test-Hidden $item) -or $EveryDrive -contains $item.Name) { continue }
-            if ($folder -eq "$System\" -and $WindowsOwn -contains $item.Name) { continue }
+            if ($folder -eq "$System\" -and (Test-WindowsOwn $item)) { continue }
             if (-not (Test-Link $item)) { continue }
             $isRead = $null -ne (Get-Item -LiteralPath $item.FullName -Force -ErrorAction SilentlyContinue)
             New-LeftOut $item.FullName $(if ($isRead) { 'a link to another place' } else { 'could not be read' })

@@ -59,3 +59,7 @@ test('a cache in a very full folder is counted once', options, () => {
 test('a folder that cannot be opened stays in the list, also with a program in it', options, () => {
   assert.deepEqual(look().Closed, ['Closed']);
 });
+
+test('a folder of the person is listed, also with a name that Windows uses', options, () => {
+  assert.deepEqual(look().Named, ['Boot False True', 'Recovery False True', 'Windows True True']);
+});

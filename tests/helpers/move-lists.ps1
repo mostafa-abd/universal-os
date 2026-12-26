@@ -65,4 +65,12 @@ $result.Full = $choice.Count, @(Get-TemporaryNode $choice ([pscustomobject]@{ No
 $row = New-FileNode "$Root\Closed" $true 'files' '~/Closed' $null
 $result.Closed = @(Get-FileChoice @($row) @{ "$Root\Closed\App" = 'App' } @() | ForEach-Object { $_.Name })
 
+# A folder of the person that has the name of one of Windows.
+$result.Named = @(foreach ($name in 'Boot', 'Recovery', 'Windows') {
+    $item = [IO.Directory]::CreateDirectory("$Root\Top\$name")
+    $seen = Test-WindowsOwn $item
+    $item.Attributes = 'Directory, Hidden, System'
+    "$name $seen $(Test-WindowsOwn $item)"
+})
+
 [Console]::Out.Write((ConvertTo-Json $result -Depth 4))
