@@ -10,7 +10,7 @@ use std::io::{BufRead, BufReader, Write};
 use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
 use std::os::unix::process::CommandExt;
 use std::process::{Child, Command};
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{channel, Sender};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
@@ -34,6 +34,8 @@ pub struct Browser {
     target: Mutex<String>,
     script: Mutex<String>,
     page: String,
+    /// Whether the page was there before, and may have locked or opened the screen since.
+    was_open: AtomicBool,
     /// The last command that has to be done before the page may open.
     prepared: AtomicU64,
     /// Who waits for the answer to a command.
@@ -97,6 +99,7 @@ impl Browser {
             target: Mutex::default(),
             script: Mutex::default(),
             page,
+            was_open: AtomicBool::new(false),
             prepared: AtomicU64::new(0),
             waiting: Mutex::default(),
         };
@@ -264,13 +267,7 @@ impl Browser {
                     if !may_load_again(&mut stops, Instant::now()) {
                         return;
                     }
-                    self.allow(false, false);
-                    // A page that stopped answers nothing, also not that it has a new host. An empty
-                    // one does, and the desktop opens after that, as at the start.
-                    self.send("Page.navigate", json!({ "url": FIRST_PAGE }));
-                    let old = std::mem::take(&mut *self.script.lock().unwrap());
-                    self.send("Page.removeScriptToEvaluateOnNewDocument", json!({ "identifier": old }));
-                    self.give_host();
+                    self.load_again();
                 }
                 // The page itself opens only now. Brave does not keep the order: on a slow
                 // computer the page would be there before its host, and show samples.
@@ -280,13 +277,25 @@ impl Browser {
                         return;
                     }
                     *self.script.lock().unwrap() = message["result"]["identifier"].as_str().unwrap_or_default().to_owned();
-                    let is_locked = if stops.is_empty() { self.page.contains(LOCKED) } else { crate::owner::is_locked() };
+                    let is_locked = if self.was_open.load(Ordering::Relaxed) { crate::owner::is_locked() } else { self.page.contains(LOCKED) };
                     self.send("Page.navigate", json!({ "url": address_for(&self.page, is_locked) }));
                 }
                 None if !message["error"].is_null() => eprintln!("Brave: {}", message["error"]),
                 _ => {}
             }
         }
+    }
+
+    /// Opens the page anew, with what is in the files now.
+    pub fn load_again(&self) {
+        self.was_open.store(true, Ordering::Relaxed);
+        self.allow(false, false);
+        // A page that stopped answers nothing, also not that it has a new host. An empty one does,
+        // and the desktop opens after that, as at the start.
+        self.send("Page.navigate", json!({ "url": FIRST_PAGE }));
+        let old = std::mem::take(&mut *self.script.lock().unwrap());
+        self.send("Page.removeScriptToEvaluateOnNewDocument", json!({ "identifier": old }));
+        self.give_host();
     }
 
     fn found(&self, target: &Value) {

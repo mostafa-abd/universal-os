@@ -257,6 +257,10 @@ impl System {
                 self.browser.paste();
                 Ok(Value::Null)
             }
+            "page.again" => {
+                self.browser.load_again();
+                Ok(Value::Null)
+            }
 
             "session.margins" => session::set_margins(number(0), number(1)),
             "session.dark" => {

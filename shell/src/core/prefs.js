@@ -453,12 +453,26 @@ function tellResult(isGood) {
   isSaved = isGood;
 }
 
-const store = (all) =>
+/** Whether the browser has no room for all of it. What it holds then is from before. */
+let isTooMuch = false;
+function store(all) {
+  isTooMuch = true;
   localStorage.setItem(KEY, JSON.stringify({ ...all, saved: { format: FORMAT, numbers, unread } }));
+  isTooMuch = false;
+}
+/** With all of it in the files, what is from before only goes on losing against them. */
+function dropOld() {
+  if (isTooMuch) localStorage.removeItem(KEY);
+}
 const fileOf = (part, all = prefs) =>
   asFile(FORMAT, numbers[part], takePart(all, part), unread[part]);
 const writer = files
-  ? makeWriter((part) => host.call('saved.write', part, fileOf(part)), { onResult: tellResult })
+  ? makeWriter((part) => host.call('saved.write', part, fileOf(part)), {
+      onResult(isGood) {
+        tellResult(isGood);
+        if (isGood) dropOld();
+      },
+    })
   : null;
 export const saveNow = () => writer?.flush();
 
@@ -494,10 +508,11 @@ export function setPref(key, value) {
 
 if (writer) {
   // Both homes are the same again from here on.
-  for (const part of aside)
-    host
-      .call('saved.aside', part, asFile(FORMAT, numbers[part], takePart(before, part)))
-      .catch(() => {});
+  const isAside = Promise.all(
+    aside.map((part) =>
+      host.call('saved.aside', part, asFile(FORMAT, numbers[part], takePart(before, part))),
+    ),
+  );
   for (const part of late) {
     numbers[part] += 1;
     writer.soon(part);
@@ -507,6 +522,7 @@ if (writer) {
   } catch {
     // The files are enough.
   }
+  isAside.then(() => late.length || dropOld()).catch(() => {});
 }
 
 export const onPrefChange = (listener) => listeners.push(listener);
@@ -544,19 +560,29 @@ const CONTENT = [
   'contacts',
 ];
 
+/**
+ * Opens the page anew. The bridge does it, because the files that a page begins with are read before
+ * it: the ones of this page are from its start.
+ */
+async function openAgain() {
+  if (!writer) return location.reload();
+  await host.call('page.again').catch(() => location.reload());
+}
+
 /** Puts back the settings and nothing else. */
-export function resetPrefs() {
+export async function resetPrefs() {
   const kept = Object.fromEntries(
     CONTENT.filter((key) => key in prefs).map((key) => [key, prefs[key]]),
   );
+  if (writer) await writer.flush();
   numbers.settings += 1;
+  if (writer) await host.call('saved.write', 'settings', fileOf('settings', kept)).catch(() => {});
   try {
     store(kept);
-    if (writer) host.call('saved.write', 'settings', fileOf('settings', kept)).catch(() => {});
   } catch {
     // Better all stays as it was than that notes are lost.
   }
-  location.reload();
+  await openAgain();
 }
 
 /** All parts as they are now: { settings: { format, data }, … }. */
@@ -587,7 +613,7 @@ export async function takeOver(parts) {
   } catch (error) {
     if (!writer) throw error;
   }
-  location.reload();
+  await openAgain();
 }
 
 export const reducedMotion = () =>

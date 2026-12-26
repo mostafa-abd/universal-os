@@ -112,6 +112,71 @@ test('on the system the files are the second home', async (t) => {
   assert.equal(JSON.parse(store.get('universal-os')).saved.numbers.notes, 8);
 });
 
+test('when the browser has no room for all of it, a new page begins with the newest files', async (t) => {
+  const store = new Map();
+  const files = {};
+  const asides = [];
+  const room = 23000;
+  let loads = 0;
+  const load = () => import(`../shell/src/core/prefs.js?room-${(loads += 1)}`);
+  globalThis.host = {
+    system: true,
+    takeSaved: () => structuredClone(files),
+    // Like write_in in saved.rs: what has a lower number was overtaken.
+    async call(name, part, text) {
+      if (name === 'saved.aside') asides.push(part);
+      if (name !== 'saved.write') return;
+      const file = JSON.parse(text);
+      if ((files[part]?.number ?? 0) <= file.number) files[part] = file;
+    },
+  };
+  t.after(() => delete globalThis.host);
+  Object.defineProperty(globalThis, 'localStorage', {
+    value: {
+      getItem: (key) => store.get(key) ?? null,
+      setItem(key, text) {
+        if (text.length > room) throw new Error('QuotaExceededError');
+        store.set(key, text);
+      },
+      removeItem: (key) => store.delete(key),
+    },
+    configurable: true,
+  });
+  const again = [];
+  Object.defineProperty(globalThis, 'location', {
+    value: { search: '', reload: () => again.push('reload') },
+    configurable: true,
+  });
+  const long = (id) => ({ id, text: 'A long note. '.repeat(3000) });
+  const first = await load();
+  first.setPref('notes', [{ id: 1, text: 'Short' }]);
+  first.setPref('notes', [{ id: 1, text: 'Short' }, long(2)]);
+  first.setPref('theme', 'dark');
+  await first.saveNow();
+  assert.equal(files.notes.data.notes.length, 2);
+  // What the browser still has is from before, and it must not win or be put aside at each start.
+  for (let start = 0; start < 3; start += 1) {
+    const { prefs, setPref, saveNow } = await load();
+    assert.equal(prefs.notes.length, 2 + start);
+    setPref('notes', [...prefs.notes, { id: 3 + start, text: 'One more' }]);
+    await saveNow();
+    assert.equal(files.notes.data.notes.length, 3 + start);
+  }
+  assert.deepEqual(asides, []);
+
+  // Settings are put back, and the page that comes then gets its files from the disk again.
+  const last = await load();
+  const calls = [];
+  const { call } = globalThis.host;
+  globalThis.host.call = (...args) => (calls.push(args[0]), call(...args));
+  last.setPref('notes', [long(9)]);
+  await last.resetPrefs();
+  assert.equal(files.settings.data.theme ?? last.defaults.theme, last.defaults.theme);
+  assert.equal(files.notes.data.notes[0].id, 9);
+  assert.equal(calls.at(-1), 'page.again');
+  assert.deepEqual(again, []);
+});
+
 test('before the end every app writes what it has put off, and then the settings follow', async () => {
   const { beforeEnd, saveAll } = await import('../shell/src/core/prefs.js');
   const done = [];
