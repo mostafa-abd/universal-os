@@ -649,6 +649,45 @@ def locked(machine):
     machine.close_all()
 
 
+HUNGRY = """
+import os, time
+parts = []
+while True:
+    parts.append(bytearray(os.urandom(8 << 20)))
+    # All of it is in use, so nothing can be put aside.
+    for part in parts:
+        for place in range(0, len(part), 4096):
+            part[place] ^= 1
+"""
+
+
+def full_memory(machine):
+    """An app takes all the memory. It is closed, the desktop stays, and a notice says it."""
+    check('the computer knows how long programs wait for memory', machine.run('cat /proc/pressure/memory || true').startswith('some'))
+    check('the guard runs', machine.run('systemctl is-active systemd-oomd || true').strip() == 'active')
+    print(machine.run('oomctl || true'))
+    before = machine.run('pgrep -f "^/usr/libexec/universal-os/bridge" | head -1').strip()
+    machine.put(f'{PLACE}/hungry.py', HUNGRY.encode(), owner='root', mode='644')
+    machine.user(f'systemd-run --user --quiet --scope --slice=app.slice --unit=uos-app-trial python3 {PLACE}/hungry.py > /dev/null 2>&1 < /dev/null &')
+    begin, slowest, is_there = time.time(), 0, True
+    while is_there and time.time() - begin < 300:
+        time.sleep(3)
+        asked = time.time()
+        try:
+            is_there = bool(machine.run('pgrep -f hungry.py$ || true', 60).strip())
+        except (RuntimeError, OSError) as error:
+            print('  no answer:', str(error)[:200])
+        slowest = max(slowest, time.time() - asked)
+    print(f'  closed after {time.time() - begin:.0f} s, the slowest answer took {slowest:.0f} s')
+    print(machine.run('journalctl -b --no-pager -o cat -u systemd-oomd | tail -5; journalctl -b --no-pager -k -g "Out of memory" | tail -5 || true'))
+    check('the app is closed', not is_there)
+    check('the computer always answered', slowest < 30, f'{slowest:.0f} s')
+    check('the desktop is the same one', machine.run('pgrep -f "^/usr/libexec/universal-os/bridge" | head -1').strip() == before)
+    said = machine.page("return await until(() => document.body.innerText.includes('The memory of this computer was full'), 20000)", 40)
+    machine.shot('full-memory')
+    check('a notice says it', bool(said), said)
+
+
 def chats(machine):
     """A service stands beside the list of Messages, goes with it, and its notifications are in the list."""
     settings(machine, 'apps', installed=['wa'])
@@ -1133,7 +1172,7 @@ def small_pictures(machine):
     close_terminals(machine)
 
 
-PARTS = [every_page, every_app, show_desktop, small_pictures, files, tags, share, disk_image, notes, tabs, terminal, drawing, music, automations, words, spelling, sound_check, emoji, right_click, services, airplane, activity, reach, chats, files_of_apps, unknown_programs, arabic, locked, reports, robot, robot_arabic, long_running]
+PARTS = [every_page, every_app, show_desktop, small_pictures, files, tags, share, disk_image, notes, tabs, terminal, drawing, music, automations, words, spelling, sound_check, emoji, right_click, services, airplane, activity, reach, chats, files_of_apps, unknown_programs, arabic, locked, reports, robot, robot_arabic, long_running, full_memory]
 
 
 def main():

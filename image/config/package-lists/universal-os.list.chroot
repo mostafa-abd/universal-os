@@ -10,6 +10,8 @@ linux-sysctl-defaults
 polkitd
 systemd-resolved
 systemd-zram-generator
+# Closes an app that takes all the memory, before the whole computer stands still
+systemd-oomd
 systemd-timesyncd
 
 # Security

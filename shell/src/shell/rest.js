@@ -2,12 +2,22 @@
  * The resource saver. The page tells the computer which windows can be seen, and wakes an app a
  * moment before it is needed. Who sleeps and when is decided in system/src/rest/.
  */
+import { runAction } from '../core/actions.js';
 import { $ } from '../core/dom.js';
 import { onPrefChange, prefs } from '../core/prefs.js';
 import { call, onSystem, system } from '../core/system.js';
 import { awakeServices } from '../data/chats.js';
-import { groupOf, groupsOf, isAsleep, levelOf, sampleRest, tellWindows } from '../data/rest.js';
+import {
+  fullNews,
+  groupOf,
+  groupsOf,
+  isAsleep,
+  levelOf,
+  sampleRest,
+  tellWindows,
+} from '../data/rest.js';
 import { renderDock } from './dock.js';
+import { notify } from './notifications.js';
 import { allRealWindows, canBeSeen, frontApp, onRealWindows } from './real-windows.js';
 
 /** The groups of processes that sleep now. */
@@ -57,6 +67,15 @@ function tell() {
   call('rest.windows', list).catch(() => (told = ''));
 }
 
+/** An app took all the memory, and the computer closed it. */
+function tellFull(group) {
+  const { id, title, text } = fullNews(group);
+  notify(id ?? 'activity', title, text, {
+    actions: id ? [['again', 'Open Again']] : [],
+    act: (what) => runAction('dock:open', what === 'again' ? id : 'activity'),
+  });
+}
+
 function choose() {
   const wish = {
     level: levelOf(prefs.appRest),
@@ -77,6 +96,7 @@ export function initRest() {
     return show();
   }
   onSystem('rest', ({ sleeping }) => change(sleeping));
+  onSystem('full', tellFull);
   onRealWindows(tell);
   onPrefChange(choose);
   choose();

@@ -9918,6 +9918,10 @@
       "zero": "{} كلمة",
       "other": "{} كلمة"
     },
-    "Windows stores it in a special format that cannot be read here. Please copy it to another folder in Windows. Then start the transfer here again": "يخزّنه Windows بصيغة خاصة لا يمكن قراءتها هنا. يُرجى نسخه إلى مجلد آخر في Windows، ثم بدء النقل هنا من جديد"
+    "Windows stores it in a special format that cannot be read here. Please copy it to another folder in Windows. Then start the transfer here again": "يخزّنه Windows بصيغة خاصة لا يمكن قراءتها هنا. يُرجى نسخه إلى مجلد آخر في Windows، ثم بدء النقل هنا من جديد",
+    "Open Again": "فتح من جديد",
+    "An app was closed": "أُغلق أحد التطبيقات",
+    "{} was closed": "أُغلق {}",
+    "The memory of this computer was full. Anything in that app that was not saved may be lost.": "امتلأت ذاكرة هذا الكمبيوتر. قد يُفقد ما لم يُحفظ في ذلك التطبيق."
   }
 }

@@ -45,6 +45,7 @@ etc/systemd/user usr/lib/systemd/user
 etc/systemd/journald.conf.d usr/lib/systemd/journald.conf.d
 etc/systemd/logind.conf.d usr/lib/systemd/logind.conf.d
 etc/systemd/resolved.conf.d usr/lib/systemd/resolved.conf.d
+etc/systemd/oomd.conf.d usr/lib/systemd/oomd.conf.d
 etc/systemd/zram-generator.conf.d usr/lib/systemd/zram-generator.conf.d
 etc/NetworkManager/conf.d usr/lib/NetworkManager/conf.d
 etc/polkit-1/rules.d usr/share/polkit-1/rules.d

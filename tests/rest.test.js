@@ -3,8 +3,18 @@ import { test } from 'node:test';
 import './pretend-home.js';
 
 const { appOf } = await import('../shell/src/data/activity.js');
-const { groupOf, groupsOf, isAsleep, isUnsaved, lengthText, levelOf, namesOf, tellWindows, WHY } =
-  await import('../shell/src/data/rest.js');
+const {
+  fullNews,
+  groupOf,
+  groupsOf,
+  isAsleep,
+  isUnsaved,
+  lengthText,
+  levelOf,
+  namesOf,
+  tellWindows,
+  WHY,
+} = await import('../shell/src/data/rest.js');
 const { prefs } = await import('../shell/src/core/prefs.js');
 
 test('the saver is on from the first start, and an unknown level is the usual one', () => {
@@ -96,4 +106,12 @@ test('texts are short', () => {
     '2 hours',
   ]);
   assert.ok(WHY.sound);
+});
+
+test('an app that took all the memory is named, and can be opened again', () => {
+  const say = (group) => [fullNews(group).id, fullNews(group).title];
+  assert.deepEqual(say('browser'), ['browser', 'Brave was closed']);
+  assert.deepEqual(say('writer')[0], 'office');
+  assert.deepEqual(say('flatpak:org.gimp.GIMP')[1], 'GIMP was closed');
+  assert.deepEqual(say(''), [null, 'An app was closed']);
 });
