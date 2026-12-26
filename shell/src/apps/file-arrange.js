@@ -29,6 +29,7 @@ import { toolGroup } from './ui.js';
 
 let current = () => 'home';
 let draw = () => {};
+let openChosen = () => {};
 const look = () => lookFor(current());
 
 function change(what) {
@@ -296,8 +297,12 @@ function zoom(step) {
 export function initArrange(hooks) {
   current = hooks.current;
   draw = hooks.redraw;
+  openChosen = hooks.openChosen;
   registerActions({
-    'files:view': (view) => change({ view }),
+    'files:view': (view) => {
+      change({ view });
+      if (view === 'columns') openChosen();
+    },
     'files:arrange': (_, button) => {
       const { left, bottom } = button.getBoundingClientRect();
       showContextMenu(

@@ -635,6 +635,17 @@ function pick(ref) {
   choose(only(ref));
 }
 
+/** A folder that was chosen before the columns came shows what is in it, as after a click. */
+function openChosen() {
+  const ref = state.chosen.refs.length === 1 ? lead() : null;
+  const item = ref && placeOf(ref) === state.current ? findItem(ref) : null;
+  if (item?.kind !== 'folder' || item.lock === 'locked' || folders[state.current].virtual) return;
+  // One that was given another view would take the columns away again.
+  if (!folders[item.target] || lookFor(item.target).view !== 'columns') return;
+  goTo(item.target);
+  choose(only(ref));
+}
+
 /** Where the files are that the keys choose: the pane in front, or the desktop. */
 const areaInFront = () =>
   activeApp() === APP
@@ -1540,6 +1551,7 @@ export const files = {
     initArrange({
       current: () => state.current,
       redraw: drawAll,
+      openChosen,
       toggled(key) {
         if (key === 'filesHidden') refreshShown().then(drawAll);
         drawAll();
