@@ -168,6 +168,7 @@ export function resultOf(result) {
     lines.push(
       `Pages added to the history: ${history.added}. They are listed with the current time.`,
     );
+  if (history?.older) lines.push(`Older pages that were not added: ${history.older}.`);
   if (sites) {
     const good = sites.filter(({ wanted, kept }) => kept === wanted).length;
     lines.push(`Sites with all sign-ins accepted by the browser: ${good} of ${sites.length}.`);

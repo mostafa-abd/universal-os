@@ -289,7 +289,7 @@ impl Parts {
 
 /// Adds bookmarks and history. Says how many were added, and how many the browser did not want.
 fn add(browser: &Browser, pipe: &mut Pipe, all: &Value, parts: Parts) -> Answer<Value> {
-    let (roots, visits) = (signin::roots(&all["bookmarks"]), signin::visits(&all["history"]));
+    let (roots, (visits, older)) = (signin::roots(&all["bookmarks"]), signin::visits(&all["history"]));
     let (has_marks, has_visits) = (parts.bookmarks && signin::count_bookmarks(&roots) > 0, parts.history && !visits.is_empty());
     if !has_marks && !has_visits {
         return Ok(json!({}));
@@ -305,7 +305,7 @@ fn add(browser: &Browser, pipe: &mut Pipe, all: &Value, parts: Parts) -> Answer<
             for part in visits.chunks(500) {
                 added += pipe.run_in(target, &format!("uosAddHistory({})", Value::from(part.to_vec())), 120)?.as_u64().unwrap_or(0);
             }
-            done["history"] = json!({ "added": added, "all": visits.len() });
+            done["history"] = json!({ "added": added, "all": visits.len(), "older": older });
         }
         Ok(done)
     })

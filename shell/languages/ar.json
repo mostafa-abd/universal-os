@@ -9838,6 +9838,7 @@
     "Bookmarks added: {}. Not accepted by the browser: {}.": "الإشارات المرجعية المضافة: {}. لم يقبلها المتصفح: {}.",
     "Bookmarks added: {}. Already present: {}. Not accepted by the browser: {}.": "الإشارات المرجعية المضافة: {}. كانت موجودة بالفعل: {}. لم يقبلها المتصفح: {}.",
     "Pages added to the history: {}. They are listed with the current time.": "الصفحات المضافة إلى سجل التصفح: {}. تظهر بالوقت الحالي.",
+    "Older pages that were not added: {}.": "صفحات أقدم لم تُضف: {}.",
     "Sites with all sign-ins accepted by the browser: {} of {}.": "المواقع التي قبل المتصفح جميع تسجيلات الدخول إليها: {} من {}.",
     "Passwords added: {}.": "كلمات السر المضافة: {}.",
     "Passwords added: {}. Already present or not accepted by the browser: {}.": "كلمات السر المضافة: {}. كانت موجودة بالفعل أو لم يقبلها المتصفح: {}.",
