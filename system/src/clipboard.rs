@@ -272,6 +272,11 @@ fn set_pinned(history: &mut History, id: u32, is_on: bool, shelf: &Path, memory:
     done
 }
 
+fn not_done(is_on: bool, error: std::io::Error) -> String {
+    let what = if is_on { "It was not pinned" } else { "It is still pinned" };
+    format!("{what}: {}", crate::files::why(error))
+}
+
 /// Takes a thing away. A pinned one leaves the list on the disk first: otherwise it would come back
 /// without its picture at the next start.
 fn take_away(history: &mut History, id: u32, shelf: &Path) -> std::io::Result<()> {
@@ -631,7 +636,7 @@ pub fn pin(id: u32, is_on: bool) -> Answer<Value> {
         return Err("There are too many pinned items".into());
     }
     history.find(id)?;
-    set_pinned(history, id, is_on, &shelf(), &memory()).map_err(|error| format!("It was not pinned: {error}"))?;
+    set_pinned(history, id, is_on, &shelf(), &memory()).map_err(|error| not_done(is_on, error))?;
     Ok(history.view())
 }
 
@@ -766,6 +771,13 @@ mod tests {
         set_pinned(&mut history, id, true, &shelf, &memory).unwrap();
         let kept = history.things[0].picture.clone().unwrap();
         assert!(history.things[0].pinned && kept.starts_with(&shelf) && kept.is_file() && !picture.exists());
+        // The same fault says something else when a pin should go: the thing is still there.
+        fs::remove_file(shelf.join("pinned.json")).unwrap();
+        fs::create_dir_all(shelf.join("pinned.json/full")).unwrap();
+        let error = set_pinned(&mut history, id, false, &shelf, &memory).unwrap_err();
+        assert!(history.things[0].pinned && not_done(false, error).starts_with("It is still pinned: "));
+        assert_eq!(not_done(true, std::io::ErrorKind::StorageFull.into()), "It was not pinned: The disk is full");
+        fs::remove_dir_all(shelf.join("pinned.json")).unwrap();
         set_pinned(&mut history, id, false, &shelf, &memory).unwrap();
         assert!(!history.things[0].pinned && !kept.exists());
         assert!(history.things[0].picture.as_ref().is_some_and(|now| now.starts_with(&memory) && now.is_file()));

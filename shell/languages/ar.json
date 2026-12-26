@@ -2531,6 +2531,8 @@
     "The app requested this": "طلب ذلك بنفسه",
     "It asks for a password, however it is opened. Its notifications hide their content": "يطلب كلمة سر، أيًا كان ما يفتحه. تُخفي إشعاراته ما تقوله",
     "It does not request any access": "لا يطلب شيئًا",
+    "It is still pinned: {t}": "ما زال مثبّتًا: {}",
+    "It is still pinned: {}": "ما زال مثبّتًا: {}",
     "It will ask for the password from now on.": "سيطلب كلمة السر من الآن.",
     "It is waiting for an answer, or it has unsaved work": "يسأل عن شيء، أو فيه شيء غير محفوظ",
     "It also receives messages when Messages is closed, and uses memory for this.": "تجلب الرسائل أيضًا عندما يكون تطبيق الرسائل مغلقًا، وتحتاج إلى ذاكرة لذلك.",
