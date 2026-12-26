@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { lettersAgain, newDraft } from '../shell/src/data/mail.js';
+import { lettersAgain, markFor, newDraft } from '../shell/src/data/mail.js';
 
 const place = { box: 'Drafts', uid: 7 };
 const files = [
@@ -27,4 +27,11 @@ test('it waits without an account, and goes to another one when its own is gone'
     letter.draft.files.map(({ name }) => name),
     ['here.pdf'],
   );
+});
+
+test('only the account that got a letter gives it the mark of an answered one', () => {
+  const answered = { account: 'a@example.org', box: 'INBOX', uid: 3 };
+  assert.deepEqual(markFor(answered, 'a@example.org'), { box: 'INBOX', uid: 3 });
+  assert.equal(markFor(answered, 'b@example.org'), null, 'its letter 3 is another one');
+  assert.equal(markFor(null, 'a@example.org'), null);
 });

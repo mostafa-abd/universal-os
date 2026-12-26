@@ -237,6 +237,15 @@ export function lettersAgain(kept, accounts) {
   });
 }
 
+/**
+ * The letter that gets the mark of an answered one when `account` sends the answer: { box, uid }.
+ * Another account has another letter with this number.
+ */
+export const markFor = (answered, account) =>
+  answered && (answered.account ?? account) === account
+    ? { box: answered.box, uid: answered.uid }
+    : null;
+
 const contents = ({ to, cc, bcc, subject, text, files, look }) =>
   JSON.stringify([to, cc, bcc, subject, text, files, look]);
 export const isChanged = (draft, saved) => contents(draft) !== contents(saved);

@@ -5,7 +5,7 @@ import { beforeEnd, prefs, setPref } from '../core/prefs.js';
 import { system } from '../core/system.js';
 import { formatBytes } from '../data/home-files.js';
 import { isPlain, lookStyle } from '../data/font-look.js';
-import { filesAfterSave, isChanged, lettersAgain, openedDraft } from '../data/mail.js';
+import { filesAfterSave, isChanged, lettersAgain, markFor, openedDraft } from '../data/mail.js';
 import { ask } from '../data/mail-ask.js';
 import { symbol } from '../art/icons.js';
 import { useFontPanel } from '../shell/font-panel.js';
@@ -36,15 +36,18 @@ const allTabs = () => tabStates(APP).map((tab) => tab.state);
 const holderOf = (letter) => allTabs().find(({ writing }) => writing === letter);
 
 /**
- * `answered` is the letter that gets the mark of an answered one: { box, uid }. `mine` says which
- * tab the letter is written in.
+ * `answered` is the letter of this account that gets the mark of an answered one: { box, uid }. `mine`
+ * says which tab the letter is written in.
  */
 export async function compose(account, draft, answered = null, mine = thisTab(APP)) {
   await leaveCompose(mine);
   const tab = mine();
   // The one that is there could not be saved, so it stays.
   if (!account || !tab || tab.writing) return;
-  tab.writing = begun({ account, draft, answered, saved: structuredClone(draft) });
+  tab.writing = begun({
+    ...{ account, draft, saved: structuredClone(draft) },
+    answered: answered && { ...answered, account },
+  });
   openWindow(APP);
   redraw();
   if (tab !== state) return;
@@ -205,7 +208,10 @@ async function send() {
   redraw();
   try {
     await letter.work.catch(() => {});
-    const { saved } = await ask('send', { account, answered, ...draft });
+    const { saved } = await ask('send', {
+      ...{ account, answered: markFor(answered, account) },
+      ...draft,
+    });
     if (!saved)
       notify('mail', 'Sent', 'The message was sent, but the server did not keep a copy in Sent.');
     const tab = holderOf(letter);
