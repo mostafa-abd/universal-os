@@ -650,6 +650,17 @@ def locked(machine):
     machine.close_all()
 
 
+MARKED = r"""
+import os, subprocess
+number = subprocess.run(['pgrep', '-of', '^/opt/brave.com/brave/brave --user-data-dir=.*/universal-os/shell '], capture_output=True, text=True).stdout.strip()
+path = open(f'/proc/{number}/cgroup').read().split('::')[1].strip()
+try:
+    mark = os.getxattr('/sys/fs/cgroup' + path, 'user.oomd_omit')
+except OSError as error:
+    mark = str(error)
+print(path, mark, 'yes' if '/app.slice/' not in path or mark == b'1' else 'no')
+"""
+
 HUNGRY = """
 import os, time
 parts = []
@@ -667,6 +678,12 @@ def full_memory(machine):
     check('the computer knows how long programs wait for memory', machine.run('cat /proc/pressure/memory || true').startswith('some'))
     check('the guard runs', machine.run('systemctl is-active systemd-oomd || true').strip() == 'active')
     print(machine.run('oomctl || true'))
+    # The browser that shows the desktop is in a group between those of the apps.
+    machine.put(f'{PLACE}/marked.py', MARKED.encode(), owner='root', mode='644')
+    marked = machine.run(f'python3 {PLACE}/marked.py').strip()
+    check('the desktop itself is never closed for it', marked.endswith('yes'), marked)
+    rights = machine.page("return Promise.all(['clipboard-read', 'camera'].map((name) => navigator.permissions.query({ name }).then(({ state }) => state)))")
+    check('the page may copy, and may not look', rights[0] == 'granted' and rights[1] != 'granted', rights)
     before = machine.run('pgrep -f "^/usr/libexec/universal-os/bridge" | head -1').strip()
     machine.put(f'{PLACE}/hungry.py', HUNGRY.encode(), owner='root', mode='644')
     machine.user(f'systemd-run --user --quiet --scope --slice=app.slice --unit=uos-app-trial python3 {PLACE}/hungry.py > /dev/null 2>&1 < /dev/null &')
