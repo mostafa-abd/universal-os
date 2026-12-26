@@ -516,7 +516,8 @@ export function closeWindow(id) {
       easing: 'cubic-bezier(.4,0,1,1)',
       fill: 'forwards',
     })
-    .finished.finally(() => win.element.remove());
+    .finished.catch(() => {})
+    .then(() => win.element.remove());
 }
 
 /** Closes all windows of an app. */
@@ -608,19 +609,21 @@ function playMinimize(win, icon, reverse = false) {
   }
   const x = icon.left + icon.width / 2 - box.left - box.width / 2;
   const y = icon.top + icon.height / 2 - box.top - box.height / 2;
-  return element.animate(
-    [
-      { transform: 'none', opacity: 1 },
-      { opacity: 1, offset: 0.7 },
-      { transform: `translate(${x}px,${y}px) scale(${icon.width / box.width})`, opacity: 0 },
-    ],
-    {
-      duration: 320,
-      easing: 'cubic-bezier(.45,0,.15,1)',
-      direction: reverse ? 'reverse' : 'normal',
-      fill: reverse ? 'none' : 'forwards',
-    },
-  ).finished;
+  return element
+    .animate(
+      [
+        { transform: 'none', opacity: 1 },
+        { opacity: 1, offset: 0.7 },
+        { transform: `translate(${x}px,${y}px) scale(${icon.width / box.width})`, opacity: 0 },
+      ],
+      {
+        duration: 320,
+        easing: 'cubic-bezier(.45,0,.15,1)',
+        direction: reverse ? 'reverse' : 'normal',
+        fill: reverse ? 'none' : 'forwards',
+      },
+    )
+    .finished.catch(() => {});
 }
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));

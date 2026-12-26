@@ -82,7 +82,8 @@ export function closeLayer() {
     layer.after(old);
     old
       .animate([{ opacity: 1 }, { opacity: 0 }], { duration: 150, easing: 'ease-out' })
-      .finished.finally(() => old.remove());
+      .finished.catch(() => {})
+      .then(() => old.remove());
   }
   layer.hidden = true;
   layer.innerHTML = '';

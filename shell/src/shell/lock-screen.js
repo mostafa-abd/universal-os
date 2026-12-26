@@ -78,7 +78,8 @@ function unlock() {
       duration: 320,
       easing: 'ease-out',
     })
-    .finished.finally(() => (screen.hidden = !isLocked()));
+    .finished.catch(() => {})
+    .then(() => (screen.hidden = !isLocked()));
 }
 
 /**
