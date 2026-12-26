@@ -32,7 +32,8 @@ let timer;
 /** The volume of the input before it was muted. */
 let loud = 50;
 
-async function load() {
+/** `anew` draws the pane also when nothing changed: a menu on it shows a device that was refused. */
+async function load({ anew = false } = {}) {
   const before = JSON.stringify([sound, error]);
   try {
     sound = await call('sound.list');
@@ -41,7 +42,8 @@ async function load() {
     error = message;
   }
   // A new drawing would take the slider out of the hand.
-  if (before === JSON.stringify([sound, error]) || $('input[type=range]:active')) return;
+  const isSame = !anew && before === JSON.stringify([sound, error]);
+  if (isSame || $('input[type=range]:active')) return;
   if (sound?.input) prefs.inputVolume = sound.input.muted ? 0 : Math.min(100, sound.input.volume);
   if (prefs.inputVolume) loud = prefs.inputVolume;
   refreshStatus();
@@ -123,7 +125,7 @@ function playTest() {
 async function choose(key) {
   if (key) await attempt('The sound was not changed', 'sound.use', key);
   // Another profile of the sound card needs a moment.
-  setTimeout(load, 600);
+  setTimeout(load, 600, { anew: true });
 }
 
 const sendInput = limited((percent) =>

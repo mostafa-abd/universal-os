@@ -226,9 +226,13 @@ async function open(id) {
 }
 
 async function chooseOption(wish) {
-  view.options = { ...view.options, ...wish };
+  const { id, options } = view;
+  view.options = { ...options, ...wish };
   draw();
-  await attempt('Not changed', 'print.choose', view.id, wish);
+  if (await attempt('Not changed', 'print.choose', id, wish)) return;
+  const now = await call('print.options', id).catch(() => options);
+  if (view.id === id) view.options = now;
+  draw();
 }
 
 /* ---------- Adding ---------- */
