@@ -23,6 +23,7 @@ import {
   shortTime,
   sortBoxes,
   splitLinks,
+  spotOf,
 } from '../data/mail.js';
 import { ask } from '../data/mail-ask.js';
 import { onAccounts } from '../data/online.js';
@@ -125,7 +126,8 @@ const rowOf = (uid, tab = state) =>
   tab.items.find((one) => one.uid === uid) ?? (tab.row?.uid === uid ? tab.row : undefined);
 /** Where the open letter is, as the bridge wants to know it. */
 const here = (uid = state.uid, { place } = state) => ({
-  ...{ account: place.account, box: place.box, uid },
+  account: place.account,
+  ...spotOf({ ...place, uid }),
 });
 const allTabs = () => tabStates(APP).map((tab) => tab.state);
 const isSame = (one, other) => one?.account === other?.account && one?.box === other?.box;
@@ -196,9 +198,13 @@ async function reload({ keepOlder = false } = {}) {
   draw();
   const isNow = () => mine()?.asked === asked;
   try {
-    const { items, count, more } = await ask('list', { ...place, find });
+    const { items, count, more, validity } = await ask('list', { ...place, find });
     if (!isNow()) return;
     const tab = mine();
+    // With new numbers, the older rows and the open letter would stand for other letters.
+    const isSameList = [undefined, validity].includes(tab.place.validity);
+    if (!isSameList) Object.assign(tab, closed(), { items: [] });
+    tab.place = { ...tab.place, validity };
     const oldest = items.at(-1)?.uid ?? 0;
     const older = keepOlder && more ? tab.items.filter(({ uid }) => uid < oldest) : [];
     // The answer to `more` is about the first part. With older letters the old one still counts.
@@ -279,7 +285,7 @@ async function read(mine = thisTab(APP)) {
   if (!tab) return;
   if (roleHere(tab) === 'drafts') {
     Object.assign(tab, closed());
-    return compose(place.account, openedDraft(letter, { box: place.box, uid }), null, mine);
+    return compose(place.account, openedDraft(letter, spotOf({ ...place, uid })), null, mine);
   }
   tab.letter = letter;
   // After a restart the list may not reach back to it.
@@ -338,10 +344,14 @@ const titleOf = ({ writing, uid, letter, row, place }) => {
   return place?.flagged ? 'Flagged' : box ? boxName(box) : 'Mail';
 };
 
-const takes = ({ account, box, flagged, uid }) =>
+const takes = ({ account, box, flagged, uid, validity }) =>
   typeof account === 'string' && typeof box === 'string'
     ? {
-        ...{ place: { account, box, flagged: flagged === true }, isOld: true },
+        place: {
+          ...{ account, box, flagged: flagged === true },
+          ...(Number.isInteger(validity) && { validity }),
+        },
+        isOld: true,
         uid: Number.isInteger(uid) ? uid : null,
       }
     : null;
@@ -425,8 +435,7 @@ const askErase = (uid) =>
 function answer(all) {
   const { letter, place } = state;
   if (!letter) return;
-  const { box, uid } = here();
-  compose(place.account, answerTo(letter, place.account, all), { box, uid });
+  compose(place.account, answerTo(letter, place.account, all), spotOf(here()));
 }
 
 /** A link of another program. Without an account, the window asks for one first. */
@@ -909,8 +918,7 @@ export const mail = {
       'mail:reply': () => answer(false),
       'mail:reply-all': () => answer(true),
       'mail:forward': () => {
-        const { box, uid } = here();
-        if (state.letter) compose(state.place.account, forwardOf(state.letter, { box, uid }));
+        if (state.letter) compose(state.place.account, forwardOf(state.letter, spotOf(here())));
       },
       'mail:move': (role) => moveTo(role),
       'mail:move-one': (value) => {

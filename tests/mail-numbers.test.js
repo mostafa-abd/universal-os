@@ -1,0 +1,65 @@
+/** Mail: the number of a letter only counts together with the numbering that it came with. */
+import { answers, calls } from './pretend-home.js';
+import './pretend-page.js';
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+globalThis.window = globalThis;
+Object.assign(globalThis.document.documentElement.style, {
+  getPropertyValue: () => '',
+  setProperty() {},
+});
+// Mail looks at its letters all the time, and a test has an end.
+const { setInterval } = globalThis;
+globalThis.setInterval = (...all) => setInterval(...all).unref();
+const rest = () => new Promise((resolve) => setTimeout(resolve, 20));
+const { runAction } = await import('../shell/src/core/actions.js');
+const { openWindow } = await import('../shell/src/shell/windows.js');
+const { mail } = await import('../shell/src/apps/mail.js');
+const { setAppRenderer } = await import('../shell/src/shell/windows.js');
+setAppRenderer(() => mail.render());
+
+const who = { name: 'Noor', address: 'noor@example.org' };
+const row = (uid) => ({
+  ...{ uid, from: who, to: [who], subject: `Letter ${uid}`, time: 1, read: false },
+  ...{ flagged: false, files: false, preview: '' },
+});
+let list = { items: [row(9), row(8)], count: 60, more: true, validity: 7 };
+Object.assign(answers, {
+  'mail.accounts': () => [{ id: 'a@example.org', address: 'a@example.org', name: 'A' }],
+  'mail.boxes': () => [{ name: 'INBOX', title: 'INBOX', role: 'inbox', unread: 2 }],
+  'mail.list': (about) =>
+    about.before ? { items: [row(3)], count: 60, more: false, validity: 7 } : list,
+  'mail.mark': () => null,
+  'mail.move': () => null,
+});
+mail.init();
+const shown = () =>
+  [...mail.render().middle.matchAll(/<em[^>]*>Letter (\d+)/g)].map(([, uid]) => +uid);
+const sent = (name) => calls.filter(([own]) => own === name).at(-1)?.[1];
+
+test('requests say which numbering a number belongs to', async () => {
+  openWindow('mail');
+  runAction('mail:start');
+  await rest();
+  assert.deepEqual(shown(), [9, 8]);
+  runAction('mail:unread', '9');
+  await rest();
+  assert.deepEqual(sent('mail.mark'), {
+    ...{ account: 'a@example.org', box: 'INBOX', uid: 9, validity: 7 },
+    ...{ mark: 'read', on: true },
+  });
+});
+
+test('rows of an older numbering do not stay when the server gave new numbers', async () => {
+  runAction('mail:more');
+  await rest();
+  assert.deepEqual(shown(), [9, 8, 3]);
+  runAction('mail:refresh');
+  await rest();
+  assert.deepEqual(shown(), [9, 8, 3], 'older letters stay as long as the numbers are the same');
+  list = { items: [row(60), row(59)], count: 60, more: true, validity: 8 };
+  runAction('mail:refresh');
+  await rest();
+  assert.deepEqual(shown(), [60, 59]);
+});

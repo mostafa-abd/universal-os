@@ -32,14 +32,12 @@ type Out = Arc<dyn Fn(Value) + Send + Sync>;
 struct Post {
     account: Account,
     line: Mutex<Option<(Imap, Instant)>>,
-    /// What the numbers of the letters in a list belong to. See `Selected::validity`.
-    known: Mutex<HashMap<String, u32>>,
     gone: AtomicBool,
 }
 
 impl Post {
     fn new(account: Account) -> Arc<Post> {
-        Arc::new(Post { account, line: Mutex::default(), known: Mutex::default(), gone: AtomicBool::new(false) })
+        Arc::new(Post { account, line: Mutex::default(), gone: AtomicBool::new(false) })
     }
 
     /// Does something on the connection of this account, which is opened again when it was lost.
@@ -60,14 +58,19 @@ impl Post {
         result
     }
 
-    /// Opens a mailbox whose numbers the page has from a list.
-    fn enter(&self, line: &mut Imap, name: &str) -> Answer<Selected> {
-        let selected = line.enter(name)?;
-        match self.known.lock().unwrap().get(name) {
-            Some(known) if *known != selected.validity => Err("This mailbox was changed on the server. Open it again".into()),
-            _ => Ok(selected),
-        }
-    }
+}
+
+/// Opens a mailbox for a letter that the page knows from a list. `about` has the validity of its number
+/// from there: after a server gave new numbers, the same one is another letter.
+fn enter(line: &mut Imap, name: &str, about: &Value) -> Answer<Selected> {
+    let selected = line.enter(name)?;
+    if is_valid(&selected, about) { Ok(selected) } else { Err(RENUMBERED.into()) }
+}
+
+const RENUMBERED: &str = "This mailbox was changed on the server. Open it again";
+
+fn is_valid(selected: &Selected, about: &Value) -> bool {
+    about["validity"].as_u64().is_none_or(|known| known == u64::from(selected.validity))
 }
 
 pub struct Service {
@@ -124,7 +127,7 @@ impl Service {
         match ask {
             "mail.boxes" => post.with(boxes),
             "mail.list" => list(&post, place, about),
-            "mail.read" => read(&post, place, uid_of(about)?),
+            "mail.read" => read(&post, place, about),
             "mail.mark" => {
                 let mark = match about["mark"].as_str() {
                     Some("read") => "\\Seen",
@@ -133,7 +136,7 @@ impl Service {
                 };
                 let uid = uid_of(about)?;
                 post.with(|line| {
-                    post.enter(line, place)?;
+                    enter(line, place, about)?;
                     line.mark(uid, mark, about["on"].as_bool().unwrap_or(false))
                 })?;
                 Ok(Value::Null)
@@ -143,7 +146,7 @@ impl Service {
                 let role = about["to"].as_str().unwrap_or_default();
                 post.with(|line| {
                     let target = line.place_for(role)?;
-                    post.enter(line, place)?;
+                    enter(line, place, about)?;
                     if target == place { Ok(()) } else { line.move_to(uid, &target) }
                 })?;
                 Ok(Value::Null)
@@ -151,19 +154,19 @@ impl Service {
             "mail.erase" => {
                 let uid = uid_of(about)?;
                 post.with(|line| {
-                    post.enter(line, place)?;
+                    enter(line, place, about)?;
                     line.erase(uid)
                 })?;
                 Ok(Value::Null)
             }
             "mail.save" => {
-                let (part, bytes) = attached(&post, place, uid_of(about)?, about["part"].as_str().unwrap_or_default(), LARGEST_SAVED)?;
+                let (part, bytes) = attached(&post, about, LARGEST_SAVED)?;
                 let file = new_file();
                 std::fs::write(folder().join(&file), bytes).map_err(|error| format!("The file was not saved: {error}"))?;
                 Ok(json!({ "file": file, "name": letter::name_of(&part) }))
             }
             "mail.picture" => {
-                let (part, bytes) = attached(&post, place, uid_of(about)?, about["part"].as_str().unwrap_or_default(), LARGEST_PICTURE)?;
+                let (part, bytes) = attached(&post, about, LARGEST_PICTURE)?;
                 match part.kind.as_str() {
                     "image/png" | "image/jpeg" | "image/gif" | "image/webp" => Ok(format!("data:{};base64,{}", part.kind, super::imap::base64(&bytes)).into()),
                     _ => Err("This is not a picture".into()),
@@ -175,11 +178,11 @@ impl Service {
                 post.with(|line| {
                     let place = line.place_for("drafts")?;
                     line.add(&place, "\\Draft \\Seen", &written.bytes)?;
-                    drop_old_draft(&post, line, about);
+                    drop_old_draft(line, about);
                     // Where it is now, so that the next one can take its place.
-                    line.enter(&place)?;
+                    let selected = line.enter(&place)?;
                     let found = line.search(&format!("UID SEARCH HEADER Message-ID \"{}\"", written.id), None)?;
-                    Ok(json!({ "box": place, "uid": found.last() }))
+                    Ok(json!({ "box": place, "uid": found.last(), "validity": selected.validity }))
                 })
             }
             _ => Err("Unknown request".into()),
@@ -280,7 +283,9 @@ fn list(post: &Post, place: &str, about: &Value) -> Answer<Value> {
     let flagged = about["flagged"].as_bool().unwrap_or(false);
     post.with(|line| {
         let selected = line.select(place)?;
-        post.known.lock().unwrap().insert(place.to_owned(), selected.validity);
+        if before.is_some() && !is_valid(&selected, about) {
+            return Err(RENUMBERED.into());
+        }
         let more;
         let items;
         if find.is_empty() && !flagged {
@@ -302,13 +307,14 @@ fn list(post: &Post, place: &str, about: &Value) -> Answer<Value> {
             items = if uids.is_empty() { Vec::new() } else { rows(line, |line, what, add| line.read(&uids.join(","), what, add))? };
         }
         // The page asks for the next part with the last uid, so it has to get one.
-        Ok(json!({ "more": more && !items.is_empty(), "items": items, "count": selected.count }))
+        Ok(json!({ "more": more && !items.is_empty(), "items": items, "count": selected.count, "validity": selected.validity }))
     })
 }
 
-fn read(post: &Post, place: &str, uid: u32) -> Answer<Value> {
+fn read(post: &Post, place: &str, about: &Value) -> Answer<Value> {
+    let uid = uid_of(about)?;
     post.with(|line| {
-        post.enter(line, place)?;
+        enter(line, place, about)?;
         let mut found = None;
         line.read(&uid.to_string(), "UID FLAGS BODYSTRUCTURE BODY.PEEK[HEADER]<0.65536>", &mut |message| {
             if message.uid() == Some(uid) {
@@ -358,9 +364,11 @@ fn file_size(part: &Part) -> u64 {
     if part.encoding == "base64" { size * 73 / 100 } else { size }
 }
 
-fn attached(post: &Post, place: &str, uid: u32, path: &str, largest: u32) -> Answer<(Part, Vec<u8>)> {
+/// `about` is { box, uid, validity, part }.
+fn attached(post: &Post, about: &Value, largest: u32) -> Answer<(Part, Vec<u8>)> {
+    let (uid, path) = (uid_of(about)?, about["part"].as_str().unwrap_or_default());
     post.with(|line| {
-        post.enter(line, place)?;
+        enter(line, about["box"].as_str().unwrap_or_default(), about)?;
         let mut parts = Vec::new();
         line.read(&uid.to_string(), "UID BODYSTRUCTURE", &mut |message| parts = message.parts())?;
         // Only a part that the letter really has, so the path cannot be anything else.
@@ -399,8 +407,7 @@ fn write(post: &Post, about: &Value, is_draft: bool) -> Answer<letter::Letter> {
             }
             std::fs::read(path).map_err(|error| format!("A file cannot be read: {error}"))?
         } else {
-            let place = file["box"].as_str().unwrap_or_default();
-            attached(post, place, uid_of(file)?, file["part"].as_str().unwrap_or_default(), LARGEST_SAVED)?.1
+            attached(post, file, LARGEST_SAVED)?.1
         };
         left = left.checked_sub(bytes.len() as u64).ok_or_else(too_large)?;
         let name = Some(letter::clean_name(file["name"].as_str().unwrap_or_default())).filter(|name| !name.is_empty());
@@ -410,10 +417,10 @@ fn write(post: &Post, about: &Value, is_draft: bool) -> Answer<letter::Letter> {
 }
 
 /// A draft that was sent or saved again is not needed any more.
-fn drop_old_draft(post: &Post, line: &mut Imap, about: &Value) {
+fn drop_old_draft(line: &mut Imap, about: &Value) {
     let old = &about["draft"];
     if let (Some(place), Ok(uid)) = (old["box"].as_str(), uid_of(old)) {
-        let _ = post.enter(line, place).and_then(|_| line.erase(uid));
+        let _ = enter(line, place, old).and_then(|_| line.erase(uid));
     }
 }
 
@@ -422,10 +429,10 @@ fn send(post: &Post, about: &Value) -> Answer<Value> {
     let written = write(post, about, false)?;
     smtp::send(&post.account, &written.people, &written.bytes)?;
     let saved = post.with(|line| {
-        drop_old_draft(post, line, about);
+        drop_old_draft(line, about);
         let answered = &about["answered"];
         if let (Some(place), Ok(uid)) = (answered["box"].as_str(), uid_of(answered)) {
-            let _ = post.enter(line, place).and_then(|_| line.mark(uid, "\\Answered", true));
+            let _ = enter(line, place, answered).and_then(|_| line.mark(uid, "\\Answered", true));
         }
         // Gmail puts a copy there by itself.
         if post.account.imap.host == "imap.gmail.com" {

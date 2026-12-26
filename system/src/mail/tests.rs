@@ -60,6 +60,8 @@ pub struct State {
     abilities: &'static str,
     /// No number is given twice, also after a message is gone.
     highest: u32,
+    /// How often all messages got new numbers.
+    renumbered: u32,
 }
 
 impl State {
@@ -172,7 +174,8 @@ fn imap(state: Shared, stream: TcpStream) {
             "CREATE" => drop(state.lock().unwrap().place(words[1])),
             "SELECT" => {
                 open = words[1].trim_matches('"').to_owned();
-                answer = format!("* {} EXISTS\r\n* OK [UIDVALIDITY 7] fine\r\n", state.lock().unwrap().place(&open).len());
+                let mut state = state.lock().unwrap();
+                answer = format!("* {} EXISTS\r\n* OK [UIDVALIDITY {}] fine\r\n", state.place(&open).len(), 7 + state.renumbered);
             }
             "STATUS" => {
                 let count = state.lock().unwrap().place(words[1]).iter().filter(|kept| !kept.marks.contains(&"\\Seen".into())).count();
@@ -453,6 +456,34 @@ fn letters_are_listed_read_and_moved() {
 }
 
 #[test]
+fn an_old_number_never_means_another_letter() {
+    let lab = lab("MOVE UIDPLUS");
+    lab.service.answer("mail.add", &lab.account(PASSWORD)).unwrap();
+    let list = |about: Value| lab.ask("mail.list", about);
+    let old = list(json!({ "box": "INBOX" })).unwrap()["validity"].clone();
+    {
+        let mut state = lab.state.lock().unwrap();
+        state.renumbered = 1;
+        for kept in state.place("INBOX") {
+            kept.uid += 2;
+        }
+    }
+    // Another tab reads the list again, so the bridge has seen the new numbers.
+    let new = list(json!({ "box": "INBOX" })).unwrap()["validity"].clone();
+    assert_eq!((&old, &new), (&json!(7), &json!(8)));
+    let letter = json!({ "box": "INBOX", "uid": 200, "validity": old, "to": "trash", "mark": "read", "on": true, "part": "1" });
+    for ask in ["mail.move", "mail.erase", "mail.read", "mail.mark", "mail.save"] {
+        assert!(lab.ask(ask, letter.clone()).unwrap_err().contains("changed on the server"), "{ask}");
+    }
+    assert!(list(json!({ "box": "INBOX", "before": 200, "validity": old })).is_err());
+    // A draft that is saved again does not take the place of another one either.
+    lab.ask("mail.draft", json!({ "subject": "Mine", "text": "x" })).unwrap();
+    lab.ask("mail.draft", json!({ "subject": "Next", "text": "y", "draft": { "box": "Drafts", "uid": 1, "validity": 7 } })).unwrap();
+    let mut state = lab.state.lock().unwrap();
+    assert_eq!((state.place("INBOX").len(), state.place("Bin").len(), state.place("Drafts").len()), (101, 0, 2));
+}
+
+#[test]
 fn a_letter_is_sent_and_kept() {
     let lab = lab("MOVE UIDPLUS");
     lab.service.answer("mail.add", &lab.account(PASSWORD)).unwrap();
@@ -462,7 +493,7 @@ fn a_letter_is_sent_and_kept() {
     let first = lab.ask("mail.draft", draft.clone()).unwrap();
     draft["draft"] = first.clone();
     let second = lab.ask("mail.draft", draft.clone()).unwrap();
-    assert_eq!((&first, &second), (&json!({ "box": "Drafts", "uid": 1 }), &json!({ "box": "Drafts", "uid": 2 })));
+    assert_eq!((&first, &second), (&json!({ "box": "Drafts", "uid": 1, "validity": 7 }), &json!({ "box": "Drafts", "uid": 2, "validity": 7 })));
     assert_eq!(lab.state.lock().unwrap().place("Drafts").len(), 1);
     let kept = lab.state.lock().unwrap().place("Drafts")[0].clone();
     assert!(String::from_utf8_lossy(&kept.parts[0].1).contains("Bcc: <hidden@example.org>"));

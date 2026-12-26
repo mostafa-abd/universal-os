@@ -242,9 +242,16 @@ export function lettersAgain(kept, accounts) {
  * Another account has another letter with this number.
  */
 export const markFor = (answered, account) =>
-  answered && (answered.account ?? account) === account
-    ? { box: answered.box, uid: answered.uid }
-    : null;
+  answered && (answered.account ?? account) === account ? spotOf(answered) : null;
+
+/**
+ * Where a letter is: { box, uid, validity }. The validity comes with a list. Without it the number of
+ * a letter could mean another one, after the server gave new numbers to all.
+ */
+export const spotOf = ({ box, uid, validity }) => ({
+  ...{ box, uid },
+  ...(validity !== undefined && { validity }),
+});
 
 const contents = ({ to, cc, bcc, subject, text, files, look }) =>
   JSON.stringify([to, cc, bcc, subject, text, files, look]);
