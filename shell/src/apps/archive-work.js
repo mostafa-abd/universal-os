@@ -103,14 +103,21 @@ export async function compress(paths, options, title) {
   if (!system) onlyOnSystem();
   let { format } = options;
   if (format === 'rar' && !(await readyForRar())) format = '7z';
-  const { names, missed } = await runJob(
-    'archives.make',
-    { ...options, format, items: paths },
-    title,
-  );
+  const {
+    names,
+    missed,
+    special = [],
+  } = await runJob('archives.make', { ...options, format, items: paths }, title);
   if (missed.length) {
     const what = missed.length === 1 ? `“${missed[0]}”` : `${missed.length} items`;
     notify(APP, names[0], `You are not allowed to read ${what}, so it is not in this archive.`);
+  }
+  if (special.length) {
+    const text =
+      special.length === 1
+        ? `“${special[0]}” is not a file or a folder, so it is not in this archive.`
+        : `${special.length} items are not files or folders, so they are not in this archive.`;
+    notify(APP, names[0], text);
   }
   return names;
 }

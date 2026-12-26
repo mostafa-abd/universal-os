@@ -2,7 +2,8 @@
 //! and do nothing.
 
 use super::*;
-use std::os::unix::fs::symlink;
+use std::ffi::{CString, OsStr};
+use std::os::unix::{ffi::OsStrExt, fs::symlink};
 use std::time::{Duration, UNIX_EPOCH};
 
 fn has_tools() -> bool {
@@ -406,6 +407,44 @@ fn two_items_with_one_name_both_come_out() {
     place.write("case", b"");
     let is_blind = place.0.join("CASE").exists();
     assert_eq!(taken, if is_blind { Err(true) } else { Ok(2) });
+}
+
+/// A pipe that nobody writes to would hold the tool for ever.
+#[test]
+fn pipes_and_sockets_are_left_out() {
+    if !has_tools() {
+        return;
+    }
+    let place = Place::new("pipes");
+    let folder = place.write("in/d/a", b"a").parent().unwrap().to_owned();
+    place.write("in/d/p [1]*!keep", b"keep");
+    place.write("in/d/deep/pipe2", b"keep");
+    let mut wanted = Vec::new();
+    for name in [&b"pipe"[..], b"p [1]*!", b"bad\xff", b"new\nline", b"deep/pipe", "أنبوب".as_bytes()] {
+        let path = folder.join(OsStr::from_bytes(name));
+        assert_eq!(unsafe { libc::mkfifo(CString::new(path.as_os_str().as_bytes()).unwrap().as_ptr(), 0o600) }, 0);
+        wanted.push(format!("d/{}", String::from_utf8_lossy(name)));
+    }
+    let _socket = std::os::unix::net::UnixListener::bind(folder.join("socket")).unwrap();
+    wanted.push("d/socket".into());
+    wanted.sort();
+    for format in ["zip", "7z", "tar.gz"] {
+        let watch = watch();
+        let stop = Arc::clone(&watch.stop);
+        std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_secs(20));
+            stop.store(true, Ordering::Relaxed);
+        });
+        let order = make::Order::read(&json!({ "format": format })).unwrap();
+        let made = make::make_at(&order, &[(folder.clone(), "d".into())], 1000, &place.0, "d", &watch).unwrap();
+        let mut special: Vec<_> = made["special"].as_array().unwrap().iter().map(|name| name.as_str().unwrap().to_owned()).collect();
+        special.sort();
+        assert_eq!((special, &made["missed"]), (wanted.clone(), &json!([])), "{format}");
+        let about = open_with(&place.0.join(format!("d.{format}")), None).unwrap();
+        assert_eq!(names_in(&list(about["id"].as_u64().unwrap(), "d").unwrap()), ["a", "deep", "p [1]*!keep"], "{format}");
+        assert_eq!(names_in(&list(about["id"].as_u64().unwrap(), "d/deep").unwrap()), ["pipe2"], "{format}");
+    }
+    assert!(make_it(json!({ "format": "zip" }), &[&folder.join("pipe")], &place.0, "p").is_err());
 }
 
 #[test]

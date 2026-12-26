@@ -8198,6 +8198,7 @@
     "You are not allowed to change this item": "لا يُسمح لك بتغيير هذا العنصر",
     "You are not allowed to copy this item": "لا يُسمح لك بنسخ هذا العنصر",
     "You are not allowed to open this disk.": "لا يُسمح لك بفتح هذا القرص.",
+    "Only files and folders can be compressed": "يمكن ضغط الملفات والمجلدات فقط",
     "You are not allowed to read this": "لا يُسمح لك بقراءة هذا",
     "You are not allowed to read {}, so it is not in this archive.": "غير مسموح لك بقراءة {}، لذا فهو ليس في هذا الأرشيف.",
     "You are signed in. You can close this page.": "سُجّل دخولك. يمكنك إغلاق هذه الصفحة.",
@@ -8748,6 +8749,7 @@
       "other": "{} عنصرًا"
     },
     "{} items are": "{} عنصر الآن",
+    "{} items are not files or folders, so they are not in this archive.": "{} من العناصر ليست ملفات ولا مجلدات، لذا فهي ليست في هذا الأرشيف.",
     "{} items are now in {}": "{} عنصر الآن في {}",
     "{} items kept their rights.": {
       "one": "احتفظ عنصر واحد بصلاحياته.",
@@ -9019,6 +9021,8 @@
     "{} is still using files in “{}”": "ما زال {} يستخدم ملفات في «{}»",
     "{} is still using files on “{}”. Close them there and try again.": "ما زال {} يستخدم ملفات على «{}». أغلقها هناك وحاول مجددًا.",
     "“{}” could not be attached: {t}": "تعذّر إرفاق «{}»: {}",
+    "“{}” is not a file or a folder, so it is not in this archive.": "«{}» ليس ملفًا ولا مجلدًا، لذا فهو ليس في هذا الأرشيف.",
+    "“{}” is not a file, and RAR cannot leave it out. Choose another format": "«{}» ليس ملفًا، ولا تستطيع صيغة RAR استثناءه. اختر صيغة أخرى",
     "“{}” is in use: {t}": "«{}» قيد الاستخدام: {}",
     "{} is still using files on “{}”. Close them there and eject the disk again.": "ما زال {} يستخدم ملفات على «{}». أغلقها هناك ثم أخرج القرص مجددًا.",
     "{} stopped unexpectedly": "توقف {} من تلقاء نفسه",

@@ -9,7 +9,7 @@ use crate::run::Answer;
 use serde_json::{json, Value};
 use std::ffi::{CString, OsString};
 use std::fs::{self, File};
-use std::os::unix::{ffi::OsStrExt, fs::FileTypeExt};
+use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -172,11 +172,47 @@ pub fn make(wish: &Value, watch: &Watch) -> Answer<Value> {
 /// Each item comes with its name in the archive.
 pub fn make_at(order: &Order, items: &[(PathBuf, OsString)], all: u64, target: &Path, name: &str, watch: &Watch) -> Answer<Value> {
     let nest = Nest::new(target)?;
-    let mut missed = Vec::new();
-    let done = pack(order, items, all, &nest.path, name, watch, &mut missed)?;
+    let (mut missed, mut special) = (Vec::new(), Vec::new());
+    for (real, name) in items {
+        find_special(real, Path::new(name), &mut special);
+    }
+    let items: Vec<_> = items.iter().filter(|(_, name)| !special.iter().any(|path| path.as_os_str() == name)).cloned().collect();
+    if items.is_empty() {
+        return Err("Only files and folders can be compressed".into());
+    }
+    let done = pack(order, &items, all, &nest.path, name, watch, &special, &mut missed)?;
     missed.extend(judge(order.format, &done)?);
     let made = hand_over(&nest.path, target, name, &order.end)?;
-    Ok(json!({ "names": made, "missed": missed }))
+    let mut answer = json!({ "names": made, "missed": missed });
+    if !special.is_empty() {
+        answer["special"] = special.iter().map(|path| path.to_string_lossy()).collect();
+    }
+    Ok(answer)
+}
+
+/// Finds pipes, sockets and devices. They hold nothing, and a tool that opens a pipe waits for ever.
+fn find_special(real: &Path, name: &Path, found: &mut Vec<PathBuf>) {
+    let Ok(kind) = real.symlink_metadata().map(|about| about.file_type()) else { return };
+    if kind.is_dir() {
+        for entry in fs::read_dir(real).into_iter().flatten().flatten() {
+            find_special(&entry.path(), &name.join(entry.file_name()), found);
+        }
+    } else if !kind.is_file() && !kind.is_symlink() {
+        found.push(name.to_owned());
+    }
+}
+
+/// The arguments that leave them out. In RAR these signs stand for other names, and more would be missing.
+fn without(special: &[PathBuf], start: &str, has_patterns: bool) -> Answer<Vec<OsString>> {
+    let one = |path: &PathBuf| {
+        if has_patterns && path.as_os_str().as_bytes().iter().any(|byte| b"*?".contains(byte)) {
+            return Err(format!("“{}” is not a file, and RAR cannot leave it out. Choose another format", path.display()));
+        }
+        let mut arg = OsString::from(start);
+        arg.push(path);
+        Ok(arg)
+    };
+    special.iter().map(one).collect()
 }
 
 /// Lists an item and all that is in it, by the names in the archive. bsdtar leaves the rest of a
@@ -188,7 +224,9 @@ fn walk(real: &Path, name: &Path, found: &mut Vec<u8>, missed: &mut Vec<String>)
     let is_good = match kind {
         Ok(kind) if kind.is_dir() => can(libc::R_OK | libc::X_OK),
         Ok(kind) if kind.is_file() => can(libc::R_OK),
-        Ok(kind) => !kind.is_socket(),
+        // What is special was told before.
+        Ok(kind) if !kind.is_symlink() => return,
+        Ok(_) => true,
         Err(_) => false,
     };
     if !is_good {
@@ -205,22 +243,22 @@ fn walk(real: &Path, name: &Path, found: &mut Vec<u8>, missed: &mut Vec<String>)
     }
 }
 
-fn pack(order: &Order, items: &[(PathBuf, OsString)], all: u64, nest: &Path, name: &str, watch: &Watch, missed: &mut Vec<String>) -> Answer<Done> {
+#[allow(clippy::too_many_arguments)]
+fn pack(order: &Order, items: &[(PathBuf, OsString)], all: u64, nest: &Path, name: &str, watch: &Watch, special: &[PathBuf], missed: &mut Vec<String>) -> Answer<Done> {
     let room = || items.iter().fold(Room::new(), |room, (real, name)| room.show(real, Path::new("/in").join(name)));
     let file = format!("{name}.{}", order.end);
     let tell = |percent| watch.progress(percent);
     let one = |command: Command| run(order.input(), vec![command], Output::Text, &watch.job(0, Some(nest)), &tell);
-    let with_target = |mut args: Vec<String>| {
-        args.extend(["--".into(), format!("/out/{file}")]);
-        args
+    let with_target = |args: Vec<String>, without: Vec<OsString>| {
+        args.into_iter().map(OsString::from).chain(without).chain(["--".into(), format!("/out/{file}").into()]).collect::<Vec<_>>()
     };
     match order.format {
         Format::Zip | Format::Seven => {
             let memory = crate::processes::value(&fs::read_to_string("/proc/meminfo").unwrap_or_default(), "MemTotal") * 1024;
             let cores = std::thread::available_parallelism().map_or(1, usize::from);
-            one(room().open(nest, "/out").command(SEVEN, with_target(order.seven_args(power(order.level, cores, memory)))))
+            one(room().open(nest, "/out").command(SEVEN, with_target(order.seven_args(power(order.level, cores, memory)), without(special, "-x!", false)?)))
         }
-        Format::Rar => one(rar::enter(room().open(nest, "/out"))?.command(rar::INSIDE, with_target(order.rar_args()))),
+        Format::Rar => one(rar::enter(room().open(nest, "/out"))?.command(rar::INSIDE, with_target(order.rar_args(), without(special, "-x", true)?))),
         Format::Tar(packer) => {
             let level = |levels: [&str; 3]| levels[order.level].to_owned();
             let (program, args) = match packer {
@@ -318,6 +356,13 @@ mod tests {
         assert!(!args.contains("-pa"), "the password is not among the arguments");
         let args = read(json!({ "format": "rar", "password": "a" })).unwrap().rar_args().join(" ");
         assert!(args.ends_with("-m3 -p"), "{args}");
+    }
+
+    #[test]
+    fn rar_does_not_leave_out_more_than_it_should() {
+        assert_eq!(without(&["d/pipe".into()], "-x", true).unwrap(), ["-xd/pipe"]);
+        assert!(without(&["d/p*".into()], "-x", true).is_err());
+        assert_eq!(without(&["d/p*".into()], "-x!", false).unwrap(), ["-x!d/p*"]);
     }
 
     #[test]
