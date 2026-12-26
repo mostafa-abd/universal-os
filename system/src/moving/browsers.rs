@@ -348,7 +348,9 @@ pub fn take_in(mut all: Value, to: &Browser, profile: &str, parts: Parts, passwo
         }
         if parts.sign_ins {
             done["ended"] = ended.into();
-            done["sites"] = check_twice(to, profile, &cookies)?.into();
+            let sites = check_twice(to, profile, &cookies)?;
+            is_kept(&sites, &cookies)?;
+            done["sites"] = sites.into();
         }
         done["extensions"] = signin::extensions(&all, all["browser"].as_str().unwrap_or_default()).into();
         Ok(done)
@@ -356,6 +358,12 @@ pub fn take_in(mut all: Value, to: &Browser, profile: &str, parts: Parts, passwo
     cookies.into_iter().for_each(super::pipe::forget);
     super::pipe::forget(all);
     result
+}
+
+/// When nothing is left of all the cookies that last longer than the browser runs, nobody is signed in.
+fn is_kept(sites: &[Value], cookies: &[Value]) -> Answer<()> {
+    let is_lost = cookies.iter().any(|one| !one["expires"].is_null()) && sites.iter().all(|site| site["kept"] == 0);
+    if is_lost { Err("The browser did not keep the sign-ins. Please try again".into()) } else { Ok(()) }
 }
 
 /// Right after its start a browser can still be reading its files, so an empty answer is asked again.
@@ -591,6 +599,16 @@ mod tests {
     fn the_helper_never_gets_a_right_to_cookies() {
         assert_eq!(manifest()["permissions"], json!(["bookmarks", "history"]));
         assert!(manifest()["host_permissions"].is_null() && !HELPER.contains("chrome.cookies"));
+    }
+
+    #[test]
+    fn sign_ins_that_the_browser_threw_away_are_not_in_place() {
+        let site = |kept: u32| vec![json!({ "site": "a.example", "wanted": 2, "kept": kept })];
+        let lasting = [json!({ "name": "a", "expires": 9.0 }), json!({ "name": "b" })];
+        assert!(is_kept(&site(0), &lasting).unwrap_err().contains("did not keep"));
+        assert!(is_kept(&site(1), &lasting).is_ok() && is_kept(&[], &[]).is_ok());
+        // Some end with the browser, and nobody can keep those.
+        assert!(is_kept(&site(0), &lasting[1..]).is_ok());
     }
 
     #[test]

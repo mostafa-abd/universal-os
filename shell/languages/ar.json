@@ -9587,6 +9587,7 @@
     "The file with passwords cannot be read": "تتعذّر قراءة ملف كلمات السر",
     "The password manager of the browser did not respond": "لم يستجب مدير كلمات السر في المتصفح",
     "The browser did not keep all passwords. Please try again": "لم يحتفظ المتصفح بجميع كلمات السر. يُرجى المحاولة مجددًا",
+    "The browser did not keep the sign-ins. Please try again": "لم يحتفظ المتصفح بعمليات تسجيل الدخول. يُرجى المحاولة مجددًا",
     "This browser already contains data of websites, and it stays as it is": "يحتوي هذا المتصفح على بيانات مواقع بالفعل، وستبقى كما هي",
     "Sign-Ins to Add": "تسجيلات دخول للإضافة",
     "Sign-Ins to Save": "تسجيلات دخول للحفظ",
