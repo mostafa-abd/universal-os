@@ -111,8 +111,10 @@ pub struct Done {
 }
 
 impl Done {
+    /// Something after the end of a gzip file does not matter, and is only told by its program.
     pub fn is_good(&self) -> bool {
-        self.codes.iter().all(|code| *code == Some(0))
+        let is_warning = |code| code == Some(2) && self.errors.contains("trailing garbage ignored");
+        self.codes.iter().enumerate().all(|(at, code)| *code == Some(0) || at == 0 && self.codes.len() > 1 && is_warning(*code))
     }
 }
 

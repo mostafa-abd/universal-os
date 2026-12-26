@@ -102,7 +102,7 @@ fn unpack(archive: &Opened, names: &[OsString], nest: &Path, job: &Arc<Job>, tel
             }
             let mut args: Vec<OsString> = ["-xpf", "-", "-C", "/out", "--"].map(Into::into).to_vec();
             args.extend(names.iter().map(|name| quoted(name)));
-            let mut commands = archive.before_tar();
+            let mut commands = archive.before_tar()?;
             commands.push(room.command(BSDTAR, args));
             run(Input::File(archive.open_file()?), commands, Output::Text, job, tell)
         }
@@ -147,6 +147,19 @@ fn judge(tool: Tool, done: &Done) -> Answer<(Vec<String>, usize)> {
     Ok((missed, unsafe_items))
 }
 
+/// Where the damaged item that the tool names lies in the nest. When nobody can tell which one it is,
+/// nothing comes out: it would look like a good one.
+fn place_of(archive: &Opened, name: &str) -> Answer<PathBuf> {
+    let small = |name: &OsStr| name.to_string_lossy().to_lowercase();
+    let mut same = archive.items.iter().filter(|item| small(&item.tool) == small(name.as_ref()));
+    match (same.next(), same.next()) {
+        (Some(item), None) if archive.items.len() > 1 => Ok(item.steps(archive.page).iter().collect()),
+        // A second name of a file that is not there. Nothing came out for it.
+        _ if !matches!(archive.tool, Tool::Seven(_)) => Ok(Path::new(name).components().filter(|step| matches!(step, Component::Normal(_))).collect()),
+        _ => Err(super::DAMAGED.into()),
+    }
+}
+
 /// Puts what was chosen, or everything, into the target. `own_folder` makes a folder for it, unless
 /// the archive has only one item at its top.
 pub fn take(archive: &Opened, wanted: &[Vec<String>], target: &Path, own_folder: bool, job: &Arc<Job>, tell: &dyn Fn(f64)) -> Answer<Taken> {
@@ -160,10 +173,7 @@ pub fn take(archive: &Opened, wanted: &[Vec<String>], target: &Path, own_folder:
     let (missed, unsafe_items) = judge(archive.tool, &done)?;
     let mut cleaner = Cleaner { new_names: new_names(&archive.items, archive.page), unsafe_items };
     cleaner.clean(&nest.path, 0).map_err(why)?;
-    let missed: Vec<PathBuf> = missed.iter().filter_map(|name| {
-        let item = archive.items.iter().find(|item| item.tool == **name)?;
-        Some(item.steps(archive.page).iter().collect())
-    }).collect();
+    let missed = missed.iter().map(|name| place_of(archive, name)).collect::<Answer<Vec<PathBuf>>>()?;
     for path in &missed {
         // Half a file is worse than none. No link in this path leads out any more.
         let _ = fs::remove_file(nest.path.join(path));

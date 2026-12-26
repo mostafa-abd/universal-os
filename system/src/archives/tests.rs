@@ -344,6 +344,38 @@ fn a_damaged_archive_leaves_nothing_half_done() {
 }
 
 #[test]
+fn what_is_damaged_is_never_given_out_as_good() {
+    if !has_tools() {
+        return;
+    }
+    let place = Place::new("sums");
+    // Letters that cannot be packed to nothing, so a wrong one stays one wrong letter.
+    let mut seed = 1u32;
+    let text: Vec<u8> = std::iter::repeat_with(|| {
+        seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+        b'a' + (seed >> 28) as u8
+    }).take(200_000).collect();
+    let tar = place.write("in/a.tar", &tar(&[(b"plan.txt", b'0', "", &text, 0o644)]));
+    let text = place.write("in/.plan", &text);
+    fs::create_dir(place.0.join("out")).unwrap();
+    for (name, from) in [("a.tar.gz", &tar), (".plan.gz", &text), ("plan.txt.gz", &text)] {
+        let mut bytes = Command::new("gzip").args(["-n", "-c"]).arg(from).output().unwrap().stdout;
+        let about = open_with(&place.write(name, &bytes), None).unwrap();
+        assert_eq!((&about["damaged"], take(&about["id"], &[], &place.0.join("out"), false).is_ok()), (&json!(false), true), "{name}");
+        // Something behind the end is no damage.
+        bytes.extend(b"more");
+        let about = open_with(&place.write(name, &bytes), None).unwrap();
+        assert_eq!((name, take(&about["id"], &[], &place.0.join("out"), false).is_ok()), (name, name == "a.tar.gz"));
+        let sum = bytes.len() - 12;
+        bytes[sum] ^= 1;
+        let about = open_with(&place.write(name, &bytes[..sum + 8]), None).unwrap();
+        let before = place.tree("out");
+        assert_eq!(take(&about["id"], &[], &place.0.join("out"), false).map(|taken| taken.names).err(), Some(DAMAGED.to_owned()), "{name}");
+        assert_eq!(place.tree("out"), before, "{name}");
+    }
+}
+
+#[test]
 fn two_items_with_one_name_both_come_out() {
     if !has_tools() {
         return;

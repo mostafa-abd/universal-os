@@ -21,7 +21,7 @@ use serde_json::{json, Value};
 use std::collections::BTreeMap;
 use std::ffi::{CString, OsStr, OsString};
 use std::fs::{self, DirBuilder, File, Permissions};
-use std::io::Write;
+use std::io::{Read, Write};
 use std::os::unix::ffi::{OsStrExt, OsStringExt};
 use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
 use std::path::{Path, PathBuf};
@@ -168,10 +168,15 @@ impl Opened {
         File::open(&self.parts[0]).map_err(why)
     }
 
-    /// The tar archive in a package of Debian has to be taken out first.
-    fn before_tar(&self) -> Vec<Command> {
-        let unpack = || Room::new().command(BSDTAR, ["-xOf", "-", "--", "data.tar*"]);
-        if self.tool == Tool::Deb { vec![unpack()] } else { Vec::new() }
+    /// The tar archive in a package of Debian has to be taken out first. And bsdtar does not look at
+    /// the sum at the end of a gzip file, so it would give out damaged files as good ones.
+    fn before_tar(&self) -> Answer<Vec<Command>> {
+        if self.tool == Tool::Deb {
+            return Ok(vec![Room::new().command(BSDTAR, ["-xOf", "-", "--", "data.tar*"])]);
+        }
+        let mut head = [0; 2];
+        let is_gzip = self.open_file()?.read_exact(&mut head).is_ok() && head == [0x1f, 0x8b];
+        Ok(if is_gzip { vec![Room::new().command("/usr/bin/gzip", ["-dc"])] } else { Vec::new() })
     }
 
     fn size(&self) -> u64 {
@@ -181,7 +186,7 @@ impl Opened {
     fn read_list(&mut self, watch: &Watch) -> Answer<Lock> {
         let Tool::Seven(format) = self.tool else {
             let tree = ["-cf", "-", "--format=mtree", "--options=!all,type,size,time,link", "@-"];
-            let mut commands = self.before_tar();
+            let mut commands = self.before_tar()?;
             commands.push(Room::new().command(BSDTAR, tree));
             let done = run(Input::File(self.open_file()?), commands, Output::Text, &watch.job(self.size(), None), &|percent| watch.progress(percent))?;
             self.items = Arc::new(look::read_tree(&done.text));
