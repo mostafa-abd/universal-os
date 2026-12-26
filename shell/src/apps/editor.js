@@ -221,9 +221,22 @@ function forget(doc) {
     .catch(() => {});
 }
 
+const NOT_RESTORED = 'Unsaved text could not be restored';
+/** Their places: one that cannot be moved to the side is still found the next time. */
+const told = new Set();
+function tellDamaged(place, why) {
+  if (told.has(place)) return;
+  told.add(place);
+  notify(APP, NOT_RESTORED, `${why}. What is left of it is in ${place}`);
+}
+
 /** Brings back what was not saved when the desktop stopped, or when its folder was locked. */
 async function restore() {
-  const kept = await keptTexts().catch(() => []);
+  const kept = await keptTexts().catch(({ message }) => {
+    notify(APP, NOT_RESTORED, message);
+    return [];
+  });
+  for (const { damaged, why } of kept.filter((one) => one?.damaged)) tellDamaged(damaged, why);
   kept.filter(({ id }) => letGo.has(id)).forEach(({ id }) => forgetText(id).catch(() => {}));
   const shownNow = windows.has(APP) ? tabStates(APP).map((tab) => tab.state.doc.id) : [];
   const texts = comingBack(kept, shownNow, letGo);

@@ -3,7 +3,7 @@
 //! another program changed in the meantime is left alone until the user decides. Which places can
 //! be used is decided in files.rs.
 
-use crate::files::{full_path, home, take_in, why};
+use crate::files::{free, full_path, home, take_in, why};
 use crate::run::Answer;
 use crate::vault;
 use serde_json::{json, Value};
@@ -262,12 +262,31 @@ fn keep_in(folder: &Path, number: u64, document: &Value) -> Answer<()> {
     fs::rename(&new, folder.join(format!("{number}.json"))).inspect_err(|_| drop(fs::remove_file(&new))).map_err(why)
 }
 
+/// One kept text. One that nobody can understand goes to the side, and the page hears of it as
+/// { damaged: its place, why }: the person must know that it does not come back by itself.
+fn read_kept(path: &Path) -> Option<Value> {
+    let (reason, place) = match fs::read(path) {
+        Ok(bytes) => {
+            if let Ok(document) = serde_json::from_slice(&bytes) {
+                return Some(document);
+            }
+            let name = path.file_name().unwrap_or_default().to_string_lossy();
+            let aside = free(path.parent()?, &format!("{name}.damaged"));
+            ("It is damaged".into(), if fs::rename(path, &aside).is_ok() { aside } else { path.into() })
+        }
+        // It was saved or thrown away a moment ago.
+        Err(error) if error.kind() == ErrorKind::NotFound => return None,
+        Err(error) => (why(error), path.into()),
+    };
+    let shown = place.strip_prefix(home()).map_or_else(|_| place.display().to_string(), |inside| format!("~/{}", inside.display()));
+    Some(json!({ "damaged": shown, "why": reason }))
+}
+
 pub fn kept() -> Answer<Value> {
     let entries = kept_folders().flat_map(|folder| fs::read_dir(folder).into_iter().flatten().flatten());
     let mut files: Vec<PathBuf> = entries.map(|entry| entry.path()).filter(|path| path.extension().is_some_and(|end| end == "json")).collect();
     files.sort();
-    let read = |path: PathBuf| serde_json::from_slice(&fs::read(path).ok()?).ok();
-    Ok(files.into_iter().filter_map(read).collect::<Vec<Value>>().into())
+    Ok(files.iter().filter_map(|path| read_kept(path)).collect::<Vec<Value>>().into())
 }
 
 pub fn forget(number: u64) -> Answer<Value> {
@@ -414,8 +433,13 @@ mod tests {
         // Another test, of locked folders, keeps a text at the same time.
         let mine = || -> Vec<Value> {
             let all = kept().unwrap();
-            all.as_array().unwrap().iter().filter(|one| [7, 8, 9].contains(&one["id"].as_u64().unwrap())).cloned().collect()
+            all.as_array().unwrap().iter().filter(|one| one["id"].as_u64().is_none_or(|id| [7, 8, 9].contains(&id))).cloned().collect()
         };
+        // The damaged one is named once, and what is left of it stays.
+        let first = mine();
+        let damaged = kept_folder().join("9.json.damaged");
+        assert_eq!(first[2], json!({ "damaged": damaged, "why": "It is damaged" }));
+        assert_eq!(fs::read_to_string(&damaged).unwrap(), "{ half a");
         assert_eq!(json!(mine()), json!([{ "id": 7, "text": "later" }, { "id": 8, "text": "b" }]));
         forget(7).unwrap();
         forget(7).unwrap();
@@ -423,5 +447,6 @@ mod tests {
         for id in [8, 9] {
             forget(id).unwrap();
         }
+        fs::remove_file(damaged).unwrap();
     }
 }
