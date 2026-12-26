@@ -167,7 +167,9 @@ def install(machine, encrypted, cut_at=None):
           if (disk) {
             disk.click();
             await wait(500);
-            one('[data-action="setup:mode"][data-value="replace"]')?.click();
+            const place = one('[data-action="setup:mode"][data-value="replace"]:not([disabled])');
+            if (!place) return `Windows cannot be replaced: ${step.innerText}`;
+            place.click();
           } else if (one('[data-setup=password]')) {
             fill(one('[data-setup=name]'), 'Mona Adel');
             fill(one('[data-setup=user]'), 'mona');
@@ -200,6 +202,8 @@ def install(machine, encrypted, cut_at=None):
     ''', 420)
     machine.shot('setup-summary')
     print('  | ' + text.replace('\n', '\n  | '))
+    if 'Windows' not in text or 'Erase and Install' in text:
+        raise RuntimeError('This is not the page for replacing Windows')
     machine.page("one('.setup-buttons [data-action=\"setup:next\"]:not([disabled])').click(); await wait(500)")
     end, last = time.time() + 2400, ''
     while time.time() < end:

@@ -4,7 +4,7 @@
 use crate::drivers::{parts, Part, State};
 use crate::hardware::{has_secure_boot, Computer};
 use crate::run::Answer;
-use crate::{battery, disk_tools};
+use crate::{battery, disk_tools, owner};
 use serde_json::{json, Value};
 use std::fs;
 use std::path::Path;
@@ -95,15 +95,16 @@ fn graphics(parts: &[Part], drawn_by_processor: bool) -> (Option<&'static str>, 
     (word, card.map(|card| card.name.clone()).unwrap_or_default())
 }
 
-/// The disk of the system. Else an SSD with enough room inside the computer, or the largest disk.
-fn disk(disks: &Value) -> Value {
+/// The disk of the system. Before the installation that is only the medium, so there it is an SSD with enough
+/// room inside the computer, or the largest disk.
+fn disk(disks: &Value, is_installed: bool) -> Value {
     let all = || disks.as_array().into_iter().flatten();
     let inside = all().filter(|disk| ["ssd", "disk"].iter().any(|kind| disk["kind"] == *kind));
     let best = inside.max_by_key(|disk| {
         let size = disk["size"].as_u64().unwrap_or(0);
         (disk["kind"] == "ssd" && size >= 32_000_000_000, size)
     });
-    all().find(|disk| disk["system"] == true).or(best).cloned().unwrap_or_default()
+    all().find(|disk| is_installed && disk["system"] == true).or(best).cloned().unwrap_or_default()
 }
 
 /// Small tablets and laptops have their disk on the bus of the cards. Only that one has a part to
@@ -126,7 +127,7 @@ pub fn look() -> Answer<Value> {
     let is_uefi = Path::new("/sys/firmware/efi").exists();
     let (wifi, wifi_name) = wifi(&parts);
     let (graphics, graphics_name) = graphics(&parts, std::env::var("UNIVERSAL_OS_GRAPHICS").is_ok_and(|graphics| graphics == "software"));
-    let disk = disk(&with_soldered(disk_tools::list().unwrap_or_default()));
+    let disk = disk(&with_soldered(disk_tools::list().unwrap_or_default()), owner::is_installed());
     let battery = battery::list().as_array().into_iter().flatten().filter_map(|battery| battery["health"].as_f64()).reduce(f64::min);
     let facts = json!({
         // This program exists only for these processors.
@@ -213,9 +214,15 @@ mod tests {
     #[test]
     fn the_disk_for_the_system_is_found() {
         let pair = |ssd: u64| json!([{ "kind": "usb", "size": 9e13 }, { "kind": "disk", "size": 500_000_000_000u64 }, { "kind": "ssd", "size": ssd }]);
-        assert_eq!(disk(&pair(16_000_000_000))["kind"], "disk");
-        assert_eq!(disk(&pair(64_000_000_000))["kind"], "ssd");
-        assert_eq!(disk(&json!([{ "kind": "disk", "size": 3 }, { "kind": "ssd", "size": 2, "system": true }]))["size"], 2);
-        assert!(disk(&json!([{ "kind": "usb", "size": 9 }]))["size"].is_null());
+        assert_eq!(disk(&pair(16_000_000_000), true)["kind"], "disk");
+        assert_eq!(disk(&pair(64_000_000_000), true)["kind"], "ssd");
+        assert_eq!(disk(&json!([{ "kind": "disk", "size": 3 }, { "kind": "ssd", "size": 2, "system": true }]), true)["size"], 2);
+        assert!(disk(&json!([{ "kind": "usb", "size": 9 }]), true)["size"].is_null());
+        // Started from the installation medium.
+        for medium in ["usb", "disc"] {
+            let disks = json!([{ "kind": medium, "size": 8, "system": true }, { "kind": "ssd", "size": 256_000_000_000u64 }]);
+            assert_eq!(disk(&disks, false)["kind"], "ssd", "{medium}");
+            assert!(disk(&json!([disks[0]]), false)["size"].is_null());
+        }
     }
 }
