@@ -7,6 +7,7 @@
 //! messages are never touched. One thread does the work, and it waits while there is nothing to do.
 
 mod checks;
+pub mod full;
 mod listen;
 pub mod scopes;
 
@@ -394,6 +395,7 @@ fn act(name: &str, step: Step, turn: u64) {
     match step {
         Step::Gather => {
             let groups = scopes::of(name);
+            full::remember(name, &groups);
             if let Some(app) = ROOM.lock().unwrap().apps.get_mut(name) {
                 // One that shares its place with others stays as it is. Before it could sleep, this
                 // is tried again.

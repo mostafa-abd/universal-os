@@ -85,7 +85,7 @@ pub fn follow(sleeping: &[(String, Vec<String>)], wake: fn(&str)) {
 /* ---------- Started once more ---------- */
 
 /// "app-flatpak-org.gimp.GIMP-812.scope" is "flatpak:org.gimp.GIMP". All Windows apps start alike.
-fn app_in(unit: &str) -> Option<String> {
+pub fn app_in(unit: &str) -> Option<String> {
     let name = unit.strip_prefix("app-flatpak-")?.rsplit_once('-')?.0.replace("\\x2d", "-");
     Some(if name == "org.winehq.Wine" { "wine".into() } else { format!("flatpak:{name}") })
 }

@@ -3,7 +3,7 @@
  * decides who sleeps, see system/src/rest/. It knows apps by the groups of processes that Activity
  * shows too.
  */
-import { appOf } from './activity.js';
+import { appOf, groupName } from './activity.js';
 import { appName } from './apps.js';
 import { findApp } from './catalog.js';
 import { ANDROID, ANDROID_WINDOW, WINDOWS_WINDOW } from './live-apps.js';
@@ -113,3 +113,16 @@ export const sampleRest = {
   memory: 154e6,
   seconds: 95,
 };
+
+/**
+ * What to say after the computer closed an app that took all the memory. The group is empty when
+ * nobody knows which one it was.
+ */
+export function fullNews(group) {
+  const app = group ? appOf(group) : null;
+  return {
+    id: app && ownerOf(app),
+    title: group ? `${groupName(group)} was closed` : 'An app was closed',
+    text: 'The memory of this computer was full. Anything in that app that was not saved may be lost.',
+  };
+}
