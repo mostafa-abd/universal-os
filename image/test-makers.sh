@@ -1,7 +1,7 @@
 #!/bin/bash
 # Asks the server of every maker for its program, with only the keys whose numbers are written in browsers.rs.
 # When a maker begins to use another key, nothing of it can be installed any more, and only this tells it.
-# Usage: ./test-makers.sh, as root in Debian 13 with curl and gpg. It installs nothing.
+# Usage: ./test-makers.sh, as root in Debian 13 with curl, gpg and gpg-agent. It installs nothing.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 work=$(mktemp -d)
