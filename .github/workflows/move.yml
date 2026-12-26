@@ -44,32 +44,7 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
-      # The same image as long as nothing in it has changed. It is only for this trial.
-      - id: cache
-        uses: actions/cache@v5
-        with:
-          path: iso
-          key: move-image-${{ hashFiles('**', '!.git/**', '!.github/**', '!docs/**', '!tests/**', '!image/test-*', '!image/move-prepare.ps1') }}
-      - if: steps.cache.outputs.cache-hit != 'true'
-        uses: actions/setup-node@v7
-        with:
-          node-version: 22
-      - if: steps.cache.outputs.cache-hit != 'true'
-        name: Build the image in Debian 13
-        run: |
-          npm ci
-          npm run build
-          mkdir "$RUNNER_TEMP/work"
-          docker run --rm --privileged -v "$PWD:/repo" -v "$RUNNER_TEMP/work:/work" -w /repo/image debian:13 bash -euc '
-            apt-get update -q
-            apt-get install -qy --no-install-recommends live-build debootstrap debian-archive-keyring gpgv rsync \
-              rustup gcc libc6-dev git ca-certificates curl cpio dosfstools mtools xorriso squashfs-tools \
-              pngquant python3-fonttools python3-pil > /dev/null
-            rustup toolchain install stable --profile minimal
-            WORK=/work/build ./build.sh' > "$RUNNER_TEMP/build.log" 2>&1 || { tail -n 80 "$RUNNER_TEMP/build.log"; exit 1; }
-          mkdir iso
-          sudo mv image/out/*.iso iso/
-          sudo chown -R "$USER" iso
+      - uses: ./.github/actions/trial-image
       - uses: actions/upload-artifact@v7
         with:
           name: image

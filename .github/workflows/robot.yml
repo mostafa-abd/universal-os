@@ -1,0 +1,69 @@
+# Presses everything that can be pressed in every app of the finished system, in both languages, and looks whether
+# a long day takes memory that never comes back. See visit() and long_running() in image/test-desktop.py.
+name: Every button
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['work/**']
+    paths: ['image/robot.js', 'image/test-desktop.py', '.github/workflows/robot.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: robot-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/trial-image
+      - uses: actions/upload-artifact@v7
+        with:
+          name: image
+          path: iso
+          retention-days: 2
+          compression-level: 0
+          if-no-files-found: error
+
+  press:
+    needs: image
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { parts: robot, seed: 1 }
+          - { parts: robot, seed: 2 }
+          - { parts: robot_arabic, seed: 3 }
+          - { parts: robot_arabic, seed: 4 }
+          - { parts: long_running, seed: 1 }
+          - {
+              parts: every_page every_app files tags notes tabs terminal drawing music words locked reports,
+              seed: 1,
+            }
+    env:
+      SEED: ${{ matrix.seed }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: image
+          path: iso
+      - run: |
+          sudo apt-get update -q
+          sudo apt-get install -qy --no-install-recommends qemu-system-x86 ovmf xorriso ffmpeg python3-pil > /dev/null
+          sudo chmod 666 /dev/kvm
+          sudo install -d -o "$USER" /var/tmp/universal-os-desktop
+      - run: python3 -u image/test-desktop.py iso/*.iso results ${{ matrix.parts }}
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: pictures-${{ strategy.job-index }}
+          path: results
+          retention-days: 5

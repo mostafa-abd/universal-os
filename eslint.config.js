@@ -15,6 +15,20 @@ export default [
     files: ['system/src/moving/put/*.js'],
     languageOptions: { globals: { ...globals.browser, chrome: 'readonly' } },
   },
+  // The helpers of image/test-desktop.py stand in front of it.
+  {
+    files: ['image/robot.js'],
+    languageOptions: {
+      globals: {
+        ...globals.browser,
+        act: 'readonly',
+        all: 'readonly',
+        middle: 'readonly',
+        until: 'readonly',
+        wait: 'readonly',
+      },
+    },
+  },
   {
     files: ['scripts/**', 'tests/**', 'desktop/**', 'migration/**', 'stores/**', '*.config.js'],
     languageOptions: { globals: globals.node },

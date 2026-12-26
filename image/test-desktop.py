@@ -10,6 +10,7 @@ presses and can look at the page. Everything below the page is as in a real syst
 import importlib.util
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -275,6 +276,81 @@ def every_app(machine):
     print(f'  slower than 700 ms: {slow or "none"}')
     check('every app opens', not [name for name in found['missing'] if name not in ('player', 'camera', 'recorder', 'past')], found['missing'])
     check('no app has an error', not found['errors'], found['errors'][:8])
+
+
+APPS = ('files archives office mail calendar contacts reminders notes photos drawing music player phone messages editor dictionary '
+        'maps weather clock calculator fonts scanner screenshot automations activity cleaner past tips store camera settings things').split()
+# Texts that stay as they are: names, and what comes from outside.
+STAYS = os.environ.get('STAYS', r'^[\w.+-]+@|https?:|^[A-Z][\w-]*( [A-Z0-9][\w.-]*)*$|\.(txt|svg|png|js|desktop)$')
+
+
+def visit(machine, name):
+    """Presses whatever is there, in every app. SEED=2 presses other things, and SECONDS is the time for one app."""
+    with open(f'{here}/robot.js', encoding='utf-8') as file:
+        robot = file.read()
+    seconds, seed = int(os.environ.get('SECONDS', 20)), int(os.environ.get('SEED', 1))
+    problems, english, few = [], {}, []
+    for app in APPS:
+        try:
+            done = machine.page(f"{robot}\nreturn robot.visit('{app}', {seconds}, {seed})", seconds + 40)
+            found = machine.page('return robot.report()')
+        except RuntimeError as error:
+            problems.append(f'{app}: the page did not answer: {str(error)[:300]}')
+            machine.shot(f'{name}-stuck-{app}')
+            again(machine)
+            continue
+        if done < 8:
+            few.append(f'{app}: {done}')
+        problems += [f'{app}: {one}' for one in found['said']]
+        english |= {one.split(' | ', 1)[1]: app for one in found['english']}
+        if found['said']:
+            machine.shot(f'{name}-{app}')
+        # A page that was locked or left on purpose begins again.
+        machine.page('location.reload()', 5) if machine.page("return Boolean(one('#lock-screen:not([hidden])'))") else machine.close_all()
+        ready(machine)
+    for one in problems:
+        print('  ', one)
+    print('   few buttons:', few or 'none')
+    check('no app says something wrong', not problems, f'{len(problems)}, see above')
+    return english
+
+
+def robot(machine):
+    visit(machine, 'robot')
+
+
+def robot_arabic(machine):
+    settings(machine, 'settings', language='ar')
+    english = visit(machine, 'robot-arabic')
+    for text, app in english.items():
+        if not re.search(STAYS, text):
+            print(f'   English in {app}: {text}')
+    settings(machine, 'settings', language='en')
+
+
+def long_running(machine):
+    """Opens and closes every app again and again. What is taken has to be given back."""
+    def taken():
+        machine.ask_page('HeapProfiler.collectGarbage', 60)
+        page = machine.page("return [Math.round(performance.memory.usedJSHeapSize / 1e5) / 10, document.querySelectorAll('*').length]")
+        bridge = int(machine.run("ps -C universal-os-bridge,bridge -o rss= | sort -n | tail -1") or 0) // 1024
+        files = int(machine.run("ls /proc/$(pgrep -f libexec/universal-os/bridge | head -1)/fd | wc -l"))
+        free = int(machine.run("awk '/MemAvailable/ {print $2}' /proc/meminfo")) // 1024
+        return {'page': page[0], 'nodes': page[1], 'bridge': bridge, 'open files': files, 'free': free}
+
+    rounds = []
+    for number in range(int(os.environ.get('ROUNDS', 8))):
+        for app in APPS:
+            machine.page(f"act('window:open', '{app}'); await wait(350); act('window:close', '{app}'); await wait(120)", 40)
+        machine.close_all()
+        rounds.append(taken())
+        print('  ', number + 1, rounds[-1], flush=True)
+    # The first rounds fill what is kept on purpose.
+    begin, end = rounds[len(rounds) // 2 - 1], rounds[-1]
+    check('the page gives its memory back', end['page'] < begin['page'] * 1.15 + 3, rounds)
+    check('the page gives its parts back', end['nodes'] < begin['nodes'] * 1.1 + 50, rounds)
+    check('the bridge gives its memory back', end['bridge'] < begin['bridge'] * 1.15 + 8, rounds)
+    check('the bridge closes its files', end['open files'] <= begin['open files'] + 5, rounds)
 
 
 def files(machine):
@@ -1047,7 +1123,7 @@ def small_pictures(machine):
     close_terminals(machine)
 
 
-PARTS = [every_page, every_app, show_desktop, small_pictures, files, tags, share, disk_image, notes, tabs, terminal, drawing, music, automations, words, spelling, sound_check, emoji, right_click, services, airplane, activity, reach, chats, files_of_apps, unknown_programs, arabic, locked, reports]
+PARTS = [every_page, every_app, show_desktop, small_pictures, files, tags, share, disk_image, notes, tabs, terminal, drawing, music, automations, words, spelling, sound_check, emoji, right_click, services, airplane, activity, reach, chats, files_of_apps, unknown_programs, arabic, locked, reports, robot, robot_arabic, long_running]
 
 
 def main():
