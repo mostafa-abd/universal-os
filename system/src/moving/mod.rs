@@ -238,7 +238,12 @@ fn bring_site_data(package: &Package, locked: &Locked, from: &str, folder: &str,
 /// The person said yes: the sign-ins are in the browser, and nobody needs the files any more.
 fn forget_file(from: &str) -> Answer<Value> {
     passwords::gate()?;
-    for path in files(from)?.into_iter().filter(|path| path.exists()) {
+    let files = files(from)?;
+    // Before they go, so that a power cut leaves no package that looks damaged.
+    if !is_file(from) {
+        work::forget(&package()?, from)?;
+    }
+    for path in files.into_iter().filter(|path| path.exists()) {
         // Nothing else can be deleted this way.
         if path.extension().is_none_or(|end| end != "uosmove") {
             return Err("This is not a file with sign-ins".into());

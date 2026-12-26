@@ -607,7 +607,11 @@ impl Package {
         if self.is_alone {
             return Ok(Sums::new());
         }
-        parse_sums(&read_small(&self.root.join(SUMS), LARGEST_SUMS)?)
+        let mut sums = parse_sums(&read_small(&self.root.join(SUMS), LARGEST_SUMS)?)?;
+        for path in super::work::forgotten(&self.mark()).iter().filter(|path| !self.root.join(path).exists()) {
+            sums.remove(path);
+        }
+        Ok(sums)
     }
 
     pub fn decides(&self, drive: char, parts: &[String]) -> Option<&Kept> {

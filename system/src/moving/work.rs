@@ -360,7 +360,7 @@ pub fn state() -> Value {
 fn begin_with(package: &Package, runs: bool) -> Answer<Value> {
     change(|all| {
         if all["mark"] != package.mark().as_str() {
-            *all = json!({ "version": 1, "mark": package.mark(), "seen": all["seen"], "items": {}, "sites": {} });
+            *all = json!({ "version": 1, "mark": package.mark(), "seen": all["seen"], "forgotten": all["forgotten"], "items": {}, "sites": {} });
         }
         if runs {
             all["running"] = true.into();
@@ -403,6 +403,21 @@ pub fn say_site(site: &str, good: Option<bool>) -> Answer<Value> {
 pub fn seen(mark: &str) -> Answer<Value> {
     change(|all| all["seen"] = mark.into())?;
     Ok(state())
+}
+
+/// The person deletes the files with the sign-ins of a program. The package is whole without them.
+pub fn forget(package: &Package, id: &str) -> Answer<()> {
+    let files: Vec<_> = package.programs.iter().filter(|program| program.id == id).flat_map(|program| &program.sign_ins).map(|one| json!(one.inside)).collect();
+    change(|all| {
+        let known = all["forgotten"][package.mark()].as_array().cloned().unwrap_or_default();
+        let new = files.into_iter().filter(|file| !known.contains(file)).collect::<Vec<_>>();
+        all["forgotten"][package.mark()] = known.into_iter().chain(new).collect::<Vec<_>>().into();
+    }).map(drop)
+}
+
+/// The files of a package that the person has deleted.
+pub fn forgotten(mark: &str) -> Vec<PathBuf> {
+    read()["forgotten"][mark].as_array().into_iter().flatten().filter_map(|file| file.as_str().map(PathBuf::from)).collect()
 }
 
 /// Forgets a package after all of it is done.
@@ -1594,6 +1609,27 @@ mod tests {
         drives.round(1000);
         assert_eq!(fs::read_to_string(home.join("Large/one")).unwrap(), "opened with the password");
         assert_eq!(home.join("Large/two").metadata().unwrap().len(), 40);
+    }
+
+    #[test]
+    fn a_package_without_its_deleted_sign_ins_is_whole() {
+        let drives = Drives::new("forget");
+        let list = json!({ "version": 1, "made": "1", "programs": [
+            { "id": "edge", "name": "Edge", "keep": true, "data": true, "way": "linux", "signin": "signin/edge-1.uosmove" },
+            { "id": "chrome", "name": "Chrome", "keep": true, "data": true, "way": "linux", "signin": "signin/chrome-1.uosmove" }] });
+        let made = Made::new("forget-files", &list, &[("signin/edge-1.uosmove", "x"), ("signin/chrome-1.uosmove", "y")]);
+        let package = Package::open(&made.package()).unwrap();
+        forget(&package, "edge").unwrap();
+        // It counts until it is really gone.
+        assert_eq!(package.sums().unwrap().len(), 2);
+        fs::remove_file(made.package().join("signin/edge-1.uosmove")).unwrap();
+        assert_eq!(package.check_names().unwrap().0, 1);
+        assert_eq!(package.check(|_, _| ()).unwrap(), 1);
+        // Another package in between changes nothing about this.
+        begin_with(&drives.package, false).unwrap();
+        assert!(package.check_names().is_ok());
+        fs::remove_file(made.package().join("signin/chrome-1.uosmove")).unwrap();
+        assert!(package.check_names().unwrap_err().contains("missing: signin/chrome"));
     }
 
     #[test]
