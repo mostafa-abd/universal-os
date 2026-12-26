@@ -25,14 +25,20 @@ const IS_OURS = /^[\d.,]+ [A-Za-z]+$|^\S+ \S+ .*[.?]$/;
 
 /**
  * With one word of its own, such as "{} items" or "Open {}", a text fits too much. Before the word
- * there has to be a number, and after it no sentence that goes on in English.
+ * there has to be a number or a short form such as "JPG", or a text of ours where `{t}` stands, and
+ * after it no sentence that goes on in English. A word in parentheses says enough by itself.
  */
-function guard(text) {
+function guard(text, isKnown) {
   const own = text.replaceAll(/\{t?\}/g, '').match(/[\p{L}\p{N}]+/gu) ?? [];
-  if (own.length > 1) return {};
-  const first = text.startsWith('{') ? /^\d|^[^a-z]*$/i : /^(?![a-z]+ )/;
+  if (own.length > 1 || / \(\p{L}+\)$/u.test(text)) return {};
+  const first = text.startsWith('{') ? /^\d|^[^a-zA-Z]*$|^[A-Z\d]{2,5}$/ : /^(?![a-z]+ )/;
+  const isOurs = text.startsWith('{t}');
   // "8, 4 and 2 move. 5 clicks" is not a list.
-  return { fits: (found) => first.test(found[0]) && !found.some((part) => part.includes('. ')) };
+  return {
+    fits: (found) =>
+      (first.test(found[0]) || (isOurs && isKnown(found[0]))) &&
+      !found.some((part) => part.includes('. ')),
+  };
 }
 
 /**
@@ -62,7 +68,7 @@ export function makeDictionary(id, words) {
       translation,
       weight: text.length,
       isRow: text.includes(' · '),
-      ...guard(text),
+      ...guard(text, (part) => Boolean(look(part))),
     };
     const first = text.match(/^([^\s{]+) /)?.[1];
     if (!first) others.push(pattern);

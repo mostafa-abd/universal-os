@@ -68,6 +68,23 @@ test('half a sentence is not translated', () => {
   assert.equal(look('Install gimp'), 'تثبيت gimp');
 });
 
+test('short forms and words of ours stand in front of a word', () => {
+  const look = makeDictionary('ar', {
+    '{} image': 'صورة {}',
+    '{} (default)': '{} (الافتراضي)',
+    '{t} (detected)': '{} (تلقائيًا)',
+    '{t} again': '{} مرة أخرى',
+    Password: 'كلمة السر',
+    English: 'الإنجليزية',
+  });
+  assert.equal(look('JPG image'), 'صورة JPG');
+  assert.equal(look('Beautiful image'), null);
+  assert.equal(look('Text Editor (default)'), 'Text Editor (الافتراضي)');
+  assert.equal(look('English (detected)'), 'الإنجليزية (تلقائيًا)');
+  assert.equal(look('Password again'), 'كلمة السر مرة أخرى');
+  assert.equal(look('Try again'), null);
+});
+
 test('a name does not take the next words of a row with it', () => {
   const look = makeDictionary('ar', {
     'Connected over {}': 'متصل عبر {}',
