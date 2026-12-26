@@ -2,6 +2,7 @@
 import { runAction } from '../core/actions.js';
 import { $, esc, on } from '../core/dom.js';
 import { pdfOf } from '../core/picture-pdf.js';
+import { fileChanged } from '../data/home-files.js';
 import {
   addPicture,
   baseOf,
@@ -11,7 +12,7 @@ import {
   nameOf,
   readPicture,
 } from '../data/picture-files.js';
-import { folderOf, showChange, throwAway } from '../data/text-files.js';
+import { folderOf, renameFile, showChange, throwAway } from '../data/text-files.js';
 import { symbol } from '../art/icons.js';
 import { notify } from '../shell/notifications.js';
 import { closeLayer, openLayer } from '../shell/overlays.js';
@@ -104,15 +105,25 @@ async function convertOne(path, { format, longest, quality }) {
 
 /**
  * `place` is { folder, name, replaces }. Several pictures keep their names, so it has none for them.
- * The old file goes to the Trash when the new one is ready, because it can be the same picture.
+ * The old file goes to the Trash when the new one is on the disk, because it can be the same picture
+ * and the disk can be full.
  */
 export async function convert(paths, wish, { folder, name, replaces }) {
-  const add = async (path, file) => {
-    if (replaces) await throwAway(replaces);
-    return addPicture(folder, name ?? baseOf(path), file);
-  };
   const saved = [];
   let problem = '';
+  const add = async (path, file) => {
+    const made = await addPicture(folder, name ?? baseOf(path), file);
+    if (!replaces) return made;
+    try {
+      await throwAway(replaces);
+      const place = await renameFile(made, nameOf(replaces));
+      fileChanged(place);
+      return place;
+    } catch ({ message }) {
+      problem = message;
+      return made;
+    }
+  };
   const pages = [];
   for (const path of paths) {
     try {
