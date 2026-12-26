@@ -12,7 +12,7 @@ import { iconFor } from '../data/apps.js';
 import { findApp } from '../data/catalog.js';
 import { formatBytes } from '../data/home-files.js';
 import { ANDROID } from '../data/live-apps.js';
-import { googleNumber, showInPlay, stopAndroid } from '../data/real-apps.js';
+import { androidSupport, googleNumber, showInPlay, stopAndroid } from '../data/real-apps.js';
 import { notify } from '../shell/notifications.js';
 import { closeLayer, letWindowInFront, openLayer } from '../shell/overlays.js';
 import { onRealWindows, openApps } from '../shell/real-windows.js';
@@ -32,6 +32,8 @@ let guide = null;
  * after which that is no reason any more.
  */
 const firstStart = { until: 0, isOpen: false };
+/** Milliseconds between two looks at an Android that is being set up. */
+const LOOK_AGAIN = 1500;
 const isShown = () => Boolean($('#layer .play-guide'));
 
 /** "about 12 minutes", at the speed of a usual connection at home. */
@@ -106,7 +108,26 @@ export async function openGuide(wanted = '') {
   }
   guide = { support, wanted, busy: support.busy || progress.has(ANDROID) };
   draw();
+  if (guide.busy) return waitForAndroid(guide);
   if (support.google && !prefs.playRegistered) askNumber();
+}
+
+/**
+ * The guide was opened while Android is being set up already, by an earlier guide or without
+ * Google. It goes on when that is over, whoever began it.
+ */
+async function waitForAndroid(mine) {
+  const isSeen = () => guide === mine && isShown();
+  while (mine.busy) {
+    await new Promise((resolve) => setTimeout(resolve, LOOK_AGAIN));
+    if (!isSeen()) return;
+    const support = await androidSupport().catch(() => null);
+    if (support && !support.busy && !progress.has(ANDROID))
+      Object.assign(mine, { support, busy: false });
+  }
+  if (!isSeen()) return;
+  draw();
+  if (mine.support.google && !prefs.playRegistered) askNumber();
 }
 
 async function download() {
@@ -117,10 +138,10 @@ async function download() {
   mine.busy = false;
   if (!done) return;
   mine.support = { ...mine.support, google: true, installed: true };
-  if (guide !== mine) return;
   if (!isShown())
     notify(PLAY, 'Android is ready', 'Open Google Play to register this computer with Google.');
-  else {
+  // One that was closed and opened again looks itself.
+  else if (guide === mine) {
     draw();
     askNumber();
   }

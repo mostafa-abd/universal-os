@@ -31,7 +31,7 @@ class Watcher {
 }
 Object.assign(globalThis, {
   ...{ ResizeObserver: Watcher, MutationObserver: Watcher, IntersectionObserver: Watcher },
-  ...{ CSS: { supports: () => false }, innerWidth: 1200, innerHeight: 800 },
+  ...{ CSS: { supports: () => false, escape: String }, innerWidth: 1200, innerHeight: 800 },
   matchMedia: () => ({ matches: false, addEventListener() {} }),
   addEventListener() {},
   getComputedStyle: () => ({ height: '0', transform: 'none', getPropertyValue: () => '' }),
