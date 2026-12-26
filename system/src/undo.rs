@@ -228,14 +228,32 @@ impl Undo {
         Err("The partitions of this disk have been changed since Universal OS was installed, so going back is not possible".into())
     }
 
-    /// Puts the old table back. The disk must be the one that it was taken from.
+    /// Puts the old table back. The disk must be the one that it was taken from. Our entry leaves the
+    /// firmware as well, or it would go on to start a system that is not there any more. Windows comes
+    /// next in its list.
     pub fn go_back(&self, disk: &str, size: u64) -> Answer<()> {
         if size != self.before.size {
             return Err("The saved state of Windows belongs to another disk".into());
         }
         let now = ends_of(disk, size, self.before.sector, self.before.lengths())?;
-        switch(disk, &now, &self.before, if self.gpt { To::Gpt } else { To::Mbr })
+        let table = run("sfdisk", &["--json", disk], 20).ok().and_then(|text| serde_json::from_str(&text).ok()).unwrap_or_default();
+        let starts = our_starts(&run("efibootmgr", &["--verbose"], 20).unwrap_or_default(), &table);
+        switch(disk, &now, &self.before, if self.gpt { To::Gpt } else { To::Mbr })?;
+        for number in starts {
+            if let Err(reason) = run("efibootmgr", &["--quiet", "--delete-bootnum", "--bootnum", &number], 20) {
+                eprintln!("The start menu of the firmware still names Universal OS: {reason}");
+            }
+        }
+        Ok(())
     }
+}
+
+/// The numbers of our entries in the firmware, from the text of efibootmgr. They name the partition that
+/// they start from, and only those of this disk count: another one can have a Universal OS of its own.
+fn our_starts(text: &str, table: &Value) -> Vec<String> {
+    let parts: Vec<String> = entries(table).filter_map(|entry| entry["uuid"].as_str()).filter(|part| part.len() > 11).map(str::to_lowercase).collect();
+    let ours = text.lines().filter(|line| line.contains("Universal OS\t") && parts.iter().any(|part| line.to_lowercase().contains(part)));
+    ours.filter_map(|line| line.strip_prefix("Boot")?.get(..4).map(str::to_owned)).filter(|number| number.bytes().all(|byte| byte.is_ascii_hexdigit())).collect()
 }
 
 #[cfg(test)]
@@ -390,5 +408,17 @@ pub mod tests {
         other = good;
         other[1].1 = 9001;
         assert!(!is_there(&other), "larger than before");
+    }
+
+    #[test]
+    fn only_our_entry_of_this_disk_leaves_the_firmware() {
+        let text = "BootCurrent: 0003\nBootOrder: 0003,0000,0004\nBoot0000* Windows Boot Manager\tHD(1,GPT,aaaa1111-0000-0000-0000-000000000001,0x800,0x32000)/File(\\EFI\\Microsoft\\Boot\\bootmgfw.efi)\n\
+                    Boot0003* Universal OS\tHD(1,GPT,aaaa1111-0000-0000-0000-000000000001,0x800,0x32000)/File(\\EFI\\debian\\shimx64.efi)\n\
+                    Boot0004* Universal OS\tHD(1,GPT,bbbb2222-0000-0000-0000-000000000002,0x800,0x32000)/File(\\EFI\\debian\\shimx64.efi)\n";
+        let table = |uuid: &str| json!({ "partitiontable": { "partitions": [{ "uuid": uuid }] } });
+        assert_eq!(our_starts(text, &table("AAAA1111-0000-0000-0000-000000000001")), ["0003"]);
+        // The partitions of an old table are only named after its short number.
+        assert!(our_starts(text, &table("0000-01")).is_empty());
+        assert!(our_starts(text, &Value::Null).is_empty());
     }
 }

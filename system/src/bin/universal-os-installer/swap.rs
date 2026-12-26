@@ -280,7 +280,6 @@ impl Swap {
         let now = undo::ends_of(&self.disk.path, self.disk.size, self.disk.sector, self.map.ends())?;
         if now != self.ends {
             self.undo.go_back(&self.disk.path, self.disk.size)?;
-            forget_start(&self.undo);
             reread(&self.disk.path);
         }
         finish_back(&self.disk, &self.part)
@@ -326,28 +325,6 @@ fn finish_back(disk: &Disk, part: &str) -> Answer<()> {
     careful.commit()
 }
 
-/// The numbers of our entries in the start menu of the firmware, from the text of efibootmgr. They
-/// name the partition that they start from. `parts` are the names of all partitions of the disk.
-fn entries(text: &str, parts: &[String]) -> Vec<String> {
-    let ours = text.lines().filter(|line| line.contains("Universal OS\t") && parts.iter().any(|part| line.to_lowercase().contains(&part.to_lowercase())));
-    ours.filter_map(|line| line.strip_prefix("Boot")?.get(..4).map(str::to_owned)).filter(|number| number.bytes().all(|byte| byte.is_ascii_hexdigit())).collect()
-}
-
-/// Or the firmware would first try a system that is not there any more. Windows comes next in its list.
-fn forget_start(undo: &Undo) {
-    if !disks::started_with_uefi() || undo.parts.is_empty() {
-        return;
-    }
-    let text = run("efibootmgr", &["--verbose"], 20).unwrap_or_default();
-    let list = run("lsblk", &["--noheadings", "--raw", "--output", "PARTUUID"], 20).unwrap_or_default();
-    let parts: Vec<String> = list.lines().map(str::trim).filter(|part| part.len() > 8).map(str::to_owned).collect();
-    for number in entries(&text, &parts) {
-        if let Err(reason) = run("efibootmgr", &["--quiet", "--delete-bootnum", "--bootnum", &number], 20) {
-            eprintln!("The start menu of the firmware still names Universal OS: {reason}");
-        }
-    }
-}
-
 /* ---------- Questions of the page ---------- */
 
 fn back(disk: &Disk) -> Answer<Value> {
@@ -360,7 +337,6 @@ fn back(disk: &Disk) -> Answer<Value> {
         let is_switched = undo.is_switched(&table);
         if is_switched {
             undo.fits(&table, Path::new(FOLDER))?;
-            forget_start(&undo);
             undo.go_back(&disk.path, disk.size)?;
             reread(&disk.path);
             // The same number in both tables.
@@ -491,14 +467,5 @@ mod tests {
         assert!(begin_of(&table, "/dev/sda2", 512, 51_200).unwrap_err().contains("Go Back to Windows again"));
         assert!(begin_of(&table, "/dev/sda2", 4096, 512_000).is_err());
         assert!(begin_of(&table, "/dev/sda3", 512, 512_000).is_err());
-    }
-
-    #[test]
-    fn only_our_entry_of_this_disk_leaves_the_firmware() {
-        let text = "BootCurrent: 0003\nBootOrder: 0003,0000,0004\nBoot0000* Windows Boot Manager\tHD(1,GPT,aaaa1111-0000-0000-0000-000000000001,0x800,0x32000)/File(\\EFI\\Microsoft\\Boot\\bootmgfw.efi)\n\
-                    Boot0003* Universal OS\tHD(1,GPT,AAAA1111-0000-0000-0000-000000000001,0x800,0x32000)/File(\\EFI\\debian\\shimx64.efi)\n\
-                    Boot0004* Universal OS\tHD(1,GPT,bbbb2222-0000-0000-0000-000000000002,0x800,0x32000)/File(\\EFI\\debian\\shimx64.efi)\n";
-        assert_eq!(entries(text, &["aaaa1111-0000-0000-0000-000000000001".into()]), ["0003"]);
-        assert!(entries(text, &[]).is_empty());
     }
 }
