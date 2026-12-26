@@ -28,9 +28,26 @@ export function remember(name, steps) {
 export const nextUndo = () => (busy ? null : (past.at(-1)?.name ?? null));
 export const nextRedo = () => (busy ? null : (future.at(-1)?.name ?? null));
 
+const pathsOf = ({ from, to, path }) => [from, to, path].filter((one) => one !== undefined);
+const isWithin = (path, folder) => path === folder || path.startsWith(`${folder}/`);
+/** Whether two steps are about the same item, or one about the folder of the other. */
+const areTied = (one, other) =>
+  pathsOf(one).some((a) => pathsOf(other).some((b) => isWithin(a, b) || isWithin(b, a)));
+const nameIn = (step) => pathsOf(step).at(-1).split('/').at(-1);
+
+/** The first failure, by name when there were several items, and how many more there are. */
+function problemOf([first, ...others], isOne) {
+  if (!first) return '';
+  const { step, message } = first;
+  const name = nameIn(step);
+  const text = isOne || message.includes(`“${name}”`) ? message : `“${name}”: ${message}`;
+  return others.length ? `${text} (and ${others.length} more)` : text;
+}
+
 /**
  * Takes the last change back, or does it again. The steps go backwards, one after the other, and
- * `reverse(step)` does each of them. When one fails, those before it stay done and can be undone.
+ * `reverse(step)` does each of them. One that fails does not stop the others, except those that build
+ * on it: a new folder does not go into the Trash with a file in it that could not go back.
  * Answers { name, steps, problem }, or null when there is nothing to do.
  */
 export async function goBack(again, reverse) {
@@ -39,14 +56,21 @@ export async function goBack(again, reverse) {
   if (!entry) return null;
   busy = true;
   const steps = [];
-  let problem = '';
-  try {
-    for (const step of [...entry.steps].reverse()) steps.push(await reverse(step));
-  } catch ({ message }) {
-    problem = message;
-  } finally {
-    busy = false;
+  const failed = [];
+  for (const step of [...entry.steps].reverse()) {
+    const cause = failed.find((one) => areTied(one.step, step));
+    if (cause) {
+      failed.push({ step, message: cause.message });
+      continue;
+    }
+    try {
+      steps.push(await reverse(step));
+    } catch ({ message }) {
+      failed.push({ step, message });
+    }
   }
+  busy = false;
+  const problem = problemOf(failed, entry.steps.length === 1);
   if (steps.length) to.push({ name: entry.name, steps });
   return { name: entry.name, steps, problem };
 }

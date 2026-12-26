@@ -106,6 +106,24 @@ test('a tag comes back as it was', async () => {
   assert.deepEqual(findItem(ref).tags ?? [], []);
 });
 
+test('one item that cannot go back does not hold the others', async () => {
+  const [one, two, three] = ['One.txt', 'Two.txt', 'Three.txt'];
+  const steps = [one, two, three].map((name) => ({
+    ...{ kind: 'moved', from: `Desktop/${name}`, to: `Documents/New/${name}` },
+  }));
+  remember('Move of 4 Items', [{ kind: 'made', path: 'Documents/New' }, ...steps]);
+  const back = [];
+  const done = await goBack(false, async (step) => {
+    if (step.to?.endsWith(two)) throw new Error('This item no longer exists');
+    back.push(step.to ?? step.path);
+    return step;
+  });
+  // The folder still has a file in it, so it stays.
+  assert.deepEqual(back, [`Documents/New/${three}`, `Documents/New/${one}`]);
+  assert.equal(done.problem, '“Two.txt”: This item no longer exists (and 1 more)');
+  assert.equal(nextRedo(), 'Move of 4 Items');
+});
+
 test('what is gone is said, and a new change ends the way forward', async () => {
   const copy = await act('Copy', (batch) =>
     copyItem(refOf('documents', folders.documents.items[0]), 'pictures', batch),
