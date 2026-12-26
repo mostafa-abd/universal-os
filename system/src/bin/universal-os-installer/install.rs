@@ -65,6 +65,11 @@ fn chosen(request: &Request) -> Answer<Disk> {
     disks::choose(&disks, &request.disk, request.size, &request.state, request.removable).cloned()
 }
 
+/// The disk that is written is the one that was looked at, or none.
+fn still(before: &Disk, now: Disk) -> Answer<Disk> {
+    if now.path == before.path { Ok(now) } else { Err(disks::CHANGED.into()) }
+}
+
 /// Asks the kernel for the disk alone. It says no while anything on it is mounted or open.
 fn is_free(disk: &str) -> Answer<()> {
     let opened = fs::OpenOptions::new().read(true).custom_flags(libc::O_EXCL | libc::O_CLOEXEC).open(disk);
@@ -167,7 +172,7 @@ fn check(request: &Request) -> Answer<Plan> {
     let erased = (request.mode == Mode::Whole).then_some(disk.path.as_str());
     let windows = disks::windows_stays(&disks::now()?, erased, &|part| has_windows::holds(&part.path, &part.format, Path::new(FOLDER)) != Some(false));
     // Time has passed. The disk that is written is the one that the user saw, or none.
-    let disk = chosen(request)?;
+    let disk = still(&disk, chosen(request)?)?;
     is_free(&disk.path)?;
     Ok(Plan { disk, before, parts, efi, ids, squashfs, windows, swap })
 }
@@ -574,6 +579,14 @@ mod tests {
         assert!(is_taken(true, None, disk));
         assert!(is_taken(true, Some("1111\n"), disk), "this Universal OS is still there");
         assert!(!is_taken(true, Some("2222\n"), disk), "that one is gone");
+    }
+
+    /// What was found on it names its partitions, and another disk can have that name by now.
+    #[test]
+    fn a_disk_that_got_another_name_while_it_was_looked_at_is_not_written() {
+        let named = |name: &str| parse(&json!({ "blockdevices": [{ "kname": name, "path": format!("/dev/{name}"), "type": "disk", "size": 1 }] }), &[], &|_| Extra::default()).remove(0);
+        assert_eq!(still(&named("sdb"), named("sdb")).unwrap().path, named("sdb").path);
+        assert_eq!(still(&named("sdb"), named("sdc")).unwrap_err(), disks::CHANGED);
     }
 
     #[test]
