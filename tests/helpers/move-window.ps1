@@ -337,6 +337,10 @@ if ($Pack) {
         Push-Button $Next
         Wait-For { $State.Page -eq 'End' }
         $words = @(Get-Words $Body)
+        # The passwords of a browser that stays behind are not in the package, so nobody offers to delete them.
+        $other.Keep = $false; Show-Page
+        $told += [bool] (Find-Button 'Delete these files permanently')
+        $other.Keep = $true; Show-Page
         if ($State.Passwords.Count) { Push-Button (Find-Button 'Delete these files permanently') }
         $first = @{ Told = $told; Offered = $words -contains 'Delete the exported passwords'; Gone = -not (Test-Path "$Pack\passwords.csv"); After = @(Get-Words $Body); Seen = $seen; Error = $State.Error; Folder = $State.Done.Folder; Files = $State.Done.Files }
         # A second package in the same place is refused, and Back leads to the choices again.

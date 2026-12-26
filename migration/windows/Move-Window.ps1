@@ -1237,26 +1237,33 @@ function Show-End {
     if ($State.Password) { $todo += (T 'Remember your password. Without it, nobody can open the sign-ins in the package.') }
     $todo += (T 'Do not share the package. It contains the data of your programs.')
     Add-Body (New-Card (New-Stack 'Vertical' (@(New-Text (T 'Next steps') 16 'text' $true) + @(foreach ($line in $todo) { New-Text "-  $line" 14 'text' $false (Get-Edge 0 4 0 0) }))))
-    if (@($State.Passwords).Count -or $State.Deleted) { Add-Body (New-DeleteCard) }
+    if (@(Get-PackedPassword).Count -or $State.Deleted) { Add-Body (New-DeleteCard) }
     $line = { param($One) "$(Get-Fixed $One.From): $(Get-KnownText $One.Why)" }
     New-List (T 'Items that are not in the package') 'ask' (T 'These items are still on the Windows drive.') $done.Left $line
 }
 
+# A browser that was left behind after its file was chosen has no passwords in the package.
+function Get-PackedPassword {
+    $ids = @(Get-SignInBrowser | ForEach-Object { $_.Id })
+    $State.Passwords | Where-Object { $_ -and $_.Program -in $ids }
+}
+
 # The exported passwords lie open in Windows. They are deleted only when the person presses the button.
 function New-DeleteCard {
-    if (-not @($State.Passwords).Count) { return New-Card (New-Text (T 'The exported files with your passwords have been deleted.') 14 'good' $true) }
+    if (-not @(Get-PackedPassword).Count) { return New-Card (New-Text (T 'The exported files with your passwords have been deleted.') 14 'good' $true) }
     $parts = @((New-Text (T 'Delete the exported passwords') 16 'ask' $true))
     $parts += New-Text (T 'Anyone who opens these files can read your passwords. The package contains them in a locked form, so the files are no longer required.')
-    foreach ($one in $State.Passwords) { $parts += New-Text (Get-Fixed $one.File) 13 'soft' }
+    foreach ($one in Get-PackedPassword) { $parts += New-Text (Get-Fixed $one.File) 13 'soft' }
     $parts += New-Stack 'Horizontal' @(New-Button (T 'Delete these files permanently') 'Main' $null { Remove-PasswordFile }) (Get-Edge 0 10 0 0)
     return New-Card (New-Stack 'Vertical' $parts) '#FFF8EB' '#EBD3A4'
 }
 
 function Remove-PasswordFile {
-    $still = @(foreach ($one in $State.Passwords) {
+    $packed = @(Get-PackedPassword)
+    $still = @(foreach ($one in $packed) {
         try { [IO.File]::Delete($one.File); $State.Deleted++ } catch { $one }
     })
-    $State.Passwords = $still
+    $State.Passwords = @($State.Passwords | Where-Object { $_ -notin $packed }) + $still
     Show-Page
     if ($still.Count) { Show-Message (T 'Some files could not be deleted. Close other programs and try again.') }
 }
