@@ -12,6 +12,7 @@ import {
   formatName,
   healthLine,
   isLoose,
+  isSame,
   newFormats,
 } from '../data/storage.js';
 import { notify } from '../shell/notifications.js';
@@ -27,6 +28,9 @@ let error = '';
 /** { device, text } while something is done with a disk. */
 let work = null;
 let timer = 0;
+/** The disk or the part that the open question is about, as it was when it was asked. */
+let asked = null;
+let isOpen = () => false;
 
 const draw = () => windows.has('settings') && renderWindow('settings');
 
@@ -118,11 +122,18 @@ export function disksPane() {
 
 const steps = { write: 'Writing', check: 'Comparing what was written' };
 
-/** Runs one job. Resolves to its answer, or throws what went wrong. */
-async function run(device, text, what, values) {
+/**
+ * Runs one job for what was asked about, and for nothing else that has its name by now. Resolves to
+ * its answer, or throws what went wrong.
+ */
+async function run(one, text, what, values) {
+  const { device } = one;
   work = { device, text };
   draw();
   try {
+    disks = await call('storage.disks');
+    if (!isSame(one, find(device)))
+      throw new Error('This is not the same disk any longer. Nothing was changed.');
     return await call('storage.work', what, { disk: device, ...values });
   } finally {
     work = null;
@@ -157,6 +168,7 @@ async function finish(form, title, job) {
 function askErase(device) {
   const one = find(device);
   if (!one) return;
+  asked = one;
   const whole = !one.on;
   const inside = whole && one.parts.map(nameOf).join(', ');
   const options = newFormats.map(([id, name]) => [id, name]);
@@ -179,34 +191,33 @@ function askErase(device) {
         : ''
     }<input id="erase-secret" type="password" placeholder="Password (optional)" aria-label="Password for the disk" autocomplete="new-password" maxlength="128"><small>With a password, only Linux computers can open it.</small>${passwordField(one)}`,
     go: 'Erase',
-    data: `data-disk="${esc(device)}"`,
   });
 }
 
 function askLabel(device) {
   const one = find(device);
   if (!one) return;
+  asked = one;
   openForm('disk-label', {
     title: 'Name of the disk',
     text: 'Other computers also see this name.',
     fields: `<label class="field">Name<input id="label-name" value="${esc(one.name)}" autocomplete="off" required maxlength="32"></label>${passwordField(one)}`,
     go: 'Rename',
-    data: `data-disk="${esc(device)}"`,
   });
 }
 
 async function repair(device) {
   const one = find(device);
   if (!one) return;
+  asked = one;
   if (needsPassword(one))
     return openForm('disk-repair', {
       title: `Check “${esc(nameOf(one))}”?`,
       text: 'Errors in its list of files are repaired. This can take some minutes.',
       fields: passwordField(one),
       go: 'Check',
-      data: `data-disk="${esc(device)}"`,
     });
-  await run(device, 'Checking…', 'repair', {}).then(
+  await run(one, 'Checking…', 'repair', {}).then(
     (answer) => told(one, answer),
     ({ message }) => notify('settings', nameOf(one), message),
   );
@@ -224,13 +235,14 @@ const told = (one, answer) =>
 function askWrite(device, file) {
   const one = find(device);
   if (!one || !file) return;
+  asked = one;
   const name = file.slice(file.lastIndexOf('/') + 1);
   openForm('disk-write', {
     title: 'Write this image?',
     text: `“${esc(name)}” uses the whole of “${esc(nameOf(one))}” (${formatBytes(one.size)}). Everything that is on it now will be deleted permanently.`,
     fields: '',
     go: 'Write',
-    data: `data-disk="${esc(device)}" data-file="${esc(file)}"`,
+    data: `data-file="${esc(file)}"`,
   });
 }
 
@@ -256,11 +268,10 @@ async function writeFile(file) {
 }
 
 /** Writing takes minutes, so the dialog closes and the pane shows how far it is. */
-function write(device, file) {
-  const one = find(device);
+function write(one, file) {
   closeLayer();
   runAction('settings:open', 'disks');
-  run(device, 'Writing…', 'write', { file }).then(
+  run(one, 'Writing…', 'write', { file }).then(
     () =>
       notify(
         'settings',
@@ -274,22 +285,21 @@ function write(device, file) {
 /* ---------- Start ---------- */
 
 function submit(form) {
-  const device = form.dataset.disk;
-  const one = find(device);
+  const one = asked;
   const password = $('#disk-owner')?.value ?? '';
   const kind = form.dataset.form;
-  if (kind === 'disk-write') return write(device, form.dataset.file);
+  if (kind === 'disk-write') return write(one, form.dataset.file);
   if (kind === 'disk-label')
     return finish(form, 'The name was not changed', () =>
-      run(device, 'Changing the name…', 'label', { name: $('#label-name').value, password }),
+      run(one, 'Changing the name…', 'label', { name: $('#label-name').value, password }),
     );
   if (kind === 'disk-repair')
     return finish(form, nameOf(one), async () =>
-      told(one, await run(device, 'Checking…', 'repair', { password })),
+      told(one, await run(one, 'Checking…', 'repair', { password })),
     );
   if (kind === 'disk-erase')
     finish(form, 'The disk was not erased', () =>
-      run(device, 'Erasing…', 'erase', {
+      run(one, 'Erasing…', 'erase', {
         name: $('#erase-name').value,
         format: $('#erase-format').value,
         parts: Number($('#erase-parts')?.value ?? 1),
@@ -313,7 +323,11 @@ export function openDisksPane() {
   follow();
 }
 
-export function initDisksPane() {
+/** `open` tells whether this pane is on the screen. */
+export function initDisksPane(open) {
+  isOpen = open;
+  // A stick that comes or goes. During a job the disks come and go by themselves.
+  onSystem('disks', () => isOpen() && !work && look());
   onSystem('disk', ({ step, percent }) => {
     if (!work) return;
     work.text = `${steps[step] ?? 'Working'}… ${percent}%. Do not disconnect it.`;

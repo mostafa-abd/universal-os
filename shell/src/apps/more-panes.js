@@ -115,7 +115,7 @@ export function initMorePanes(paneOf) {
   initRestPane(() => paneOf() === 'rest');
   initStoragePane();
   initStartupPane();
-  initDisksPane();
+  initDisksPane(() => paneOf() === 'disks');
   initSharingPane();
   initPrivacyPane();
   initPasswordsPane();

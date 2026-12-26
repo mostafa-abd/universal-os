@@ -7073,6 +7073,7 @@
     "This disk is in use right now": "هذا القرص قيد الاستخدام الآن",
     "This disk is in use. First eject it": "هذا القرص قيد الاستخدام. أخرجه أولًا",
     "This disk is not open": "هذا القرص غير مفتوح",
+    "This is not the same disk any longer. Nothing was changed.": "لم يعد هذا هو القرص نفسه. لم يتغير شيء.",
     "This disk is no longer available": "لم يعد هذا القرص موجودًا",
     "This disk only accepts names with the letters A to Z, numbers and spaces": "لا يقبل هذا القرص إلا أسماء من الحروف A إلى Z والأرقام والمسافات",
     "This disk was not ejected the last time, so it is read only here. Windows can check and repair it.": "لم يُخرج هذا القرص في المرة السابقة، لذا يمكن قراءته فقط هنا. يستطيع Windows فحصه وإصلاحه.",

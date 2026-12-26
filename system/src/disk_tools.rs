@@ -72,7 +72,8 @@ fn describe(all: &Objects, drive: &str) -> Option<Value> {
         () => "disk",
     };
     let is_system = parts.iter().any(|part| part["system"] == true);
-    Some(json!({ "device": device(all, whole), "name": if name.is_empty() { "Disk" } else { &name }, "size": size, "kind": kind, "system": is_system, "parts": parts, "health": health(all, drive) }))
+    // The object of a drive has its serial number in it, so two sticks of a kind are not the same.
+    Some(json!({ "device": device(all, whole), "drive": drive, "name": if name.is_empty() { "Disk" } else { &name }, "size": size, "kind": kind, "system": is_system, "parts": parts, "health": health(all, drive) }))
 }
 
 pub fn list() -> Answer<Value> {
@@ -123,6 +124,7 @@ mod tests {
         });
         let disk = describe(&Objects(&objects), "/d/one").unwrap();
         assert_eq!((&disk["device"], &disk["kind"], &disk["system"]), (&json!("/dev/sda"), &json!("ssd"), &json!(true)));
+        assert_eq!(disk["drive"], "/d/one");
         assert_eq!((&disk["parts"][0]["device"], &disk["parts"][1]["name"]), (&json!("/dev/sda2"), &json!("Universal")));
         assert_eq!(disk["health"], json!({ "state": "worn", "used": null, "hours": 2, "warm": 37.0, "broken": 3 }));
     }

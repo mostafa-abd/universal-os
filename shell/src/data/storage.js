@@ -99,6 +99,20 @@ export const newFormats = [
   ['ext4', 'ext4', 'For Linux only. Keeps all access rights of files'],
 ];
 
+/**
+ * Whether a disk or a part is still the one that was asked about. The next stick that is plugged in
+ * gets the same "/dev/sdb". A part has its disk in `on`.
+ */
+export function isSame(one, other) {
+  if (!one || !other) return false;
+  const signs = ['device', 'drive', 'name', 'format', 'size'];
+  if (signs.some((sign) => one[sign] !== other[sign])) return false;
+  if (one.on || other.on) return isSame(one.on, other.on);
+  const parts = ({ parts: list = [] }) =>
+    JSON.stringify(list.map((part) => signs.map((sign) => part[sign])));
+  return parts(one) === parts(other);
+}
+
 export const isLoose = ({ kind }) => kind === 'usb' || kind === 'card';
 
 const kindNames = {
