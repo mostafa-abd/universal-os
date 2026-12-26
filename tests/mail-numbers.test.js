@@ -63,3 +63,15 @@ test('rows of an older numbering do not stay when the server gave new numbers', 
   await rest();
   assert.deepEqual(shown(), [60, 59]);
 });
+
+test('a letter that could not be moved counts as unread again', async () => {
+  const unread = () => mail.render().sidebar;
+  const before = unread();
+  answers['mail.move'] = () => {
+    throw new Error('The server does not answer');
+  };
+  runAction('mail:move-one', 'trash 60');
+  assert.notEqual(unread(), before);
+  await rest();
+  assert.equal(unread(), before);
+});

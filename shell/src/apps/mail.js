@@ -398,11 +398,11 @@ async function takeAway(uid, work) {
   if (!row) return;
   const wasOpen = state.uid === uid;
   const place = here(uid);
-  if (!row.read) {
-    const box = boxOf(state.place);
-    if (box?.role === 'inbox') box.unread = Math.max(0, box.unread - 1);
-    countUnread();
-  }
+  const box = row.read ? null : boxOf(state.place);
+  const before = box?.unread;
+  if (box?.role === 'inbox') box.unread = Math.max(0, before - 1);
+  const now = box?.unread;
+  countUnread();
   for (const tab of tabsAt(state.place)) {
     if (tab.items.some((one) => one.uid === uid)) tab.count = Math.max(0, tab.count - 1);
     tab.items = tab.items.filter((one) => one.uid !== uid);
@@ -414,6 +414,9 @@ async function takeAway(uid, work) {
   try {
     await work(place);
   } catch (error) {
+    // Unless the server has told another number meanwhile.
+    if (box && box.unread === now) box.unread = before;
+    countUnread();
     fail('The message was not moved')(error);
     reloadAt(place);
   }
