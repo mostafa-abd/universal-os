@@ -1,21 +1,35 @@
 //! Where a link of Windows leads, as it is written on the drive. ntfs-3g shows its links with the place
 //! where the drive was opened first. While somebody still holds that one, a second place shows the
-//! same links, and they seem to lead out of the drive.
+//! same links, and they seem to lead out of the drive. Also what else only Windows notes about an item.
 
 use std::os::unix::ffi::OsStrExt;
 use std::path::Path;
 
 const KEY: &std::ffi::CStr = c"system.ntfs_reparse_data";
+const ATTRIBUTES: &std::ffi::CStr = c"system.ntfs_attrib";
+/// Hidden, and of the system. Windows does not show such an item, also not among the hidden ones.
+const NOT_SHOWN: u32 = 0x6;
 const JUNCTION: u32 = 0xA000_0003;
 const SYMLINK: u32 = 0xA000_000C;
 
+fn noted(item: &Path, key: &std::ffi::CStr) -> Option<Vec<u8>> {
+    let path = std::ffi::CString::new(item.as_os_str().as_bytes()).ok()?;
+    let mut data = vec![0u8; 16 << 10];
+    let size = unsafe { libc::lgetxattr(path.as_ptr(), key.as_ptr(), data.as_mut_ptr().cast(), data.len()) };
+    data.truncate(usize::try_from(size).ok()?);
+    Some(data)
+}
+
 /// The letter of the drive in capitals, and the path on it in small letters.
 pub fn target(link: &Path) -> Option<(char, Vec<String>)> {
-    let path = std::ffi::CString::new(link.as_os_str().as_bytes()).ok()?;
-    let mut data = vec![0u8; 16 << 10];
-    let size = unsafe { libc::lgetxattr(path.as_ptr(), KEY.as_ptr(), data.as_mut_ptr().cast(), data.len()) };
-    data.truncate(usize::try_from(size).ok()?);
-    read(&data)
+    read(&noted(link, KEY)?)
+}
+
+/// Windows has folders at the top of its drive with names that a person uses too: "Boot" and
+/// "Recovery". It hides its own ones. Anything else counts as made by the person.
+pub fn is_shown(name: &str, item: &Path) -> bool {
+    let is_hidden = || noted(item, ATTRIBUTES).and_then(|bits| Some(u32::from_ne_bytes(bits.try_into().ok()?))).is_some_and(|bits| bits & NOT_SHOWN == NOT_SHOWN);
+    ["boot", "recovery"].contains(&name.to_lowercase().as_str()) && !is_hidden()
 }
 
 fn read(data: &[u8]) -> Option<(char, Vec<String>)> {
@@ -71,6 +85,7 @@ mod tests {
     #[test]
     #[ignore = "reads the link that UOS_LINK names"]
     fn trial() {
-        println!("{:?}", target(Path::new(&std::env::var("UOS_LINK").unwrap())));
+        let link = std::env::var("UOS_LINK").unwrap();
+        println!("{:?} {}", target(Path::new(&link)), is_shown("Boot", Path::new(&link)));
     }
 }

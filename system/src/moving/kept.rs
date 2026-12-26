@@ -93,10 +93,10 @@ const AWAY: &str = "The old Windows drive is not available";
 const GONE: &str = "It is no longer on the Windows drive";
 const NO_PLACE: &str = "It does not have a place in the new system yet";
 
-fn is_of_system(parts: &[String]) -> bool {
+fn is_of_system(parts: &[String], path: &Path) -> bool {
     let small = small(parts);
     match small.iter().map(String::as_str).collect::<Vec<_>>()[..] {
-        [name] => SYSTEM.contains(&name) || parts[0] == super::package::FOLDER || parts[0] == UNDO,
+        [name] => SYSTEM.contains(&name) && !junction::is_shown(name, path) || parts[0] == super::package::FOLDER || parts[0] == UNDO,
         ["users", name] => NO_PEOPLE.contains(&name),
         _ => false,
     }
@@ -258,8 +258,8 @@ impl<'a> Links<'a> {
         };
         for (path, top) in inside(root) {
             if top != "users" {
-                let is_asked = !SYSTEM.contains(&top.as_str()) && !PROGRAMS[..2].contains(&top.as_str()) && top != "documents and settings";
-                places.extend((is_asked && !is_of_system(&[path.file_name().unwrap_or_default().to_string_lossy().into_owned()])).then(|| vec![top]));
+                let is_asked = !PROGRAMS[..2].contains(&top.as_str()) && top != "documents and settings";
+                places.extend((is_asked && !is_of_system(&[path.file_name().unwrap_or_default().to_string_lossy().into_owned()], &path)).then(|| vec![top]));
                 continue;
             }
             for (home, person) in inside(&path).into_iter().filter(|(_, person)| !NO_PEOPLE.contains(&person.as_str())) {
@@ -520,7 +520,7 @@ fn undecided(links: &Links, decided: &[Vec<String>], others: &[(Vec<String>, Str
         for entry in entries {
             let (path, name) = (entry.path(), entry.file_name());
             let inner: Vec<String> = parts.iter().cloned().chain([name.to_string_lossy().into_owned()]).collect();
-            if is_of_system(&inner) || decided.iter().any(|one| is_in(&inner, one)) {
+            if is_of_system(&inner, &path) || decided.iter().any(|one| is_in(&inner, one)) {
                 continue;
             }
             let mut say = |reason: &str| found.push((windows_name(links.drive, &inner), reason.to_owned()));
@@ -1314,7 +1314,7 @@ mod tests {
     }
 
     const UNREAD: &str = "cannot be read";
-    const CASES: [Case; 29] = [
+    const CASES: [Case; 30] = [
         case("link-at-top", |root| link(root, "Mine", "{}/Program Files/Mine"), &[("C:\\Mine", UNKNOWN_LINK)]),
         case("link-other-spelling", |root| link(root, "Mine", "{}/.NTFS-3G/c:/Program Files/Mine"), &[("C:\\Mine", UNKNOWN_LINK)]),
         case("link-to-a-volume", |root| link(root, "Volume", "{}/.NTFS-3G/Volume{1234}/x"), &[("C:\\Volume", UNKNOWN_LINK)]),
@@ -1343,6 +1343,7 @@ mod tests {
         case("twin-around", |root| write(root, b"users/Sam/Videos/b.mp4"), &[("C:\\users\\Sam\\Videos", TWIN)]),
         case("twin-of-something-left-out", |root| write(root, b"Users/Sam/OLD/y"), &[("C:\\Users\\Sam\\OLD", UNDECIDED)]),
         case("pipe-in-a-kept-folder", |root| pipe(root.join("Users/Sam/Videos/pipe")), &[("C:\\Users\\Sam\\Videos\\pipe", KIND)]),
+        case("name-of-windows", |root| write(root, b"Recovery/photo.jpg"), &[("C:\\Recovery", UNDECIDED)]),
         case("pipe-at-top", |root| pipe(root.join("pipe")), &[("C:\\pipe", UNDECIDED)]),
     ];
 

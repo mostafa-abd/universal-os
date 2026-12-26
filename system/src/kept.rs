@@ -449,7 +449,7 @@ pub fn files(root: &Path, drive: &str, unclear: &mut Unclear) -> Vec<Value> {
     for (name, _) in &top {
         if name.eq_ignore_ascii_case("ProgramData") {
             add(&[name], format!("~/.local/share/universal-os/from-windows/{on_drive}/ProgramData"), "programs", "");
-        } else if !is_one_of(name, &OF_WINDOWS) && !name.eq_ignore_ascii_case("Users") && name != PACKAGE && name != UNDO {
+        } else if (!is_one_of(name, &OF_WINDOWS) || junction::is_shown(name, &root.join(name))) && !name.eq_ignore_ascii_case("Users") && name != PACKAGE && name != UNDO {
             add(&[name], format!("~/From Windows/{on_drive}/{name}"), "drive", "");
         }
     }
@@ -1017,6 +1017,17 @@ pub mod tests {
         assert!(std::process::Command::new("cp").arg("-a").arg(moved.windows.0.join("users/Mona/Videos")).arg(disk.0.join("Films")).status().unwrap().success());
         link(disk.0.join("Films"), new);
         assert_eq!(moved.look().problems, [""; 0]);
+    }
+
+    #[test]
+    fn a_folder_with_a_name_of_windows_can_be_one_of_the_person() {
+        for name in ["Recovery", "Boot"] {
+            let moved = Moved::new("own-name");
+            fs::create_dir_all(moved.windows.0.join(name)).unwrap();
+            assert_eq!(moved.look().problems, [""; 0], "nothing is in it");
+            fs::write(moved.windows.0.join(name).join("photo.jpg"), "x").unwrap();
+            assert_eq!(moved.look().problems.len(), 1, "{name}");
+        }
     }
 
     #[test]
