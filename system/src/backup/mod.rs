@@ -616,15 +616,21 @@ fn give_room(store: &Store, least: u64, look: Option<&dyn Fn() -> Answer<u64>>, 
     // Before looking, or the pieces of the backup that did not fit would count as kept.
     let _ = store.clear();
     let more = look.map_or(Ok(0), |look| look())?;
-    let wanted = more.saturating_add(least);
     let most = free().saturating_add(traces::size(&store.place).saturating_sub(store.size_of_last()?));
-    if most < more {
-        return Err(store::FULL.into());
-    }
-    if most >= wanted {
-        while free() < wanted && store.make_room().is_ok() {}
-    }
+    let Some(goal) = goal(more, least, most) else { return Err(store::FULL.into()) };
+    while free() < goal && store.make_room().is_ok() {}
     if free() < more { Err(store::FULL.into()) } else { Ok(()) }
+}
+
+/// So much has to be free before a backup that brings `more`. `most` is what there would be without all
+/// the versions that may go. When it fits, but without the usual reserve, only that much goes.
+fn goal(more: u64, least: u64, most: u64) -> Option<u64> {
+    let wanted = more.saturating_add(least);
+    match most {
+        most if most < more => None,
+        most if most >= wanted => Some(wanted),
+        _ => Some(more),
+    }
 }
 
 /// Keeps for the page which files are not in the new version, and says so when it is the first time.
@@ -712,6 +718,14 @@ mod tests {
         assert_eq!(mounted(mounts, Path::new("/media/mona/Other")).unwrap().1, Path::new("/dev/mapper/luks-1"));
         assert_eq!(mounted(mounts, Path::new("/media/mona")), None);
         assert_eq!(plain_path("a\\0"), "a\\0");
+    }
+
+    #[test]
+    fn a_backup_that_just_fits_is_made() {
+        assert_eq!(goal(4_500, 1_000, 9_000), Some(5_500));
+        assert_eq!(goal(4_500, 1_000, 5_000), Some(4_500), "old versions go although the usual reserve is not possible");
+        assert_eq!(goal(4_500, 1_000, 4_000), None);
+        assert_eq!(goal(0, 1_000, 500), Some(0), "nothing goes when nobody knows that it helps");
     }
 
     #[test]
