@@ -990,6 +990,11 @@ def emoji(machine):
     font = machine.run("fc-match emoji family file; fc-list | grep -ci emoji").strip()
     print('  ' + font.replace('\n', ' '))
     check('the new emoji are used', 'universal-os' in font.lower() or 'fluent' in font.lower(), font)
+    # Letters of every script, and none of them changes the font of the others.
+    far = machine.run("for one in zh-cn ja ko ar he hi th; do echo $one $(fc-list :lang=$one file | wc -l); done; fc-match sans-serif; fc-match sans-serif:lang=ar")
+    counts = [line.split() for line in far.splitlines()[:7]]
+    check('texts of every script can be read', len(counts) == 7 and all(count != '0' for _, count in counts), far)
+    check('and Latin and Arabic keep their fonts', 'wqy' not in far.lower().split('th ', 1)[-1], far)
     machine.keys('meta_l', 'dot')
     time.sleep(3)
     machine.shot('emoji')

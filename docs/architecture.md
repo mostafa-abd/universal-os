@@ -488,7 +488,7 @@ The own week in Screen Time is counted by the page (`usage.js`) and stays in its
 
 ### Language, region and time
 
-[Languages](languages.md) says how the interface is translated. `region.rs` writes the formats that were chosen into a locale of this person for other apps, made with sources that come from Debian at the first use. A font for Chinese, Japanese and Korean comes the same way. The clock and the time zone belong to the computer, so systemd asks polkit, and only the person at the computer gets a yes.
+[Languages](languages.md) says how the interface is translated. `region.rs` writes the formats that were chosen into a locale of this person for other apps, made with sources that come from Debian at the first use. The clock and the time zone belong to the computer, so systemd asks polkit, and only the person at the computer gets a yes.
 
 ### Recording the screen
 

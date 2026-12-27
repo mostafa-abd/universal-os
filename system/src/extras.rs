@@ -1,4 +1,4 @@
-//! Parts that most computers never need, such as voices and the fonts of far languages. They come
+//! Parts that most computers never need, such as voices and the formats of countries. They come
 //! from Debian when they are used for the first time, for this user alone and without any rights.
 //! apt checks the signature. Only the packages in this list can be asked for.
 
@@ -31,14 +31,6 @@ pub const SPEECH: Extra = Extra {
     packages: &["espeak-ng", "espeak-ng-data", "libespeak-ng1", "libpcaudio0", "libsonic0"],
     parts: &["bin/espeak-ng", "lib/x86_64-linux-gnu", "share/doc/espeak-ng/copyright"],
     sign: "bin/espeak-ng",
-};
-
-/// Letters of Chinese, Japanese and Korean in one font, which the image leaves out for its size.
-pub const FAR_FONT: Extra = Extra {
-    name: "far-font",
-    packages: &["fonts-wqy-microhei"],
-    parts: &["share/fonts/truetype/wqy/wqy-microhei.ttc", "share/doc/fonts-wqy-microhei/copyright"],
-    sign: "share/fonts/truetype/wqy/wqy-microhei.ttc",
 };
 
 /// https only hides from others what is asked. apt believes nothing without a signature.
@@ -136,7 +128,7 @@ mod tests {
 
     #[test]
     fn nothing_leads_out_of_the_folder() {
-        for extra in [&FORMATS, &SPEECH, &FAR_FONT] {
+        for extra in [&FORMATS, &SPEECH] {
             assert!(extra.parts.iter().all(|part| !part.starts_with('/') && !part.contains("..")), "{}", extra.name);
             assert!(extra.parts.iter().any(|part| extra.sign.starts_with(part)), "{}", extra.name);
         }

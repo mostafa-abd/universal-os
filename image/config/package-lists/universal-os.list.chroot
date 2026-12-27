@@ -30,6 +30,8 @@ fontconfig
 fonts-dejavu-core
 fonts-noto-core
 fonts-noto-color-emoji
+# Chinese, Japanese and Korean in one small file
+fonts-wqy-microhei
 plymouth
 xwayland
 # Pictures and recordings of the screen, and the clipboard, also for linked phones

@@ -29,7 +29,7 @@ What macOS and Windows offer around the people who use a computer, and what Univ
 | Second calendar, such as the Islamic one          | Yes                         | Yes, some                     | Yes                                                                                 |
 | Week numbers                                      | Yes                         | In Outlook                    | Yes                                                                                 |
 | The same formats in other apps                    | Yes                         | Yes                           | Yes, after a download of 5 MB                                                       |
-| Fonts for all scripts                             | Yes                         | More to download              | Yes. Chinese, Japanese and Korean after a download of 1.6 MB                        |
+| Fonts for all scripts                             | Yes                         | More to download              | Yes                                                                                 |
 | **Date and time**                                 |                             |                               |                                                                                     |
 | Time from a server, or by hand                    | Yes                         | Yes                           | Yes                                                                                 |
 | Time zone by hand                                 | Yes                         | Yes                           | Yes                                                                                 |
