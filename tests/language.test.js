@@ -237,6 +237,13 @@ test('a name that begins with a number stays in one piece among Arabic words', (
   assert.equal(steady('القرص E: ممتلئ'), 'القرص E:\u200e ممتلئ');
   assert.equal(steady('فتح Notepad++'), 'فتح Notepad++\u200e');
   assert.equal(steady('C#'), 'C#\u200e');
+  const parts = steady('Virtual Disk · 256 غ.ب');
+  assert.equal(parts, 'Virtual Disk\u200f · \u200f256 غ.ب');
+  assert.equal(steady(parts), parts);
+  const list = steady('Virtual Disk, 256 غ.ب');
+  assert.equal(list, 'Virtual Disk,\u200f 256 غ.ب');
+  assert.equal(steady(list), list);
+  assert.equal(steady('Windows 11 يعمل'), 'Windows 11 يعمل');
   assert.equal(steady(steady('E: وNotepad++')), steady('E: وNotepad++'));
   for (const text of ['Wi-Fi: متصل', 'C:\\Windows', 'A+B', 'ctrl+c'])
     assert.equal(steady(text), text);
