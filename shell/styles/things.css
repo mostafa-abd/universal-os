@@ -14,6 +14,17 @@
   max-width: 46ch;
   color: var(--text-soft);
 }
+.things-top .job-bar {
+  width: min(360px, 80%);
+  margin: 4px 0 0;
+}
+.things-now {
+  font-variant-numeric: tabular-nums;
+}
+.things-now b {
+  color: var(--text);
+  font-weight: 600;
+}
 .setting.thing {
   flex-wrap: wrap;
   gap: 6px 10px;

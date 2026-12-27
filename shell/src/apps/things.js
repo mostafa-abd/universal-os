@@ -22,6 +22,7 @@ import {
   newPlace,
   opens,
   passwordWay,
+  progressOf,
   resultOf,
   shortenedOf,
   shortOf,
@@ -154,6 +155,18 @@ const programRow = (one) =>
 const folderRow = (one) =>
   `<div class="setting thing" data-key="${esc(one.from)}"><span><b dir="auto" data-ours>${esc(newPlace(one.to))}</b><small><bdi>${esc(one.from)}</bdi>${one.bytes ? ` · ${formatBytes(one.bytes)}` : ''}</small></span>${chip(state.look.state.busy && state.live.files && one.state === 'waiting' ? 'working' : one.state)}</div>`;
 
+/** Nobody has to look for the one row that moves: the top says how far it is, and what it is doing. */
+function progressPart(things, folders) {
+  const copied = state.live.files?.bytes ?? 0;
+  const { done, all, percent, now } = progressOf(things, folders, copied);
+  const name = now
+    ? `<b dir="auto">${esc(now.name)}</b> · <span>${detailOf(now)}</span>`
+    : copied
+      ? `<b>Files</b> · <span>${formatBytes(copied)} copied and compared</span>`
+      : '<span>This may take several minutes</span>';
+  return `<div class="job-bar" role="progressbar" aria-label="Transfer" aria-valuenow="${percent}" aria-valuemin="0" aria-valuemax="100"><i style="width:${percent}%"></i></div><p class="things-now"><span>${done} of ${all} finished</span> · ${name}</p>`;
+}
+
 function leftPart(left) {
   if (!left.length) return '';
   const rows = left
@@ -210,7 +223,7 @@ function programsPart() {
       ? `<button class="text-button primary" ${on('things:start')}>Start</button>`
       : button('things:start', '', 'Check for Files Again');
   return [
-    `<div class="things-top" data-key="top"><h2 role="status">${busy ? 'Your things are being transferred…' : esc(summary(things, folders, left, later))}</h2><p>Existing files are never overwritten. They are kept next to the new files, with “before-move” in their names.</p><span class="setting-buttons">${go}${button('things:check', '', live.checked ? `Checking, ${live.checked}%` : 'Check All Files', busy || live.checked)}</span></div>`,
+    `<div class="things-top" data-key="top"><h2 role="status">${busy ? 'Your things are being transferred…' : esc(summary(things, folders, left, later))}</h2>${busy ? progressPart(things, folders) : ''}<p>Existing files are never overwritten. They are kept next to the new files, with “before-move” in their names.</p><span class="setting-buttons">${go}${button('things:check', '', live.checked ? `Checking, ${live.checked}%` : 'Check All Files', busy || live.checked)}</span></div>`,
     all.hasWindows && !all.old
       ? group(
           row(

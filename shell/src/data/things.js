@@ -116,6 +116,26 @@ export function summary(things, folders, left, later = []) {
   return inRow(parts);
 }
 
+/**
+ * How far the work is, and which program it is about. The folders come last and are written down
+ * together, so until then their bytes say how much of them is here.
+ */
+export function progressOf(things, folders, copied = 0) {
+  const isOver = ({ state, reason, isLater }) =>
+    isLater || (state === 'waiting' ? Boolean(reason) : state !== 'working');
+  const all = things.length + folders.length;
+  const done = [...things, ...folders].filter(isOver).length;
+  const wait = folders.filter((one) => !isOver(one));
+  const bytes = wait.reduce((sum, one) => sum + (one.bytes ?? 0), 0);
+  const part = bytes ? Math.min(copied / bytes, 1) * wait.length : 0;
+  return {
+    done,
+    all,
+    percent: all ? Math.floor(((done + part) / all) * 100) : 0,
+    now: things.find(({ state }) => state === 'working'),
+  };
+}
+
 /** Whether there is work that a click on Start would do. */
 export const hasWork = (things, folders) =>
   [...things, ...folders].some(

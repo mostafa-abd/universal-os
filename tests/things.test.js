@@ -22,6 +22,7 @@ import {
   shortOf,
   sitesOf,
   sources,
+  progressOf,
   summary,
   targets,
   thingsOf,
@@ -59,6 +60,26 @@ test('everything is here only when nothing is open and nothing is left', () => {
     '1 of 3 ready, 1 requires your action, 1 not possible',
   );
   assert.equal(summary([], [], []), 'There is nothing to transfer');
+});
+
+test('the top says how far the transfer is, also during the long part with the files', () => {
+  const things = [
+    { id: 'a', state: 'ready' },
+    { id: 'b', state: 'working' },
+    { id: 'c', state: 'waiting' },
+    { id: 'd', state: 'waiting', reason: 'No internet' },
+  ];
+  const folders = [
+    { state: 'waiting', bytes: 300 },
+    { state: 'waiting', bytes: 100 },
+  ];
+  const { now, ...rest } = progressOf(things, folders);
+  assert.deepEqual([now.id, rest], ['b', { done: 2, all: 6, percent: 33 }]);
+  const over = things.map((one) => ({ ...one, state: 'ready' }));
+  assert.equal(progressOf(over, folders, 200).percent, 83);
+  assert.equal(progressOf(over, folders, 900).percent, 100);
+  assert.equal(progressOf(over, folders, 200).now, undefined);
+  assert.equal(progressOf([], []).percent, 0);
 });
 
 test('a folder is ready when the bridge has moved it', () => {
