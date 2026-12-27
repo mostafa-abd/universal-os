@@ -554,7 +554,7 @@ impl System {
             "files.picture" => files::read_picture(text(0)),
             "files.path" => files::full_path(text(0)).map(Value::from),
             "files.folder" => files::make_folder(text(0), text(1)),
-            "files.new" => fresh::make(text(0), text(1)),
+            "files.new" => fresh::make(text(0), text(1), text(2)),
             "files.templates" => fresh::list(),
             "files.templatesFolder" => fresh::folder(),
             "files.fromTemplate" => fresh::from_template(text(0), text(1)),

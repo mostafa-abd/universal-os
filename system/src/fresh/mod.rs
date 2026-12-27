@@ -12,23 +12,24 @@ use std::path::PathBuf;
 
 const MOST: usize = 60;
 
-/// The kinds that the page can ask for, with the name of the new file.
-fn first_name(kind: &str) -> Option<&'static str> {
+/// The kinds that the page can ask for, with the end of the name of the new file.
+fn ending(kind: &str) -> Option<&'static str> {
     Some(match kind {
-        "empty" => "untitled",
-        "text" => "untitled.txt",
-        "markdown" => "untitled.md",
-        "document" => "untitled.docx",
-        "table" => "untitled.xlsx",
-        "slides" => "untitled.pptx",
+        "empty" => "",
+        "text" => ".txt",
+        "markdown" => ".md",
+        "document" => ".docx",
+        "table" => ".xlsx",
+        "slides" => ".pptx",
         _ => return None,
     })
 }
 
-/// Makes a new file in a folder and returns its name.
-pub fn make(folder: &str, kind: &str) -> Answer<Value> {
-    let name = first_name(kind).ok_or("Unknown request")?;
-    put(folder, name, &office::file(kind).unwrap_or_default())
+/// Makes a new file in a folder and returns its name. The page says "untitled" in its language.
+pub fn make(folder: &str, kind: &str, untitled: &str) -> Answer<Value> {
+    let end = ending(kind).ok_or("Unknown request")?;
+    let name = format!("{}{end}", if untitled.is_empty() { "untitled" } else { untitled });
+    put(folder, &name, &office::file(kind).unwrap_or_default())
 }
 
 /// Writes a new file under a name that is not taken. Half a file does not stay.
@@ -98,10 +99,10 @@ mod tests {
     #[test]
     fn every_kind_has_a_name_and_nothing_else_is_made() {
         for kind in ["empty", "text", "markdown", "document", "table", "slides"] {
-            assert!(first_name(kind).is_some_and(|name| good_name(name).is_ok()), "{kind}");
+            assert!(ending(kind).is_some_and(|end| good_name(&format!("بلا عنوان{end}")).is_ok()), "{kind}");
         }
         for kind in ["", "exe", "../x", "Text"] {
-            assert!(make("Documents", kind).is_err(), "{kind}");
+            assert!(make("Documents", kind, "").is_err(), "{kind}");
         }
     }
 }
