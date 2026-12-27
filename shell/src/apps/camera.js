@@ -77,8 +77,7 @@ async function open() {
     state.why = why ?? { title: 'The camera cannot be used', text: message };
   }
   opening = null;
-  clearInterval(watch);
-  watch = setInterval(look, 1000);
+  attend();
   if (!isSeen()) rest();
   draw();
 }
@@ -95,6 +94,7 @@ function rest() {
 function look() {
   if (!windows.has('camera')) {
     clearInterval(watch);
+    navigator.mediaDevices?.removeEventListener('devicechange', plugged);
     return rest();
   }
   if (!isSeen()) rest();
@@ -113,6 +113,16 @@ const plugged = () => {
   state.why = null;
   open();
 };
+
+/**
+ * Looks after the window for as long as it is there, and not longer: whoever waits for new devices
+ * makes the browser keep its whole part for sound in memory.
+ */
+function attend() {
+  clearInterval(watch);
+  watch = setInterval(look, 1000);
+  navigator.mediaDevices?.addEventListener('devicechange', plugged);
+}
 
 /* ---------- Photos ---------- */
 
@@ -468,7 +478,6 @@ export const camera = {
       else return;
       event.preventDefault();
     });
-    navigator.mediaDevices?.addEventListener('devicechange', plugged);
     if (system)
       onSystem('locked', (locked) => {
         if (!windows.has('camera')) return;
