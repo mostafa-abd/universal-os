@@ -10,6 +10,7 @@ import { findApp } from '../data/catalog.js';
 import { familyOf } from '../data/file-families.js';
 import { diskOf, folders, isLoaded, textOf, titleOf } from '../data/folders.js';
 import { endOf, fileUrl } from '../data/home-files.js';
+import { nameTag } from '../data/given-names.js';
 import { thumbOf, waitForThumb } from '../data/thumbs.js';
 import { drawable, readLook } from '../data/looks.js';
 import { markOfPath } from '../data/places.js';
@@ -199,12 +200,12 @@ export function largePreview(item) {
   if (item.kind === 'video')
     return `<video class="photo" src="${esc(fileUrl(item.path))}" controls preload="metadata"></video>`;
   if (item.kind === 'audio')
-    return `<div class="plain">${smallPicture(item)}<div><h2>${esc(item.name)}</h2><p>${kindOf(item)}<br>${item.size}</p><audio src="${esc(fileUrl(item.path))}" controls preload="metadata"></audio></div></div>`;
+    return `<div class="plain">${smallPicture(item)}<div>${nameTag('h2', item, item.name)}<p>${kindOf(item)}<br>${item.size}</p><audio src="${esc(fileUrl(item.path))}" controls preload="metadata"></audio></div></div>`;
   if (item.kind === 'text' || item.text)
     return `<div class="sheet ${item.path ? 'raw' : ''}">${esc(textOf(item) ?? 'Reading…')}</div>`;
   if (item.table)
     return `<div class="sheet"><table>${item.table.map((cells) => `<tr>${cells.map((cell) => `<td>${esc(cell)}</td>`).join('')}</tr>`).join('')}</table></div>`;
   if (item.video) return '<div class="video"><span></span><small>Sample video</small></div>';
   const art = item.kind === 'installer' && !item.path ? iconFor(item.target) : smallPicture(item);
-  return `<div class="plain">${art}<div><h2>${esc(titleOf(item))}</h2><p>${kindOf(item)}<br>${detailOf(item)}</p></div></div>`;
+  return `<div class="plain">${art}<div>${nameTag('h2', item, titleOf(item))}<p>${kindOf(item)}<br>${detailOf(item)}</p></div></div>`;
 }

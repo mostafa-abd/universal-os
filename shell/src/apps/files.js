@@ -41,6 +41,7 @@ import {
   trashItem,
 } from '../data/folders.js';
 import { formatBytes } from '../data/home-files.js';
+import { isGivenPlace, nameTag } from '../data/given-names.js';
 import { forgetHistory, forgetOpened, loadHistory, noteOpened } from '../data/file-history.js';
 import { fold } from '../data/searches.js';
 import { click, invert, keepOnly, nothing, only } from '../data/selection.js';
@@ -263,7 +264,7 @@ export function fileButton(place, item, extra = '', start = '') {
   if (field && field === document.activeElement) caret = [field.selectionStart, field.selectionEnd];
   const name = isRenaming
     ? `<input class="rename" value="${esc(field?.value ?? titleOf(item))}" aria-label="New name" autocomplete="off" spellcheck="false">`
-    : `<span>${tagDots(item)}${esc(titleOf(item))}</span>`;
+    : nameTag('span', item, titleOf(item), tagDots(item));
   // A field inside a button cannot take a space, so a file that is being renamed is a plain box.
   const tag = isRenaming ? 'div' : 'button';
   const first = `${start}${smallPicture(item)}${name}`;
@@ -341,6 +342,7 @@ function drawWindow(id) {
   return {
     className: `files ${state.other || prefs.filesPreview ? 'split' : ''}`,
     title: esc(name),
+    isGiven: isGivenPlace(current),
     page: state.other ? 'two' : `${current} ${look.view}`,
     leading: toolGroup([
       {
@@ -435,6 +437,7 @@ function useWindow(id) {
     state: states.get(id),
     fresh,
     title: ({ current }) => folders[current]?.name ?? 'Files',
+    isGiven: ({ current }) => isGivenPlace(current),
     ready: () => refreshShown(),
   });
 }

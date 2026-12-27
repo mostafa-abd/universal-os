@@ -10,6 +10,7 @@ import { symbol } from '../art/icons.js';
 import { columns, columnTracks, groupFiles, sayDate } from '../data/file-order.js';
 import { folders, isLoaded, parentOf, placeOf, refOf, titleOf, wayOf } from '../data/folders.js';
 import { formatBytes } from '../data/home-files.js';
+import { nameTag } from '../data/given-names.js';
 import { drawsThumbsAt } from '../data/thumbs.js';
 import { CLOSED } from '../data/vaults.js';
 import { about, shownItems } from './file-looks.js';
@@ -142,7 +143,7 @@ const picked = ({ place, chosen }) => {
 };
 
 const facts = (item) =>
-  `<b>${esc(titleOf(item))}</b><small>${[kindOf(item), item.size].filter((one) => one && one !== '--').join(' · ')}</small>`;
+  `${nameTag('b', item, titleOf(item))}<small>${[kindOf(item), item.size].filter((one) => one && one !== '--').join(' · ')}</small>`;
 
 function columnView(pane) {
   const { place, look, chosen } = pane;

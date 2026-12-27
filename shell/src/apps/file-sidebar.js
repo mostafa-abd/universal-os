@@ -7,6 +7,7 @@ import { $$, esc, on } from '../core/dom.js';
 import { prefs, setPref } from '../core/prefs.js';
 import { symbol } from '../art/icons.js';
 import { diskOf, folders, onFileMove } from '../data/folders.js';
+import { asWritten, isGivenPlace } from '../data/given-names.js';
 import {
   carryEntries,
   entryFor,
@@ -43,7 +44,7 @@ export function toggleHidden(id) {
 /* ---------- Drawing ---------- */
 
 function row({ action = 'files:go', value, name, icon, selected, side, count, entry, own }) {
-  const main = `<button ${on(action, value)} ${entry ? `data-favourite="${esc(entry)}"` : ''} ${selected ? 'aria-current="page"' : ''}>${icon}<span ${own ? 'dir="auto" translate="no"' : ''}>${esc(name)}</span>${count == null ? '' : `<small>${count}</small>`}</button>`;
+  const main = `<button ${on(action, value)} ${entry ? `data-favourite="${esc(entry)}"` : ''} ${selected ? 'aria-current="page"' : ''}>${icon}<span${asWritten(own)}>${esc(name)}</span>${count == null ? '' : `<small>${count}</small>`}</button>`;
   return side
     ? `<div class="nav-row">${main}<button class="nav-side" ${on(side.action, side.value)} aria-label="${esc(side.label)}" title="${esc(side.label)}">${symbol(side.icon, 2)}</button></div>`
     : main;
@@ -61,6 +62,7 @@ const plainRow = (place, current, more = {}) => ({
   name: folders[place].name,
   icon: symbol(markOf(place) ?? 'folder'),
   selected: place === current,
+  own: isGivenPlace(place),
   ...more,
 });
 

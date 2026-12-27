@@ -26,6 +26,7 @@ let nextId = 1;
 
 /**
  * `fresh()` returns the state of a new tab and `title(state)` its name. All others may be left out:
+ * - `isGiven(state)`, whether a person gave that name: then it is not translated.
  * - `icon(state)`, and `ready(isNew)`, which runs after another tab came to the front.
  * - `holds(state, id)` returns true to keep a tab open for now.
  * - `leaves()` runs before the tab in front goes behind, and `rests(state)` takes out of its copy
@@ -56,6 +57,10 @@ const stateOf = (group, tab) => (tab.id === group.current ? group.state : tab.sa
 const bodyOf = (app) => $(`[data-window="${app}"] > .pane > .body`);
 const listOf = (app) => $(`[data-window="${app}"] > .middle [data-scroll]`);
 const tabNode = (app, id) => $(`[data-window="${app}"] .tab[data-key="tab-${id}"]`);
+
+/** What marks a name that a person gave. */
+const asGiven = (group, one) =>
+  group.isGiven?.(stateOf(group, one)) ? ' dir="auto" translate="no"' : '';
 
 export const hasTabs = (app) => groups.has(app);
 export const tabCount = (app) => (groups.has(app) ? living(groups.get(app)).length : 0);
@@ -102,7 +107,7 @@ function strip(group) {
     const name = esc(group.title(stateOf(group, one)));
     const selected = one.id === current;
     const icon = group.icon?.(stateOf(group, one)) ?? '';
-    return `<div class="tab ${one.leaving ? 'leaving' : ''} ${one.isNew ? 'new' : ''}" role="tab" data-key="tab-${one.id}" aria-selected="${selected}" title="${name}" ${on('tabs:pick', `${app}=${one.id}`)}>${selected ? '<i class="pill"></i>' : ''}<button class="tab-close" ${on('tabs:close', `${app}=${one.id}`)} aria-label="Close ${name}">${symbol('close', 2.6)}</button><span>${icon}<b>${name}</b></span></div>`;
+    return `<div class="tab ${one.leaving ? 'leaving' : ''} ${one.isNew ? 'new' : ''}" role="tab" data-key="tab-${one.id}" aria-selected="${selected}" title="${name}" ${on('tabs:pick', `${app}=${one.id}`)}>${selected ? '<i class="pill"></i>' : ''}<button class="tab-close" ${on('tabs:close', `${app}=${one.id}`)} aria-label="Close ${name}">${symbol('close', 2.6)}</button><span>${icon}<b${asGiven(group, one)}>${name}</b></span></div>`;
   };
   return `<div class="tab-strip ${alone ? 'leaving' : ''}"><div class="tabs" role="tablist">${tabs.map(tab).join('')}</div><button class="add-tab" ${on('tabs:new', app)} aria-label="New tab" title="New tab">${symbol('plus', 1.9)}</button></div>`;
 }
@@ -123,7 +128,7 @@ const overview = (group, render) =>
   `<div class="tab-grid">${living(group)
     .map((tab) => {
       const name = esc(group.title(stateOf(group, tab)));
-      return `<div class="tab-card" data-key="card-${tab.id}" aria-current="${tab.id === group.current}"><header><button ${on('tabs:close', `${group.app}=${tab.id}`)} aria-label="Close ${name}">${symbol('close', 2.2)}</button><b>${name}</b></header><div class="shot" role="button" tabindex="0" ${on('tabs:pick', `${group.app}=${tab.id}`)} aria-label="${name}"><div inert>${pageOf(group, tab, render)}</div></div></div>`;
+      return `<div class="tab-card" data-key="card-${tab.id}" aria-current="${tab.id === group.current}"><header><button ${on('tabs:close', `${group.app}=${tab.id}`)} aria-label="Close ${name}">${symbol('close', 2.2)}</button><b${asGiven(group, tab)}>${name}</b></header><div class="shot" role="button" tabindex="0" ${on('tabs:pick', `${group.app}=${tab.id}`)} aria-label="${name}"><div inert>${pageOf(group, tab, render)}</div></div></div>`;
     })
     .join(
       '',

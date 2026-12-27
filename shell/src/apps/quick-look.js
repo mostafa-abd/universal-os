@@ -7,6 +7,7 @@ import { reducedMotion } from '../core/prefs.js';
 import { call, system } from '../core/system.js';
 import { symbol } from '../art/icons.js';
 import { namesOf } from '../data/default-apps.js';
+import { asWritten, isGivenItem } from '../data/given-names.js';
 import {
   findItem,
   folders,
@@ -110,7 +111,7 @@ function headOf(item) {
       ? round('look:share', 'Share', 'share', 2, 'aria-haspopup="menu"')
       : '',
   ].join('');
-  return `${round('look:close', 'Close', 'close', 2.4)}${round('look:wide', isWide ? 'Leave full screen' : 'Full screen', isWide ? 'min' : 'max')}<b dir="auto" data-ours>${esc(title)}</b>${steps}${tools}${text ? `<button class="text-button" ${on('look:open')}>${esc(text)}</button>` : ''}`;
+  return `${round('look:close', 'Close', 'close', 2.4)}${round('look:wide', isWide ? 'Leave full screen' : 'Full screen', isWide ? 'min' : 'max')}<b${asWritten(!isSheet && isGivenItem(item))}>${esc(title)}</b>${steps}${tools}${text ? `<button class="text-button" ${on('look:open')}>${esc(text)}</button>` : ''}`;
 }
 
 /** What is seen: one file, or all of them on the sheet. */

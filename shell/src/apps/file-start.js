@@ -5,6 +5,7 @@ import { listDisks } from '../data/disks.js';
 import { openedAt } from '../data/file-history.js';
 import { addPlace, folders, refOf } from '../data/folders.js';
 import { roomOn } from '../data/free-space.js';
+import { asWritten, isGivenPlace } from '../data/given-names.js';
 import { formatBytes } from '../data/home-files.js';
 import { firstFavourites, placeOfEntry } from '../data/sidebar-places.js';
 import { drawsThumbsAt } from '../data/thumbs.js';
@@ -32,7 +33,7 @@ const section = (title, body) => (body ? `<section><h3>${title}</h3>${body}</sec
 const folderTile = (place) => {
   const { name, look } = folders[place];
   const picture = smallPicture({ kind: 'folder', name, look, target: place });
-  return `<button ${on('files:go', place)}>${picture}<span dir="auto" data-ours>${esc(name)}</span></button>`;
+  return `<button ${on('files:go', place)}>${picture}<span${asWritten(isGivenPlace(place))}>${esc(name)}</span></button>`;
 };
 const tiles = (places) =>
   places.length ? `<div class="start-folders">${places.map(folderTile).join('')}</div>` : '';

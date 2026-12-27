@@ -457,6 +457,10 @@ export const notes = {
         const note = find(tab.selected);
         return note ? titleOf(note) : placeTitle(tab);
       },
+      isGiven({ selected }) {
+        const note = find(selected);
+        return Boolean(note) && !isEmpty(note);
+      },
       leaves: saveNow,
       keeps: ({ place, selected }) => ({ place, note: selected }),
       takes: ({ place, note }) => ({

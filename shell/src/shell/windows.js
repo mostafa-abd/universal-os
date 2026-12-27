@@ -128,7 +128,7 @@ export function renderWindow(id) {
   const title = view.title ?? appName(id);
   const heading =
     view.heading ??
-    `<div class="title"><b>${title}</b>${view.subtitle ? `<small>${view.subtitle}</small>` : ''}</div>`;
+    `<div class="title"><b${view.isGiven ? ' dir="auto" translate="no"' : ''}>${title}</b>${view.subtitle ? `<small>${view.subtitle}</small>` : ''}</div>`;
   const parts = {
     sidebarTools: view.sidebarTools ?? '',
     sidebar: view.sidebar ?? '',

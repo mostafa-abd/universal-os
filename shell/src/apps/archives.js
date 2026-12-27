@@ -360,6 +360,7 @@ function render() {
   return {
     className: 'files archives',
     title: esc(here),
+    isGiven: true,
     subtitle: folder
       ? esc(
           steps
@@ -477,6 +478,7 @@ export const archives = {
       state,
       fresh: () => ({ doc: blank() }),
       title: ({ doc }) => doc.name,
+      isGiven: ({ doc }) => Boolean(doc.path),
       holds: ({ doc }) => (forget(doc), false),
     });
     guardClose(APP, () => {

@@ -3,6 +3,7 @@ import { esc, on } from '../core/dom.js';
 import { around } from '../core/language.js';
 import { dateText, timeText } from '../core/region.js';
 import { appName } from '../data/apps.js';
+import { nameTag } from '../data/given-names.js';
 import {
   findItem,
   holderOf,
@@ -67,7 +68,7 @@ export const info = {
     return {
       className: 'info',
       title: around('{} Info', esc(titleOf(item))),
-      body: `<header>${iconButton(ref, item)}<div><b>${esc(titleOf(item))}</b><small>${size}</small></div></header>
+      body: `<header>${iconButton(ref, item)}<div>${nameTag('b', item, titleOf(item))}<small>${size}</small></div></header>
         ${foldout('General', `<dl>${line('Kind', kindOf(item))}${line('Size', sizeText(refs) ?? size)}${line('Where', esc(wayTo(holderOf(ref) ?? 'home')))}${line('Created', time(item.created))}${item.modified ? line('Modified', time(item.modified)) : ''}${originalLine(item)}${generalRows(ref)}</dl>`)}
         ${item.kind === 'app' || placeOf(ref) === 'trash' ? '' : tagPart(refs)}
         ${factParts(ref)}

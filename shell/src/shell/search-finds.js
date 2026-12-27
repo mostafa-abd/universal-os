@@ -14,6 +14,7 @@ import { askRates } from '../data/currencies.js';
 import { readRecents } from '../apps/file-places.js';
 import { findFiles } from '../data/find-files.js';
 import { addPlace, fillPlace, folders, pathOf, refOf, wayOf } from '../data/folders.js';
+import { asWritten, isGivenItem } from '../data/given-names.js';
 import { findOwn } from '../data/own-things.js';
 import { quickActions } from '../data/quick-actions.js';
 import { answerTo } from '../data/quick-answers.js';
@@ -49,6 +50,7 @@ const fileRows = (place, most) =>
     value: refOf(place, item),
     icon: `<i class="find-icon">${smallPicture(item)}</i>`,
     title: item.name,
+    isGiven: isGivenItem(item),
     detail: `${kindOf(item)} · ${wayOf(place, item)}`,
   }));
 
@@ -305,4 +307,4 @@ export const kindChips = (now) =>
     )
     .join('');
 export const rowMarkup = (row, isChosen) =>
-  `<button ${on(row.action, row.value)} class="${isChosen ? 'selected' : ''}${row.isAnswer ? ' answer' : ''}">${row.icon}<span>${esc(row.title)}<small>${esc(row.detail)}</small></span></button>`;
+  `<button ${on(row.action, row.value)} class="${isChosen ? 'selected' : ''}${row.isAnswer ? ' answer' : ''}">${row.icon}<span><span${asWritten(row.isGiven)}>${esc(row.title)}</span><small>${esc(row.detail)}</small></span></button>`;

@@ -20,6 +20,25 @@ const MOST_KEPT = 2000;
 
 /** Between two sentences. */
 const SENTENCE = /(?<=[a-z)”]\.) (?=[A-Z“])/;
+/** Where a way through the files begins, and the folders in it that the system makes itself. */
+const WITH_FILES = new Set([
+  'Home',
+  'Desktop',
+  'Documents',
+  'Downloads',
+  'Pictures',
+  'Music',
+  'Videos',
+]);
+const OUR_FOLDERS = new Set([
+  ...WITH_FILES,
+  'Screenshots',
+  'Screen Recordings',
+  'Voice Recordings',
+  'Camera',
+  'Phone',
+  'Scans',
+]);
 const escaped = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const HOLE = /\{t?\}/;
 /** A size such as "21 GB", or a whole sentence. Nobody gives such a name to a file or an app. */
@@ -140,7 +159,11 @@ export function makeDictionary(id, words) {
     // "Videos › Screen Recordings": the way to a folder. What the person has named stays.
     if (text.includes(' › ') && !text.includes(' · ')) {
       const steps = text.split(' › ');
-      return look(steps[0]) && steps.map((step) => look(step) ?? step).join(' › ');
+      const first = look(steps[0]);
+      // Below a folder of the person only the folders of the system have a translation.
+      const isOurs = (step) => !WITH_FILES.has(steps[0]) || OUR_FOLDERS.has(step);
+      const next = steps.slice(1).map((step) => (isOurs(step) && look(step)) || step);
+      return first && [first, ...next].join(' › ');
     }
     if (!text.includes(' · ')) return null;
     const parts = text.split(' · ');
