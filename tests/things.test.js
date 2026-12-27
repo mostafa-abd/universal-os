@@ -11,14 +11,15 @@ import {
   laterOf,
   leftOf,
   mayRemoveWindows,
+  newPlace,
   opens,
   passwordWay,
   resultOf,
-  shortenedOf,
-  shortOf,
   sampleBrowsers,
   sampleThings,
   savers,
+  shortenedOf,
+  shortOf,
   sitesOf,
   sources,
   summary,
@@ -258,4 +259,11 @@ test('Chrome and Edge get their sign-ins from the extension that the person adds
   // The page cannot see what the browser took, so it only repeats what the person said.
   assert.deepEqual(resultOf({ isConfirmed: true }).length, 1);
   assert.match(resultOf({ isConfirmed: true })[0], /^You confirmed/);
+});
+
+test('the new place of a folder is a name and no path of the system', () => {
+  assert.equal(newPlace('~/Documents/Taxes'), 'Documents › Taxes');
+  const own = '~/.local/share/universal-os/from-windows/Sam';
+  assert.equal(newPlace(`${own}/AppData`), 'Data of programs');
+  assert.equal(newPlace(`${own}/ProgramData`), 'Shared data of programs');
 });

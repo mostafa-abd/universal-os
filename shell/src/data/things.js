@@ -1,5 +1,5 @@
 /** What "Bring Your Things" shows: programs and folders from Windows, each with its true state. */
-import { inRow } from '../core/language.js';
+import { inRow, t } from '../core/language.js';
 
 const words = {
   waiting: 'Waiting',
@@ -80,6 +80,17 @@ export const hasSignIns = ({ id, signin }, isLocked) =>
   Boolean(signin || (isLocked && browserIds.includes(id)));
 
 /** One line for the top. It never says more than what is known. */
+/** "~/Documents/Taxes" as the person sees it. What programs saved has a folder that nobody opens by hand. */
+export function newPlace(to) {
+  const path = to.slice(2);
+  if (path.startsWith('.local/share/universal-os/from-windows/')) {
+    if (path.endsWith('/AppData')) return t('Data of programs');
+    if (path.endsWith('/ProgramData')) return t('Shared data of programs');
+  }
+  const [first, ...rest] = path.split('/');
+  return [t(first), ...rest].join(' › ');
+}
+
 export function summary(things, folders, left, later = []) {
   const all = [...things, ...folders];
   if (!all.length) return 'There is nothing to transfer';

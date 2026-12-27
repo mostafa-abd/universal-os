@@ -490,6 +490,10 @@
   color: var(--text-soft);
   font-size: 12px;
 }
+.setup-path > span {
+  flex: 1;
+  min-width: 0;
+}
 .setup-path {
   padding-inline-start: calc(14px + var(--depth, 0) * 22px);
 }

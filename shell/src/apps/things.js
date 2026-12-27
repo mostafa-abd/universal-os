@@ -19,6 +19,7 @@ import {
   laterOf,
   leftOf,
   mayRemoveWindows,
+  newPlace,
   opens,
   passwordWay,
   resultOf,
@@ -151,7 +152,7 @@ const programRow = (one) =>
   `<div class="setting thing" data-key="${esc(one.id)}"><span><b dir="auto">${esc(one.name)}</b><small>${detailOf(one)}</small></span>${chip(one.state)}<span class="setting-buttons">${buttonsOf(one)}</span></div>`;
 
 const folderRow = (one) =>
-  `<div class="setting thing" data-key="${esc(one.from)}"><span><b dir="auto">${esc(one.to.slice(2))}</b><small><bdi>${esc(one.from)}</bdi>${one.bytes ? ` · ${formatBytes(one.bytes)}` : ''}</small></span>${chip(state.look.state.busy && state.live.files && one.state === 'waiting' ? 'working' : one.state)}</div>`;
+  `<div class="setting thing" data-key="${esc(one.from)}"><span><b dir="auto" data-ours>${esc(newPlace(one.to))}</b><small><bdi>${esc(one.from)}</bdi>${one.bytes ? ` · ${formatBytes(one.bytes)}` : ''}</small></span>${chip(state.look.state.busy && state.live.files && one.state === 'waiting' ? 'working' : one.state)}</div>`;
 
 function leftPart(left) {
   if (!left.length) return '';

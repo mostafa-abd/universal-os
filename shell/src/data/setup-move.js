@@ -139,6 +139,7 @@ const ways = {
 const signIns = {
   ready: 'You should remain signed in',
   ask: 'You sign in once',
+  unknown: 'If it has an account, you may have to sign in once',
 };
 export function describeProgram(program) {
   if (program.expect === 'no') return program.why || 'This program cannot be used here';
@@ -146,10 +147,8 @@ export function describeProgram(program) {
   if (program.again) return 'The version for Windows must be installed again';
   if (!ways[program.way]) return 'The version for Windows is tried';
   const says = program.signin || program.stays || program.expect === 'ask';
-  return [ways[program.way](program), says ? signIns[program.expect] : '']
-    .filter(Boolean)
-    .map(t)
-    .join('. ');
+  const sign = program.why?.startsWith('It is not known') ? 'unknown' : program.expect;
+  return [ways[program.way](program), says ? signIns[sign] : ''].filter(Boolean).map(t).join('. ');
 }
 
 /** Whether passwords are saved in this browser, or can be. Only Windows itself can open them. */
