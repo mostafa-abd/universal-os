@@ -212,6 +212,7 @@
     .player-bar,
     .cinema-controls,
     .phone-keys,
+    .terminal .body,
     .recovery-key,
     .keycaps,
     .editor-text,
@@ -220,6 +221,7 @@
     pre,
     code
   ) {
+  --along: to right;
   direction: ltr;
 }
 /* Letters of Arabic are joined, and space between them tears them apart. */
