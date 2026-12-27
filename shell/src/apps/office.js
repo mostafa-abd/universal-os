@@ -30,7 +30,7 @@ import { item, line } from '../shell/menu.js';
 import { notify } from '../shell/notifications.js';
 import { newDocumentRows, openDocuments } from '../shell/office-window.js';
 import { onRealArrival, onRealWindows } from '../shell/real-windows.js';
-import { renderWindow, windows } from '../shell/windows.js';
+import { onComingBack, renderWindow, windows } from '../shell/windows.js';
 import { navGroup, sidebarNav } from './ui.js';
 
 const APP = 'office';
@@ -237,6 +237,8 @@ export const officeHome = {
     });
     // Coming back from a program, there is mostly a new document.
     addEventListener('focus', () => windows.has(APP) && read());
+    // Also when it opens again, or after Files was in front.
+    onComingBack(APP, () => office.loaded && read());
     onRealWindows(() => windows.has(APP) && renderWindow(APP));
     onRealArrival(({ key }) => key === APP && (starting = null));
   },

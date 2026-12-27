@@ -14,7 +14,13 @@ const node = () => ({
   ...{ style: {}, dataset: {}, hidden: true, childNodes: [], attributes: [], isConnected: true },
   classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
   ...{ append() {}, remove() {}, addEventListener() {}, setAttribute() {}, removeAttribute() {} },
-  ...{ focus() {}, blur() {}, select() {}, animate: () => ({}), getAnimations: () => [] },
+  ...{
+    focus() {},
+    blur() {},
+    select() {},
+    animate: () => ({ finished: Promise.resolve() }),
+    getAnimations: () => [],
+  },
   ...{ matches: () => false, content: { childNodes: [] }, insertBefore() {}, after() {} },
   ...{ toggleAttribute() {}, contains: () => false, closest: () => null, scrollTo() {} },
   ...{ querySelector: () => node(), querySelectorAll: () => [], value: '', children: [] },
@@ -230,6 +236,24 @@ test('Music shows a song that came while Files was in front', async () => {
   openWindow('music');
   await rest();
   assert.doesNotMatch(music.render().body, /No Music Yet/);
+});
+
+test('Office shows a document that came while it was closed', async () => {
+  const { office } = await import('../shell/src/data/office.js');
+  const { officeHome } = await import('../shell/src/apps/office.js');
+  answers['office.status'] = () => ({ apps: ['pdf'], version: '1' });
+  answers['office.recent'] = () => [];
+  officeHome.init();
+  openWindow('office');
+  officeHome.render();
+  await rest();
+  assert.deepEqual([office.loaded, office.documents], [true, []]);
+  closeWindow('office');
+  const plan = { name: 'Plan.pdf', path: 'Documents/Plan.pdf', app: 'pdf', modified: 1 };
+  answers['office.recent'] = () => [plan];
+  openWindow('office');
+  await rest();
+  assert.deepEqual(office.documents, [plan]);
 });
 
 test('a picture can be saved as another size in its own place', async () => {
