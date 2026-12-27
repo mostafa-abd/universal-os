@@ -1256,6 +1256,10 @@ def pdf(machine):
     time.sleep(3)
     machine.shot('pdf-19')
     check('a change that is not saved is not thrown away without a question', bool(machine.page(f'return {is_open.replace("30000", "1000")}')))
+    # "Don't Save". The question would keep the next file waiting.
+    machine.step('click:604,431')
+    time.sleep(3)
+    check('after the answer the window closes', not machine.page(f'return {is_open.replace("30000", "1000")}'))
 
 
 def packed(**parts):
