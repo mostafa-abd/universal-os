@@ -584,7 +584,7 @@ function render() {
   return {
     className: 'drawing',
     title: 'Drawing',
-    heading: `<div class="title"><b dir="auto">${esc(titleOf(doc))}</b><small>${esc(about.filter(Boolean).join(' — '))}</small></div>`,
+    heading: `<div class="title"><b dir="auto">${esc(titleOf(doc))}</b><small>${esc(about.filter(Boolean).join(' · '))}</small></div>`,
     page: 'drawing',
     tools:
       toolGroup([

@@ -231,8 +231,11 @@ const AROUND = 2 * Math.PI * 54;
 
 const timerCard = (timer) => {
   const left = leftOf(timer);
-  const name = timer.label || lengthText(timer.seconds);
-  return `<article class="clock-timer ${timer.ends ? '' : 'held'}" data-key="${timer.id}"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="54"/><circle class="left" cx="60" cy="60" r="54" stroke-dasharray="${AROUND}" stroke-dashoffset="${AROUND * (1 - left / (timer.seconds * 1000))}" data-ring-of="${timer.id}"/></svg><strong data-left="${timer.id}" role="timer">${leftText(left)}</strong><span dir="auto">${esc(name)}</span><div>${toolGroup(
+  // Only what somebody has written stays as it is. The length is a text of the system.
+  const name = timer.label
+    ? `<span dir="auto">${esc(timer.label)}</span>`
+    : `<span>${lengthText(timer.seconds)}</span>`;
+  return `<article class="clock-timer ${timer.ends ? '' : 'held'}" data-key="${timer.id}"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="54"/><circle class="left" cx="60" cy="60" r="54" stroke-dasharray="${AROUND}" stroke-dashoffset="${AROUND * (1 - left / (timer.seconds * 1000))}" data-ring-of="${timer.id}"/></svg><strong data-left="${timer.id}" role="timer">${leftText(left)}</strong>${name}<div>${toolGroup(
     [
       {
         action: 'clock:hold',

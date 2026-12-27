@@ -529,7 +529,7 @@ function render() {
   const text = esc(doc.text.slice(0, PREVIEW));
   return {
     className: 'editor',
-    heading: `<div class="title"><b dir="auto">${esc(doc.name)}</b><small>${esc(about.filter(Boolean).join(' — '))}</small></div>`,
+    heading: `<div class="title"><b dir="auto">${esc(doc.name)}</b><small>${esc(about.filter(Boolean).join(' · '))}</small></div>`,
     page: 'text',
     tools:
       toolGroup([
