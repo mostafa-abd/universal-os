@@ -747,7 +747,7 @@
     "Auto": "تلقائي",
     "Auto is dark from 7 PM to 6 AM.": "الوضع التلقائي داكن من 7 مساءً حتى 6 صباحًا.",
     "Automatic": "تلقائي",
-    "Automatic ({})": "تلقائي ({})",
+    "Automatic ({t})": "تلقائي ({})",
     "Automatic updates": "تحديثات تلقائية",
     "Automation": "أتمتة",
     "Automations": "الأتمتة",

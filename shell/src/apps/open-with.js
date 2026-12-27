@@ -26,8 +26,9 @@ const canOpen = ({ kind, link }) =>
   !link && !['folder', 'app', 'launcher', 'installer'].includes(kind);
 
 /** The picture of an app as the bridge describes it: { id, name, icon, app }. */
-export function pictureOf({ app, icon }) {
-  const id = shellId(app ?? '');
+export function pictureOf({ id: file, app, icon }) {
+  // Brave brings its picture along in its own folder, where only the shell looks for it.
+  const id = file === 'brave-browser.desktop' ? 'browser' : shellId(app ?? '');
   if (systemApps[id] || findApp(id)) return iconFor(id);
   return icon ? imageIcon(esc(fileUrl(icon)), true) : iconFor('');
 }
