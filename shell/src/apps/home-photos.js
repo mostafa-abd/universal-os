@@ -646,7 +646,7 @@ export function homePhotos() {
     if (answer !== 'go') return;
     setPref(
       'photoAlbums',
-      prefs.photoAlbums.filter((one) => one !== album),
+      prefs.photoAlbums.filter((one) => one.id !== album.id),
     );
     for (const { state: tab } of tabStates(APP))
       if (tab.section === `album:${id}`) tab.section = 'library';
