@@ -623,13 +623,14 @@ fn give_room(store: &Store, least: u64, look: Option<&dyn Fn() -> Answer<u64>>, 
 }
 
 /// So much has to be free before a backup that brings `more`. `most` is what there would be without all
-/// the versions that may go. When it fits, but without the usual reserve, only that much goes.
+/// the versions that may go. When it fits, but without the usual reserve, only that much goes, and a
+/// little for the lists of the backup itself.
 fn goal(more: u64, least: u64, most: u64) -> Option<u64> {
     let wanted = more.saturating_add(least);
     match most {
         most if most < more => None,
         most if most >= wanted => Some(wanted),
-        _ => Some(more),
+        _ => Some(more.saturating_add(more / 50).min(most)),
     }
 }
 
@@ -723,7 +724,8 @@ mod tests {
     #[test]
     fn a_backup_that_just_fits_is_made() {
         assert_eq!(goal(4_500, 1_000, 9_000), Some(5_500));
-        assert_eq!(goal(4_500, 1_000, 5_000), Some(4_500), "old versions go although the usual reserve is not possible");
+        assert_eq!(goal(4_500, 1_000, 5_000), Some(4_590), "old versions go although the usual reserve is not possible");
+        assert_eq!(goal(4_500, 1_000, 4_510), Some(4_510));
         assert_eq!(goal(4_500, 1_000, 4_000), None);
         assert_eq!(goal(0, 1_000, 500), Some(0), "nothing goes when nobody knows that it helps");
     }
