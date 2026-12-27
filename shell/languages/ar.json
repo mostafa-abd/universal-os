@@ -8588,6 +8588,7 @@
     },
     "{} bit": "{} بت",
     "{} bytes": "{} بايت",
+    "{} bytes/s": "{} بايت/ث",
     "{} can make a new recovery key": "يستطيع {} إنشاء مفتاح استرداد جديد",
     "{} can then add and remove accounts, install drivers, and set limits for others.": "يستطيع {} بعدها إضافة الحسابات وإزالتها وتثبيت برامج التشغيل ووضع حدود للآخرين.",
     "{} can then no longer change accounts, drivers and the clock.": "لن يستطيع {} بعدها تغيير الحسابات وبرامج التشغيل والساعة.",
