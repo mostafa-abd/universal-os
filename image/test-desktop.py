@@ -204,17 +204,19 @@ def start(machine):
     machine.run(f"sed 's#/opt/brave.com/brave/brave#{PLACE}/between#; s#installed.json ]; then page#installed.json ] || [ -f {PLACE}/as-installed ]; then page#' /usr/libexec/universal-os/shell > {PLACE}/shell; chmod 755 {PLACE}/shell; mount --bind {PLACE}/shell /usr/libexec/universal-os/shell")
 
 
-def again(machine):
+def again(machine, tries=True):
     machine.run('systemctl stop universal-os.service', 90)
     machine.run('systemctl reset-failed universal-os.service; systemctl start universal-os.service')
-    ready(machine)
+    ready(machine, tries)
 
 
-def ready(machine):
+def ready(machine, tries=True):
     saver.wait_for_desktop(machine)
     for _ in range(25):
         try:
             if machine.page("return Boolean(globalThis.host && one('#dock [data-value=\"files\"]'))", 5):
+                if tries:
+                    machine.page("await until(() => one('.setup-cancel'), 3000); if (one('.setup-cancel')) act('setup:cancel')")
                 return
         except (RuntimeError, ValueError):
             pass
@@ -224,7 +226,7 @@ def ready(machine):
     raise RuntimeError('The desktop is not there. See no-desktop.png')
 
 
-def settings(machine, part, **changes):
+def settings(machine, part, tries=True, **changes):
     """Writes into the saved settings, while the desktop is stopped."""
     file = f'{HOME}/.local/share/universal-os/desktop/{part}.json'
     machine.run('systemctl stop universal-os.service', 90)
@@ -234,10 +236,39 @@ def settings(machine, part, **changes):
     saved['number'] = int(saved.get('number', 0)) + 1000
     machine.put(file, json.dumps(saved).encode(), owner='live')
     machine.run('systemctl reset-failed universal-os.service; systemctl start universal-os.service')
-    ready(machine)
+    ready(machine, tries)
 
 
 # ---------- The parts ----------
+
+
+def try_or_install(machine):
+    """The start from the medium leads straight to the installation, in both languages, and only once."""
+    look = "const page = () => one('.window[data-window=\"setup\"]'); const leave = () => one('.setup-cancel')?.textContent;"
+    settings(machine, 'settings', tries=False, wasWelcomed=False)
+    found = machine.page(look + '''
+      await until(() => page() && leave(), 15000);
+      const english = leave();
+      one('[data-action="setup:language"][data-value="ar"]')?.click();
+      await until(() => document.documentElement.lang === 'ar', 8000);
+      await wait(600);
+      return { english, arabic: leave(), goes: Boolean(one('.setup-go')) };
+    ''', 40)
+    machine.shot('try-or-install')
+    check('the installation opens by itself', found['english'] == 'Try Without Installing' and found['goes'], found)
+    check('it is in Arabic too', found['arabic'] not in (None, found['english']), found)
+    closed = machine.page(look + '''
+      one('[data-action="setup:language"][data-value="en"]').click();
+      await until(() => document.documentElement.lang === 'en', 8000);
+      one('.setup-cancel').click();
+      return Boolean(await until(() => !page()));
+    ''', 20)
+    check('it can be closed to try the system', closed)
+    again(machine, tries=False)
+    time.sleep(4)
+    check('whoever tries it is not asked again', not machine.page(look + 'return Boolean(page())'))
+    now = machine.page(look + "act('window:open', 'setup'); await until(leave); const now = leave(); act('window:close', 'setup'); return now")
+    check('the icon then opens it like any other window', now == 'Cancel', now)
 
 
 def every_page(machine):
@@ -1663,7 +1694,7 @@ def mouse_buttons(machine):
     machine.close_all()
 
 
-PARTS = [every_page, every_app, show_desktop, small_pictures, files, comes_back, tags, share, disk_image, notes, tabs, terminal, drawing, music, automations, words, spelling, sound_check, emoji, right_click, mouse_buttons, services, airplane, activity, reach, chats, files_of_apps, unknown_programs, arabic, locked, reports, robot, robot_arabic, long_running, full_memory, pdf, office_print]
+PARTS = [try_or_install, every_page, every_app, show_desktop, small_pictures, files, comes_back, tags, share, disk_image, notes, tabs, terminal, drawing, music, automations, words, spelling, sound_check, emoji, right_click, mouse_buttons, services, airplane, activity, reach, chats, files_of_apps, unknown_programs, arabic, locked, reports, robot, robot_arabic, long_running, full_memory, pdf, office_print]
 
 
 def why(machine):

@@ -90,6 +90,8 @@ const state = {
   news: '',
   metered: false,
   skips: false,
+  /** On the first page after the start from the medium. */
+  isStart: false,
 };
 
 const draw = () => renderWindow('setup');
@@ -423,9 +425,10 @@ function render() {
   const { title, text, html, next, ready = true, danger } = pages[state.step]();
   const place = stepsFor(answers).indexOf(state.step);
   const back = place > 0 ? `<button class="text-button" ${on('setup:back')}>Back</button>` : '';
+  const leave = state.isStart ? 'Try Without Installing' : 'Cancel';
   const cancel =
     place >= 0
-      ? `<button class="text-button setup-cancel" ${on('setup:cancel')} ${isRestoring() ? 'disabled' : ''}>Cancel</button>`
+      ? `<button class="text-button setup-cancel" ${on('setup:cancel')} ${isRestoring() ? 'disabled' : ''}>${leave}</button>`
       : '';
   const go = next
     ? `<button class="text-button ${danger ? 'setup-danger' : 'setup-go'}" ${on('setup:next')} ${ready ? '' : 'disabled'}>${next}</button>`
@@ -558,6 +561,7 @@ async function follow() {
 }
 
 function next() {
+  welcomed();
   if (['user', 'key'].includes(state.step)) {
     const problem =
       state.step === 'user'
@@ -585,6 +589,21 @@ function next() {
     return goTo('language');
   }
   move(1);
+}
+
+/** The start from the medium leads straight to the installation. Whoever closes it can try the system
+ * without installing it, and is not asked again. */
+export async function welcome() {
+  await follow();
+  if (prefs.wasWelcomed || state.step !== 'language') return;
+  state.isStart = true;
+  runAction('window:open', 'setup');
+}
+
+function welcomed() {
+  if (!state.isStart) return;
+  state.isStart = false;
+  setPref('wasWelcomed', true);
 }
 
 function move(by) {
@@ -616,6 +635,7 @@ export const setup = {
       'setup:next': next,
       'setup:back': () => move(-1),
       'setup:cancel': () => {
+        welcomed();
         answers = fresh();
         forgetMove();
         goTo('language');
@@ -666,6 +686,6 @@ export const setup = {
       draw();
       lookAtCost();
     });
-    follow();
+    welcome();
   },
 };

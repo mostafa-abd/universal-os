@@ -124,7 +124,7 @@ def is_like(picture, other, most=0.03):
 def with_level(text, level):
     """The saved settings with another level. The higher number is the one that the page takes."""
     file = json.loads(text) if text.strip() else {'format': 1, 'number': 0, 'data': {}}
-    file['data']['appRest'] = level
+    file['data'] |= {'appRest': level, 'wasWelcomed': True}
     file['number'] = int(file.get('number', 0)) + 1000
     return json.dumps(file)
 

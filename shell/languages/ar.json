@@ -193,6 +193,7 @@
     "A recovery key has {} groups of {} letters. This one has {} letters": "في مفتاح الاسترداد {} مجموعات من {} أحرف. في هذا {} حرفًا",
     "A red line under misspelled English words in Notes, Mail and Messages": "خط أحمر تحت الكلمات الإنجليزية الخاطئة في الملاحظات والبريد والرسائل",
     "A red line under misspelled words in Text Editor, Notes, Mail and all other places where you write in our apps. Right-click a word for suggestions": "خط أحمر تحت الكلمات الخاطئة في محرر النصوص والملاحظات والبريد وحيثما تكتب في تطبيقاتنا. انقر بالزر الأيمن على الكلمة للمساعدة",
+    "Try Without Installing": "التجربة دون تثبيت",
     "Unsaved text could not be restored": "تعذّرت استعادة نص غير محفوظ",
     "Updated: {t}": "حُدِّث: {}",
     "You can also right-click a folder in Files": "النقر بالزر الأيمن على مجلد في «الملفات» يفعل الشيء نفسه",

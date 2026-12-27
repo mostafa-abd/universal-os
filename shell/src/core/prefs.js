@@ -370,6 +370,8 @@ export const defaults = {
   language: 'en',
   /** Whether the choices from the installation were taken over. */
   hasStarted: false,
+  /** Whether the installation was shown after the start from the medium. */
+  wasWelcomed: false,
   /** Two letters, such as EG. null is the country of the time zone. */
   region: null,
   firstDay: 'auto',
