@@ -136,7 +136,8 @@ def is_like(picture, other, most=0.03):
 def with_level(text, level):
     """The saved settings with another level. The higher number is the one that the page takes."""
     file = json.loads(text) if text.strip() else {'format': 1, 'number': 0, 'data': {}}
-    file['data'] |= {'appRest': level, 'wasWelcomed': True}
+    # Always dark, or the pictures before and after differ when the sun rises in between.
+    file['data'] |= {'appRest': level, 'wasWelcomed': True, 'theme': 'dark'}
     file['number'] = int(file.get('number', 0)) + 1000
     return json.dumps(file)
 
@@ -278,7 +279,7 @@ def try_arithmetic():
     assert held(second) == {'memory': 80, 'swap': 4}, held(second)
     file = json.loads(with_level('{"format":1,"number":7,"data":{"theme":"dark"},"unread":{"x":1}}', 'strong'))
     assert file == {'format': 1, 'number': 1007, 'data': {'theme': 'dark', 'appRest': 'strong', 'wasWelcomed': True}, 'unread': {'x': 1}}, file
-    assert json.loads(with_level('', 'off'))['data'] == {'appRest': 'off', 'wasWelcomed': True}
+    assert json.loads(with_level('', 'off'))['data'] == {'appRest': 'off', 'wasWelcomed': True, 'theme': 'dark'}
     result = {**found, 'before': 1600, 'hidden': held(second), 'rested': held(second), 'woken': None, 'shown': 140.4}
     lines = table({'off': result, 'strong': {**result, 'woken': 12.6}}).splitlines()
     assert lines[0].split() == ['off', 'strong'] and lines[-2].split() == ['Woken', 'after', '-', '13', 'ms'], lines
