@@ -187,13 +187,21 @@ export const inRow = (words) => words.map(t).join(isTurned() ? '، ' : ', ');
 const texts = new WeakMap();
 const attributes = new WeakMap();
 
+/**
+ * A name that begins with a number, such as "7-Zip", would read "Zip-7" among Arabic words. The sign
+ * before it cannot be seen, and says that the number belongs to the letters behind it.
+ */
+const NUMBER_FIRST = /(?<![\p{L}\p{N}\p{M}_.,:/\\\u200e-])(?=\d[\d.]*-?[A-Za-z]{2})/gu;
+export const steady = (text) => text.replace(NUMBER_FIRST, '\u200e');
+
 function turnText(node) {
   if (texts.get(node)?.now === node.data) return;
   const source = node.data;
   const text = source.trim();
-  const found = text && look(text.replace(/\s+/g, ' '));
-  if (!found || node.parentElement?.closest(NOT_OURS)) return;
-  const now = source.replace(text, () => found);
+  const found = (text && look(text.replace(/\s+/g, ' '))) || text;
+  const turned = isTurned() ? steady(found) : found;
+  if (turned === text || node.parentElement?.closest(NOT_OURS)) return;
+  const now = source.replace(text, () => turned);
   texts.set(node, { source, now });
   node.data = now;
 }

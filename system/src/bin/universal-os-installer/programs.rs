@@ -519,6 +519,7 @@ impl Item {
             "id": self.id, "name": self.one.name, "version": self.one.version, "keep": true, "data": true, "way": self.way, "target": target,
             "offer": self.rule["offer"], "expect": expect, "why": why, "parts": self.parts(), "locked": self.locked,
             "stays": expect == "ready" && self.rule["signIn"] == "kept" && self.has_secret(), "again": self.is_gone(),
+            "account": self.rule["signIn"] != "none",
         })
     }
 }
@@ -737,6 +738,7 @@ mod tests {
         assert_eq!(chrome["locked"], json!(["C:\\Users\\Mona\\AppData\\Local\\Google\\Chrome\\User Data\\Profile 2\\Login Data"]));
         assert_eq!(notes["locked"], json!(["C:\\Users\\Mona\\AppData\\Roaming\\Trial Notes\\Local State"]));
         assert_eq!([&firefox["stays"], &chrome["stays"], &firefox["again"], &by_id(&list, &drawing)["again"]], [true, false, false, true]);
+        assert_eq!([&by_id(&list, "vlc")["account"], &chrome["account"], &notes["account"]], [false, true, true]);
         assert_eq!(by_id(&list, "whatsapp")["name"], "WhatsApp");
         assert_eq!(froms(by_id(&list, "trial-game"), "program"), ["E:\\Games\\Trial Game"]);
     }

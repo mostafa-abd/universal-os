@@ -431,7 +431,9 @@ pub fn files(root: &Path, drive: &str, unclear: &mut Unclear) -> Vec<Value> {
         let entries = items(users, &mut in_users);
         unclear.add_without(in_users, &NO_PEOPLE);
         let (people, loose): (Vec<_>, Vec<_>) = entries.into_iter().filter(|(name, _)| !is_one_of(name, &NO_PEOPLE)).partition(|(_, is_folder)| *is_folder);
-        let people: Vec<String> = people.into_iter().map(|(name, _)| name).collect();
+        let mut people: Vec<String> = people.into_iter().map(|(name, _)| name).collect();
+        // Whoever sits in front of the page comes first, and what belongs to nobody last.
+        people.sort_by_key(|name| (main.as_ref() != Some(name), name.eq_ignore_ascii_case("public")));
         for (name, _) in loose.iter().filter(|(name, _)| !name.eq_ignore_ascii_case("desktop.ini")) {
             add(&[called, name], format!("~/From Windows/{on_drive}/{called}/{name}"), "drive", "");
         }
@@ -1241,6 +1243,13 @@ pub mod tests {
             let inside = places.iter().enumerate().filter(|(other, path)| *other != at && Path::new(path).starts_with(place)).count();
             assert_eq!(inside, 0, "{place} in {places:?}");
         }
+    }
+
+    #[test]
+    fn the_person_of_this_windows_comes_first() {
+        let sample = Sample::new("order", &[("Users/Public/Documents/x", 1), ("Users/Adam/Notes/x", 1), ("Users/sam/Desktop/x", 1)]);
+        let all = files(&sample.0, "C", &mut Unclear::default());
+        assert_eq!(all.iter().map(|file| file["of"].as_str().unwrap()).collect::<Vec<_>>(), ["sam", "Adam", "Public"]);
     }
 
     #[test]

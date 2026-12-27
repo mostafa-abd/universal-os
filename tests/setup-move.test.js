@@ -147,6 +147,10 @@ test('a program says how it comes along, and promises nothing', () => {
   assert.equal(describeProgram(browser), 'Sample Browser for Linux is installed. You sign in once');
   assert.equal(describeProgram(tool), 'The version for Windows is used');
   assert.match(describeProgram({ ...tool, signin: 'x' }), /You should remain signed in/);
+  assert.equal(
+    describeProgram({ ...tool, expect: 'ask', account: false }),
+    'The version for Windows is used',
+  );
   const unknown = 'It is not known yet whether you will need to sign in.';
   assert.match(
     describeProgram({ ...tool, expect: 'ask', why: unknown }),

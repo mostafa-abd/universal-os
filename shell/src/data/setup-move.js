@@ -146,6 +146,8 @@ export function describeProgram(program) {
   // Nobody knows whether such a program has an account at all.
   if (program.again) return 'The version for Windows must be installed again';
   if (!ways[program.way]) return 'The version for Windows is tried';
+  // Some are only tried, and have no account.
+  if (program.account === false) return t(ways[program.way](program));
   const says = program.signin || program.stays || program.expect === 'ask';
   const sign = program.why?.startsWith('It is not known') ? 'unknown' : program.expect;
   return [ways[program.way](program), says ? signIns[sign] : ''].filter(Boolean).map(t).join('. ');

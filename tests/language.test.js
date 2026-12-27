@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import { test } from 'node:test';
-import { initLanguage, makeDictionary } from '../shell/src/core/language.js';
+import { initLanguage, makeDictionary, steady } from '../shell/src/core/language.js';
 import {
   negative,
   partsOf,
@@ -201,4 +201,12 @@ test('what our own store says about its apps is translated', async () => {
     said.filter((text) => !look(text)),
     [],
   );
+});
+
+test('a name that begins with a number stays in one piece among Arabic words', () => {
+  assert.equal(steady('يبدأ 7-Zip الآن'), 'يبدأ \u200e7-Zip الآن');
+  assert.equal(steady('«2048Game»'), '«\u200e2048Game»');
+  assert.equal(steady(steady('7-Zip')), steady('7-Zip'));
+  for (const text of ['بقي 7 دقائق', '12:30', 'Windows 11', 'v7-Zip', 'C:\\3dfiles', '5 م.ب'])
+    assert.equal(steady(text), text);
 });
