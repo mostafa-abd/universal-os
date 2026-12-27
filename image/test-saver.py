@@ -3,7 +3,8 @@
 memory, the processor time and the time until an app is back, with the saver off and with it on.
 
 Usage: ./test-saver.py image.iso folder-for-the-results [levels...]
-Levels are off, balanced and strong. Without a name, all of them run, each after a new start of the desktop.
+Levels are off, balanced, strong and low, which is balanced while memory runs low. Without a name, all of them
+run, each after a new start of the desktop.
 MEMORY=4096 is another size of the computer. Needs qemu-system-x86, ovmf and python3-pil.
 ./test-saver.py --check tries only the arithmetic, without a computer.
 """
@@ -19,9 +20,9 @@ spec = importlib.util.spec_from_file_location('keep', f'{here}/test-keep.py')
 keep = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(keep)
 
-LEVELS = ['off', 'balanced', 'strong']
+LEVELS = ['off', 'balanced', 'strong', 'low']
 # Until everything that can sleep does: the time of the level, the look before it, and some seconds more.
-SLEEPS_AFTER = {'off': 200, 'balanced': 200, 'strong': 70}
+SLEEPS_AFTER = {'off': 200, 'balanced': 200, 'strong': 70, 'low': 100}
 MEASURES = 60
 TARGET = 200
 MEGABYTE = 1 << 20
@@ -65,6 +66,17 @@ for path in glob.glob('/sys/fs/cgroup/user.slice/user-*.slice/user@*.service/app
     }
 print(json.dumps({'at': time.time(), 'free': memory['MemAvailable'], 'all': memory['MemTotal'], 'swap': memory['SwapTotal'] - memory['SwapFree'],
     'squeezed': int(squeezed[2]) if len(squeezed) > 2 else 0, 'busy': sum(times) - times[3] - times[4], 'ticks': os.sysconf('SC_CLK_TCK'), 'groups': groups}))
+'''
+
+# Takes memory until less than a quarter is free. It is locked, so the kernel cannot move it to zram.
+TAKE = r'''
+import ctypes, mmap, os, time
+free = lambda: {line.split(':')[0]: int(line.split()[1]) for line in open('/proc/meminfo')}
+ctypes.CDLL(None).mlockall(3)
+kept = []
+while free()['MemAvailable'] > free()['MemTotal'] * 0.18:
+    kept.append(bytearray(os.urandom(1 << 20)) * 8)
+time.sleep(3600)
 '''
 
 # From the wish to wake an app until the kernel lets it go on.
@@ -174,7 +186,7 @@ def set_level(machine, level, home):
     machine.run('systemctl stop universal-os.service', 90)
     frozen = machine.run("find /sys/fs/cgroup/user.slice -name cgroup.freeze -exec grep -slx 1 {} + 2> /dev/null || true").split()
     keep.check('no app stays asleep without the desktop', not frozen, frozen)
-    machine.put(file, with_level(machine.run(f"cat '{file}' 2> /dev/null || true"), level).encode(), owner='live')
+    machine.put(file, with_level(machine.run(f"cat '{file}' 2> /dev/null || true"), 'balanced' if level == 'low' else level).encode(), owner='live')
     machine.run('systemctl reset-failed universal-os.service; systemctl start universal-os.service')
     wait_for_desktop(machine)
 
@@ -225,6 +237,9 @@ def measure(machine, level):
     keep.check('the apps are hidden', not is_like(f'{machine.folder}/{level}-hidden.png', reference), f'see {level}-hidden.png')
     # The same computer before anything sleeps. Two computers are never quite alike.
     hidden = machine.look()
+    if level == 'low':
+        machine.put('/var/tmp/trial/take.py', TAKE.encode(), owner='root')
+        machine.run('systemd-run --quiet --collect --unit=trial-take --property=LimitMEMLOCK=infinity --property=OOMScoreAdjust=-1000 python3 /var/tmp/trial/take.py')
     time.sleep(SLEEPS_AFTER[level])
     first = machine.look()
     time.sleep(MEASURES)
@@ -246,6 +261,8 @@ def measure(machine, level):
         keep.check(f'an app wakes in less than {TARGET} ms', result['woken'] is not None and result['woken'] < TARGET, result['woken'])
         # It has to sleep again, or the next number would be that of an app that is awake.
         time.sleep(SLEEPS_AFTER[level])
+    if level == 'low':
+        machine.run('systemctl stop trial-take.service')
     result['shown'] = time_to_show(machine, reference)
     machine.shot(f'{level}-back')
     keep.check('the apps are back', result['shown'] is not None, f'see {level}-back.png')
@@ -260,12 +277,12 @@ def try_arithmetic():
     assert found == {'used': 1500, 'swap': 9, 'squeezed': 3, 'processor': 10.0, 'apps': 10.0, 'asleep': ['foot'], 'awake': ['brave']}, found
     assert held(second) == {'memory': 80, 'swap': 4}, held(second)
     file = json.loads(with_level('{"format":1,"number":7,"data":{"theme":"dark"},"unread":{"x":1}}', 'strong'))
-    assert file == {'format': 1, 'number': 1007, 'data': {'theme': 'dark', 'appRest': 'strong'}, 'unread': {'x': 1}}, file
-    assert json.loads(with_level('', 'off'))['data'] == {'appRest': 'off'}
+    assert file == {'format': 1, 'number': 1007, 'data': {'theme': 'dark', 'appRest': 'strong', 'wasWelcomed': True}, 'unread': {'x': 1}}, file
+    assert json.loads(with_level('', 'off'))['data'] == {'appRest': 'off', 'wasWelcomed': True}
     result = {**found, 'before': 1600, 'hidden': held(second), 'rested': held(second), 'woken': None, 'shown': 140.4}
     lines = table({'off': result, 'strong': {**result, 'woken': 12.6}}).splitlines()
     assert lines[0].split() == ['off', 'strong'] and lines[-2].split() == ['Woken', 'after', '-', '13', 'ms'], lines
-    for code in (START, LOOK, WAKE):
+    for code in (START, LOOK, TAKE, WAKE):
         compile(code, 'inside', 'exec')
     print('The arithmetic is right.')
 
