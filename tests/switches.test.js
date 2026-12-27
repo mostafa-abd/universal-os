@@ -53,7 +53,7 @@ const { runAction } = await import('../shell/src/core/actions.js');
 const { initPlaces } = await import('../shell/src/apps/places-pane.js');
 const { initPrintersPane, openPrintersPane, printersPane } =
   await import('../shell/src/apps/printers-pane.js');
-const { initRegionPane, openRegionPane, regionPane } =
+const { finishLater, initRegionPane, openRegionPane, regionPane } =
   await import('../shell/src/apps/region-pane.js');
 const { initTextPane, textPane } = await import('../shell/src/apps/text-pane.js');
 const { openWindow, setAppRenderer } = await import('../shell/src/shell/windows.js');
@@ -81,6 +81,35 @@ test('apps get plain formats again when they shall not follow the region', async
   await rest(1000);
   assert.match(told('region.set')[1], /LC_TIME/);
   assert.match(regionPane(), /after they are opened again/);
+});
+
+test('the last language counts, also when the one before it takes longer', async () => {
+  const before = told('region.set').length;
+  let finish;
+  answers['region.set'] = () => new Promise((resolve) => (finish = resolve));
+  setPref('language', 'ar');
+  await rest(900);
+  setPref('language', 'en');
+  await rest(900);
+  assert.equal(told('region.set').length, before + 1, 'the second one waits');
+  answers['region.set'] = () => ({ ready: true });
+  finish({ ready: true });
+  await rest();
+  assert.match(told('region.set').at(-1), /"LANG":\["en_US"\]/);
+});
+
+test('a language that did not reach the apps before the end is told at the next start', async () => {
+  const start = async (wish) => {
+    const before = told('region.set').length;
+    answers['region.state'] = () => ({ ready: true, wish });
+    await finishLater();
+    await rest();
+    return told('region.set').slice(before);
+  };
+  const [now] = await start({ LANG: ['ar_EG'] });
+  assert.match(now, /"LANG":\["en_US"\]/);
+  const { clock, ...names } = JSON.parse(now);
+  assert.deepEqual(await start({ clock, ...names }), [], 'nothing to say when it arrived');
 });
 
 test('a printer that was refused can be added again', async () => {

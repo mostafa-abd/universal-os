@@ -98,6 +98,9 @@ const SHARED = [
 /** "none", "working", "ready", or the reason why it did not work. */
 let apps = 'none';
 let waiting;
+/** The change on its way, and whether another one came meanwhile. */
+let going = null;
+let isDue = false;
 
 function appRows() {
   if (!system) return '';
@@ -137,8 +140,7 @@ async function untellApps() {
   draw();
 }
 
-async function tellApps() {
-  if (!system) return draw();
+async function tellOnce() {
   if (!prefs.regionInApps) return untellApps();
   apps = 'working';
   draw();
@@ -147,6 +149,19 @@ async function tellApps() {
     ({ message }) => message,
   );
   draw();
+}
+
+/** One after the other: the last choice counts, however long the one before it takes. */
+function tellApps() {
+  if (!system) return draw();
+  isDue = true;
+  going ??= (async () => {
+    while (isDue) {
+      isDue = false;
+      await tellOnce();
+    }
+  })().finally(() => (going = null));
+  return going;
 }
 
 export async function openRegionPane() {
@@ -215,11 +230,26 @@ export const regionPane = () =>
   ) +
   appRows();
 
-/** The formats need the internet once, and right after the installation there may be none yet. */
-async function finishLater() {
-  if (!system || !prefs.regionInApps || (!prefs.region && prefs.language === 'en')) return;
+/** Whether apps were last told what is chosen now. The bridge sorts the names. */
+const isTold = (wish) =>
+  Object.entries(appLocales()).every(
+    ([kind, names]) => JSON.stringify(wish?.[kind]) === JSON.stringify(names),
+  );
+
+/**
+ * The formats need the internet once, and right after the installation there may be none yet. A
+ * change can also be lost, when the computer goes off right after it.
+ */
+export async function finishLater() {
+  if (!system) return;
   const state = await call('region.state').catch(() => null);
-  if (!state || state.ready) return;
+  if (!state) return;
+  if (state.ready) {
+    if (prefs.regionInApps && isTold(state.wish)) return;
+    if (apps === 'none') apps = 'ready';
+    return tellApps();
+  }
+  if (!prefs.regionInApps || (!prefs.region && prefs.language === 'en')) return;
   if (navigator.onLine) tellApps();
   else window.addEventListener('online', tellApps, { once: true });
 }

@@ -17,6 +17,10 @@ const LANGUAGES: &str = "/usr/share/universal-os/languages";
 /// LANG is the language, and the others are what a region has its own way for.
 pub const KINDS: [&str; 6] = ["LANG", "LC_TIME", "LC_NUMERIC", "LC_MONETARY", "LC_PAPER", "LC_MEASUREMENT"];
 
+/// Beside what was found for it, the file keeps what the page asked for, so that the page can see
+/// whether its last choice arrived.
+const WISH: &str = "wish";
+
 fn file() -> PathBuf {
     home().join(".config/universal-os/region.json")
 }
@@ -62,7 +66,10 @@ pub fn prepare() {
 
 pub fn call(name: &str, args: &[Value]) -> Answer<Value> {
     match name {
-        "region.state" => Ok(json!({ "ready": !words(&chosen(), &made()).is_empty() })),
+        "region.state" => {
+            let chosen = chosen();
+            Ok(json!({ "ready": !words(&chosen, &made()).is_empty(), "wish": chosen.get(WISH) }))
+        }
         "region.language" => language(args.first().and_then(Value::as_str).unwrap_or_default()),
         "region.set" if args.first().is_some_and(Value::is_null) => forget(),
         "region.set" => set(args.first().unwrap_or(&Value::Null)),
@@ -111,9 +118,11 @@ fn set(wish: &Value) -> Answer<Value> {
     if words.is_empty() {
         return Err("The formats of this region could not be created".into());
     }
+    let mut kept = chosen.clone();
+    kept.insert(WISH.into(), wish.clone());
     let place = file();
     fs::create_dir_all(place.parent().unwrap_or(&place)).map_err(why)?;
-    safe::write(&place, Value::from(chosen.clone()).to_string().as_bytes(), 0o644).map_err(why)?;
+    safe::write(&place, Value::from(kept).to_string().as_bytes(), 0o644).map_err(why)?;
     tell_others(&chosen, &words, wish["clock"].as_str());
     set_words(words);
     Ok(json!({ "ready": true }))
@@ -219,6 +228,9 @@ mod tests {
         assert_eq!(words.len(), KINDS.len() + 1);
         assert_eq!(words[1], ("LC_TIME".into(), "ar_EG.UTF-8".into()));
         assert!(super::words(&Map::new(), &made).is_empty());
+        let mut kept = chosen;
+        kept.insert(WISH.into(), json!({ "LANG": ["ar_EG"], "clock": "12h" }));
+        assert_eq!(super::words(&kept, &made), words);
         fs::remove_dir_all(made).unwrap();
     }
 }
