@@ -1,1121 +1,237 @@
 {
   "version": 1,
   "apps": {
-    "linux-app.xemu.xemu": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "0.8.136",
-      "memory": 617,
-      "disk": 34,
-      "seconds": 1
-    },
-    "linux-app.zen_browser.zen": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "1.28b",
-      "memory": 907,
-      "disk": 444,
-      "seconds": 2
-    },
-    "linux-cc.arduino.IDE2": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "2.3.11",
-      "memory": 1092,
-      "disk": 576,
-      "seconds": 2
-    },
-    "linux-com.bambulab.BambuStudio": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "2.9.2.65PublicRelease",
-      "memory": 1291,
-      "disk": 1004,
-      "seconds": 1
-    },
-    "linux-com.bitwarden.desktop": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "2026.11.2",
-      "memory": 375,
-      "disk": 556,
-      "seconds": 1
-    },
-    "linux-com.brave.Browser": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "1.101.68",
-      "memory": 468,
-      "disk": 537,
-      "seconds": 1
-    },
-    "linux-com.calibre_ebook.calibre": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "9.20.0",
-      "memory": 190,
-      "disk": 974,
-      "seconds": 1
-    },
-    "linux-com.discordapp.Discord": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "1.0.177",
-      "memory": 879,
-      "disk": 591,
-      "seconds": 4
-    },
-    "linux-com.epicgames.launcher": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "0.139.0",
-      "memory": 734,
-      "disk": 156,
-      "seconds": 3
-    },
-    "linux-com.github.Matoking.protontricks": {
-      "result": "fails",
-      "date": "2026-12-24",
-      "version": "1.15.2",
-      "why": "window",
-      "disk": 37,
-      "problem": "It needs Steam first."
-    },
-    "linux-com.github.PintaProject.Pinta": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "3.1.2",
-      "memory": 370,
-      "disk": 131,
-      "seconds": 3
-    },
-    "linux-com.github.maoschanz.drawing": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "1.0.2",
-      "memory": 96,
-      "disk": 25,
-      "seconds": 1
-    },
-    "linux-com.github.qarmin.czkawka": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "10.0.0",
-      "memory": 201,
-      "disk": 41,
-      "seconds": 2
-    },
-    "linux-com.github.tchx84.Flatseal": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "2.4.1",
-      "memory": 335,
-      "disk": 2,
-      "seconds": 2
-    },
-    "linux-com.github.wwmm.easyeffects": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "8.3.3",
-      "memory": 357,
-      "disk": 81,
-      "seconds": 2
-    },
-    "linux-com.github.xournalpp.xournalpp": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "1.3.8",
-      "memory": 97,
-      "disk": 245,
-      "seconds": 1
-    },
-    "linux-com.google.Chrome": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "159.0.8154.112-1",
-      "memory": 317,
-      "disk": 504,
-      "seconds": 1
-    },
-    "linux-com.heroicgameslauncher.hgl": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "v2.22.4",
-      "memory": 973,
-      "disk": 622,
-      "seconds": 2
-    },
-    "linux-com.ktechpit.whatsie": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "6.3.0",
-      "memory": 433,
-      "disk": 338,
-      "seconds": 1
-    },
-    "linux-com.mattjakeman.ExtensionManager": {
-      "result": "fails",
-      "date": "2026-12-24",
-      "version": "0.7.0",
-      "memory": 257,
-      "disk": 3,
-      "seconds": 1,
-      "problem": "It is only for the GNOME desktop."
-    },
-    "linux-com.moonlight_stream.Moonlight": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "6.2.0",
-      "memory": 316,
-      "disk": 19,
-      "seconds": 1
-    },
-    "linux-com.obsproject.Studio": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "33.0.3",
-      "memory": 369,
-      "disk": 590,
-      "seconds": 2
-    },
-    "linux-com.play0ad.zeroad": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "0.28.0",
-      "memory": 360,
-      "disk": 3690,
-      "seconds": 2
-    },
-    "linux-com.rustdesk.RustDesk": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "1.5.5",
-      "memory": 331,
-      "disk": 93,
-      "seconds": 1
-    },
-    "linux-com.spotify.Client": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "1.2.95.453.g0eeebbed",
-      "memory": 697,
-      "disk": 401,
-      "seconds": 1
-    },
-    "linux-com.stremio.Stremio": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "1.3.1",
-      "memory": 492,
-      "disk": 134,
-      "seconds": 2
-    },
-    "linux-com.usebottles.bottles": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "67.12",
-      "memory": 397,
-      "disk": 535,
-      "seconds": 3
-    },
-    "linux-com.visualstudio.code": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "1.151.1",
-      "memory": 975,
-      "disk": 1018,
-      "seconds": 1
-    },
-    "linux-com.vscodium.codium": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "1.143.17232",
-      "memory": 690,
-      "disk": 616,
-      "seconds": 2
-    },
-    "linux-com.vysp3r.ProtonPlus": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "0.6.10",
-      "memory": 411,
-      "disk": 5,
-      "seconds": 2
-    },
-    "linux-dev.vencord.Vesktop": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "1.7.3",
-      "memory": 323,
-      "disk": 302,
-      "seconds": 1
-    },
-    "linux-edu.mit.Scratch": {
-      "result": "fails",
-      "date": "2026-12-24",
-      "version": "3.32.0",
-      "why": "window",
-      "memory": 780,
-      "disk": 509,
-      "problem": "It did not start without a graphics card."
-    },
-    "linux-fr.handbrake.ghb": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "1.12.0",
-      "memory": 306,
-      "disk": 133,
-      "seconds": 2
-    },
+    "linux-app.xemu.xemu": { "result": "works", "date": "2026-12-26", "version": "0.8.136", "memory": 617, "disk": 34, "seconds": 1 },
+    "linux-app.zen_browser.zen": { "result": "works", "date": "2026-12-26", "version": "1.28b", "memory": 909, "disk": 444, "seconds": 2 },
+    "linux-cc.arduino.IDE2": { "result": "works", "date": "2026-12-26", "version": "2.3.11", "memory": 1090, "disk": 577, "seconds": 1 },
+    "linux-com.bambulab.BambuStudio": { "result": "works", "date": "2026-12-26", "version": "2.9.2.65PublicRelease", "memory": 1272, "disk": 1004, "seconds": 1 },
+    "linux-com.bitwarden.desktop": { "result": "works", "date": "2026-12-26", "version": "2026.11.2", "memory": 373, "disk": 556, "seconds": 1 },
+    "linux-com.brave.Browser": { "result": "works", "date": "2026-12-26", "version": "1.101.68", "memory": 470, "disk": 537, "seconds": 1 },
+    "linux-com.calibre_ebook.calibre": { "result": "works", "date": "2026-12-26", "version": "9.20.0", "memory": 188, "disk": 974, "seconds": 1 },
+    "linux-com.discordapp.Discord": { "result": "works", "date": "2026-12-26", "version": "1.0.177", "memory": 845, "disk": 591, "seconds": 4 },
+    "linux-com.epicgames.launcher": { "result": "works", "date": "2026-12-26", "version": "0.139.0", "memory": 738, "disk": 156, "seconds": 2 },
+    "linux-com.github.Matoking.protontricks": { "result": "fails", "date": "2026-12-26", "version": "1.15.2", "why": "window", "disk": 37, "problem": "It needs Steam first." },
+    "linux-com.github.PintaProject.Pinta": { "result": "works", "date": "2026-12-26", "version": "3.1.2", "memory": 364, "disk": 131, "seconds": 2 },
+    "linux-com.github.maoschanz.drawing": { "result": "works", "date": "2026-12-26", "version": "1.0.2", "memory": 96, "disk": 25, "seconds": 1 },
+    "linux-com.github.qarmin.czkawka": { "result": "works", "date": "2026-12-24", "version": "10.0.0", "memory": 201, "disk": 41, "seconds": 2 },
+    "linux-com.github.tchx84.Flatseal": { "result": "works", "date": "2026-12-26", "version": "2.4.1", "memory": 337, "disk": 2, "seconds": 3 },
+    "linux-com.github.wwmm.easyeffects": { "result": "works", "date": "2026-12-26", "version": "8.3.3", "memory": 357, "disk": 81, "seconds": 2 },
+    "linux-com.github.xournalpp.xournalpp": { "result": "works", "date": "2026-12-26", "version": "1.3.8", "memory": 96, "disk": 245, "seconds": 1 },
+    "linux-com.google.Chrome": { "result": "works", "date": "2026-12-26", "version": "159.0.8154.112-1", "memory": 319, "disk": 504, "seconds": 1 },
+    "linux-com.heroicgameslauncher.hgl": { "result": "works", "date": "2026-12-26", "version": "v2.22.4", "memory": 977, "disk": 622, "seconds": 2 },
+    "linux-com.ktechpit.whatsie": { "result": "works", "date": "2026-12-26", "version": "6.3.0", "memory": 438, "disk": 338, "seconds": 1 },
+    "linux-com.mattjakeman.ExtensionManager": { "result": "fails", "date": "2026-12-26", "version": "0.7.0", "memory": 257, "disk": 3, "seconds": 2, "problem": "It is only for the GNOME desktop." },
+    "linux-com.moonlight_stream.Moonlight": { "result": "works", "date": "2026-12-26", "version": "6.2.0", "memory": 315, "disk": 19, "seconds": 1 },
+    "linux-com.obsproject.Studio": { "result": "works", "date": "2026-12-26", "version": "33.0.3", "memory": 365, "disk": 590, "seconds": 2 },
+    "linux-com.play0ad.zeroad": { "result": "works", "date": "2026-12-26", "version": "0.28.0", "memory": 358, "disk": 3690, "seconds": 2 },
+    "linux-com.rustdesk.RustDesk": { "result": "works", "date": "2026-12-26", "version": "1.5.5", "memory": 337, "disk": 93, "seconds": 1 },
+    "linux-com.spotify.Client": { "result": "works", "date": "2026-12-26", "version": "1.2.95.453.g0eeebbed", "memory": 696, "disk": 401, "seconds": 1 },
+    "linux-com.stremio.Stremio": { "result": "works", "date": "2026-12-26", "version": "1.3.1", "memory": 487, "disk": 134, "seconds": 2 },
+    "linux-com.usebottles.bottles": { "result": "works", "date": "2026-12-26", "version": "67.13", "memory": 398, "disk": 593, "seconds": 3 },
+    "linux-com.visualstudio.code": { "result": "works", "date": "2026-12-26", "version": "1.151.1", "memory": 991, "disk": 1018, "seconds": 1 },
+    "linux-com.vscodium.codium": { "result": "works", "date": "2026-12-26", "version": "1.143.17232", "memory": 692, "disk": 616, "seconds": 2 },
+    "linux-com.vysp3r.ProtonPlus": { "result": "works", "date": "2026-12-26", "version": "0.6.10", "memory": 410, "disk": 5, "seconds": 2 },
+    "linux-dev.vencord.Vesktop": { "result": "works", "date": "2026-12-26", "version": "1.7.3", "memory": 324, "disk": 302, "seconds": 1 },
+    "linux-edu.mit.Scratch": { "result": "fails", "date": "2026-12-26", "version": "3.32.0", "why": "window", "memory": 782, "disk": 509, "problem": "It did not start without a graphics card." },
+    "linux-fr.handbrake.ghb": { "result": "works", "date": "2026-12-26", "version": "1.12.0", "memory": 306, "disk": 133, "seconds": 3 },
     "linux-im.riot.Riot": {
       "result": "works",
-      "date": "2026-12-24",
+      "date": "2026-12-26",
       "version": "1.12.38",
       "memory": 376,
       "disk": 512,
       "seconds": 2,
       "problem": "It asks at the start whether it may use weaker encryption, because there is no keyring here."
     },
-    "linux-io.dbeaver.DBeaverCommunity": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "26.3.0",
-      "memory": 353,
-      "disk": 357,
-      "seconds": 6
-    },
-    "linux-io.freetubeapp.FreeTube": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "v0.26.1-beta",
-      "memory": 328,
-      "disk": 314,
-      "seconds": 1
-    },
-    "linux-io.github.kolunmi.Bazaar": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "0.10.2",
-      "memory": 462,
-      "disk": 25,
-      "seconds": 2
-    },
-    "linux-io.github.peazip.PeaZip": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "11.5.0",
-      "memory": 86,
-      "disk": 38,
-      "seconds": 2
-    },
-    "linux-io.github.phase1geo.minder": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "3.1.0",
-      "memory": 327,
-      "disk": 56,
-      "seconds": 4
-    },
+    "linux-io.dbeaver.DBeaverCommunity": { "result": "works", "date": "2026-12-26", "version": "26.3.0", "memory": 344, "disk": 357, "seconds": 5 },
+    "linux-io.freetubeapp.FreeTube": { "result": "works", "date": "2026-12-26", "version": "v0.26.1-beta", "memory": 328, "disk": 314, "seconds": 1 },
+    "linux-io.github.kolunmi.Bazaar": { "result": "works", "date": "2026-12-26", "version": "0.10.2", "memory": 469, "disk": 25, "seconds": 1 },
+    "linux-io.github.peazip.PeaZip": { "result": "works", "date": "2026-12-26", "version": "11.5.0", "memory": 84, "disk": 38, "seconds": 2 },
+    "linux-io.github.phase1geo.minder": { "result": "works", "date": "2026-12-26", "version": "3.1.0", "memory": 327, "disk": 56, "seconds": 4 },
     "linux-io.github.shiftey.Desktop": {
       "result": "fails",
-      "date": "2026-12-24",
+      "date": "2026-12-26",
       "version": "3.4.13-linux1",
       "why": "window",
-      "memory": 378,
+      "memory": 379,
       "disk": 451,
       "problem": "It did not start without a graphics card."
     },
-    "linux-io.gitlab.adhami3310.Impression": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "3.8.0",
-      "memory": 278,
-      "disk": 14,
-      "seconds": 2
-    },
-    "linux-io.gitlab.librewolf-community": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "162.0.1-1",
-      "memory": 855,
-      "disk": 507,
-      "seconds": 2
-    },
-    "linux-io.missioncenter.MissionCenter": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "1.2.0",
-      "memory": 375,
-      "disk": 34,
-      "seconds": 3
-    },
-    "linux-it.mijorus.gearlever": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "4.6.2",
-      "memory": 262,
-      "disk": 24,
-      "seconds": 2
-    },
-    "linux-md.obsidian.Obsidian": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "1.16.2",
-      "memory": 426,
-      "disk": 618,
-      "seconds": 1
-    },
-    "linux-net.ankiweb.Anki": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "26.11",
-      "memory": 181,
-      "disk": 403,
-      "seconds": 1
-    },
-    "linux-net.cozic.joplin_desktop": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "3.7.24",
-      "memory": 907,
-      "disk": 680,
-      "seconds": 5
-    },
-    "linux-net.davidotek.pupgui2": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "2.16.0",
-      "memory": 156,
-      "disk": 276,
-      "seconds": 1
-    },
-    "linux-net.kuribo64.melonDS": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "1.1",
-      "memory": 66,
-      "disk": 8,
-      "seconds": 1
-    },
-    "linux-net.lutris.Lutris": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "0.5.23",
-      "memory": 174,
-      "disk": 1007,
-      "seconds": 2
-    },
-    "linux-net.scribus.Scribus": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "1.6.5",
-      "memory": 184,
-      "disk": 261,
-      "seconds": 1
-    },
-    "linux-net.supertuxkart.SuperTuxKart": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "1.5",
-      "memory": 662,
-      "disk": 798,
-      "seconds": 1
-    },
-    "linux-no.mifi.losslesscut": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "3.69.0",
-      "memory": 476,
-      "disk": 441,
-      "seconds": 2
-    },
-    "linux-org.DolphinEmu.dolphin-emu": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "2609b",
-      "memory": 138,
-      "disk": 54,
-      "seconds": 1
-    },
-    "linux-org.audacityteam.Audacity": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "4.0.2",
-      "memory": 418,
-      "disk": 193,
-      "seconds": 1
-    },
-    "linux-org.blender.Blender": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "5.3",
-      "memory": 819,
-      "disk": 1099,
-      "seconds": 1
-    },
-    "linux-org.chromium.Chromium": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "159.0.8154.112",
-      "memory": 357,
-      "disk": 412,
-      "seconds": 1
-    },
-    "linux-org.darktable.Darktable": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "5.6.2",
-      "memory": 213,
-      "disk": 210,
-      "seconds": 1
-    },
-    "linux-org.fedoraproject.MediaWriter": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "5.3.2",
-      "memory": 227,
-      "disk": 4,
-      "seconds": 1
-    },
-    "linux-org.filezillaproject.Filezilla": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "3.72.1",
-      "memory": 119,
-      "disk": 37,
-      "seconds": 1
-    },
-    "linux-org.freecad.FreeCAD": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "26.3.0",
-      "memory": 448,
-      "disk": 1135,
-      "seconds": 1
-    },
-    "linux-org.geany.Geany": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "2.1.0",
-      "memory": 64,
-      "disk": 202,
-      "seconds": 1
-    },
-    "linux-org.geogebra.GeoGebra": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "6-0-804-0",
-      "memory": 253,
-      "disk": 311,
-      "seconds": 2
-    },
-    "linux-org.gimp.GIMP": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "3.2.8",
-      "memory": 171,
-      "disk": 252,
-      "seconds": 1
-    },
-    "linux-org.gnome.Boxes": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "50.2",
-      "memory": 265,
-      "disk": 339,
-      "seconds": 1
-    },
-    "linux-org.gnome.Chess": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "50.1",
-      "memory": 260,
-      "disk": 3,
-      "seconds": 2
-    },
-    "linux-org.gnome.meld": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "3.24.1",
-      "memory": 90,
-      "disk": 13,
-      "seconds": 1
-    },
-    "linux-org.godotengine.Godot": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "4.8",
-      "memory": 408,
-      "disk": 160,
-      "seconds": 1
-    },
-    "linux-org.inkscape.Inkscape": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "1.4.4",
-      "memory": 124,
-      "disk": 305,
-      "seconds": 1
-    },
-    "linux-org.kde.digikam": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "9.2.0",
-      "memory": 157,
-      "disk": 988,
-      "seconds": 1
-    },
-    "linux-org.kde.gcompris": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "26.2",
-      "memory": 367,
-      "disk": 95,
-      "seconds": 1
-    },
-    "linux-org.kde.kdenlive": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "26.12.0",
-      "memory": 311,
-      "disk": 266,
-      "seconds": 1
-    },
-    "linux-org.kde.kpat": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "26.12.0",
-      "memory": 156,
-      "disk": 19,
-      "seconds": 1
-    },
-    "linux-org.kde.krita": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "5.3.5",
-      "memory": 574,
-      "disk": 600,
-      "seconds": 1
-    },
-    "linux-org.kde.okular": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "26.12.0",
-      "memory": 97,
-      "disk": 96,
-      "seconds": 1
-    },
-    "linux-org.keepassxc.KeePassXC": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "2.8.0",
-      "memory": 77,
-      "disk": 50,
-      "seconds": 1
-    },
-    "linux-org.kicad.KiCad": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "10.0.9",
-      "memory": 210,
-      "disk": 1016,
-      "seconds": 2
-    },
-    "linux-org.kiwix.desktop": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "2.4.1",
-      "memory": 307,
-      "disk": 182,
-      "seconds": 1
-    },
-    "linux-org.libreoffice.LibreOffice": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "26.8.4.1",
-      "memory": 339,
-      "disk": 807,
-      "seconds": 3
-    },
-    "linux-org.libretro.RetroArch": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "1.22.2",
-      "memory": 381,
-      "disk": 693,
-      "seconds": 2
-    },
-    "linux-org.localsend.localsend_app": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "1.19.1",
-      "memory": 307,
-      "disk": 58,
-      "seconds": 1
-    },
-    "linux-org.luanti.luanti": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "5.18.1",
-      "memory": 195,
-      "disk": 29,
-      "seconds": 1
-    },
-    "linux-org.mozilla.firefox": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "162.0.2",
-      "memory": 791,
-      "disk": 352,
-      "seconds": 3
-    },
-    "linux-org.mozilla.thunderbird": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "162.0",
-      "memory": 649,
-      "disk": 360,
-      "seconds": 2
-    },
-    "linux-org.musescore.MuseScore": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "4.7.5",
-      "memory": 458,
-      "disk": 234,
-      "seconds": 2
-    },
-    "linux-org.onlyoffice.desktopeditors": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "10.0.0",
-      "memory": 509,
-      "disk": 1104,
-      "seconds": 1
-    },
-    "linux-org.ppsspp.PPSSPP": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "2.0.2",
-      "memory": 220,
-      "disk": 54,
-      "seconds": 1
-    },
-    "linux-org.prismlauncher.PrismLauncher": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "12.0.0",
-      "memory": 115,
-      "disk": 88,
-      "seconds": 1
-    },
-    "linux-org.qbittorrent.qBittorrent": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "5.3.1",
-      "memory": 62,
-      "disk": 26,
-      "seconds": 1
-    },
-    "linux-org.remmina.Remmina": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "1.4.44",
-      "memory": 119,
-      "disk": 28,
-      "seconds": 1
-    },
-    "linux-org.shotcut.Shotcut": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "26.11.15",
-      "memory": 364,
-      "disk": 244,
-      "seconds": 2
-    },
+    "linux-io.gitlab.adhami3310.Impression": { "result": "works", "date": "2026-12-26", "version": "3.8.0", "memory": 279, "disk": 14, "seconds": 2 },
+    "linux-io.gitlab.librewolf-community": { "result": "works", "date": "2026-12-26", "version": "162.0.1-1", "memory": 1012, "disk": 507, "seconds": 2 },
+    "linux-io.missioncenter.MissionCenter": { "result": "works", "date": "2026-12-26", "version": "1.2.0", "memory": 386, "disk": 34, "seconds": 4 },
+    "linux-it.mijorus.gearlever": { "result": "works", "date": "2026-12-26", "version": "4.6.2", "memory": 261, "disk": 24, "seconds": 2 },
+    "linux-md.obsidian.Obsidian": { "result": "works", "date": "2026-12-26", "version": "1.16.2", "memory": 424, "disk": 618, "seconds": 1 },
+    "linux-net.ankiweb.Anki": { "result": "works", "date": "2026-12-26", "version": "26.11", "memory": 184, "disk": 403, "seconds": 1 },
+    "linux-net.cozic.joplin_desktop": { "result": "works", "date": "2026-12-26", "version": "3.7.27", "memory": 1044, "disk": 680, "seconds": 4 },
+    "linux-net.davidotek.pupgui2": { "result": "works", "date": "2026-12-26", "version": "2.16.0", "memory": 155, "disk": 276, "seconds": 1 },
+    "linux-net.kuribo64.melonDS": { "result": "works", "date": "2026-12-26", "version": "1.1", "memory": 66, "disk": 8, "seconds": 1 },
+    "linux-net.lutris.Lutris": { "result": "works", "date": "2026-12-26", "version": "0.5.23", "memory": 181, "disk": 1007, "seconds": 2 },
+    "linux-net.scribus.Scribus": { "result": "works", "date": "2026-12-26", "version": "1.6.5", "memory": 182, "disk": 261, "seconds": 1 },
+    "linux-net.supertuxkart.SuperTuxKart": { "result": "works", "date": "2026-12-26", "version": "1.5", "memory": 663, "disk": 798, "seconds": 1 },
+    "linux-no.mifi.losslesscut": { "result": "works", "date": "2026-12-26", "version": "3.69.0", "memory": 475, "disk": 441, "seconds": 2 },
+    "linux-org.DolphinEmu.dolphin-emu": { "result": "works", "date": "2026-12-26", "version": "2612", "memory": 135, "disk": 55, "seconds": 1 },
+    "linux-org.audacityteam.Audacity": { "result": "works", "date": "2026-12-26", "version": "4.0.2", "memory": 421, "disk": 193, "seconds": 1 },
+    "linux-org.blender.Blender": { "result": "works", "date": "2026-12-26", "version": "5.3", "memory": 826, "disk": 1099, "seconds": 1 },
+    "linux-org.chromium.Chromium": { "result": "works", "date": "2026-12-26", "version": "159.0.8154.112", "memory": 356, "disk": 412, "seconds": 1 },
+    "linux-org.darktable.Darktable": { "result": "works", "date": "2026-12-26", "version": "5.8.0", "memory": 218, "disk": 229, "seconds": 1 },
+    "linux-org.fedoraproject.MediaWriter": { "result": "works", "date": "2026-12-26", "version": "5.3.2", "memory": 236, "disk": 4, "seconds": 1 },
+    "linux-org.filezillaproject.Filezilla": { "result": "works", "date": "2026-12-26", "version": "3.72.1", "memory": 117, "disk": 37, "seconds": 1 },
+    "linux-org.freecad.FreeCAD": { "result": "works", "date": "2026-12-26", "version": "26.3.0", "memory": 453, "disk": 1135, "seconds": 1 },
+    "linux-org.geany.Geany": { "result": "works", "date": "2026-12-26", "version": "2.1.0", "memory": 65, "disk": 202, "seconds": 1 },
+    "linux-org.geogebra.GeoGebra": { "result": "works", "date": "2026-12-26", "version": "6-0-804-0", "memory": 251, "disk": 311, "seconds": 2 },
+    "linux-org.gimp.GIMP": { "result": "works", "date": "2026-12-26", "version": "3.2.8", "memory": 170, "disk": 252, "seconds": 1 },
+    "linux-org.gnome.Boxes": { "result": "works", "date": "2026-12-26", "version": "50.2", "memory": 262, "disk": 339, "seconds": 1 },
+    "linux-org.gnome.Chess": { "result": "works", "date": "2026-12-26", "version": "50.1", "memory": 266, "disk": 3, "seconds": 2 },
+    "linux-org.gnome.baobab": { "result": "works", "date": "2026-12-26", "version": "50.0", "memory": 218, "disk": 2, "seconds": 1 },
+    "linux-org.gnome.meld": { "result": "works", "date": "2026-12-26", "version": "3.24.1", "memory": 91, "disk": 13, "seconds": 1 },
+    "linux-org.godotengine.Godot": { "result": "works", "date": "2026-12-26", "version": "4.8", "memory": 408, "disk": 160, "seconds": 1 },
+    "linux-org.inkscape.Inkscape": { "result": "works", "date": "2026-12-26", "version": "1.4.4", "memory": 124, "disk": 305, "seconds": 1 },
+    "linux-org.kde.digikam": { "result": "works", "date": "2026-12-26", "version": "9.2.0", "memory": 159, "disk": 988, "seconds": 1 },
+    "linux-org.kde.gcompris": { "result": "works", "date": "2026-12-26", "version": "26.2", "memory": 365, "disk": 95, "seconds": 1 },
+    "linux-org.kde.kdenlive": { "result": "works", "date": "2026-12-26", "version": "26.12.0", "memory": 312, "disk": 266, "seconds": 1 },
+    "linux-org.kde.kpat": { "result": "works", "date": "2026-12-26", "version": "26.12.0", "memory": 155, "disk": 19, "seconds": 1 },
+    "linux-org.kde.krita": { "result": "works", "date": "2026-12-26", "version": "5.3.5", "memory": 574, "disk": 600, "seconds": 1 },
+    "linux-org.kde.okular": { "result": "works", "date": "2026-12-26", "version": "26.12.0", "memory": 96, "disk": 96, "seconds": 1 },
+    "linux-org.keepassxc.KeePassXC": { "result": "works", "date": "2026-12-26", "version": "2.8.0", "memory": 80, "disk": 50, "seconds": 1 },
+    "linux-org.kicad.KiCad": { "result": "works", "date": "2026-12-26", "version": "10.0.9", "memory": 206, "disk": 1016, "seconds": 2 },
+    "linux-org.kiwix.desktop": { "result": "works", "date": "2026-12-26", "version": "2.4.1", "memory": 308, "disk": 182, "seconds": 1 },
+    "linux-org.libreoffice.LibreOffice": { "result": "works", "date": "2026-12-26", "version": "26.8.4.1", "memory": 343, "disk": 807, "seconds": 2 },
+    "linux-org.libretro.RetroArch": { "result": "works", "date": "2026-12-26", "version": "1.22.2", "memory": 380, "disk": 693, "seconds": 2 },
+    "linux-org.localsend.localsend_app": { "result": "works", "date": "2026-12-26", "version": "1.19.1", "memory": 302, "disk": 58, "seconds": 1 },
+    "linux-org.luanti.luanti": { "result": "works", "date": "2026-12-26", "version": "5.18.1", "memory": 191, "disk": 29, "seconds": 1 },
+    "linux-org.mozilla.firefox": { "result": "works", "date": "2026-12-26", "version": "162.0.2", "memory": 805, "disk": 352, "seconds": 3 },
+    "linux-org.mozilla.thunderbird": { "result": "works", "date": "2026-12-26", "version": "162.0", "memory": 648, "disk": 360, "seconds": 2 },
+    "linux-org.musescore.MuseScore": { "result": "works", "date": "2026-12-26", "version": "4.7.5", "memory": 460, "disk": 234, "seconds": 2 },
+    "linux-org.onlyoffice.desktopeditors": { "result": "works", "date": "2026-12-26", "version": "10.0.5", "memory": 522, "disk": 1196, "seconds": 1 },
+    "linux-org.ppsspp.PPSSPP": { "result": "works", "date": "2026-12-26", "version": "2.0.2", "memory": 219, "disk": 54, "seconds": 1 },
+    "linux-org.prismlauncher.PrismLauncher": { "result": "works", "date": "2026-12-26", "version": "12.0.0", "memory": 116, "disk": 88, "seconds": 1 },
+    "linux-org.qbittorrent.qBittorrent": { "result": "works", "date": "2026-12-26", "version": "5.3.2", "memory": 62, "disk": 26, "seconds": 1 },
+    "linux-org.remmina.Remmina": { "result": "works", "date": "2026-12-26", "version": "1.4.44", "memory": 120, "disk": 28, "seconds": 1 },
+    "linux-org.shotcut.Shotcut": { "result": "works", "date": "2026-12-26", "version": "26.11.15", "memory": 365, "disk": 244, "seconds": 2 },
     "linux-org.signal.Signal": {
       "result": "works",
-      "date": "2026-12-24",
+      "date": "2026-12-26",
       "version": "8.39.3",
       "memory": 43,
       "disk": 374,
       "seconds": 1,
       "problem": "It asks at the start whether it may keep its key without a password."
     },
-    "linux-org.stellarium.Stellarium": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "26.3",
-      "memory": 1363,
-      "disk": 717,
-      "seconds": 2
-    },
-    "linux-org.strawberrymusicplayer.strawberry": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "1.2.31",
-      "memory": 131,
-      "disk": 23,
-      "seconds": 2
-    },
-    "linux-org.telegram.desktop": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "7.5.4",
-      "memory": 416,
-      "disk": 283,
-      "seconds": 2
-    },
-    "linux-org.torproject.torbrowser-launcher": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "0.3.9",
-      "memory": 532,
-      "disk": 262,
-      "seconds": 1
-    },
-    "linux-org.tuxpaint.Tuxpaint": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "0.9.35",
-      "memory": 281,
-      "disk": 153,
-      "seconds": 1
-    },
-    "linux-org.videolan.VLC": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "3.0.24",
-      "memory": 112,
-      "disk": 149,
-      "seconds": 1
-    },
-    "linux-org.vinegarhq.Sober": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "1.8.0",
-      "memory": 323,
-      "disk": 18,
-      "seconds": 3
-    },
-    "linux-org.zotero.Zotero": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "11.0",
-      "memory": 392,
-      "disk": 287,
-      "seconds": 1
-    },
-    "linux-us.zoom.Zoom": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "7.2.5.6661",
-      "memory": 833,
-      "disk": 1014,
-      "seconds": 2
-    },
-    "web-adobe-lightroom": { "result": "works", "date": "2026-12-24", "memory": 686, "seconds": 1 },
-    "web-airbnb": { "result": "works", "date": "2026-12-24", "memory": 768, "seconds": 1 },
-    "web-amazon-kindle": { "result": "works", "date": "2026-12-24", "memory": 504, "seconds": 1 },
-    "web-amazon-prime-video": {
-      "result": "works",
-      "date": "2026-12-24",
-      "memory": 759,
-      "seconds": 1
-    },
-    "web-amazon-shopping": { "result": "works", "date": "2026-12-24", "memory": 807, "seconds": 1 },
-    "web-bitwarden": { "result": "works", "date": "2026-12-24", "memory": 572, "seconds": 1 },
-    "web-booking-com": { "result": "works", "date": "2026-12-24", "memory": 805, "seconds": 1 },
-    "web-canva": { "result": "works", "date": "2026-12-24", "memory": 699, "seconds": 1 },
-    "web-capcut": { "result": "works", "date": "2026-12-24", "memory": 660, "seconds": 1 },
-    "web-chatgpt": { "result": "works", "date": "2026-12-24", "memory": 539, "seconds": 1 },
-    "web-discord": { "result": "works", "date": "2026-12-24", "memory": 770, "seconds": 1 },
-    "web-disney-": { "result": "works", "date": "2026-12-24", "memory": 808, "seconds": 1 },
-    "web-duolingo": { "result": "works", "date": "2026-12-24", "memory": 1050, "seconds": 1 },
-    "web-excalidraw": { "result": "works", "date": "2026-12-24", "memory": 528, "seconds": 1 },
-    "web-facebook": { "result": "works", "date": "2026-12-24", "memory": 656, "seconds": 1 },
-    "web-figma": { "result": "works", "date": "2026-12-24", "memory": 1213, "seconds": 1 },
-    "web-gmail": { "result": "works", "date": "2026-12-24", "memory": 553, "seconds": 1 },
-    "web-google-calendar": { "result": "works", "date": "2026-12-24", "memory": 623, "seconds": 1 },
-    "web-google-docs": { "result": "works", "date": "2026-12-24", "memory": 564, "seconds": 1 },
-    "web-google-drive": { "result": "works", "date": "2026-12-24", "memory": 622, "seconds": 1 },
-    "web-google-gemini": { "result": "works", "date": "2026-12-24", "memory": 777, "seconds": 1 },
-    "web-google-maps": { "result": "works", "date": "2026-12-24", "memory": 710, "seconds": 1 },
-    "web-google-meet": { "result": "works", "date": "2026-12-24", "memory": 627, "seconds": 1 },
-    "web-google-messages": { "result": "works", "date": "2026-12-24", "memory": 555, "seconds": 1 },
-    "web-google-photos": { "result": "works", "date": "2026-12-24", "memory": 925, "seconds": 1 },
-    "web-google-sheets": { "result": "works", "date": "2026-12-24", "memory": 558, "seconds": 1 },
-    "web-google-translate": {
-      "result": "works",
-      "date": "2026-12-24",
-      "memory": 521,
-      "seconds": 1
-    },
-    "web-grammarly": { "result": "works", "date": "2026-12-24", "memory": 652, "seconds": 1 },
-    "web-instagram": { "result": "works", "date": "2026-12-24", "memory": 556, "seconds": 1 },
-    "web-keynote": { "result": "works", "date": "2026-12-24", "memory": 555, "seconds": 1 },
-    "web-linkedin": { "result": "works", "date": "2026-12-24", "memory": 690, "seconds": 1 },
-    "web-mbc-shahid": { "result": "works", "date": "2026-12-24", "memory": 916, "seconds": 1 },
-    "web-messenger": { "result": "works", "date": "2026-12-24", "memory": 655, "seconds": 1 },
-    "web-microsoft-365": { "result": "works", "date": "2026-12-24", "memory": 527, "seconds": 1 },
-    "web-microsoft-excel": { "result": "works", "date": "2026-12-24", "memory": 534, "seconds": 1 },
-    "web-microsoft-onedrive": {
-      "result": "works",
-      "date": "2026-12-24",
-      "memory": 744,
-      "seconds": 1
-    },
-    "web-microsoft-onenote": {
-      "result": "works",
-      "date": "2026-12-24",
-      "memory": 534,
-      "seconds": 1
-    },
-    "web-microsoft-outlook": {
-      "result": "works",
-      "date": "2026-12-24",
-      "memory": 793,
-      "seconds": 1
-    },
-    "web-microsoft-powerpoint": {
-      "result": "works",
-      "date": "2026-12-24",
-      "memory": 538,
-      "seconds": 1
-    },
-    "web-microsoft-teams": { "result": "works", "date": "2026-12-24", "memory": 562, "seconds": 1 },
-    "web-microsoft-word": { "result": "works", "date": "2026-12-24", "memory": 532, "seconds": 1 },
-    "web-netflix": { "result": "works", "date": "2026-12-24", "memory": 708, "seconds": 1 },
-    "web-notion": { "result": "works", "date": "2026-12-24", "memory": 813, "seconds": 1 },
-    "web-numbers": { "result": "works", "date": "2026-12-24", "memory": 550, "seconds": 1 },
-    "web-onedrive": { "result": "works", "date": "2026-12-24", "memory": 744, "seconds": 1 },
-    "web-pages": { "result": "works", "date": "2026-12-24", "memory": 548, "seconds": 1 },
-    "web-photopea": { "result": "works", "date": "2026-12-24", "memory": 477, "seconds": 1 },
-    "web-pinterest": { "result": "works", "date": "2026-12-24", "memory": 727, "seconds": 1 },
-    "web-shahid": { "result": "works", "date": "2026-12-24", "memory": 900, "seconds": 1 },
-    "web-shein": { "result": "works", "date": "2026-12-24", "memory": 791, "seconds": 1 },
-    "web-slack": { "result": "works", "date": "2026-12-24", "memory": 1189, "seconds": 1 },
-    "web-snapchat": { "result": "works", "date": "2026-12-24", "memory": 867, "seconds": 1 },
-    "web-soundcloud": { "result": "works", "date": "2026-12-24", "memory": 799, "seconds": 1 },
-    "web-spotify": { "result": "works", "date": "2026-12-24", "memory": 791, "seconds": 1 },
-    "web-telegram": { "result": "works", "date": "2026-12-24", "memory": 604, "seconds": 1 },
-    "web-terabox": { "result": "works", "date": "2026-12-24", "memory": 662, "seconds": 1 },
-    "web-threads": { "result": "works", "date": "2026-12-24", "memory": 552, "seconds": 1 },
-    "web-tiktok": { "result": "works", "date": "2026-12-24", "memory": 990, "seconds": 1 },
-    "web-trello": { "result": "works", "date": "2026-12-24", "memory": 729, "seconds": 1 },
-    "web-twitch": { "result": "works", "date": "2026-12-24", "memory": 823, "seconds": 1 },
-    "web-whatsapp": { "result": "works", "date": "2026-12-24", "memory": 723, "seconds": 1 },
-    "web-x": { "result": "works", "date": "2026-12-24", "memory": 615, "seconds": 1 },
-    "web-youtube": { "result": "works", "date": "2026-12-24", "memory": 712, "seconds": 1 },
-    "web-youtube-music": { "result": "works", "date": "2026-12-24", "memory": 694, "seconds": 1 },
-    "web-zoom": { "result": "works", "date": "2026-12-24", "memory": 535, "seconds": 1 },
-    "winget-7zip.7zip": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "26.06",
-      "memory": 119,
-      "disk": 362,
-      "seconds": 2
-    },
-    "winget-AIMP.AIMP": { "result": "fails", "date": "2026-12-24", "why": "install" },
-    "winget-AutoHotkey.AutoHotkey": { "result": "fails", "date": "2026-12-24", "why": "install" },
-    "winget-Bandisoft.Bandizip": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "8.03",
-      "memory": 202,
-      "disk": 401,
-      "seconds": 2
-    },
-    "winget-Bandisoft.Honeyview": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "5.53",
-      "memory": 164,
-      "disk": 385,
-      "seconds": 2
-    },
-    "winget-Cyanfish.NAPS2": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "8.6.1",
-      "memory": 362,
-      "disk": 518,
-      "seconds": 3
-    },
-    "winget-Daum.PotPlayer": {
-      "result": "fails",
-      "date": "2026-12-24",
-      "version": "26.10.21.0",
-      "why": "window",
-      "memory": 180,
-      "disk": 546
-    },
-    "winget-DominikReichl.KeePass": {
-      "result": "fails",
-      "date": "2026-12-24",
-      "version": "2.62.0",
-      "why": "window",
-      "disk": 365
-    },
-    "winget-FastStone.Viewer": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "8.5",
-      "memory": 158,
-      "disk": 389,
-      "seconds": 2
-    },
-    "winget-FlorianHeidenreich.Mp3tag": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "3.37.2",
-      "memory": 161,
-      "disk": 384,
-      "seconds": 2
-    },
-    "winget-Foxit.FoxitReader": { "result": "fails", "date": "2026-12-24", "why": "install" },
-    "winget-Ghisler.TotalCommander": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "11.58.1",
-      "memory": 146,
-      "disk": 378,
-      "seconds": 2
-    },
-    "winget-Greenshot.Greenshot": {
-      "result": "fails",
-      "date": "2026-12-24",
-      "version": "1.3.328",
-      "why": "window",
-      "disk": 366
-    },
-    "winget-IrfanSkiljan.IrfanView": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "4.76",
-      "memory": 115,
-      "disk": 365,
-      "seconds": 2
-    },
-    "winget-MediaArea.MediaInfo.GUI": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "26.12",
-      "memory": 147,
-      "disk": 382,
-      "seconds": 2
-    },
-    "winget-Notepad++.Notepad++": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "8.9.9.1",
-      "memory": 141,
-      "disk": 377,
-      "seconds": 2
-    },
-    "winget-PeterPawlowski.foobar2000": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "2.26.5",
-      "memory": 145,
-      "disk": 381,
-      "seconds": 2
-    },
-    "winget-RARLab.WinRAR": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "7.30.0",
-      "memory": 134,
-      "disk": 365,
-      "seconds": 2
-    },
-    "winget-SublimeHQ.SublimeText.4": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "4.0.0.421500",
-      "memory": 211,
-      "disk": 425,
-      "seconds": 3
-    },
-    "winget-SumatraPDF.SumatraPDF": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "3.6.1",
-      "memory": 141,
-      "disk": 384,
-      "seconds": 2
-    },
-    "winget-TGRMNSoftware.BulkRenameUtility": {
-      "result": "fails",
-      "date": "2026-12-24",
-      "why": "install"
-    },
-    "winget-TeXstudio.TeXstudio": {
-      "result": "fails",
-      "date": "2026-12-24",
-      "version": "4.9.10",
-      "memory": 327,
-      "disk": 933,
-      "seconds": 2,
-      "problem": "It stops with an error of its own in Wine."
-    },
-    "winget-WinDirStat.WinDirStat": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "2.9.3",
-      "memory": 128,
-      "disk": 361,
-      "seconds": 2
-    },
-    "winget-WinMerge.WinMerge": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "2.16.60.2",
-      "memory": 124,
-      "disk": 428,
-      "seconds": 2
-    },
-    "winget-WinSCP.WinSCP": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "6.7.2",
-      "memory": 183,
-      "disk": 455,
-      "seconds": 3
-    },
-    "winget-Winamp.Winamp": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "5.92.0.10042",
-      "memory": 158,
-      "disk": 399,
-      "seconds": 2
-    },
-    "winget-XnSoft.XnViewMP": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "1.12.4.0",
-      "memory": 257,
-      "disk": 592,
-      "seconds": 2
-    },
-    "winget-clsid2.mpc-hc": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "2.8.7",
-      "memory": 260,
-      "disk": 434,
-      "seconds": 2
-    },
-    "winget-dotPDN.PaintDotNet": { "result": "fails", "date": "2026-12-24", "why": "install" },
-    "winget-voidtools.Everything": {
-      "result": "works",
-      "date": "2026-12-24",
-      "version": "1.4.1.1032",
-      "memory": 124,
-      "disk": 361,
-      "seconds": 1
-    }
+    "linux-org.stellarium.Stellarium": { "result": "works", "date": "2026-12-26", "version": "26.3", "memory": 1474, "disk": 717, "seconds": 2 },
+    "linux-org.strawberrymusicplayer.strawberry": { "result": "works", "date": "2026-12-26", "version": "1.2.31", "memory": 132, "disk": 23, "seconds": 2 },
+    "linux-org.telegram.desktop": { "result": "works", "date": "2026-12-26", "version": "7.5.4", "memory": 417, "disk": 283, "seconds": 2 },
+    "linux-org.torproject.torbrowser-launcher": { "result": "works", "date": "2026-12-26", "version": "0.3.9", "memory": 544, "disk": 262, "seconds": 1 },
+    "linux-org.tuxpaint.Tuxpaint": { "result": "works", "date": "2026-12-26", "version": "0.9.35", "memory": 281, "disk": 153, "seconds": 1 },
+    "linux-org.videolan.VLC": { "result": "works", "date": "2026-12-26", "version": "3.0.24", "memory": 109, "disk": 149, "seconds": 1 },
+    "linux-org.vinegarhq.Sober": { "result": "works", "date": "2026-12-26", "version": "1.8.0", "memory": 321, "disk": 18, "seconds": 4 },
+    "linux-org.zotero.Zotero": { "result": "works", "date": "2026-12-26", "version": "11.0", "memory": 390, "disk": 287, "seconds": 2 },
+    "linux-us.zoom.Zoom": { "result": "works", "date": "2026-12-26", "version": "7.2.5.6661", "memory": 838, "disk": 1014, "seconds": 2 },
+    "web-adobe-lightroom": { "result": "works", "date": "2026-12-26", "memory": 686, "seconds": 1 },
+    "web-airbnb": { "result": "works", "date": "2026-12-26", "memory": 789, "seconds": 1 },
+    "web-amazon-kindle": { "result": "works", "date": "2026-12-26", "memory": 485, "seconds": 1 },
+    "web-amazon-prime-video": { "result": "works", "date": "2026-12-26", "memory": 780, "seconds": 1 },
+    "web-amazon-shopping": { "result": "works", "date": "2026-12-26", "memory": 755, "seconds": 1 },
+    "web-apple-music": { "result": "works", "date": "2026-12-26", "memory": 782, "seconds": 1 },
+    "web-apple-podcasts": { "result": "works", "date": "2026-12-26", "memory": 660, "seconds": 1 },
+    "web-apple-tv": { "result": "works", "date": "2026-12-26", "memory": 879, "seconds": 1 },
+    "web-bitwarden": { "result": "works", "date": "2026-12-26", "memory": 575, "seconds": 1 },
+    "web-booking-com": { "result": "works", "date": "2026-12-26", "memory": 801, "seconds": 1 },
+    "web-canva": { "result": "works", "date": "2026-12-26", "memory": 667, "seconds": 1 },
+    "web-capcut": { "result": "works", "date": "2026-12-26", "memory": 653, "seconds": 1 },
+    "web-chatgpt": { "result": "works", "date": "2026-12-26", "memory": 535, "seconds": 1 },
+    "web-discord": { "result": "works", "date": "2026-12-26", "memory": 766, "seconds": 1 },
+    "web-disney-": { "result": "works", "date": "2026-12-26", "memory": 865, "seconds": 1 },
+    "web-duolingo": { "result": "works", "date": "2026-12-26", "memory": 1054, "seconds": 1 },
+    "web-excalidraw": { "result": "works", "date": "2026-12-26", "memory": 531, "seconds": 1 },
+    "web-facebook": { "result": "works", "date": "2026-12-26", "memory": 655, "seconds": 1 },
+    "web-figma": { "result": "works", "date": "2026-12-26", "memory": 1187, "seconds": 1 },
+    "web-find-my": { "result": "works", "date": "2026-12-26", "memory": 516, "seconds": 1 },
+    "web-gmail": { "result": "works", "date": "2026-12-26", "memory": 553, "seconds": 1 },
+    "web-google-calendar": { "result": "works", "date": "2026-12-26", "memory": 609, "seconds": 1 },
+    "web-google-docs": { "result": "works", "date": "2026-12-26", "memory": 564, "seconds": 1 },
+    "web-google-drive": { "result": "works", "date": "2026-12-26", "memory": 624, "seconds": 1 },
+    "web-google-forms": { "result": "works", "date": "2026-12-26", "memory": 561, "seconds": 1 },
+    "web-google-gemini": { "result": "works", "date": "2026-12-26", "memory": 764, "seconds": 1 },
+    "web-google-maps": { "result": "works", "date": "2026-12-26", "memory": 684, "seconds": 1 },
+    "web-google-meet": { "result": "works", "date": "2026-12-26", "memory": 626, "seconds": 1 },
+    "web-google-messages": { "result": "works", "date": "2026-12-26", "memory": 553, "seconds": 1 },
+    "web-google-photos": { "result": "works", "date": "2026-12-26", "memory": 924, "seconds": 1 },
+    "web-google-sheets": { "result": "works", "date": "2026-12-26", "memory": 555, "seconds": 1 },
+    "web-google-slides": { "result": "works", "date": "2026-12-26", "memory": 556, "seconds": 1 },
+    "web-google-translate": { "result": "works", "date": "2026-12-26", "memory": 524, "seconds": 1 },
+    "web-grammarly": { "result": "works", "date": "2026-12-26", "memory": 652, "seconds": 1 },
+    "web-icloud": { "result": "works", "date": "2026-12-26", "memory": 539, "seconds": 1 },
+    "web-icloud-mail": { "result": "works", "date": "2026-12-26", "memory": 605, "seconds": 1 },
+    "web-icloud-notes": { "result": "works", "date": "2026-12-26", "memory": 544, "seconds": 1 },
+    "web-icloud-photos": { "result": "works", "date": "2026-12-26", "memory": 544, "seconds": 1 },
+    "web-instagram": { "result": "works", "date": "2026-12-26", "memory": 548, "seconds": 1 },
+    "web-keynote": { "result": "works", "date": "2026-12-26", "memory": 535, "seconds": 1 },
+    "web-linkedin": { "result": "works", "date": "2026-12-26", "memory": 728, "seconds": 1 },
+    "web-mbc-shahid": { "result": "works", "date": "2026-12-26", "memory": 901, "seconds": 1 },
+    "web-messenger": { "result": "works", "date": "2026-12-26", "memory": 651, "seconds": 1 },
+    "web-microsoft-365": { "result": "works", "date": "2026-12-26", "memory": 528, "seconds": 1 },
+    "web-microsoft-excel": { "result": "works", "date": "2026-12-26", "memory": 532, "seconds": 1 },
+    "web-microsoft-forms": { "result": "works", "date": "2026-12-26", "memory": 584, "seconds": 1 },
+    "web-microsoft-onedrive": { "result": "works", "date": "2026-12-26", "memory": 731, "seconds": 1 },
+    "web-microsoft-onenote": { "result": "works", "date": "2026-12-26", "memory": 530, "seconds": 1 },
+    "web-microsoft-outlook": { "result": "works", "date": "2026-12-26", "memory": 754, "seconds": 1 },
+    "web-microsoft-powerpoint": { "result": "works", "date": "2026-12-26", "memory": 535, "seconds": 1 },
+    "web-microsoft-teams": { "result": "works", "date": "2026-12-26", "memory": 561, "seconds": 1 },
+    "web-microsoft-word": { "result": "works", "date": "2026-12-26", "memory": 533, "seconds": 1 },
+    "web-netflix": { "result": "works", "date": "2026-12-26", "memory": 702, "seconds": 1 },
+    "web-notion": { "result": "works", "date": "2026-12-26", "memory": 785, "seconds": 1 },
+    "web-numbers": { "result": "works", "date": "2026-12-26", "memory": 537, "seconds": 1 },
+    "web-onedrive": { "result": "works", "date": "2026-12-26", "memory": 734, "seconds": 1 },
+    "web-pages": { "result": "works", "date": "2026-12-26", "memory": 531, "seconds": 1 },
+    "web-photopea": { "result": "works", "date": "2026-12-26", "memory": 479, "seconds": 1 },
+    "web-pinterest": { "result": "works", "date": "2026-12-26", "memory": 661, "seconds": 1 },
+    "web-shahid": { "result": "works", "date": "2026-12-26", "memory": 903, "seconds": 1 },
+    "web-shein": { "result": "works", "date": "2026-12-26", "memory": 770, "seconds": 1 },
+    "web-slack": { "result": "works", "date": "2026-12-26", "memory": 1299, "seconds": 1 },
+    "web-snapchat": { "result": "works", "date": "2026-12-26", "memory": 923, "seconds": 1 },
+    "web-soundcloud": { "result": "works", "date": "2026-12-26", "memory": 623, "seconds": 1 },
+    "web-spotify": { "result": "works", "date": "2026-12-26", "memory": 793, "seconds": 1 },
+    "web-telegram": { "result": "works", "date": "2026-12-26", "memory": 594, "seconds": 1 },
+    "web-terabox": { "result": "works", "date": "2026-12-26", "memory": 660, "seconds": 1 },
+    "web-threads": { "result": "works", "date": "2026-12-26", "memory": 552, "seconds": 1 },
+    "web-tiktok": { "result": "works", "date": "2026-12-26", "memory": 938, "seconds": 1 },
+    "web-trello": { "result": "works", "date": "2026-12-26", "memory": 739, "seconds": 1 },
+    "web-twitch": { "result": "works", "date": "2026-12-26", "memory": 819, "seconds": 1 },
+    "web-whatsapp": { "result": "works", "date": "2026-12-26", "memory": 718, "seconds": 1 },
+    "web-x": { "result": "works", "date": "2026-12-26", "memory": 618, "seconds": 1 },
+    "web-youtube": { "result": "works", "date": "2026-12-26", "memory": 725, "seconds": 1 },
+    "web-youtube-music": { "result": "works", "date": "2026-12-26", "memory": 683, "seconds": 1 },
+    "web-zoom": { "result": "works", "date": "2026-12-26", "memory": 533, "seconds": 1 },
+    "winget-7zip.7zip": { "result": "works", "date": "2026-12-26", "version": "26.06", "memory": 120, "disk": 362, "seconds": 2 },
+    "winget-AIMP.AIMP": { "result": "fails", "date": "2026-12-26", "why": "install" },
+    "winget-AutoHotkey.AutoHotkey": { "result": "fails", "date": "2026-12-26", "why": "install" },
+    "winget-Bandisoft.Bandizip": { "result": "works", "date": "2026-12-26", "version": "8.03", "memory": 203, "disk": 401, "seconds": 3 },
+    "winget-Bandisoft.Honeyview": { "result": "works", "date": "2026-12-26", "version": "5.53", "memory": 163, "disk": 385, "seconds": 2 },
+    "winget-Cyanfish.NAPS2": { "result": "works", "date": "2026-12-26", "version": "8.6.1", "memory": 358, "disk": 518, "seconds": 2 },
+    "winget-Daum.PotPlayer": { "result": "fails", "date": "2026-12-26", "version": "26.10.21.0", "why": "window", "memory": 178, "disk": 546 },
+    "winget-DominikReichl.KeePass": { "result": "fails", "date": "2026-12-26", "version": "2.62.0", "why": "window", "disk": 365 },
+    "winget-FastStone.Viewer": { "result": "works", "date": "2026-12-26", "version": "8.5", "memory": 158, "disk": 389, "seconds": 2 },
+    "winget-FlorianHeidenreich.Mp3tag": { "result": "works", "date": "2026-12-26", "version": "3.37.2", "memory": 163, "disk": 384, "seconds": 2 },
+    "winget-Foxit.FoxitReader": { "result": "fails", "date": "2026-12-26", "why": "install" },
+    "winget-Ghisler.TotalCommander": { "result": "works", "date": "2026-12-26", "version": "11.58.1", "memory": 146, "disk": 378, "seconds": 2 },
+    "winget-Greenshot.Greenshot": { "result": "fails", "date": "2026-12-26", "version": "1.3.328", "why": "window", "disk": 366 },
+    "winget-IrfanSkiljan.IrfanView": { "result": "works", "date": "2026-12-26", "version": "4.76", "memory": 117, "disk": 365, "seconds": 2 },
+    "winget-MediaArea.MediaInfo.GUI": { "result": "works", "date": "2026-12-26", "version": "26.12", "memory": 146, "disk": 382, "seconds": 1 },
+    "winget-Notepad++.Notepad++": { "result": "works", "date": "2026-12-26", "version": "8.9.9.1", "memory": 140, "disk": 377, "seconds": 3 },
+    "winget-PeterPawlowski.foobar2000": { "result": "works", "date": "2026-12-26", "version": "2.26.5", "memory": 146, "disk": 381, "seconds": 2 },
+    "winget-RARLab.WinRAR": { "result": "works", "date": "2026-12-26", "version": "7.30.0", "memory": 131, "disk": 365, "seconds": 1 },
+    "winget-SublimeHQ.SublimeText.4": { "result": "works", "date": "2026-12-26", "version": "4.0.0.421500", "memory": 212, "disk": 425, "seconds": 3 },
+    "winget-SumatraPDF.SumatraPDF": { "result": "works", "date": "2026-12-26", "version": "3.6.1", "memory": 143, "disk": 384, "seconds": 2 },
+    "winget-TGRMNSoftware.BulkRenameUtility": { "result": "fails", "date": "2026-12-26", "why": "install" },
+    "winget-TeXstudio.TeXstudio": { "result": "fails", "date": "2026-12-26", "version": "4.9.10", "memory": 327, "disk": 933, "seconds": 2, "problem": "It stops with an error of its own in Wine." },
+    "winget-WinDirStat.WinDirStat": { "result": "works", "date": "2026-12-26", "version": "2.9.3", "memory": 128, "disk": 361, "seconds": 2 },
+    "winget-WinMerge.WinMerge": { "result": "works", "date": "2026-12-26", "version": "2.16.60.2", "memory": 124, "disk": 428, "seconds": 2 },
+    "winget-WinSCP.WinSCP": { "result": "works", "date": "2026-12-26", "version": "6.7.2", "memory": 180, "disk": 455, "seconds": 2 },
+    "winget-Winamp.Winamp": { "result": "works", "date": "2026-12-26", "version": "5.92.0.10042", "memory": 158, "disk": 399, "seconds": 2 },
+    "winget-XnSoft.XnViewMP": { "result": "works", "date": "2026-12-26", "version": "1.12.4.0", "memory": 254, "disk": 592, "seconds": 3 },
+    "winget-clsid2.mpc-hc": { "result": "works", "date": "2026-12-26", "version": "2.8.7", "memory": 261, "disk": 434, "seconds": 2 },
+    "winget-dotPDN.PaintDotNet": { "result": "fails", "date": "2026-12-26", "why": "install" },
+    "winget-voidtools.Everything": { "result": "works", "date": "2026-12-26", "version": "1.4.1.1032", "memory": 127, "disk": 361, "seconds": 1 }
   }
 }
