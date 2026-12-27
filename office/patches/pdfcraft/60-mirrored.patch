@@ -1,5 +1,5 @@
 diff --git a/crates/ui-egui/src/panels/side_panels.rs b/crates/ui-egui/src/panels/side_panels.rs
-index 5ecc46e79..ffd226b85 100644
+index 5ecc46e79..e2a59cbcc 100644
 --- a/crates/ui-egui/src/panels/side_panels.rs
 +++ b/crates/ui-egui/src/panels/side_panels.rs
 @@ -246,7 +246,7 @@ fn keep_toolbar_in_the_margin(app: &mut PdfCraftApp) {
@@ -11,7 +11,7 @@ index 5ecc46e79..ffd226b85 100644
          return;
      }
      let Some(rect) = toolbar_rect(&app.dock) else { return };
-@@ -261,6 +261,19 @@ fn keep_toolbar_in_the_margin(app: &mut PdfCraftApp) {
+@@ -261,6 +261,20 @@ fn keep_toolbar_in_the_margin(app: &mut PdfCraftApp) {
      }
  }
  
@@ -22,16 +22,17 @@ index 5ecc46e79..ffd226b85 100644
 +    columns.iter().filter(|(panel, _)| edge_of(&app.dock, *panel) == Some(side)).map(|(_, column)| column.right()).fold(area.left(), f32::max)
 +}
 +
-+/// Whether the toolbar still stands where `default_workspace` puts it for a left-to-right language. In a mirrored dock
-+/// that is in the middle of the page and over its text.
++/// Whether the toolbar still stands where a left-to-right language puts it by itself: beside the Tools pane at the width
++/// of a new install, or at the one that fits its list. In a mirrored dock that is over the text of the page.
 +fn stands_as_left_to_right(app: &PdfCraftApp) -> bool {
-+    toolbar_rect(&app.dock).is_some_and(|rect| (rect.left() - TOOLS_WIDTH - TOOLBAR_INSET).abs() <= 1.0)
++    let beside = |rect: egui::Rect, width: f32| (rect.left() - width - TOOLBAR_INSET).abs() <= 1.0;
++    toolbar_rect(&app.dock).is_some_and(|rect| beside(rect, TOOLS_WIDTH) || beside(rect, app.default_tools_width))
 +}
 +
  /// The floating toolbar also follows the page area's left edge when something besides the Tools pane moves it: the rail,
  /// and the panel open beside it, while the rail is on the start side (#9348). It keeps the offset from that edge it had
  /// when it last sat beside it, so when the Tools pane's own rule above has already moved it this pass, only the rest of
-@@ -268,19 +281,14 @@ fn keep_toolbar_in_the_margin(app: &mut PdfCraftApp) {
+@@ -268,19 +282,14 @@ fn keep_toolbar_in_the_margin(app: &mut PdfCraftApp) {
  /// `columns` are where the pass placed the dock's columns, and `area` the dock's rect, `None` on a pass the dock
  /// reported nothing; the dock reports them after the pass, so the toolbar moves on the next one. A toolbar the user has
  /// dragged further into the page stays where it is, and so does one something else placed since the last pass
@@ -54,7 +55,7 @@ index 5ecc46e79..ffd226b85 100644
      let Some((before, placed)) = app.toolbar_margin else {
          app.toolbar_margin = Some((edge, rect.left()));
          return false;
-@@ -341,17 +349,13 @@ fn forget_a_placed_toolbar(app: &mut PdfCraftApp) {
+@@ -341,17 +350,13 @@ fn forget_a_placed_toolbar(app: &mut PdfCraftApp) {
  /// dock is reset. `default_workspace` places it by the Tools pane's width alone, and the rail on the start side moves the
  /// pane, and the page area's edge, one rail width further (#9386). `columns` are where the pass placed the dock's
  /// columns, and `area` the dock's rect, `None` on a pass the dock reported nothing. A right-to-left language mirrors the
@@ -76,7 +77,7 @@ index 5ecc46e79..ffd226b85 100644
      let shift = edge + TOOLBAR_INSET - rect.left();
      if shift.abs() < 0.5 || !shift.is_finite() {
          return false;
-@@ -415,6 +419,7 @@ fn fit_tools_to_window(app: &mut PdfCraftApp, ui: &Ui) {
+@@ -415,6 +420,7 @@ fn fit_tools_to_window(app: &mut PdfCraftApp, ui: &Ui) {
          app.default_tools_width = width;
          if app.toolbar_tools_open
              && edge == DockEdge::Start
@@ -84,7 +85,7 @@ index 5ecc46e79..ffd226b85 100644
              && let Some(rect) = toolbar_rect(&app.dock)
              && (rect.left() - previous - TOOLBAR_INSET).abs() <= 1.0
          {
-@@ -958,7 +963,8 @@ pub fn dock(app: &mut PdfCraftApp, ui: &mut Ui) {
+@@ -958,7 +964,8 @@ pub fn dock(app: &mut PdfCraftApp, ui: &mut Ui) {
      // The rail shows only beside a document, so a reset waits for a pass that shows the toolbar.
      let rtl = Env::of(ui).direction.is_rtl();
      let area = output.float_space.as_ref().map(|space| space.area);
@@ -94,7 +95,7 @@ index 5ecc46e79..ffd226b85 100644
      // The toolbar follows the page edge while it is hidden too (Home, Read mode), so it is beside that edge when it
      // shows again: a rail moved on Home moves the edge once a document opens.
      moved |= keep_toolbar_beside_the_page_edge(app, &output.columns, area, rtl);
-@@ -1610,17 +1616,26 @@ mod tests {
+@@ -1610,17 +1617,28 @@ mod tests {
          assert!(toolbar_x(&h) - start > 2.0, "the edge moved 4 points and the toolbar from {start} to {}", toolbar_x(&h));
      }
  
@@ -118,6 +119,8 @@ index 5ecc46e79..ffd226b85 100644
 +                (SIDE[0], egui::Rect::from_min_max(egui::pos2(0.0, 80.0), egui::pos2(right, 900.0))),
 +            ]
 +        };
++        let rect = toolbar_rect(&h.state().dock).expect("a floating toolbar");
++        move_toolbar(h.state_mut(), rect.translate(egui::vec2(TOOLS_WIDTH + TOOLBAR_INSET - rect.left(), 0.0)));
 +        assert!(stands_as_left_to_right(h.state()));
 +        place_toolbar_by_the_page(h.state_mut(), &columns(52.0), Some(area), true);
 +        assert_eq!(toolbar_x(&h), 52.0 + TOOLBAR_INSET);
@@ -129,7 +132,7 @@ index 5ecc46e79..ffd226b85 100644
      }
  
      /// A toolbar moved, and the Tools pane resized, before the next pass (two `ui.dock.apply` requests in a row) stays
-@@ -1646,19 +1661,6 @@ mod tests {
+@@ -1646,19 +1664,6 @@ mod tests {
          assert!((toolbar_x(&h) - put.left()).abs() < 0.5, "the toolbar put at {} moved to {}", put.left(), toolbar_x(&h));
      }
  
