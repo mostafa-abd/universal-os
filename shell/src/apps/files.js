@@ -361,7 +361,7 @@ function drawWindow(id) {
     tools:
       (folders[current].draw ? '' : viewButtons(look)) +
       (inTrash
-        ? `<button class="text-button" ${on('files:empty-ask')} ${items.length ? '' : 'disabled'}>Empty</button>`
+        ? `<button class="text-button" ${on('files:empty-ask')} ${items.length ? '' : 'disabled'}>Empty Trash</button>`
         : folders[current].virtual
           ? ''
           : toolGroup([

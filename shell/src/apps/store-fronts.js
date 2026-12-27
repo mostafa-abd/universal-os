@@ -1,5 +1,6 @@
 /** The first page of the Store, the front of each store, and lists of one kind of apps. */
 import { esc, on } from '../core/dom.js';
+import { t } from '../core/language.js';
 import { system } from '../core/system.js';
 import { appName, iconFor } from '../data/apps.js';
 import { arriving } from '../data/arrivals.js';
@@ -10,7 +11,16 @@ import { uosApps, uosEntry, uosFeatured, uosKinds, uosOfKind } from '../data/uos
 import { appleServices, webApps, webId } from '../../../stores/web-apps.js';
 import { windowsApps } from '../../../stores/windows-apps.js';
 import { androidRows } from './android-apps.js';
-import { chips, getButton, problem, rows, section, storeIcon, waiting } from './store-parts.js';
+import {
+  chips,
+  getButton,
+  problem,
+  readable,
+  rows,
+  section,
+  storeIcon,
+  waiting,
+} from './store-parts.js';
 import { supportRow } from './windows-programs.js';
 
 /** How many apps a section shows before "See All". */
@@ -182,7 +192,7 @@ export function renderDiscover() {
   const today = ofTheDay();
   const { summary, description } = uosEntry(today) ?? {};
   const hero = today
-    ? `<article class="hero"><button class="hero-link" ${on('store:app', today)}><small>App of the day</small><h2>${esc(appName(today))}</h2><p>${esc(summary)}. ${esc(description?.[0] ?? '')}</p></button>${iconFor(today)}${getButton(today)}</article>`
+    ? `<article class="hero"><button class="hero-link" ${on('store:app', today)}><small>App of the day</small><h2>${esc(appName(today))}</h2><p ${readable([`${summary}.`, ...(description ?? []).slice(0, 1)].map(t).join(' '))}</p></button>${iconFor(today)}${getButton(today)}</article>`
     : '';
   const stores = `<div class="store-tiles">${Object.entries(storeOf)
     .map(

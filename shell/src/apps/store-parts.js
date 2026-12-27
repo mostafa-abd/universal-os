@@ -1,6 +1,7 @@
 /** The pieces that every page of the Store is made of. */
 import { symbol } from '../art/icons.js';
 import { esc, on } from '../core/dom.js';
+import { t } from '../core/language.js';
 import { prefs } from '../core/prefs.js';
 import { system } from '../core/system.js';
 import { appName, iconFor } from '../data/apps.js';
@@ -86,7 +87,13 @@ export function row(id, { note = '', end = '', hearted = true } = {}) {
     : own
       ? '<small class="rating">A part of Universal OS</small>'
       : rating(status(app));
-  return `<article class="app-row"><button class="app-link" ${on('store:app', id)}>${iconFor(id)}<span><b>${esc(appName(id))}</b><i>${esc(about)}</i>${words}</span></button>${own || !hearted ? '' : heart(id)}${end || getButton(id)}</article>`;
+  return `<article class="app-row"><button class="app-link" ${on('store:app', id)}>${iconFor(id)}<span><b>${esc(appName(id))}</b><i ${readable(about)}</i>${words}</span></button>${own || !hearted ? '' : heart(id)}${end || getButton(id)}</article>`;
+}
+
+/** What a store says about an app stays readable when nobody has translated it: English from left to right. */
+export function readable(text) {
+  const said = t(text);
+  return `dir="${/[\u0600-\u06ff]/.test(said) ? 'rtl' : 'auto'}">${esc(said)}`;
 }
 
 export const rows = (ids, options) =>

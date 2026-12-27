@@ -20,6 +20,7 @@ import {
   installedAs,
   problem,
   rating,
+  readable,
   rows,
   section,
   status,
@@ -101,7 +102,7 @@ function words(text) {
   const shown = isLong ? text : text.slice(0, SHORT);
   const more =
     text.length > shown.length ? `<button class="see-all" ${on('store:more')}>More</button>` : '';
-  return `<div class="app-text">${shown.map((line) => `<p>${esc(line)}</p>`).join('')}${more}</div>`;
+  return `<div class="app-text">${shown.map((line) => `<p ${readable(line)}</p>`).join('')}${more}</div>`;
 }
 
 function rights(app, page, entry) {
@@ -165,7 +166,7 @@ function information(id, app, { page, program }, entry) {
           ways[wayOf(app)].short ?? (system ? '' : ways[wayOf(app)].reason),
         ]
           .filter(Boolean)
-          .join(', '),
+          .join(' · '),
       ),
     ],
     ['Category', esc(uosKinds[entry?.category] ?? '')],
@@ -175,7 +176,7 @@ function information(id, app, { page, program }, entry) {
       'Test',
       test &&
         esc(
-          `${test.when}, ${test.version ? `version ${test.version}, ` : ''}on Debian 13 without a graphics card${test.memory ? `, used ${formatBytes(test.memory * 1e6)} of memory` : ''}`,
+          `${test.when} · ${test.version ? `Version ${test.version} · ` : ''}On Debian 13 without a graphics card${test.memory ? ` · ${formatBytes(test.memory * 1e6)} of memory used` : ''}`,
         ),
     ],
   ].filter(([, value]) => value);
@@ -197,7 +198,7 @@ function versions(id, app, { others, page }) {
   if (others?.error) return page?.error ? '' : problem(others.error, `versions ${id}`);
   const list = (others?.value ?? []).filter((other) => rate(other).level !== 'no');
   const named = (other) =>
-    `${versionName(wayOf(other))}${other.similar ? ', a similar app' : ''}${other.limits ? ` · ${other.limits}` : ''}`;
+    `${versionName(wayOf(other))}${other.similar ? ' · a similar app' : ''}${other.limits ? ` · ${other.limits}` : ''}`;
   if (list.length)
     return section(
       'Runs on this computer',
@@ -224,12 +225,10 @@ export function renderPage(id) {
   const summary = entry?.summary ?? about?.summary ?? program?.value?.about ?? app.about ?? '';
   const maker = own ? 'Universal OS' : entry?.developer || app.maker;
   const state = own ? { level: '', label: 'A part of Universal OS', reason: '' } : status(app);
-  const notes = [
-    about?.warning,
-    entry?.limits,
-    entry?.insteadOf && !own ? entry.insteadOf.why : '',
-  ].filter(Boolean);
-  const head = `<header class="app-head">${iconFor(id)}<div><h2>${esc(appName(id))}</h2><p class="maker">${esc(maker ?? '')}${about?.verified ? `<span title="Flathub has verified that it comes from its developer">${symbol('check', 2.4)}</span>` : ''}</p><p>${esc(summary)}</p>${rating(state)}</div><span class="app-buttons">${own ? '' : heart(id)}${getButton(id)}</span></header>`;
+  const notes = [about?.warning, entry?.limits, entry?.insteadOf && !own ? entry.insteadOf.why : '']
+    .flat()
+    .filter(Boolean);
+  const head = `<header class="app-head">${iconFor(id)}<div><h2>${esc(appName(id))}</h2><p class="maker">${esc(maker ?? '')}${about?.verified ? `<span title="Flathub has verified that it comes from its developer">${symbol('check', 2.4)}</span>` : ''}</p><p ${readable(summary)}</p>${rating(state)}</div><span class="app-buttons">${own ? '' : heart(id)}${getButton(id)}</span></header>`;
   const known = own ? '' : facts(id, app, asked);
   const strip = known && `<div class="facts">${known}</div>`;
   const failed = page?.error && !entry ? problem(page.error, `page ${id}`) : '';

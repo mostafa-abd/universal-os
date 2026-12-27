@@ -185,3 +185,20 @@ test('a language that cannot be read is asked for once, and never again and agai
   prefs.language = before;
   assert.deepEqual([asked, problems], [1, ['no answer']]);
 });
+
+test('what our own store says about its apps is translated', async () => {
+  const read = async (file) => JSON.parse(await readFile(new URL(file, import.meta.url), 'utf8'));
+  const { words } = await read('../shell/languages/ar.json');
+  const { apps } = await read('../stores/uos/index.json');
+  const look = makeDictionary('ar', words);
+  const said = apps.flatMap(({ summary, description = [], limits, insteadOf }) => [
+    summary,
+    ...description,
+    ...[limits, insteadOf?.why].flat().filter(Boolean),
+  ]);
+  assert.ok(said.length > 100);
+  assert.deepEqual(
+    said.filter((text) => !look(text)),
+    [],
+  );
+});
