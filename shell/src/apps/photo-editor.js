@@ -105,6 +105,11 @@ export const unsaved = () => (open && isChanged(open.past.now) ? nameOf(open.pat
 /** What was changed and not saved, so that it can go on after a restart, or null. */
 export function unsavedEdit() {
   settle();
+  return doneSoFar();
+}
+
+/** The same in the middle of the work: a text or a line that is not finished yet stays as it is. */
+export function doneSoFar() {
   if (!unsaved()) return null;
   const { path, image, past, busy } = open;
   return { path, mark: markOf(image), edit: past.now, isSaving: Boolean(busy) };
@@ -152,14 +157,19 @@ export async function edit(path, done, before) {
 }
 
 /** Its file got another name or place, and is saved there. */
-export const follow = (path) => open && (open.path = path);
+export function follow(path) {
+  if (!open) return;
+  open.path = path;
+  keepSoon();
+}
 
 /** A text that is still being typed goes onto the picture. */
 export const settle = () => isEditing() && finishText();
 
 export function close(path = null) {
   if (!open) return;
-  const { done, image, watcher } = open;
+  const { done, image, watcher, timer } = open;
+  clearTimeout(timer);
   image.close?.();
   watcher.disconnect();
   open = null;
@@ -311,10 +321,19 @@ function drawLooks(element) {
   }
 }
 
+/** Runs a moment after a step, or a step back. */
+let keep = () => {};
+const PAUSE = 2000;
+function keepSoon() {
+  clearTimeout(open.timer);
+  open.timer = setTimeout(keep, PAUSE);
+}
+
 /** Another state, with one step back to the one before. */
 function change(next) {
   open.live = null;
   open.past.add(next);
+  keepSoon();
   redraw();
   show();
 }
@@ -557,9 +576,13 @@ function setSlider(input) {
   show();
 }
 
-/** `here()` says whether the tab in front is the one that the editor was started in. */
-export function initEditor(here) {
+/**
+ * `here()` says whether the tab in front is the one that the editor was started in. `changed` runs
+ * when somebody has made changes, so that they can be kept: the desktop can also stop suddenly.
+ */
+export function initEditor(here, changed) {
   isHere = here;
+  keep = changed;
   const mine = (action) => (value) => isEditing() && !open.busy && action(value);
   const actions = {
     'photos:tab'(id) {
@@ -597,10 +620,12 @@ export function initEditor(here) {
     'photos:undo'() {
       finishText();
       open.past.go(-1);
+      keepSoon();
       show();
     },
     'photos:redo'() {
       open.past.go(1);
+      keepSoon();
       show();
     },
     'photos:save': save,

@@ -114,8 +114,9 @@ test('changes to a picture that are not saved are there again after a restart', 
   // Somebody was faster and wants to change another picture.
   runAction('photos:edit', 'Pictures/Boat.png');
   await rest();
-  assert.equal(prefs.photoEdit, null);
   assert.deepEqual(open(), ['Pictures/Cat.png']);
+  // It can also stop suddenly, a moment after they are back.
+  assert.equal(prefs.photoEdit?.path, 'Pictures/Cat.png');
   // The computer turns off once more.
   await saveAll();
   assert.equal(prefs.photoEdit.path, 'Pictures/Cat.png');
@@ -131,6 +132,28 @@ test('changes to a picture that are not saved are there again after a restart', 
   await lock([]);
   // Whoever saves them after all does not get them back later.
   await runAction('photos:save');
+  assert.equal(prefs.photoEdit, null);
+});
+
+test('changes to a picture are kept while somebody makes them, in case the desktop stops', async (t) => {
+  await runAction('photos:edit', 'Pictures/Cat.png');
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  runAction('photos:look', 'mono');
+  assert.equal(prefs.photoEdit, null);
+  runAction('photos:look', 'sepia');
+  t.mock.timers.tick(5000);
+  assert.equal(prefs.photoEdit?.edit.look, 'sepia');
+  // One step back is a change too, and with the first one nothing is left to keep.
+  runAction('photos:undo');
+  t.mock.timers.tick(5000);
+  assert.equal(prefs.photoEdit.edit.look, 'mono');
+  runAction('photos:undo');
+  t.mock.timers.tick(5000);
+  assert.equal(prefs.photoEdit, null);
+  // What was saved does not come back.
+  runAction('photos:look', 'noir');
+  await runAction('photos:save');
+  t.mock.timers.tick(5000);
   assert.equal(prefs.photoEdit, null);
 });
 

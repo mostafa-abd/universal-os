@@ -51,6 +51,7 @@ import { askText } from './ask-text.js';
 import { shareMenu } from './share.js';
 import {
   close,
+  doneSoFar,
   edit,
   editorView,
   follow,
@@ -554,9 +555,13 @@ export function homePhotos() {
   }
 
   /** What is made of a picture in a locked folder is never kept outside of it. */
-  function keepEdit() {
-    const made = unsavedEdit();
+  function keepEdit(made = unsavedEdit()) {
     if (made && !vaultAround(made.path)) setPref('photoEdit', made);
+  }
+  function keepSoFar() {
+    const made = doneSoFar();
+    if (made && !vaultAround(made.path)) keepEdit(made);
+    else if (prefs.photoEdit) setPref('photoEdit', null);
   }
 
   /** So whoever turns the computer off has to know that. */
@@ -575,8 +580,7 @@ export function homePhotos() {
   }
 
   /**
-   * Changes that were not saved when the desktop stopped. They are only let go when the editor has
-   * them, because the desktop can stop again before that.
+   * Changes that were not saved when the desktop stopped. It can stop again at any moment.
    */
   async function bringBack() {
     const made = prefs.photoEdit;
@@ -597,7 +601,8 @@ export function homePhotos() {
     await startEdit(path, before);
     // The picture could not be read this time, and the reason was said.
     if (!editingTab()) return setPref('photoEdit', made);
-    setPref('photoEdit', null);
+    // They stay kept until they are saved or not wanted any more.
+    keepSoFar();
     notify(
       APP,
       'Your unsaved changes to a picture have been restored',
@@ -730,11 +735,11 @@ export function homePhotos() {
   // Files can have deleted or added pictures meanwhile.
   onComingBack(APP, () => pictures.state.loaded && pictures.refresh());
   pictures.follow(() => windowsOf(APP).length > 0);
-  initEditor(() => state.editing);
+  initEditor(() => state.editing, keepSoFar);
   initExport();
-  beforeEnd(keepEdit);
+  beforeEnd(() => keepEdit());
   beforeLoss(lostEdit);
-  addEventListener('pagehide', keepEdit);
+  addEventListener('pagehide', () => keepEdit());
   guardClose(APP, () => {
     const tab = editingTab();
     if (!tab) return false;
