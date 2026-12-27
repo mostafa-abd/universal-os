@@ -13,6 +13,7 @@ const change = (albums, id, how) =>
 
 export const renamed = (albums, id, name) =>
   change(albums, id, () => ({ name: name.trim().slice(0, 80) }));
+export const withoutAlbum = (albums, id) => albums.filter((album) => album.id !== Number(id));
 export const withPhotos = (albums, id, paths) =>
   change(albums, id, (album) => ({ paths: [...new Set([...album.paths, ...paths])] }));
 export const withoutPhotos = (albums, id, paths) =>

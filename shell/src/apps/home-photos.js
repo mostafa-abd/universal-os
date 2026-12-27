@@ -13,6 +13,7 @@ import {
   movedPhotos,
   renamed,
   withAlbum,
+  withoutAlbum,
   withoutPhotos,
   withPhotos,
 } from '../data/albums.js';
@@ -644,10 +645,8 @@ export function homePhotos() {
       APP,
     );
     if (answer !== 'go') return;
-    setPref(
-      'photoAlbums',
-      prefs.photoAlbums.filter((one) => one.id !== album.id),
-    );
+    // By its number: a picture can have been moved or added while the question was open.
+    setPref('photoAlbums', withoutAlbum(prefs.photoAlbums, id));
     for (const { state: tab } of tabStates(APP))
       if (tab.section === `album:${id}`) tab.section = 'library';
     draw();

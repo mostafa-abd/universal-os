@@ -5,6 +5,7 @@ import {
   foldersOf,
   renamed,
   withAlbum,
+  withoutAlbum,
   withoutPhotos,
   withPhotos,
 } from '../shell/src/data/albums.js';
@@ -21,6 +22,15 @@ test('albums are lists of pictures with a name', () => {
   assert.deepEqual(withoutPhotos(albums, 2, ['c.jpg'])[1].paths, ['b.jpg', 'a.jpg']);
   assert.equal(renamed(albums, 1, 'Sea')[0].name, 'Sea');
   assert.deepEqual(albums[0].paths, ['a.jpg']);
+});
+
+test('an album is deleted although it changed since it was chosen', () => {
+  const albums = withAlbum(withAlbum([], 'Sea'), 'Hills');
+  const changed = withPhotos(albums, 1, ['a.jpg']);
+  assert.deepEqual(
+    withoutAlbum(changed, '1').map(({ name }) => name),
+    ['Hills'],
+  );
 });
 
 test('folders with pictures show up with their number', () => {
