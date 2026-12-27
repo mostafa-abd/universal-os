@@ -8,6 +8,9 @@
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { iconFor } from '../shell/src/data/apps.js';
+import { symbol } from '../shell/src/art/icons.js';
+import { LOGO } from '../shell/src/art/logo.js';
 import { close, run, send, wait } from './browser.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -16,6 +19,9 @@ const INSTALLED = `/usr/share/plymouth/themes/${NAME}`;
 const target = join(root, 'image/config/includes.chroot', INSTALLED);
 const DRAWING_STEPS = 16;
 const LARGE = 1.7;
+/** The page of the password: the two widths of its side, and the width of its card. */
+const SIDES = [256, 320];
+const CARD = 480;
 
 /** Takes a picture of whole pixels around a box and says where it was. */
 async function picture(name, box, margin = 1) {
@@ -110,43 +116,66 @@ async function draw() {
   await shape('track', 'border-radius:2px;background:#ffffff38', 200, 4);
   await shape('fill', 'border-radius:2px;background:#fff', 200, 4);
   await shape('dot', 'border-radius:50%;background:#fff', 8, 8);
-  await shape(
-    'field',
-    'border-radius:17px;background:#ffffff1f;border:1px solid #ffffff38',
-    240,
-    34,
-  );
+  await shape('side', 'background:#2a292d', 8, 8);
+  await shape('side-line', 'background:#ffffff1c', 1, 8);
 
-  // Pictures of text, so the start image needs no fonts. Nobody has chosen a language there yet, so each
-  // one says it in English and in Arabic.
-  const line = async (name, texts, color) => {
+  // The question for the password looks like a page of the installation, so it is drawn with the
+  // same styles. The start image has no fonts, therefore all text is part of the pictures. Nobody has
+  // chosen a language there yet, so each text is in English and in Arabic.
+  const part = async (name, html, width, css = '') => {
     await run(`
       document.querySelector('#shape')?.remove();
-      const line = document.createElement('div');
-      line.id = 'shape';
-      line.append(...${JSON.stringify(texts)}.map((text) => {
-        const one = document.createElement('div');
-        one.dir = 'auto';
-        one.textContent = text;
-        return one;
-      }));
-      line.style.cssText = 'position:fixed;left:20px;top:20px;white-space:nowrap;text-align:center;font:400 13px/22px var(--font, Inter), Inter, sans-serif;color:${color}';
-      document.body.append(line);`);
-    await picture(name, await run(`return box(document.querySelector('#shape'))`), 0);
+      document.documentElement.dataset.theme = 'dark';
+      document.body.className = 'installing';
+      const shape = document.createElement('div');
+      shape.id = 'shape';
+      shape.className = 'setup';
+      shape.style.cssText = 'position:fixed;left:20px;top:20px;width:${width}px;color:var(--text);${css}';
+      shape.innerHTML = ${JSON.stringify(html)};
+      document.body.append(shape);
+      await Promise.all([...shape.querySelectorAll('img')].map((image) => image.decode()));`);
+    const box = await run(`return box(document.querySelector('#shape'))`);
+    await picture(name, box, 0);
   };
-  await line('hint', ['Password or recovery key', 'كلمة السر أو مفتاح الاسترداد'], '#ffffff99');
+  const both = (english, arabic) => `<div>${english}</div><div dir="rtl">${arabic}</div>`;
+
+  for (const width of SIDES)
+    await part(
+      `side-${width}`,
+      `<div class="setup-brand">${LOGO}<b>Universal OS</b></div><ol class="setup-steps"><li><button aria-current="step"><i>${symbol('lock', 2.4)}</i>Password<span style="flex:1"></span><span dir="rtl">كلمة السر</span></button></li></ol>`,
+      width,
+      'padding:0 14px;box-sizing:border-box',
+    );
+  await part(
+    'head',
+    `<div class="setup-head" style="padding:0">${iconFor('setup')}<h2>Enter Your Password</h2><h2 dir="rtl">أدخل كلمة السر</h2><div class="setup-text" style="padding:4px 0 0">${both('The disk of this computer is encrypted. The recovery key opens it too.', 'قرص هذا الحاسوب مشفّر. يفتحه مفتاح الاسترداد أيضًا.')}</div></div>`,
+    CARD,
+  );
+  await part(
+    'card',
+    `<div class="group" style="margin:0"><div class="setting" style="min-height:56px"><span>Password</span><span dir="rtl">كلمة السر</span></div></div>`,
+    CARD,
+  );
+  await shape(
+    'field',
+    'border-radius:11px;background:#ffffff17;border:3px solid #0a7aff80;background-clip:padding-box',
+    246,
+    34,
+  );
+  const line = (name, english, arabic, color = 'var(--text-soft)') =>
+    part(name, both(english, arabic), CARD, `text-align:center;line-height:22px;color:${color}`);
+  await line('hint', 'Press Enter to continue.', 'اضغط مفتاح الإدخال للمتابعة.');
+  await line('checking', 'Checking the password…', 'جارٍ التحقق من كلمة السر…');
   await line(
     'wrong',
-    ['Wrong password. Try again.', 'كلمة السر غير صحيحة. حاول مجددًا.'],
-    '#ff6961',
+    'Wrong password. Try again.',
+    'كلمة السر غير صحيحة. حاول مجددًا.',
+    'var(--bad)',
   );
   await line(
     'upgrade',
-    [
-      'Upgrading. This can take an hour. Leave the computer on.',
-      'جارٍ الترقية. قد يستغرق ذلك ساعة. اترك الحاسوب قيد التشغيل.',
-    ],
-    '#ffffff99',
+    'Upgrading. This can take an hour. Leave the computer on.',
+    'جارٍ الترقية. قد يستغرق ذلك ساعة. اترك الحاسوب قيد التشغيل.',
   );
   return {
     word: { width: Math.round(word.width), height: Math.round(word.height) },
@@ -196,6 +225,7 @@ u_middle_y = word_y + U_Y + small.GetHeight() / 2;
 for (i = 0; i < LETTERS; i++) {
   letter[i] = Sprite(Image("letter-" + i + ".png"));
   letter[i].SetOpacity(0);
+  letter_shown[i] = 0;
 }
 
 track = Sprite(Image("track.png"));
@@ -207,16 +237,17 @@ fill.SetPosition(Math.Int(middle_x - 100), bar_y, 2);
 time = 0;
 done = 0;
 shaking = 0;
-# Going down there is nothing to wait for, so the name is simply there.
+# Going down there is nothing to wait for, so the name is simply there: the end of the animation, for a
+# few pictures.
 if (Plymouth.GetMode() == "shutdown") {
-  time = 10;
+  time = 2.9;
   track.SetOpacity(0);
   fill.SetOpacity(0);
 }
 # A start that only puts in the next big version. The keeper says how far it is.
 upgrading = 0;
 if (Plymouth.GetMode() == "system-upgrade") {
-  # The end of the animation, for a few pictures.
+  # The end of the animation too.
   time = 2.9;
   upgrading = 1;
   upgrade_image = Image("upgrade.png");
@@ -261,8 +292,32 @@ fun draw_letters() {
   for (i = 0; i < LETTERS; i++) {
     shown = settle((time - 1.12 - letter_step[i] * 0.035) / 0.45);
     letter[i].SetPosition(word_x + letter_x[i] - (1 - shown) * 27, word_y + letter_y[i], 5);
-    letter[i].SetOpacity(shown);
+    letter[i].SetOpacity(shown * (1 - page));
+    global.letter_shown[i] = shown;
   }
+}
+
+# The question for the password covers the name while it is there. From 0 to 1.
+fun show_page(part) {
+  global.page = part;
+  Window.SetBackgroundTopColor(0.118 * part, 0.118 * part, 0.126 * part);
+  Window.SetBackgroundBottomColor(0.118 * part, 0.118 * part, 0.126 * part);
+  for (i = 0; i < PARTS; i++) part_of_page[i].SetOpacity(part);
+  for (i = 0; i < MOST_DOTS; i++) {
+    if (i < dots) dot[i].SetOpacity(part);
+    else dot[i].SetOpacity(0);
+  }
+  u.SetOpacity(1 - part);
+  for (i = 0; i < LETTERS; i++) letter[i].SetOpacity(letter_shown[i] * (1 - part));
+  track.SetOpacity(1 - part);
+  fill.SetOpacity(1 - part);
+  if (upgrading) upgrade_line.SetOpacity(1 - part);
+}
+
+fun place_field(moved) {
+  field.SetX(field_x + moved);
+  for (i = 0; i < dots; i++)
+    dot[i].SetPosition(Math.Int(page_x - dots * 7 + 3 + i * 14) + moved, field_y + 13, 23);
 }
 
 fun refresh() {
@@ -271,9 +326,15 @@ fun refresh() {
     draw_letters();
   }
   global.time = time + 0.02;
+  # The page stays while the disk checks the answer, so a wrong one does not make it blink.
+  if (asking) global.staying = 4;
+  else if (staying > 0) global.staying = staying - 0.02;
+  if (asking || staying > 0) {
+    if (page < 1) show_page(Math.Min(1, page + 0.08));
+  } else if (page > 0) show_page(Math.Max(0, page - 0.05));
   if (shaking > 0) {
     global.shaking = Math.Max(0, shaking - 0.02);
-    field.SetX(field_x + Math.Int(Math.Sin(shaking * 42) * shaking * 28));
+    place_field(Math.Int(Math.Sin(shaking * 42) * shaking * 28));
   }
 }
 Plymouth.SetRefreshFunction(refresh);
@@ -290,11 +351,45 @@ fun upgrade_progress(percent) {
 if (upgrading) Plymouth.SetSystemUpdateFunction(upgrade_progress);
 else Plymouth.SetBootProgressFunction(progress);
 
-# The password of an encrypted disk takes the place of the bar.
-field = Sprite(Image("field.png"));
-field_x = Math.Int(middle_x - 120);
-field.SetPosition(field_x, bar_y - 15, 20);
-field.SetOpacity(0);
+# The password of an encrypted disk is asked on a page like those of the installation.
+asking = 0;
+answers = 0;
+dots = 0;
+staying = 0;
+page = 0;
+side = ${SIDES[0]};
+if (Window.GetWidth() >= 1280) side = ${SIDES[1]};
+if (Window.GetWidth() < 800) side = 0;
+page_x = Math.Int(side + (Window.GetWidth() - side) / 2);
+page_y = Math.Int(Math.Clamp(Window.GetHeight() * 0.06, 16, 72)) + 4;
+
+head_image = Image("head.png");
+card_image = Image("card.png");
+card_y = page_y + head_image.GetHeight() + 26;
+part_of_page[0] = Sprite(head_image);
+part_of_page[0].SetPosition(Math.Int(page_x - head_image.GetWidth() / 2), page_y, 21);
+part_of_page[1] = Sprite(card_image);
+part_of_page[1].SetPosition(Math.Int(page_x - card_image.GetWidth() / 2), card_y, 21);
+field_image = Image("field.png");
+field = Sprite(field_image);
+field_x = Math.Int(page_x - field_image.GetWidth() / 2);
+field_y = Math.Int(card_y + (card_image.GetHeight() - field_image.GetHeight()) / 2);
+field.SetPosition(field_x, field_y, 22);
+part_of_page[2] = field;
+line = Sprite();
+part_of_page[3] = line;
+PARTS = 4;
+if (side > 0) {
+  side_image = Image("side-" + side + ".png");
+  part_of_page[4] = Sprite(Image("side.png").Scale(side, Window.GetHeight()));
+  part_of_page[4].SetPosition(0, 0, 21);
+  part_of_page[5] = Sprite(Image("side-line.png").Scale(1, Window.GetHeight()));
+  part_of_page[5].SetPosition(side - 1, 0, 22);
+  part_of_page[6] = Sprite(side_image);
+  part_of_page[6].SetPosition(0, Math.Int(Math.Clamp(Window.GetHeight() * 0.04, 18, 44)), 23);
+  PARTS = 7;
+}
+for (i = 0; i < PARTS; i++) part_of_page[i].SetOpacity(0);
 dot_image = Image("dot.png");
 MOST_DOTS = 14;
 for (i = 0; i < MOST_DOTS; i++) {
@@ -302,26 +397,29 @@ for (i = 0; i < MOST_DOTS; i++) {
   dot[i].SetOpacity(0);
 }
 
-# The line under the field. After an answer, the same question again means that it was wrong.
+# The line under the card. After an answer, the same question again means that it was wrong.
 hint_image = Image("hint.png");
+checking_image = Image("checking.png");
 wrong_image = Image("wrong.png");
-line = Sprite();
-asking = 0;
-answers = 0;
 fun show_line(image) {
   line.SetImage(image);
-  line.SetPosition(Math.Int(middle_x - image.GetWidth() / 2), bar_y + 30, 20);
+  line.SetPosition(
+    Math.Int(page_x - image.GetWidth() / 2),
+    card_y + card_image.GetHeight() + 14,
+    21
+  );
 }
 
-fun show_bar(visible) {
-  track.SetOpacity(visible);
-  fill.SetOpacity(visible);
-  field.SetOpacity(1 - visible);
-  line.SetOpacity(1 - visible);
+fun show_dots(typed) {
+  global.dots = Math.Min(typed, MOST_DOTS);
+  place_field(0);
+  for (i = 0; i < MOST_DOTS; i++) {
+    if (i < dots) dot[i].SetOpacity(page);
+    else dot[i].SetOpacity(0);
+  }
 }
 
 fun ask_password(prompt, typed) {
-  show_bar(0);
   if (asking == 0) {
     global.asking = 1;
     if (answers > 0) {
@@ -329,20 +427,15 @@ fun ask_password(prompt, typed) {
       global.shaking = 0.4;
     } else show_line(hint_image);
   } else if (typed > 0) show_line(hint_image);
-  count = Math.Min(typed, MOST_DOTS);
-  for (i = 0; i < MOST_DOTS; i++) {
-    dot[i].SetPosition(Math.Int(middle_x - count * 7 + 3 + i * 14), bar_y - 2, 21);
-    if (i < count) dot[i].SetOpacity(1);
-    else dot[i].SetOpacity(0);
-  }
+  show_dots(typed);
 }
 Plymouth.SetDisplayPasswordFunction(ask_password);
 
 fun back_to_normal() {
-  show_bar(1);
-  global.answers = answers + asking;
+  if (asking == 0) return;
+  global.answers = answers + 1;
   global.asking = 0;
-  for (i = 0; i < MOST_DOTS; i++) dot[i].SetOpacity(0);
+  show_line(checking_image);
 }
 Plymouth.SetDisplayNormalFunction(back_to_normal);
 `;

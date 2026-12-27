@@ -40,6 +40,7 @@ import { problemWithLastGroup, sampleKey } from '../data/recovery-key.js';
 import { countries, zonesOf } from '../data/regions.js';
 import { allZones, currentZone, systemName } from '../data/zones.js';
 import { symbol } from '../art/icons.js';
+import { LOGO } from '../art/logo.js';
 import { setAlone } from '../shell/alone.js';
 import {
   chosenLayouts,
@@ -463,9 +464,6 @@ const startHint = () =>
   (answers.confirmed ? '' : 'Select the confirmation above.');
 
 /* ---------- The whole screen ---------- */
-
-const LOGO =
-  '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8.6 8v4.200a3.400 3.400 0 0 0 6.800 0V8"/></svg>';
 
 /** The way through the installation. Whoever wants to change an answer goes back to its step. */
 function stepList() {
