@@ -1,7 +1,7 @@
 //! When an app takes all the memory, systemd-oomd closes it before the whole computer stands still.
 //! It knows only groups of processes, so here the group gets back the name of its app.
 
-use super::listen;
+use super::{listen, scopes};
 use crate::{attributes, cgroup};
 use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::CString;
@@ -41,13 +41,14 @@ fn app_of(path: &str, user: u32, known: &BTreeMap<String, String>) -> Option<Str
     Some(known.get(&format!("/{path}")).cloned().or_else(|| listen::app_in(unit)).unwrap_or_default())
 }
 
-/// systemd-oomd reads this at a group. It never closes one that has it.
+/// systemd-oomd reads this at a group. While apps only wait for memory, it never closes one that has it.
+/// When swap is full, it counts only at groups of root.
 const NEVER: &str = "user.oomd_omit";
 
 /// The group of the desktop among those of the apps. The browser that shows it moves itself there, soon
 /// after it starts. `parents` are the processes with the one that started each of them.
 fn group_of_desktop(desktop: u32, parents: impl IntoIterator<Item = (u32, u32)>, group: impl Fn(u32) -> String) -> Option<String> {
-    let is_there = |path: &String| path.contains("/app.slice/");
+    let is_there = |path: &String| path.contains("/app.slice/") && !scopes::is_given(path);
     let own = Some(group(desktop)).filter(is_there);
     own.or_else(|| parents.into_iter().filter(|(_, parent)| *parent == desktop).map(|(number, _)| group(number)).find(is_there))
 }
@@ -61,20 +62,22 @@ fn parents() -> impl Iterator<Item = (u32, u32)> {
     })
 }
 
-/// The desktop must not be closed as one of the apps. The mark can go when systemd changes something
-/// at the group.
+/// The desktop must not be closed as one of the apps, so it goes to a place where systemd-oomd does not
+/// look. Where that is not possible it gets the mark, which can go when systemd changes something.
 pub fn keep_open(desktop: u32) {
+    // A process that begins or ends just then stays behind, so an earlier place is looked at again.
+    let mut places = BTreeSet::new();
     let mut last = String::new();
     for round in 0u32.. {
-        if let Some(path) = group_of_desktop(desktop, parents(), cgroup::path_of) {
-            let folder = cgroup::folder(&path);
-            if attributes::read(&folder, NEVER).as_deref() != Some("1") {
-                if let Err(reason) = attributes::write(&folder, NEVER, "1") {
-                    if path != last {
-                        eprintln!("The group of the desktop is not protected: {reason}");
-                    }
-                }
-                last = path;
+        places.extend(group_of_desktop(desktop, parents(), cgroup::path_of));
+        places.retain(|path| !cgroup::numbers(path).is_empty());
+        for path in &places {
+            let Err(reason) = scopes::take_out(path) else { continue };
+            let folder = cgroup::folder(path);
+            let is_marked = attributes::read(&folder, NEVER).as_deref() == Some("1") || attributes::write(&folder, NEVER, "1").is_ok();
+            if *path != last {
+                eprintln!("The desktop stays among the apps for now, {}: {reason}", if is_marked { "with a mark" } else { "without a mark" });
+                last.clone_from(path);
             }
         }
         std::thread::sleep(Duration::from_secs(if round < 60 { 1 } else { 30 }));
@@ -198,6 +201,7 @@ mod tests {
         assert_eq!(group_of_desktop(7, [], group), Some(group(7)));
         assert_eq!(group_of_desktop(3, [(5, 3), (7, 3)], group), Some(group(7)));
         assert_eq!(group_of_desktop(3, [(7, 4)], group), None, "the browser of the person");
+        assert_eq!(group_of_desktop(3, [(7, 3)], |_| "/user.slice/app.slice/uos-app-7-1-0.scope".to_owned()), None, "an app that the page has started");
         assert!(parents().any(|(number, _)| number == std::process::id()));
     }
 

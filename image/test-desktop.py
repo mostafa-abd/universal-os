@@ -704,13 +704,19 @@ def locked(machine):
 
 MARKED = r"""
 import os, subprocess
-number = subprocess.run(['pgrep', '-of', '^/opt/brave.com/brave/brave --user-data-dir=.*/universal-os/shell '], capture_output=True, text=True).stdout.strip()
-path = open(f'/proc/{number}/cgroup').read().split('::')[1].strip()
-try:
-    mark = os.getxattr('/sys/fs/cgroup' + path, 'user.oomd_omit')
-except OSError as error:
-    mark = str(error)
-print(path, mark, 'yes' if '/app.slice/' not in path or mark == b'1' else 'no')
+first = subprocess.run(['pgrep', '-of', '^/opt/brave.com/brave/brave --user-data-dir=.*/universal-os/shell '], capture_output=True, text=True).stdout.strip()
+parents = {}
+for number in filter(str.isdigit, os.listdir('/proc')):
+    try:
+        parents[number] = open(f'/proc/{number}/stat').read().rsplit(')', 1)[1].split()[1]
+    except OSError:
+        pass
+def belongs(number):
+    while number in parents and number != first:
+        number = parents[number]
+    return number == first
+places = {open(f'/proc/{number}/cgroup').read().split('::')[1].strip() for number in parents if belongs(number)}
+print(*places, 'yes' if places and not any('/app.slice/' in path for path in places) else 'no')
 """
 
 HUNGRY = """
@@ -730,7 +736,7 @@ def full_memory(machine):
     check('the computer knows how long programs wait for memory', machine.run('cat /proc/pressure/memory || true').startswith('some'))
     check('the guard runs', machine.run('systemctl is-active systemd-oomd || true').strip() == 'active')
     print(machine.run('oomctl || true'))
-    # The browser that shows the desktop is in a group between those of the apps.
+    # Of the browser that shows the desktop, no part may be in a group between those of the apps.
     machine.put(f'{PLACE}/marked.py', MARKED.encode(), owner='root', mode='644')
     marked = machine.run(f'python3 {PLACE}/marked.py').strip()
     check('the desktop itself is never closed for it', marked.endswith('yes'), marked)

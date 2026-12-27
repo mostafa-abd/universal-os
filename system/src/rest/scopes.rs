@@ -30,15 +30,29 @@ fn ask(method: &str, words: &[String]) -> Answer<String> {
 
 /// Moves processes of the user into a new group. It goes with the last one of them.
 fn make(numbers: &[u32]) -> Answer<()> {
+    make_in("app.slice", NAME, numbers)
+}
+
+fn make_in(slice: &str, kind: &str, numbers: &[u32]) -> Answer<()> {
     static LAST: AtomicU32 = AtomicU32::new(0);
     let first = numbers.first().ok_or("There is nothing to move")?;
-    let name = format!("{NAME}{first}-{}-{}.scope", std::process::id(), LAST.fetch_add(1, Ordering::Relaxed));
+    let name = format!("{kind}{first}-{}-{}.scope", std::process::id(), LAST.fetch_add(1, Ordering::Relaxed));
     let mut words: Vec<String> = ["ssa(sv)a(sa(sv))", &name, "fail", "8", "PIDs", "au", &numbers.len().to_string()].map(str::to_owned).into();
     words.extend(numbers.iter().map(u32::to_string));
     // Delegate: the bridge changes the group itself, which systemd then leaves as it is.
-    let more = "Slice s app.slice Delegate b true CollectMode s inactive-or-failed CPUWeight t 100 IOWeight t 100 IOAccounting b true MemoryAccounting b true 0";
+    let more = format!("Slice s {slice} Delegate b true CollectMode s inactive-or-failed CPUWeight t 100 IOWeight t 100 IOAccounting b true MemoryAccounting b true 0");
     words.extend(more.split(' ').map(str::to_owned));
     ask("StartTransientUnit", &words).map(drop)
+}
+
+/// Whether an app was moved here, and it did not come by itself.
+pub fn is_given(path: &str) -> bool {
+    unit(path).starts_with(NAME)
+}
+
+/// Moves the desktop out of the apps. systemd-oomd closes the ones there when swap is full.
+pub fn take_out(path: &str) -> Answer<()> {
+    cgroup::numbers(path).chunks(MOST).try_for_each(|numbers| make_in("session.slice", "uos-desktop-", numbers))
 }
 
 /// The kernel only shows what somebody asked for. Apps from Flathub did not ask.
