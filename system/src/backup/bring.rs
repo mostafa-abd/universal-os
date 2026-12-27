@@ -214,8 +214,9 @@ pub fn settle() {
             return;
         }
         let _ = safe::copy(&home.join(APPS), &home.join(WANTED));
-        let _ = vault::twin::remove(&place.join("new"));
+        // In this order. Without "new", "ready" would wait for it at every start.
         let _ = fs::remove_file(place.join("ready"));
+        let _ = vault::twin::remove(&place.join("new"));
     }
     // For the case that something is missing afterwards.
     let is_old = |folder: PathBuf| folder.metadata().and_then(|about| about.modified()).is_ok_and(|time| time.elapsed().is_ok_and(|age| age > WEEK));
