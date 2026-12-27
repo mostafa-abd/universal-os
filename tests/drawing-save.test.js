@@ -102,6 +102,7 @@ Object.assign(answers, {
 at('Pictures').items['Boat.png'] = { bytes: 4 };
 
 const { drawing } = await import('../shell/src/apps/drawing.js');
+const { followSize } = await import('../shell/src/apps/drawing-panels.js');
 const { initEditorDialogs } = await import('../shell/src/apps/editor-dialogs.js');
 const { initFileDialog } = await import('../shell/src/apps/file-dialog.js');
 const { runAction } = await import('../shell/src/core/actions.js');
@@ -115,6 +116,18 @@ drawing.init();
 initFileDialog();
 initEditorDialogs(() => {});
 const rest = () => new Promise((resolve) => setTimeout(resolve, 40));
+
+test('the size of the first drawing follows what was chosen, before any picture is open', () => {
+  const field = (value) => ({ value });
+  const [width, height, preset] = [field('1280'), field('800'), field('1080 1080')];
+  const box = { ...node(), elements: { width, height, preset } };
+  preset.closest = () => box;
+  followSize({ target: preset });
+  assert.deepEqual([width.value, height.value], ['1080', '1080']);
+  Object.assign(width, { value: '500', closest: () => box });
+  followSize({ target: width });
+  assert.equal(preset.value, '', 'it is a custom size now');
+});
 
 test('a picture that another program changed is read again when it is opened again', async () => {
   const count = () => calls.filter(([name]) => name === 'files.picture').length;

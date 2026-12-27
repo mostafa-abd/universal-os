@@ -350,7 +350,9 @@ export function followSize({ target }) {
   const box = target.closest?.('.draw-dialog');
   if (!box) return;
   const { width, height, percent, ratio, preset } = box.elements;
-  const [wide, high] = [view.picture.width, view.picture.height];
+  // The size of a new drawing is also asked for while there is no other one.
+  if (!view.picture && percent) return closeLayer();
+  const { width: wide, height: high } = view.picture ?? {};
   if (target === preset && preset.value) [width.value, height.value] = preset.value.split(' ');
   else if (preset && (target === width || target === height)) preset.value = '';
   if (percent && target === percent) {
