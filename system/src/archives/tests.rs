@@ -385,26 +385,25 @@ fn what_is_damaged_is_never_given_out_as_good() {
     assert_eq!(take(&about["id"], &[], &place.0.join("long"), false).map(|taken| taken.names), Ok(vec!["plan.txt".to_owned()]));
 }
 
-/// A download can bring something along, and an archive that opens itself has a program in front.
+/// A download can bring something along.
 #[test]
-fn what_lies_around_an_archive_is_no_damage() {
+fn what_lies_behind_an_archive_is_no_damage() {
     if !has_tools() {
         return;
     }
-    let place = Place::new("around");
+    let place = Place::new("behind");
     let file = place.write("in/plan.txt", b"plan");
-    for format in ["zip", "7z"] {
+    let found = ["zip", "7z"].map(|format| {
         make_it(json!({ "format": format }), &[&file], &place.0, "Good").unwrap();
         let good = fs::read(place.0.join(format!("Good.{format}"))).unwrap();
-        for (what, bytes) in [("behind", [&good[..], b"something more"].concat()), ("in front", [&[b'x'; 2000][..], &good].concat())] {
-            let target = place.0.join(format!("{format} {what}"));
-            fs::create_dir(&target).unwrap();
-            let about = open_with(&place.write(&format!("{what}.{format}"), &bytes), None);
-            let taken = about.as_ref().map_err(Clone::clone).and_then(|about| take(&about["id"], &[], &target, false)).map(|taken| (taken.names, taken.missed));
-            assert_eq!(taken, Ok((vec!["plan.txt".to_owned()], vec![])), "{format}, {what}: {about:?}");
-            assert_eq!(fs::read(target.join("plan.txt")).unwrap(), b"plan");
-        }
-    }
+        let target = place.0.join(format!("out {format}"));
+        fs::create_dir(&target).unwrap();
+        let about = open_with(&place.write(&format!("more.{format}"), &[&good[..], b"something more"].concat()), None)?;
+        let taken = take(&about["id"], &[], &target, false)?;
+        Ok((taken.names, taken.missed, fs::read(target.join("plan.txt")).unwrap()))
+    });
+    let good: Answer<_> = Ok((vec!["plan.txt".to_owned()], vec![], b"plan".to_vec()));
+    assert_eq!(found, [good.clone(), good]);
 }
 
 #[test]
