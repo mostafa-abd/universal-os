@@ -3,10 +3,11 @@
 installer, brings the files, programs and sign-ins along, removes Windows, and compares every file by its
 checksum after each step.
 
-Usage: ./test-move.py image.iso folder-of-the-disk folder-for-the-results usual|encrypted|cuts
+Usage: ./test-move.py image.iso folder-of-the-disk folder-for-the-results usual|encrypted|cuts|straight
 The folder of the disk is what move-prepare.ps1 made on a real Windows: disk.vhdx and truth.json. "cuts" takes
-the power away while it installs, while it brings the files, and while it removes Windows.
-Needs qemu-system-x86, qemu-utils, ovmf and python3-pil. It needs the internet, for the Linux programs.
+the power away while it installs, while it brings the files, and while it removes Windows. "straight" goes
+without the package that the program in Windows makes: the installer finds the files and programs itself.
+Needs qemu-system-x86, qemu-utils, ovmf and python3-pil, and ntfs-3g and sudo for "straight". It needs the internet, for the Linux programs.
 """
 import importlib.util
 import json
@@ -29,6 +30,10 @@ PASSWORD = 'second word 2'
 HOME = '/home/mona'
 # What the system knows about the removal of Windows.
 NOTE = '/var/lib/universal-os/windows/windows.json'
+# What the installer writes down about the choices.
+CHOICES = '/var/lib/universal-os/windows/move.json'
+# The programs that stay when nothing was packed in Windows.
+CHOSEN = ('trial-notes', 'trial-game', 'filezilla', 'chrome', 'git')
 # In sectors of the made-up disk, as an old computer has them.
 SECTOR = 512
 
@@ -145,10 +150,45 @@ def prepare(source, work, truth):
     subprocess.run(['cp', '/usr/share/OVMF/OVMF_VARS_4M.ms.fd', f'{work}/vars.fd'], check=True)
 
 
+def without_package(work):
+    """Takes the package off the drive F, as if nobody had ever run the program in Windows."""
+    place = f'{work}/drive-f'
+    os.makedirs(place, exist_ok=True)
+    device = subprocess.run(['sudo', 'losetup', '-P', '-f', '--show', f'{work}/disk.raw'], capture_output=True, text=True, check=True).stdout.strip()
+    try:
+        subprocess.run(['sudo', 'udevadm', 'settle'], check=True)
+        subprocess.run(['sudo', 'mount', '-t', 'ntfs-3g', f'{device}p4', place], check=True)
+        print('  on drive F:', os.listdir(place))
+        subprocess.run(['sudo', 'rm', '-rf', f'{place}/Universal OS Move'], check=True)
+        print('  on drive F now:', os.listdir(place))
+        subprocess.run(['sudo', 'umount', place], check=True)
+    finally:
+        subprocess.run(['sudo', 'losetup', '-d', device], check=True)
+
+
 # ---------- The installer ----------
 
 
-def install(machine, encrypted, cut_at=None):
+def choose_programs(machine):
+    """On the page of the programs: none, and then the chosen ones."""
+    found = machine.page('''
+      const text = shown('setup').innerText;
+      const ids = all('[data-action="move:program"]').map((node) => node.dataset.value);
+      act('move:all', 'no');
+      await wait(500);
+      for (const id of %s) if (ids.includes(id)) { act('move:program', id); act('move:data', id); await wait(100); }
+      await wait(500);
+      const on = all('[data-action="move:program"][aria-checked="true"]').map((node) => node.dataset.value);
+      const data = all('[data-action="move:data"][aria-checked="true"]').map((node) => node.dataset.value);
+      return { ids, on, data, text, locked: Boolean(one('.setup-locked')) };
+    ''' % json.dumps(CHOSEN), 60)
+    print('  | ' + found['text'][:6000].replace('\n', '\n  | '))
+    check('the installer found the programs by itself', set(CHOSEN) <= set(found['ids']), found['ids'])
+    check('only the chosen programs stay, with their data', set(found['on']) == set(found['data']) == set(CHOSEN), (found['on'], found['data']))
+    check('a browser says that its passwords open only in Windows', found['locked'])
+
+
+def install(machine, encrypted, cut_at=None, is_straight=False):
     machine.wait_for_agent()
     desktop.start(machine)
     machine.run('systemctl stop universal-os.service', 90)
@@ -191,6 +231,9 @@ def install(machine, encrypted, cut_at=None):
         machine.shot(f'setup-{len(seen):02}')
         if problem:
             raise RuntimeError(f'The installer does not go on: {problem}')
+        if is_straight and machine.page("return Boolean(one('[data-action=\"move:all\"]'))"):
+            choose_programs(machine)
+            machine.shot(f'setup-{len(seen):02}-chosen')
         machine.page("one('.setup-go:not([disabled])')?.click(); await wait(1500)")
     # The room is counted, and only then it can start.
     text = machine.page('''
@@ -380,6 +423,16 @@ def compare(machine, truth, package, what):
     check(f'{what}: {right} files are the same as in Windows', not wrong and right > 300, wrong[:20])
 
 
+def data_of_programs(machine, truth):
+    """The data of the programs is somewhere in the home folder, where their version here looks for it."""
+    for one in truth['data']:
+        there = machine.run(f"find {HOME} /home/.* -type f -name '{one['name']}' -print0 2> /dev/null | xargs -0r sha256sum", 120, may_fail=True)
+        print('  ', one['id'], there.strip())
+        check(f"{one['id']}: {one['name']} came along", one['sha256'] in there, there)
+    settings = machine.run(f"grep -rh -A3 -i 'Trial Notes' {HOME}/.local/share/universal-os/windows/*/wine/user.reg | head -20", may_fail=True)
+    check('the settings of a program came along', '"Colour"="blue"' in settings, settings)
+
+
 def programs(machine):
     say('The programs')
     found = look(machine)['state']['items']
@@ -483,7 +536,7 @@ def main():
     if len(sys.argv) != 5:
         raise SystemExit(__doc__)
     iso, source, results, way = sys.argv[1:]
-    encrypted, cuts = way == 'encrypted', way == 'cuts'
+    encrypted, cuts, straight = way == 'encrypted', way == 'cuts', way == 'straight'
     work = '/var/tmp/universal-os-move'
     os.makedirs(work, exist_ok=True)
     os.makedirs(results, exist_ok=True)
@@ -493,6 +546,8 @@ def main():
     package = json.load(open(f'{source}/move.json', encoding='utf-8-sig'))
     say('The disk')
     prepare(source, work, truth)
+    if straight:
+        without_package(work)
     outside(work, truth)
 
     if cuts:
@@ -502,7 +557,7 @@ def main():
             machine.process.kill()
     say('Installing in the place of Windows')
     with Machine(work, results, iso) as machine:
-        install(machine, encrypted)
+        install(machine, encrypted, is_straight=straight)
         leave(machine)
     outside(work, truth)
 
@@ -514,6 +569,9 @@ def main():
             machine.process.kill()
     with Machine(work, results) as machine:
         start(machine, encrypted, 'first')
+        if straight:
+            package = json.loads(machine.run(f'cat {CHOICES}'))
+            check('the installer knows the drives of Windows', {one['drive'] for one in package['from'].get('drives', [])} >= {'E', 'F'}, package['from'])
         shown_in_files(machine)
         say('Bringing the things')
         bring(machine, truth)
@@ -523,6 +581,8 @@ def main():
             sign_in(machine, truth)
         decide(machine, truth)
         programs(machine)
+        if straight:
+            data_of_programs(machine, truth)
         if not encrypted:
             keep.restart(machine, 'second')
             door(machine, name='second-door')

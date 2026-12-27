@@ -67,6 +67,9 @@ Copy-Item "$env:windir\System32\notepad.exe" 'C:\Program Files\Trial Notes\Trial
 New-Data "$env:APPDATA\Trial Notes\notes.db" 40000
 [void] (New-Item 'HKCU:\Software\Trial Notes' -Force); [void] (New-ItemProperty 'HKCU:\Software\Trial Notes' -Name Colour -Value 'blue' -Force)
 Add-Program 'Trial Notes' 'C:\Program Files\Trial Notes' 'Trial Notes.exe'
+# One whose account lies open in its files. Its Linux version takes them.
+New-Data "$env:APPDATA\FileZilla\sitemanager.xml" 3000
+Add-Program 'FileZilla 3.68.1' 'C:\Program Files\FileZilla FTP Client' 'filezilla.exe'
 
 # --- The disk --------------------------------------------------------------------
 
@@ -151,7 +154,7 @@ Say "Packed: $(ConvertTo-Json $done -Depth 3 -Compress)"
 
 Say 'Copying drive C'
 $list = Get-Content 'F:\Universal OS Move\move.json' -Raw -Encoding UTF8 | ConvertFrom-Json
-$sources = @($yes) + 'C:\Left behind' + 'C:\Program Files\Trial Notes' + "$env:APPDATA\Trial Notes"
+$sources = @($yes) + 'C:\Left behind' + "$env:APPDATA\FileZilla" + 'C:\Program Files\Trial Notes' + "$env:APPDATA\Trial Notes"
 $sources += @($list.programs | Where-Object { $_.keep } | ForEach-Object { $_.parts } | Where-Object { $_.from -like 'C:\*' } | ForEach-Object { $_.from })
 foreach ($from in $sources | Sort-Object -Unique) {
     if (-not (Test-Path -LiteralPath $from)) { continue }
@@ -169,6 +172,17 @@ foreach ($from in $sources | Sort-Object -Unique) {
 [void] [IO.Directory]::CreateDirectory('W:\Windows\System32\config')
 & reg.exe save HKLM\SYSTEM 'W:\Windows\System32\config\SYSTEM' /y | Out-Null
 & reg.exe save HKLM\SOFTWARE 'W:\Windows\System32\config\SOFTWARE' /y | Out-Null
+# The registry of the person, for an installation that finds the programs by itself.
+$there = "W:\$($me.Substring(3))"
+[void] [IO.Directory]::CreateDirectory("$there\AppData\Local\Microsoft\Windows")
+& reg.exe save HKCU "$there\NTUSER.DAT" /y | Out-Null
+if ($LASTEXITCODE) { throw 'The registry of the person was not saved.' }
+& reg.exe save HKCU\Software\Classes "$there\AppData\Local\Microsoft\Windows\UsrClass.dat" /y | Out-Host
+# A browser with passwords that only Windows can open.
+$profile2 = "$there\AppData\Local\Google\Chrome\User Data\Profile 2"
+New-Data "$profile2\Login Data" 40000
+[IO.File]::WriteAllText("$profile2\Preferences", '{}')
+[IO.File]::WriteAllText("$profile2\Bookmarks", '{"roots":{"bookmark_bar":{"children":[{"id":"5","name":"Mine","type":"url","url":"https://move.example/"}],"id":"1","name":"Bar","type":"folder"},"other":{"children":[],"id":"2","name":"Other","type":"folder"},"synced":{"children":[],"id":"3","name":"Phone","type":"folder"}},"version":1}')
 foreach ($name in 'ntoskrnl.exe', 'winload.exe', 'notepad.exe', 'kernel32.dll') { Copy-Item "C:\Windows\System32\$name" 'W:\Windows\System32\' }
 $page = [IO.File]::Create('W:\pagefile.sys'); $page.SetLength(2GB); $page.Dispose()
 & bcdboot.exe C:\Windows /s S: /f BIOS | Out-Host
@@ -196,7 +210,13 @@ function Add-Truth([string] $Root) {
     }
 }
 foreach ($root in $yes + 'E:\Series', "E:\$photos", 'E:\Games', 'F:\Backup') { Add-Truth $root }
-$text = ConvertTo-Json @{ files = $truth.ToArray(); serial = $list.from.serial; password = $word } -Depth 4
+# Data of programs, by the name of the program in the list. Where it has to be is for the new system to know.
+$data = @(
+    @{ id = 'trial-notes'; from = "$env:APPDATA\Trial Notes\notes.db" }, @{ id = 'trial-notes'; from = 'C:\Program Files\Trial Notes\readme.txt' }
+    @{ id = 'trial-game'; from = 'E:\Games\Trial Game\data.pak' }, @{ id = 'filezilla'; from = "$env:APPDATA\FileZilla\sitemanager.xml" }
+    @{ id = 'chrome'; from = "$profile2\Bookmarks" }
+) | ForEach-Object { @{ id = $_.id; name = Split-Path $_.from -Leaf; sha256 = (Get-FileHash -LiteralPath $_.from -Algorithm SHA256).Hash.ToLower() } }
+$text = ConvertTo-Json @{ files = $truth.ToArray(); data = @($data); serial = $list.from.serial; password = $word } -Depth 4
 [IO.File]::WriteAllText("$Out\truth.json", $text, (New-Object Text.UTF8Encoding $false))
 Copy-Item 'F:\Universal OS Move\move.json' "$Out\move.json"
 

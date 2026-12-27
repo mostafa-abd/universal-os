@@ -1,6 +1,7 @@
 # Goes the whole way from Windows like a person: a real Windows makes an old disk with files and programs
 # and packs them with "Move to Universal OS". A virtual computer then installs in the place of Windows,
-# brings everything along, removes Windows, and compares every file. See image/test-move.py.
+# brings everything along, removes Windows, and compares every file. "straight" goes the same way without that
+# package: the installer finds the programs itself. See image/test-move.py.
 name: The way from Windows
 
 on:
@@ -60,7 +61,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        way: [usual, encrypted, cuts]
+        way: [usual, encrypted, cuts, straight]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
@@ -74,7 +75,7 @@ jobs:
       - run: |
           sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc
           sudo apt-get update -q
-          sudo apt-get install -qy --no-install-recommends qemu-system-x86 qemu-utils ovmf python3-pil > /dev/null
+          sudo apt-get install -qy --no-install-recommends qemu-system-x86 qemu-utils ovmf python3-pil ntfs-3g > /dev/null
           sudo chmod 666 /dev/kvm
           sudo install -d -o "$USER" /var/tmp/universal-os-move
           df -h /
