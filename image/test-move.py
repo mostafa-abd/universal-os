@@ -108,13 +108,28 @@ def door(machine, password=PASSWORD, name='start'):
     raise RuntimeError('The desktop is not there. See no-desktop.png')
 
 
+def language_of_start(machine, language):
+    """The question for the password of the disk is in the language of the desktop."""
+    line = machine.run('cat /proc/cmdline')
+    check(f'the menu passes the language on: {language}', f' universal-os.language={language}' in line, line)
+    there = machine.run('ls /run/universal-os').split()
+    check('the start-up screen knows it', f'start-language-{language}.png' in there, there)
+
+
 def start(machine, encrypted, name):
     """The start of the installed system, with the question for the password of the disk."""
     if encrypted:
-        end = time.time() + 300
+        end, tried = time.time() + 300, False
         while time.time() < end:
             time.sleep(20)
             machine.shot(f'{name}-disk')
+            if name == 'last' and not tried:
+                tried = True
+                machine.step('type:wrong one')
+                machine.shot(f'{name}-disk-typed')
+                machine.step('key:ret')
+                time.sleep(12)
+                machine.shot(f'{name}-disk-wrong')
             machine.step(f'type:{PASSWORD}')
             machine.step('key:ret')
             time.sleep(15)
@@ -569,6 +584,9 @@ def main():
             machine.process.kill()
     with Machine(work, results) as machine:
         start(machine, encrypted, 'first')
+        if encrypted:
+            language_of_start(machine, 'en')
+            machine.keeper('start-language', language='ar')
         if straight:
             package = json.loads(machine.run(f'cat {CHOICES}'))
             check('the installer knows the drives of Windows', {one['drive'] for one in package['from'].get('drives', [])} >= {'E', 'F'}, package['from'])
@@ -599,6 +617,12 @@ def main():
     say('The start without Windows')
     with Machine(work, results) as machine:
         start(machine, encrypted, 'last')
+        if encrypted:
+            language_of_start(machine, 'ar')
+            end = time.time() + 30
+            while 'uos_language=en' not in machine.run('cat /boot/grub/grubenv') and time.time() < end:
+                time.sleep(2)
+            check('the desktop tells the start its language', 'uos_language=en' in machine.run('cat /boot/grub/grubenv'))
         if cuts and not remove_windows(machine):
             # It was faster than the hand at the plug.
             now = int(machine.run('df --output=size -B1 / | tail -1'))

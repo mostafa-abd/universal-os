@@ -31,11 +31,36 @@ pub fn pending() -> Option<Value> {
     serde_json::from_str(&fs::read_to_string(NOTES).ok()?).ok()
 }
 
-fn tell_menu(trial: u8, before: &str) -> Answer<()> {
+/// The program reads all notes and writes them again. An update runs in a process of its own, and two
+/// at once would lose the notes of one of them.
+fn note(change: &[&str]) -> Answer<()> {
+    let _one = update::locked("/run/universal-os-menu", libc::LOCK_EX);
     if !Path::new(MENU_NOTES).exists() {
         run("grub-editenv", &[MENU_NOTES, "create"], 20)?;
     }
-    run("grub-editenv", &[MENU_NOTES, "set", &format!("uos_trial={trial}"), &format!("uos_before={before}")], 20)?;
+    run("grub-editenv", &[&[MENU_NOTES], change].concat(), 20).map(drop)
+}
+
+fn is_language(id: &str) -> bool {
+    (2..=8).contains(&id.len()) && id.bytes().all(|letter| letter.is_ascii_lowercase() || letter == b'-')
+}
+
+/// The password of the disk is asked before the system can read any choice of a person.
+pub fn set_language(id: &str) -> Answer<()> {
+    if !is_language(id) {
+        return Err("Unknown language".into());
+    }
+    let line = format!("uos_language={id}");
+    if fs::read_to_string(MENU_NOTES).is_ok_and(|notes| notes.lines().any(|known| known == line)) {
+        return Ok(());
+    }
+    note(&["set", &line])?;
+    settle();
+    Ok(())
+}
+
+fn tell_menu(trial: u8, before: &str) -> Answer<()> {
+    note(&["set", &format!("uos_trial={trial}"), &format!("uos_before={before}")])?;
     settle();
     Ok(())
 }
@@ -51,7 +76,7 @@ fn write(notes: &Value) -> Answer<()> {
 }
 
 fn end() {
-    let _ = run("grub-editenv", &[MENU_NOTES, "unset", "uos_trial", "uos_before"], 20);
+    let _ = note(&["unset", "uos_trial", "uos_before"]);
     let _ = fs::remove_file(NOTES);
     settle();
 }

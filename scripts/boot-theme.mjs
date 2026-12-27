@@ -21,7 +21,29 @@ const DRAWING_STEPS = 16;
 const LARGE = 1.7;
 /** The page of the password: the two widths of its side, and the width of its card. */
 const SIDES = [256, 320];
-const CARD = 480;
+const CARD = 620;
+/** What the start-up screen says. The language comes with the start: see the script below. */
+const TEXTS = {
+  en: {
+    password: 'Password',
+    title: 'Enter Your Password',
+    about: 'The disk of this computer is encrypted. The recovery key opens it too.',
+    hint: 'Press Enter to continue.',
+    checking: 'Checking the password…',
+    wrong: 'Wrong password. Try again.',
+    upgrade: 'Upgrading. This can take an hour. Leave the computer on.',
+  },
+  ar: {
+    password: 'كلمة السر',
+    title: 'أدخل كلمة السر',
+    about: 'قرص هذا الحاسوب مشفّر. يفتحه مفتاح الاسترداد أيضًا.',
+    hint: 'اضغط مفتاح الإدخال للمتابعة.',
+    checking: 'جارٍ التحقق من كلمة السر…',
+    wrong: 'كلمة السر غير صحيحة. حاول مجددًا.',
+    upgrade: 'جارٍ الترقية. قد يستغرق ذلك ساعة. اترك الحاسوب قيد التشغيل.',
+    isTurned: true,
+  },
+};
 
 /** Takes a picture of whole pixels around a box and says where it was. */
 async function picture(name, box, margin = 1) {
@@ -120,9 +142,9 @@ async function draw() {
   await shape('side-line', 'background:#ffffff1c', 1, 8);
 
   // The question for the password looks like a page of the installation, so it is drawn with the
-  // same styles. The start image has no fonts, therefore all text is part of the pictures. Nobody has
-  // chosen a language there yet, so each text is in English and in Arabic.
-  const part = async (name, html, width, css = '') => {
+  // same styles. The start image has no fonts, therefore all text is part of the pictures, and each
+  // language has its own.
+  const part = async (name, dir, html, width, css = '') => {
     await run(`
       document.querySelector('#shape')?.remove();
       document.documentElement.dataset.theme = 'dark';
@@ -130,6 +152,7 @@ async function draw() {
       const shape = document.createElement('div');
       shape.id = 'shape';
       shape.className = 'setup';
+      shape.dir = '${dir}';
       shape.style.cssText = 'position:fixed;left:20px;top:20px;width:${width}px;color:var(--text);${css}';
       shape.innerHTML = ${JSON.stringify(html)};
       document.body.append(shape);
@@ -137,45 +160,42 @@ async function draw() {
     const box = await run(`return box(document.querySelector('#shape'))`);
     await picture(name, box, 0);
   };
-  const both = (english, arabic) => `<div>${english}</div><div dir="rtl">${arabic}</div>`;
-
-  for (const width of SIDES)
+  for (const [language, texts] of Object.entries(TEXTS)) {
+    const dir = texts.isTurned ? 'rtl' : 'ltr';
+    for (const width of SIDES)
+      await part(
+        `side-${width}-${language}`,
+        dir,
+        `<div class="setup-brand">${LOGO}<b>Universal OS</b></div><ol class="setup-steps"><li><button aria-current="step"><i>${symbol('lock', 2.4)}</i>${texts.password}</button></li></ol>`,
+        width,
+        'padding:0 14px;box-sizing:border-box',
+      );
     await part(
-      `side-${width}`,
-      `<div class="setup-brand">${LOGO}<b>Universal OS</b></div><ol class="setup-steps"><li><button aria-current="step"><i>${symbol('lock', 2.4)}</i>Password<span style="flex:1"></span><span dir="rtl">كلمة السر</span></button></li></ol>`,
-      width,
-      'padding:0 14px;box-sizing:border-box',
+      `head-${language}`,
+      dir,
+      `<div class="setup-head" style="padding:0">${iconFor('setup')}<h2>${texts.title}</h2><p>${texts.about}</p></div>`,
+      CARD,
     );
-  await part(
-    'head',
-    `<div class="setup-head" style="padding:0">${iconFor('setup')}<h2>Enter Your Password</h2><h2 dir="rtl">أدخل كلمة السر</h2><div class="setup-text" style="padding:4px 0 0">${both('The disk of this computer is encrypted. The recovery key opens it too.', 'قرص هذا الحاسوب مشفّر. يفتحه مفتاح الاسترداد أيضًا.')}</div></div>`,
-    CARD,
-  );
-  await part(
-    'card',
-    `<div class="group" style="margin:0"><div class="setting" style="min-height:56px"><span>Password</span><span dir="rtl">كلمة السر</span></div></div>`,
-    CARD,
-  );
+    await part(
+      `card-${language}`,
+      dir,
+      `<div class="group" style="margin:0"><div class="setting" style="min-height:56px"><span>${texts.password}</span></div></div>`,
+      CARD,
+    );
+    for (const name of ['hint', 'checking', 'wrong', 'upgrade'])
+      await part(
+        `${name}-${language}`,
+        dir,
+        texts[name],
+        CARD,
+        `text-align:center;line-height:22px;color:var(${name === 'wrong' ? '--bad' : '--text-soft'})`,
+      );
+  }
   await shape(
     'field',
     'border-radius:11px;background:#ffffff17;border:3px solid #0a7aff80;background-clip:padding-box',
     246,
     34,
-  );
-  const line = (name, english, arabic, color = 'var(--text-soft)') =>
-    part(name, both(english, arabic), CARD, `text-align:center;line-height:22px;color:${color}`);
-  await line('hint', 'Press Enter to continue.', 'اضغط مفتاح الإدخال للمتابعة.');
-  await line('checking', 'Checking the password…', 'جارٍ التحقق من كلمة السر…');
-  await line(
-    'wrong',
-    'Wrong password. Try again.',
-    'كلمة السر غير صحيحة. حاول مجددًا.',
-    'var(--bad)',
-  );
-  await line(
-    'upgrade',
-    'Upgrading. This can take an hour. Leave the computer on.',
-    'جارٍ الترقية. قد يستغرق ذلك ساعة. اترك الحاسوب قيد التشغيل.',
   );
   return {
     word: { width: Math.round(word.width), height: Math.round(word.height) },
@@ -200,6 +220,22 @@ function script({ word, small, letters }) {
 
 Window.SetBackgroundTopColor(0, 0, 0);
 Window.SetBackgroundBottomColor(0, 0, 0);
+
+# The start menu passes on the language that was chosen last. A script of the start image
+# (scripts/init-top/universal-os-language) leaves a picture with its name in /run, because a theme
+# can look for nothing but pictures.
+language = "en";
+turned = 0;
+${Object.entries(TEXTS)
+  .filter(([id]) => id !== 'en')
+  .map(
+    ([id, { isTurned }]) =>
+      `if (Image("../../../../../run/universal-os/start-language-${id}.png")) {\n  language = "${id}";\n  turned = ${isTurned ? 1 : 0};\n}`,
+  )
+  .join('\n')}
+fun picture_of(name) {
+  return Image(name + "-" + language + ".png");
+}
 
 DRAWING_STEPS = ${DRAWING_STEPS};
 LETTERS = ${letters.length};
@@ -250,7 +286,7 @@ if (Plymouth.GetMode() == "system-upgrade") {
   # The end of the animation too.
   time = 2.9;
   upgrading = 1;
-  upgrade_image = Image("upgrade.png");
+  upgrade_image = picture_of("upgrade");
   upgrade_line = Sprite(upgrade_image);
   upgrade_line.SetPosition(Math.Int(middle_x - upgrade_image.GetWidth() / 2), bar_y + 30, 20);
 }
@@ -316,8 +352,11 @@ fun show_page(part) {
 
 fun place_field(moved) {
   field.SetX(field_x + moved);
-  for (i = 0; i < dots; i++)
-    dot[i].SetPosition(Math.Int(page_x - dots * 7 + 3 + i * 14) + moved, field_y + 13, 23);
+  for (i = 0; i < dots; i++) {
+    x = 13 + i * 14;
+    if (turned) x = field_image.GetWidth() - 21 - i * 14;
+    dot[i].SetPosition(field_x + x + moved, field_y + 13, 23);
+  }
 }
 
 fun refresh() {
@@ -359,12 +398,13 @@ staying = 0;
 page = 0;
 side = ${SIDES[0]};
 if (Window.GetWidth() >= 1280) side = ${SIDES[1]};
-if (Window.GetWidth() < 800) side = 0;
-page_x = Math.Int(side + (Window.GetWidth() - side) / 2);
+if (Window.GetWidth() < 900) side = 0;
+page_x = Math.Int((Window.GetWidth() + side) / 2);
+if (turned) page_x = Math.Int((Window.GetWidth() - side) / 2);
 page_y = Math.Int(Math.Clamp(Window.GetHeight() * 0.06, 16, 72)) + 4;
 
-head_image = Image("head.png");
-card_image = Image("card.png");
+head_image = picture_of("head");
+card_image = picture_of("card");
 card_y = page_y + head_image.GetHeight() + 26;
 part_of_page[0] = Sprite(head_image);
 part_of_page[0].SetPosition(Math.Int(page_x - head_image.GetWidth() / 2), page_y, 21);
@@ -372,7 +412,9 @@ part_of_page[1] = Sprite(card_image);
 part_of_page[1].SetPosition(Math.Int(page_x - card_image.GetWidth() / 2), card_y, 21);
 field_image = Image("field.png");
 field = Sprite(field_image);
-field_x = Math.Int(page_x - field_image.GetWidth() / 2);
+# At the end of the card.
+field_x = Math.Int(page_x + card_image.GetWidth() / 2) - field_image.GetWidth() - 10;
+if (turned) field_x = Math.Int(page_x - card_image.GetWidth() / 2) + 10;
 field_y = Math.Int(card_y + (card_image.GetHeight() - field_image.GetHeight()) / 2);
 field.SetPosition(field_x, field_y, 22);
 part_of_page[2] = field;
@@ -380,13 +422,18 @@ line = Sprite();
 part_of_page[3] = line;
 PARTS = 4;
 if (side > 0) {
-  side_image = Image("side-" + side + ".png");
+  side_x = 0;
+  line_x = side - 1;
+  if (turned) {
+    side_x = Window.GetWidth() - side;
+    line_x = side_x;
+  }
   part_of_page[4] = Sprite(Image("side.png").Scale(side, Window.GetHeight()));
-  part_of_page[4].SetPosition(0, 0, 21);
+  part_of_page[4].SetPosition(side_x, 0, 21);
   part_of_page[5] = Sprite(Image("side-line.png").Scale(1, Window.GetHeight()));
-  part_of_page[5].SetPosition(side - 1, 0, 22);
-  part_of_page[6] = Sprite(side_image);
-  part_of_page[6].SetPosition(0, Math.Int(Math.Clamp(Window.GetHeight() * 0.04, 18, 44)), 23);
+  part_of_page[5].SetPosition(line_x, 0, 22);
+  part_of_page[6] = Sprite(picture_of("side-" + side));
+  part_of_page[6].SetPosition(side_x, Math.Int(Math.Clamp(Window.GetHeight() * 0.04, 18, 44)), 23);
   PARTS = 7;
 }
 for (i = 0; i < PARTS; i++) part_of_page[i].SetOpacity(0);
@@ -398,9 +445,9 @@ for (i = 0; i < MOST_DOTS; i++) {
 }
 
 # The line under the card. After an answer, the same question again means that it was wrong.
-hint_image = Image("hint.png");
-checking_image = Image("checking.png");
-wrong_image = Image("wrong.png");
+hint_image = picture_of("hint");
+checking_image = picture_of("checking");
+wrong_image = picture_of("wrong");
 fun show_line(image) {
   line.SetImage(image);
   line.SetPosition(

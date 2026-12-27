@@ -4,12 +4,15 @@
 
 use crate::extras::{self, FORMATS};
 use crate::files::{home, why};
+use crate::owner;
 use crate::run::{run, set_words, Answer};
 use crate::safe;
 use crate::session;
+use crate::socket::ask;
 use serde_json::{json, Map, Value};
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 
 /// One file for each language of the shell except English. See shell/src/core/language.js.
 const LANGUAGES: &str = "/usr/share/universal-os/languages";
@@ -94,7 +97,26 @@ fn language(id: &str) -> Answer<Value> {
         }
     };
     session::set_turned(texts["dir"] == "rtl")?;
+    tell_start(id);
     Ok(texts)
+}
+
+/// The page that asks for the password of the disk is in the same language. Nobody waits for it, and
+/// the last choice counts.
+fn tell_start(id: &str) {
+    static NEWEST: Mutex<String> = Mutex::new(String::new());
+    static ONE: Mutex<()> = Mutex::new(());
+    if !owner::is_installed() {
+        return;
+    }
+    *NEWEST.lock().unwrap() = id.to_owned();
+    std::thread::spawn(|| {
+        let _one = ONE.lock().unwrap();
+        let id = NEWEST.lock().unwrap().clone();
+        if let Err(reason) = ask(owner::KEEPER, &json!({ "ask": "start-language", "language": id }), |_| ()) {
+            eprintln!("The start does not know the language: {reason}");
+        }
+    });
 }
 
 /// `{ LANG: ["en_US"], LC_TIME: ["ar_EG", "en_GB"], …, clock: "12h" }`. Of each list, the first one

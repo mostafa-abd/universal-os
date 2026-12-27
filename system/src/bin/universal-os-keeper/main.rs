@@ -248,6 +248,9 @@ fn answer(facts: &Facts, uid: u32, request: &Value) -> Answer<Value> {
         }
         // It is asked when the screen is locked already. All it does is end the sleep.
         "wake" => wake::set(request["seconds"].as_u64().ok_or("Unknown request")?).map(done),
+        // The start of the computer belongs to everybody, so it follows those who manage it.
+        "start-language" if !household::is_admin(&asker) => Ok(Value::Null),
+        "start-language" => trial::set_language(text("language")).map(done),
         "updates" => Ok(update::state()),
         "drivers" => Ok(repair::state()),
         "browsers" => Ok(browsers::state()),

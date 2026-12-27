@@ -121,7 +121,7 @@ pub fn alone() -> Option<fs::File> {
     locked(CHANGES, libc::LOCK_EX)
 }
 
-fn locked(file: &str, how: i32) -> Option<fs::File> {
+pub fn locked(file: &str, how: i32) -> Option<fs::File> {
     let file = fs::File::create(file).ok()?;
     let is_ours = unsafe { libc::flock(std::os::fd::AsRawFd::as_raw_fd(&file), how) } == 0;
     is_ours.then_some(file)
@@ -1163,7 +1163,15 @@ mod tests {
         let one = now();
         assert!(one.is_some() && now().is_none());
         drop(one);
-        assert!(now().is_some());
+        // A program that another test starts at this moment holds a copy of it until it runs.
+        let is_free = (0..100).any(|_| {
+            let free = now().is_some();
+            if !free {
+                std::thread::sleep(std::time::Duration::from_millis(20));
+            }
+            free
+        });
+        assert!(is_free);
         fs::remove_file(file).unwrap();
     }
 

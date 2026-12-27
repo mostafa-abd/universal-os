@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
+import { languages as allLanguages } from '../shell/src/data/languages.js';
 
 const folder = new URL(
   '../image/config/includes.chroot/usr/share/plymouth/themes/universal-os/',
@@ -8,18 +9,29 @@ const folder = new URL(
 );
 const script = readFileSync(new URL('universal-os.script', folder), 'utf8');
 
-test('every picture that the start-up screen shows is there, and no other', () => {
+const languages = [
+  'en',
+  ...[...script.matchAll(/start-language-([a-z-]+)\.png/g)].map(([, language]) => language),
+];
+
+test('every picture that the start-up screen shows is there in each language, and no other', () => {
   const shown = [...script.matchAll(/Image\("([\w-]+)\.png"\)/g)].map(([, name]) => name);
   const steps = Number(script.match(/^DRAWING_STEPS = (\d+);/m)[1]);
   const letters = Number(script.match(/^LETTERS = (\d+);/m)[1]);
   for (let i = 1; i <= steps; i++) shown.push(`draw-${i}`);
   for (let i = 0; i < letters; i++) shown.push(`letter-${i}`);
-  for (const [, width] of script.matchAll(/^.*\bside = (\d+);/gm))
-    if (width !== '0') shown.push(`side-${width}`);
+  const said = [...script.matchAll(/picture_of\("(\w+)"\)/g)].map(([, name]) => name);
+  for (const [, width] of script.matchAll(/\bside = (\d+);/g))
+    if (width !== '0') said.push(`side-${width}`);
+  shown.push(...languages.flatMap((language) => said.map((name) => `${name}-${language}`)));
   const there = readdirSync(folder)
     .filter((name) => name.endsWith('.png'))
     .map((name) => name.slice(0, -4));
   assert.deepEqual([...new Set(shown)].sort(), there.sort());
+});
+
+test('the start-up screen knows every language of the system', () => {
+  assert.deepEqual(languages.sort(), Object.keys(allLanguages).sort());
 });
 
 test('the last pictures of the animation are drawn in every mode', () => {

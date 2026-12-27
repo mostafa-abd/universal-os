@@ -1,0 +1,20 @@
+#!/bin/sh
+# The start menu passes on the language of the desktop. The start-up screen asks for the password
+# before any file of the system can be read, and it can only see whether a picture is there.
+set -e
+
+case "${1:-}" in
+  prereqs) exit 0 ;;
+esac
+
+for word in $(cat /proc/cmdline); do
+  case "$word" in
+    universal-os.language=*) language="${word#*=}" ;;
+  esac
+done
+case "${language:-}" in
+  '' | *[!a-z-]*) exit 0 ;;
+esac
+
+mkdir -p /run/universal-os
+ln -sf /usr/share/plymouth/themes/universal-os/dot.png "/run/universal-os/start-language-$language.png"

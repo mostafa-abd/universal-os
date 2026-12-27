@@ -63,6 +63,12 @@ fn grub(with_windows: bool) -> String {
     )
 }
 
+/// The notes of the start menu, as "grub-editenv" writes them: always 1024 bytes. The menu passes the
+/// language on to the page that asks for the password, and the keeper changes it later.
+fn menu_notes(language: &str) -> String {
+    format!("{:#<1024}", format!("# GRUB Environment Block\nuos_language={language}\n"))
+}
+
 /// Windows keeps the clock of the board in local time. Without this line each system would set it
 /// wrong for the other one, by the hours of the time zone.
 fn board_clock(windows: bool) -> String {
@@ -99,6 +105,7 @@ pub fn files(request: &Request, ids: &Ids, efi: Option<&Efi>, windows: bool, mac
         File { path: "etc/default/locale", text: "LANG=C.UTF-8\n".into() },
         File { path: "etc/default/keyboard", text: keyboard(&request.layouts) },
         File { path: "etc/default/grub.d/universal-os.cfg", text: grub(with_windows) },
+        File { path: "boot/grub/grubenv", text: menu_notes(&request.language) },
         File {
             path: "etc/systemd/system/universal-os.service.d/installed.conf",
             text: format!("[Service]\nUser={}\n", request.user),
@@ -187,6 +194,13 @@ mod tests {
         let fstab = text(&request, "etc/fstab").unwrap();
         assert!(fstab.contains("UUID=R / btrfs noatime,compress=zstd:1 0 0\n"), "{fstab}");
         assert!(fstab.contains("UUID=R /home btrfs noatime,compress=zstd:1,subvol=@home 0 0\n"));
+    }
+
+    #[test]
+    fn the_start_knows_the_language() {
+        let notes = text(&request(&[]), "boot/grub/grubenv").unwrap();
+        assert_eq!(notes.len(), 1024);
+        assert!(notes.starts_with("# GRUB Environment Block\nuos_language=ar\n###") && notes.ends_with('#'));
     }
 
     #[test]
