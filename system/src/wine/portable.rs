@@ -9,6 +9,8 @@ use std::collections::HashMap;
 use std::io;
 
 const BROUGHT: &str = "brought.json";
+/// New files wait here, on drive C, until all of them are whole.
+const COMING: &str = "Coming";
 /// Parts of the program itself. They only work together, so they always become the new ones.
 const PARTS: [&str; 6] = ["exe", "dll", "ocx", "sys", "drv", "cpl"];
 
@@ -43,6 +45,14 @@ impl Drive {
         }
         unreachable!("there is always another number")
     }
+
+    /// Gives a file that has come its place, and makes the folders on the way.
+    fn settle(&self, from: &Path, to: &Path) -> io::Result<()> {
+        let of = |path: &Path| std::ffi::CString::new(path.file_name().unwrap_or_default().as_bytes());
+        let (old, new) = (self.at(Path::new(COMING)).ok_or(io::ErrorKind::NotFound)?, self.folder_for(to)?);
+        let done = unsafe { libc::renameat(old.as_raw_fd(), of(from)?.as_ptr(), new.as_raw_fd(), of(to)?.as_ptr()) };
+        if done == 0 { Ok(()) } else { Err(io::Error::last_os_error()) }
+    }
 }
 
 /// Puts a program and, with `whole`, the files next to it into "App". What somebody has changed there
@@ -74,7 +84,9 @@ pub(super) fn bring(space: &Path, drive: &Drive, full: &Path, own: &Path, whole:
         }
         write(&both)?;
     }
+    let mut coming = Vec::new();
     for (from, place) in &files {
+        let mut is_nobodys = false;
         if let Some(here) = drive.file(place).filter(|_| place != own && !is_part(place)) {
             let sum = sum_of(here)?;
             if new[&key(place)].contains(&sum) {
@@ -84,11 +96,27 @@ pub(super) fn bring(space: &Path, drive: &Drive, full: &Path, own: &Path, whole:
                 Some(known) if known.get(&key(place)).is_some_and(|sums| sums.contains(&sum)) => {}
                 Some(_) => continue,
                 // It came before there were notes, so nobody knows whose it is.
-                None => drive.set_aside(place)?,
+                None => is_nobodys = true,
             }
         }
-        drive.put_in(from, place)?;
+        coming.push((from, place, is_nobodys));
     }
+    // Half of a file would count as one that the person has changed, and stay for ever. So all of them
+    // are on the disk before the first one takes its place, and a full disk leaves the older version.
+    drive.delete_folder(COMING);
+    let wait = |number: usize| Path::new(COMING).join(number.to_string());
+    let all = coming.iter().enumerate().try_for_each(|(number, (from, ..))| drive.put_in(from, &wait(number)));
+    let all = all.and_then(|()| if unsafe { libc::syncfs(drive.root.as_raw_fd()) } == 0 { Ok(()) } else { Err(io::Error::last_os_error()) });
+    let done = all.and_then(|()| {
+        coming.iter().enumerate().try_for_each(|(number, (_, place, is_nobodys))| {
+            if *is_nobodys {
+                drive.set_aside(place)?;
+            }
+            drive.settle(&wait(number), place)
+        })
+    });
+    drive.delete_folder(COMING);
+    done?;
     // What only older versions had is still there, and still not of the person.
     for (place, sums) in known.into_iter().flatten() {
         new.entry(place).or_insert(sums);
@@ -179,6 +207,35 @@ mod tests {
         bring(&base, &drive, &exe, &own, true).unwrap();
         assert_eq!((&*read("lang/en.txt"), &*read("pad.ini")), ("lang/en.txt 5", "font=big"));
         assert_eq!(fs::read_dir(&app).unwrap().count(), 6);
+        fs::remove_dir_all(base).unwrap();
+    }
+
+    #[test]
+    fn an_update_that_stops_leaves_no_half_files() {
+        let base = std::env::temp_dir().join(format!("uos-portable-half-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&base);
+        let (wine, loaded) = (base.join("wine"), base.join("loaded"));
+        let app = wine.join("drive_c").join(APP);
+        fs::create_dir_all(wine.join("drive_c")).unwrap();
+        fs::create_dir_all(&loaded).unwrap();
+        let drive = Drive::open(&wine).unwrap();
+        let (exe, own) = (loaded.join("pad.exe"), Path::new(APP).join("pad.exe"));
+        let version = |number: &str| ["pad.exe", "a.dat", "b.dat"].iter().for_each(|file| fs::write(loaded.join(file), format!("{file} {number}")).unwrap());
+        let read = |file: &str| fs::read_to_string(app.join(file)).unwrap();
+        version("1");
+        bring(&base, &drive, &exe, &own, true).unwrap();
+        // The place for the new files cannot be written, as on a full disk.
+        version("2");
+        fs::write(wine.join("drive_c").join(COMING), "").unwrap();
+        assert!(bring(&base, &drive, &exe, &own, true).is_err());
+        assert_eq!(["pad.exe", "a.dat", "b.dat"].map(read), ["pad.exe 1", "a.dat 1", "b.dat 1"]);
+        fs::remove_file(wine.join("drive_c").join(COMING)).unwrap();
+        // What a power cut has left in the way does not matter.
+        fs::create_dir_all(wine.join("drive_c").join(COMING)).unwrap();
+        fs::write(wine.join("drive_c").join(COMING).join("0"), "ha").unwrap();
+        bring(&base, &drive, &exe, &own, true).unwrap();
+        assert_eq!(["pad.exe", "a.dat", "b.dat"].map(read), ["pad.exe 2", "a.dat 2", "b.dat 2"]);
+        assert!(!wine.join("drive_c").join(COMING).exists() && added(&base, &drive).unwrap().is_empty());
         fs::remove_dir_all(base).unwrap();
     }
 }

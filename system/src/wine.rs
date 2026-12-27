@@ -806,15 +806,22 @@ impl Drive {
         self.write_in(&mut File::open(from)?, path)
     }
 
-    /// The same for something that is not in a file yet.
-    fn write_in(&self, from: &mut impl std::io::Read, path: &Path) -> std::io::Result<()> {
+    /// The folder for a file, with all the ones above it.
+    fn folder_for(&self, path: &Path) -> std::io::Result<File> {
+        let damaged = || std::io::Error::other("The space of this program is damaged");
         let mut folder = PathBuf::new();
         for part in path.parent().unwrap_or(Path::new("")) {
-            let above = self.at(&folder).ok_or_else(|| std::io::Error::other("The space of this program is damaged"))?;
+            let above = self.at(&folder).ok_or_else(damaged)?;
             let name = std::ffi::CString::new(part.as_bytes())?;
             unsafe { libc::mkdirat(above.as_raw_fd(), name.as_ptr(), 0o755) };
             folder.push(part);
         }
+        self.at(&folder).ok_or_else(damaged)
+    }
+
+    /// The same for something that is not in a file yet.
+    fn write_in(&self, from: &mut impl std::io::Read, path: &Path) -> std::io::Result<()> {
+        self.folder_for(path)?;
         self.delete(path);
         std::io::copy(from, &mut self.create(path)?).map(drop)
     }
