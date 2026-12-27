@@ -36,8 +36,8 @@ lb config noauto \
   --uefi-secure-boot enable \
   --chroot-squashfs-compression-type zstd \
   --checksums sha256 \
-  --bootappend-live 'boot=live nonetworking quiet splash loglevel=3 udev.log_level=3 vt.global_cursor_default=0' \
-  --bootappend-live-failsafe 'boot=live nonetworking universal-os.safe' \
+  --bootappend-live 'boot=live nonetworking quiet splash loglevel=3 udev.log_level=3 vt.global_cursor_default=0 transparent_hugepage=madvise' \
+  --bootappend-live-failsafe 'boot=live nonetworking universal-os.safe transparent_hugepage=madvise' \
   --image-name universal-os \
   --iso-application 'Universal OS' \
   --iso-publisher 'Universal OS' \

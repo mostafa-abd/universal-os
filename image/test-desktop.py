@@ -762,6 +762,27 @@ while True:
 """
 
 
+def little_memory(machine):
+    """What the system needs by itself, on the computer with 2 GB. The trial itself takes about 25 MB of it."""
+    def used():
+        time.sleep(20)
+        print(machine.run('cat /sys/kernel/mm/transparent_hugepage/enabled /proc/sys/vm/min_free_kbytes; ps -eo rss,args --sort=-rss --no-headers | grep -E "type=|bridge" | cut -c1-110 | head -12'))
+        return int(machine.run("awk '/MemTotal/ {all = $2} /MemAvailable/ {print int((all - $2) / 1024)}' /proc/meminfo"))
+
+    again(machine)
+    begin = used()
+    for app in 'files notes reminders calendar photos music mail messages calculator weather activity'.split():
+        machine.page(f"act('window:open', '{app}'); await wait(900)", 40)
+    full = used()
+    machine.close_all()
+    end = used()
+    print(f'  in use: {begin} MB, with 11 windows {full} MB, and {end} MB after they were closed')
+    check('the desktop needs little memory', begin < 460, begin)
+    check('11 windows need little memory', full < 550, full)
+    check('closed windows give their memory back', end < begin + 60, end)
+    check('nothing for sound runs before it is needed', not machine.run('pgrep -f audio.mojom.AudioService || true').strip())
+
+
 def full_memory(machine):
     """An app takes all the memory. It is closed, the desktop stays, and a notice says it."""
     check('the computer knows how long programs wait for memory', machine.run('cat /proc/pressure/memory || true').startswith('some'))
@@ -1694,7 +1715,7 @@ def mouse_buttons(machine):
     machine.close_all()
 
 
-PARTS = [try_or_install, every_page, every_app, show_desktop, small_pictures, files, comes_back, tags, share, disk_image, notes, tabs, terminal, drawing, music, automations, words, spelling, sound_check, emoji, right_click, mouse_buttons, services, airplane, activity, reach, chats, files_of_apps, unknown_programs, arabic, locked, reports, robot, robot_arabic, long_running, full_memory, pdf, office_print]
+PARTS = [try_or_install, every_page, every_app, show_desktop, small_pictures, files, comes_back, tags, share, disk_image, notes, tabs, terminal, drawing, music, automations, words, spelling, sound_check, emoji, right_click, mouse_buttons, services, airplane, activity, reach, chats, files_of_apps, unknown_programs, arabic, locked, reports, robot, robot_arabic, long_running, little_memory, full_memory, pdf, office_print]
 
 
 def why(machine):

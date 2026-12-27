@@ -20,6 +20,7 @@ if [ -f "$locked" ]; then page="$page&locked=yes"; fi
 # The shell has a profile of its own, so the Brave of the user shares nothing with it.
 # NetworkServiceInProcess2: the page uses no network, so the network needs no process of its own.
 #   That process stopped once during a slow start, and the page stayed white.
+# SpareRendererForSitePerProcess: no second process waits for another page, because there is none.
 # --force-dark-mode: the window is dark, not white, until the page is drawn. The page itself
 #   follows the look chosen in System Settings.
 # --disable-hang-monitor: no question about closing the page when the computer is slow.
@@ -31,6 +32,7 @@ exec systemd-cat --identifier=universal-os-shell /usr/libexec/universal-os/bridg
   --ozone-platform=wayland \
   --kiosk \
   --enable-features=NetworkServiceInProcess2 \
+  --disable-features=SpareRendererForSitePerProcess \
   --autoplay-policy=no-user-gesture-required \
   --force-dark-mode \
   --disable-hang-monitor \
