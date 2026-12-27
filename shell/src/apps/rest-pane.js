@@ -19,7 +19,7 @@ const nameOf = (group) => esc(appName(ownerOf(appOf(group))));
 
 const ABOUT = {
   off: 'Hidden apps continue as if they were visible',
-  balanced: 'An app that is not visible sleeps after 3 minutes',
+  balanced: 'An app that is not visible sleeps after 3 minutes, and sooner when memory runs low',
   strong: 'It sleeps after less than a minute, and frees more memory',
 };
 

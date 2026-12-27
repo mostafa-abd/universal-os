@@ -235,14 +235,23 @@ fn squeeze_in(text: &str) -> f64 {
 
 /// Whether the computer has too little memory, or has had to wait for some.
 pub fn is_short() -> bool {
-    let read = |file: &str| fs::read_to_string(file).unwrap_or_default();
-    is_short_in(&read("/proc/meminfo"), &read("/proc/pressure/memory"))
+    is_below(15)
 }
 
-fn is_short_in(memory: &str, pressure: &str) -> bool {
+/// Whether memory begins to run out. It has to become clearly more again before that ends.
+pub fn is_low(was: bool) -> bool {
+    is_below(if was { 35 } else { 25 })
+}
+
+fn is_below(percent: u64) -> bool {
+    let read = |file: &str| fs::read_to_string(file).unwrap_or_default();
+    is_below_in(percent, &read("/proc/meminfo"), &read("/proc/pressure/memory"))
+}
+
+fn is_below_in(percent: u64, memory: &str, pressure: &str) -> bool {
     let value = |key: &str| crate::processes::value(memory, key);
     let waits = pressure.lines().find_map(|line| line.strip_prefix("some ")?.split(' ').find_map(|part| part.strip_prefix("avg60=")?.parse::<f64>().ok()));
-    value("MemAvailable") * 100 < value("MemTotal") * 15 || waits.is_some_and(|waits| waits > 5.0)
+    value("MemAvailable") * 100 < value("MemTotal") * percent || waits.is_some_and(|waits| waits > 5.0)
 }
 
 /// Whether swap can still take something.
@@ -314,7 +323,8 @@ mod tests {
         assert_eq!((squeeze_in("1000 200 250 0 0 0"), squeeze_in("0 0 0"), squeeze_in("")), (0.25, 0.34, 0.34));
         let memory = |free: u64| format!("MemTotal: 1000 kB\nMemAvailable: {free} kB\n");
         let calm = "some avg10=0.00 avg60=0.10 avg300=0.00 total=5\nfull avg10=0.00 avg60=9.00 avg300=0.00 total=5\n";
-        assert!(!is_short_in(&memory(500), calm) && is_short_in(&memory(100), calm));
-        assert!(is_short_in(&memory(500), "some avg10=0.00 avg60=7.50 avg300=0.00 total=5\n") && !is_short_in(&memory(500), ""));
+        assert!(!is_below_in(15, &memory(500), calm) && is_below_in(15, &memory(100), calm));
+        assert!(is_below_in(15, &memory(500), "some avg10=0.00 avg60=7.50 avg300=0.00 total=5\n") && !is_below_in(15, &memory(500), ""));
+        assert!(is_below_in(25, &memory(200), calm) && !is_below_in(25, &memory(300), calm) && is_below_in(35, &memory(300), calm));
     }
 }

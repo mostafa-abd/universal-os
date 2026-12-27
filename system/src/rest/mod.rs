@@ -34,6 +34,8 @@ const AIR_EVERY: Duration = Duration::from_secs(10 * 60);
 const AIR: Duration = Duration::from_secs(1);
 /// While apps sleep, this often is looked whether the computer needs more of their memory.
 const PRESS_EVERY: Duration = Duration::from_secs(60);
+/// While somebody waits for sleep, this often is looked whether memory runs low.
+const MEASURE_EVERY: Duration = Duration::from_secs(15);
 const PRESSED: f64 = 0.8;
 const STEP: u64 = 16 << 20;
 /// An app that could not sleep is asked again later and later, up to this many times the first pause.
@@ -70,6 +72,17 @@ impl Level {
             Level::Balanced => Some(Rules { after: seconds(180), look: seconds(60), weight: 25, busy: 0.1, moved: 1 << 20, gives: 0.3 }),
             Level::Strong => Some(Rules { after: seconds(45), look: seconds(30), weight: 10, busy: 0.3, moved: 4 << 20, gives: 0.7 }),
         }
+    }
+
+    /// When memory runs low, an app sleeps earlier and gives back more. What keeps it awake stays
+    /// as strict as before, so no work is stopped for that.
+    fn rules_now(self, is_low: bool) -> Option<Rules> {
+        let rules = self.rules()?;
+        if !is_low || self != Level::Balanced {
+            return Some(rules);
+        }
+        let seconds = Duration::from_secs;
+        Some(Rules { after: seconds(45), look: seconds(30), moved: rules.moved / 2, gives: 0.7, ..rules })
     }
 }
 
@@ -138,6 +151,9 @@ struct Room {
     is_away: bool,
     /// Until then nobody falls asleep.
     hold: Option<Instant>,
+    /// Memory runs low, and when that was looked at last.
+    is_low: bool,
+    measured: Option<Instant>,
     /// Who copied last, and who marked something last.
     copied: [Option<String>; 2],
     /// Seconds of the processor that apps did not use in earlier sleeps.
@@ -157,7 +173,7 @@ enum Step {
 
 static ROOM: Mutex<Room> = Mutex::new(Room {
     level: Level::Off, never: BTreeSet::new(), windows: BTreeMap::new(), active: None, apps: BTreeMap::new(), is_away: false, hold: None,
-    copied: [None, None], spared: 0.0, told: Vec::new(),
+    is_low: false, measured: None, copied: [None, None], spared: 0.0, told: Vec::new(),
 });
 static NEWS: Condvar = Condvar::new();
 static TELL: OnceLock<Box<dyn Fn(Value) + Send + Sync>> = OnceLock::new();
@@ -189,7 +205,7 @@ impl Room {
             return Some((at, Step::Gather));
         }
         let mut plans = Vec::new();
-        let rules = self.level.rules().filter(|_| self.is_hidden(app));
+        let rules = self.level.rules_now(self.is_low).filter(|_| self.is_hidden(app));
         let weight = match (&rules, app.seen) {
             (Some(rules), _) => rules.weight,
             (None, Seen::Front) if self.level != Level::Off && !self.is_away => FRONT,
@@ -216,6 +232,12 @@ impl Room {
     fn next(&self) -> Option<(Instant, String, Step)> {
         let plans = self.apps.iter().filter_map(|(name, app)| self.plan(name, app).map(|(at, step)| (at, name, step)));
         plans.min_by_key(|(at, ..)| *at).map(|(at, name, step)| (at, name.clone(), step))
+    }
+
+    /// When to look at the memory again. Only while somebody could sleep earlier because of it.
+    fn measure_at(&self, now: Instant) -> Option<Instant> {
+        let waits = |(name, app): (&String, &App)| self.is_hidden(app) && app.asleep.is_none() && !app.groups.is_empty() && self.keeps(name, app).is_none();
+        (self.level == Level::Balanced && self.apps.iter().any(waits)).then(|| self.measured.map_or(now, |at| at + MEASURE_EVERY))
     }
 
     fn sleeping(&self) -> Vec<String> {
@@ -452,12 +474,12 @@ fn act(name: &str, step: Step, turn: u64) {
 }
 
 fn fall_asleep(name: &str, turn: u64) {
-    let (level, before) = {
+    let (level, rules, before) = {
         let room = ROOM.lock().unwrap();
         let Some(app) = room.apps.get(name).filter(|app| app.turn == turn) else { return };
-        (room.level, app.look)
+        (room.level, room.level.rules_now(room.is_low), app.look)
     };
-    let (Some(rules), Some(before)) = (level.rules(), before) else { return };
+    let (Some(rules), Some(before)) = (rules, before) else { return };
     // It can have started more programs since the first time.
     let groups = scopes::of(name);
     let now = (Instant::now(), checks::used(&groups));
@@ -497,12 +519,19 @@ pub fn keep(news: impl Fn(Value) + Send + Sync + 'static) {
             let mut room = ROOM.lock().unwrap();
             loop {
                 let now = Instant::now();
+                let mut measure = room.measure_at(now);
+                if measure.is_some_and(|at| at <= now) {
+                    (room.is_low, room.measured) = (checks::is_low(room.is_low), Some(now));
+                    measure = Some(now + MEASURE_EVERY);
+                }
+                let until = |at: Instant| measure.map_or(at, |measure| at.min(measure)).saturating_duration_since(now);
                 match room.next() {
                     Some((at, name, step)) if at <= now => {
                         let turn = room.apps[&name].turn;
                         break (name, step, turn);
                     }
-                    Some((at, ..)) => room = NEWS.wait_timeout(room, at - now).unwrap().0,
+                    Some((at, ..)) => room = NEWS.wait_timeout(room, until(at)).unwrap().0,
+                    None if measure.is_some() => room = NEWS.wait_timeout(room, MEASURE_EVERY).unwrap().0,
                     None => room = NEWS.wait(room).unwrap(),
                 }
             }
@@ -741,7 +770,7 @@ mod tests {
     use super::*;
 
     fn room(level: Level) -> Room {
-        Room { level, never: BTreeSet::new(), windows: BTreeMap::new(), active: None, apps: BTreeMap::new(), is_away: false, hold: None, copied: [None, None], spared: 0.0, told: Vec::new() }
+        Room { level, never: BTreeSet::new(), windows: BTreeMap::new(), active: None, apps: BTreeMap::new(), is_away: false, hold: None, is_low: false, measured: None, copied: [None, None], spared: 0.0, told: Vec::new() }
     }
 
     fn windows(list: &[(u32, &str, &str)]) -> BTreeMap<u32, Window> {
@@ -782,6 +811,29 @@ mod tests {
         // Back in front before that: everything begins again.
         room.settle(windows(&[(1, "browser", "front"), (2, "terminal", "seen")]), later + SECOND * 130);
         assert!(room.apps["browser"].look.is_none());
+    }
+
+    #[test]
+    fn low_memory_brings_sleep_earlier_and_stops_no_work() {
+        let (mut room, now) = (room(Level::Balanced), Instant::now());
+        room.settle(windows(&[(1, "browser", "front")]), now);
+        gathered(&mut room, "browser");
+        assert!(room.measure_at(now).is_none(), "nobody could sleep");
+        room.settle(windows(&[(1, "browser", "hidden")]), now);
+        assert_eq!(room.measure_at(now), Some(now));
+        room.measured = Some(now);
+        assert_eq!(room.measure_at(now), Some(now + MEASURE_EVERY));
+        room.apps.get_mut("browser").unwrap().weight = 25;
+        assert_eq!(room.next().unwrap().0, now + SECOND * 120);
+        room.is_low = true;
+        assert_eq!(room.next().unwrap(), (now + SECOND * 15, "browser".into(), Step::Look));
+        room.apps.get_mut("browser").unwrap().look = Some((now + SECOND * 15, Use::default()));
+        assert_eq!(room.next().unwrap(), (now + SECOND * 45, "browser".into(), Step::Check));
+        let (usual, low) = (Level::Balanced.rules().unwrap(), Level::Balanced.rules_now(true).unwrap());
+        assert!(low.busy <= usual.busy && low.moved <= usual.moved && low.gives > usual.gives);
+        room.apps.get_mut("browser").unwrap().careful = true;
+        assert!(room.next().is_none() && room.measure_at(now).is_none(), "what is not saved stays awake");
+        assert!(Level::Off.rules_now(true).is_none());
     }
 
     #[test]
