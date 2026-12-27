@@ -117,20 +117,37 @@ async function draw() {
     34,
   );
 
-  // Pictures of text, so the start image needs no fonts.
-  const line = async (name, text, color) => {
+  // Pictures of text, so the start image needs no fonts. Nobody has chosen a language there yet, so each
+  // one says it in English and in Arabic.
+  const line = async (name, texts, color) => {
     await run(`
       document.querySelector('#shape')?.remove();
       const line = document.createElement('div');
       line.id = 'shape';
-      line.textContent = ${JSON.stringify(text)};
-      line.style.cssText = 'position:fixed;left:20px;top:20px;white-space:nowrap;font:400 13px/18px var(--font, Inter), Inter, sans-serif;color:${color}';
+      line.append(...${JSON.stringify(texts)}.map((text) => {
+        const one = document.createElement('div');
+        one.dir = 'auto';
+        one.textContent = text;
+        return one;
+      }));
+      line.style.cssText = 'position:fixed;left:20px;top:20px;white-space:nowrap;text-align:center;font:400 13px/22px var(--font, Inter), Inter, sans-serif;color:${color}';
       document.body.append(line);`);
     await picture(name, await run(`return box(document.querySelector('#shape'))`), 0);
   };
-  await line('hint', 'Password or recovery key', '#ffffff99');
-  await line('wrong', 'Wrong password. Try again.', '#ff6961');
-  await line('upgrade', 'Upgrading. This can take an hour. Leave the computer on.', '#ffffff99');
+  await line('hint', ['Password or recovery key', 'كلمة السر أو مفتاح الاسترداد'], '#ffffff99');
+  await line(
+    'wrong',
+    ['Wrong password. Try again.', 'كلمة السر غير صحيحة. حاول مجددًا.'],
+    '#ff6961',
+  );
+  await line(
+    'upgrade',
+    [
+      'Upgrading. This can take an hour. Leave the computer on.',
+      'جارٍ الترقية. قد يستغرق ذلك ساعة. اترك الحاسوب قيد التشغيل.',
+    ],
+    '#ffffff99',
+  );
   return {
     word: { width: Math.round(word.width), height: Math.round(word.height) },
     small,
