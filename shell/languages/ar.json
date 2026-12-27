@@ -9866,7 +9866,7 @@
     "It requires no account.": "لا يتطلب حسابًا.",
     "No sign-in of this program was found on this computer.": "لم يُعثر على تسجيل دخول لهذا البرنامج على هذا الحاسوب.",
     "It opens in the browser. Sign in there if you are asked to.": "يُفتح في المتصفح. سجّل الدخول هناك إذا طُلب منك ذلك.",
-    "Windows stores this sign-in for this computer only.": "يخزّن Windows تسجيل الدخول هذا لهذا الحاسوب فقط.",
+    "Windows stores this sign-in for this computer only. Please sign in once.": "يخزّن Windows تسجيل الدخول هذا لهذا الحاسوب فقط. يُرجى تسجيل الدخول مرة واحدة.",
     "It is not known yet whether you will need to sign in.": "لا يُعرف بعد ما إذا كنت ستحتاج إلى تسجيل الدخول.",
     "It requires a driver of Windows.": "يتطلب برنامج تشغيل خاصًا بـ Windows.",
     "Its maker has closed the Windows version.": "أوقفت الشركة المطوّرة نسخة Windows منه.",

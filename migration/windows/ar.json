@@ -83,7 +83,7 @@
   "Save the sign-ins of this browser with the extension, or sign in again.": "احفظ تسجيلات الدخول في هذا المتصفح باستخدام الإضافة، أو سجّل الدخول من جديد.",
   "You chose to leave its data behind, so it starts without data.": "اخترت ترك بياناته، ولذلك سيبدأ دون بيانات.",
   "It opens in the browser. Sign in there if you are asked to.": "يُفتح في المتصفح. سجّل الدخول هناك إذا طُلب منك ذلك.",
-  "Windows stores this sign-in for this computer only.": "يخزّن Windows تسجيل الدخول هذا لهذا الحاسوب فقط.",
+  "Windows stores this sign-in for this computer only. Please sign in once.": "يخزّن Windows تسجيل الدخول هذا لهذا الحاسوب فقط. يُرجى تسجيل الدخول مرة واحدة.",
   "It is not known yet whether you will need to sign in.": "لا يُعرف بعد ما إذا كنت ستحتاج إلى تسجيل الدخول.",
   "Claude stores the sign-in in the key store of each system, and Anthropic provides no way to transfer it.": "يخزّن Claude تسجيل الدخول في مخزن المفاتيح الخاص بكل نظام، ولا توفّر Anthropic طريقة لنقله.",
   "Postman documents no way to transfer a sign-in to another computer.": "لا توثّق Postman أي طريقة لنقل تسجيل الدخول إلى حاسوب آخر.",

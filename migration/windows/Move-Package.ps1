@@ -44,7 +44,7 @@ function Get-Expectation($Item, $Choices) {
     if ($signIn -eq 'kept') { return 'ready', 'Its sign-in is transferred in a locked form.' }
     if ($Item.SignInNote) { return 'ask', $Item.SignInNote }
     if ($way -eq 'web') { return 'ask', 'It opens in the browser. Sign in there if you are asked to.' }
-    if ($signIn -eq 'again') { return 'ask', 'Windows stores this sign-in for this computer only.' }
+    if ($signIn -eq 'again') { return 'ask', 'Windows stores this sign-in for this computer only. Please sign in once.' }
     return 'ask', 'It is not known yet whether you will need to sign in.'
 }
 

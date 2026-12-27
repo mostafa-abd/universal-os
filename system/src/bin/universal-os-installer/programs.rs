@@ -469,7 +469,7 @@ impl Item {
             "kept" if self.has_secret() => say("ready", "Its sign-in is transferred."),
             "kept" => say("ready", "No sign-in of this program was found on this computer."),
             _ if self.way == "web" => say("ask", "It opens in the browser. Sign in there if you are asked to."),
-            "again" => say("ask", "Windows stores this sign-in for this computer only."),
+            "again" => say("ask", "Windows stores this sign-in for this computer only. Please sign in once."),
             _ => say("ask", "It is not known yet whether you will need to sign in."),
         }
     }
