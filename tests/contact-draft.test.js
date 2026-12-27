@@ -113,3 +113,8 @@ test('a card that was refused is tried once more before the computer turns off',
   assert.match(kept, /Iman/);
   assert.match(kept, /Jamal/);
 });
+
+test('a contact that is gone is not exported, and neither is another one', () => {
+  assert.doesNotThrow(() => runAction('contacts:export', 'gone'));
+  assert.ok(!runAction('contacts:export', 'gone'));
+});

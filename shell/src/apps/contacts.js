@@ -709,13 +709,12 @@ export const contacts = {
         navigator.clipboard.writeText(text).catch(fail('It was not copied')),
       'contacts:import': chooseImport,
       'contacts:from-phone': fromPhone,
-      'contacts:export': (what) =>
-        what === 'all'
-          ? exportCards(people(), 'Contacts')
-          : exportCards(
-              [byId(what) ?? current()].filter(Boolean),
-              nameOfPerson(byId(what) ?? current()),
-            ),
+      'contacts:export': (what) => {
+        if (what === 'all') return exportCards(people(), 'Contacts');
+        // The contact of an open menu can be gone, and another one is not what was meant.
+        const person = what === 'one' ? current() : byId(what);
+        return person && exportCards([person], nameOfPerson(person));
+      },
       'contacts:join': joinSame,
     });
     onContacts(draw);
