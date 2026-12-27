@@ -261,7 +261,10 @@ def try_or_install(machine):
       one('[data-action="setup:language"][data-value="en"]').click();
       await until(() => document.documentElement.lang === 'en', 8000);
       one('.setup-cancel').click();
-      return Boolean(await until(() => !page()));
+      const closed = Boolean(await until(() => !page()));
+      // Changes go to the disk together, at most every 1.5 seconds. The next step stops the desktop at once.
+      await wait(2500);
+      return closed;
     ''', 20)
     check('it can be closed to try the system', closed)
     again(machine, tries=False)
