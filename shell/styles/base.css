@@ -70,6 +70,10 @@ textarea {
   outline: 0;
   user-select: text;
 }
+/* An empty field begins where the language does, also when what is typed decides the direction. */
+[dir='rtl'] :is(input, textarea)[dir='auto']:placeholder-shown {
+  direction: rtl;
+}
 input::placeholder {
   color: var(--text-faint);
   opacity: 1;

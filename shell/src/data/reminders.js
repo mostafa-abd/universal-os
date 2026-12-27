@@ -5,6 +5,7 @@
  */
 import { dayKey, timeName } from '../core/events.js';
 import { dateText } from '../core/region.js';
+import { readArabic } from './when-arabic.js';
 
 const DAY = 86_400_000;
 /** A reminder for a whole day is told at nine in the morning. */
@@ -223,11 +224,9 @@ function minutesOf(hour, minute = '0', half = '') {
   return (hours > 0 && hours < 7 ? hours + 12 : hours) * 60 + minutes;
 }
 
-/**
- * Finds a day, a time and a repeat in what was typed: "Call Mom tomorrow at 5". Returns
- * { text, date, time, repeat } with what is left as the text, or null when nothing is in it.
- */
-export function readWhen(typed, now = new Date()) {
+const nextDay = (name, now) => inDays((numberOfDay(name) - now.getDay() + 7) % 7 || 7, now);
+
+function readEnglish(typed, now) {
   let text = typed;
   const found = {};
   let isNight = false;
@@ -237,13 +236,12 @@ export function readWhen(typed, now = new Date()) {
     text = `${text.slice(0, match.index)} ${text.slice(match.index + match[0].length)}`;
     return true;
   };
-  const nextDay = (name) => inDays((numberOfDay(name) - now.getDay() + 7) % 7 || 7, now);
 
   take(`every\\s+${weekday}`, ([, day]) => {
     const name = day.toLowerCase();
     Object.assign(found, {
       repeat: 'weekly',
-      date: numberOfDay(name) === now.getDay() ? inDays(0, now) : nextDay(name),
+      date: numberOfDay(name) === now.getDay() ? inDays(0, now) : nextDay(name, now),
     });
   }) ||
     take('(?:every\\s+(day|weekday|week|month|year)|(daily|weekly|monthly|yearly))', (match) => {
@@ -276,7 +274,7 @@ export function readWhen(typed, now = new Date()) {
       take(`(?:on\\s+|next\\s+)?${weekday}`, ([whole, day]) => {
         // "sat" and "wed" are words too, so the short names need "on" before them.
         if (!weekdays.includes(day.toLowerCase()) && !/on\s|next\s/i.test(whole)) return false;
-        found.date = nextDay(day.toLowerCase());
+        found.date = nextDay(day.toLowerCase(), now);
       });
   if (found.time == null || isNight) {
     const minutes = now.getHours() * 60 + now.getMinutes();
@@ -297,6 +295,24 @@ export function readWhen(typed, now = new Date()) {
         found.time = { morning: 9, afternoon: 15, evening: 18 }[part.toLowerCase()] * 60;
       });
   }
+  return { text, found };
+}
+
+/**
+ * Finds a day, a time and a repeat in what was typed: "Call Mom tomorrow at 5". Returns
+ * { text, date, time, repeat } with what is left as the text, or null when nothing is in it.
+ */
+export function readWhen(typed, now = new Date()) {
+  const atMinutes = (many) => {
+    const at = new Date(now.getTime() + many * 60_000);
+    return { date: dayKey(at), time: at.getHours() * 60 + at.getMinutes() };
+  };
+  // An English sentence can have an Arabic name in it.
+  const arabic = /[\u0621-\u064a]/.test(typed)
+    ? readArabic(typed, now, { inDays: (more) => inDays(more, now), atMinutes })
+    : null;
+  const read = arabic && Object.keys(arabic.found).length ? arabic : readEnglish(typed, now);
+  const { found } = read;
   if (found.date == null && found.time == null && !found.repeat) return null;
   if (!found.date) {
     // A time that is over today means tomorrow.
@@ -304,11 +320,11 @@ export function readWhen(typed, now = new Date()) {
     found.date = inDays(found.time != null && found.time <= minutes ? 1 : 0, now);
   }
   if (found.repeat === 'weekdays' && [0, 6].includes(dayOf(found.date).getDay()))
-    found.date = nextDay('monday');
-  text = text
+    found.date = nextDay('monday', now);
+  const text = read.text
     .replace(/\s+/g, ' ')
-    .replace(/\s+([,.!?])/g, '$1')
-    .replace(/^[\s,.:]+|[\s,:]+$/g, '');
+    .replace(/\s+([,.!?،؛؟])/g, '$1')
+    .replace(/^[\s,.:،؛]+|[\s,:،؛]+$/g, '');
   return {
     text: text || typed.trim(),
     date: found.date,
