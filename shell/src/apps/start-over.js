@@ -55,10 +55,12 @@ export function startOverPart() {
       heading('Start again') +
       group(
         row(
-          waits === 'undo'
-            ? 'Settings and apps will be restored at the next start'
-            : 'This computer will be reset at the next start',
-          `<span class="setting-buttons">${button('start-over:stop', '', waits === 'undo' ? 'Cancel' : 'Do Not Reset')}${button('power:ask-restart', '', 'Restart…')}</span>`,
+          {
+            undo: 'Settings and apps will be restored at the next start',
+            // A reset that stopped still has notes, and they go home first.
+            forget: 'The previous settings and apps will be deleted at the next start',
+          }[waits] ?? 'This computer will be reset at the next start',
+          `<span class="setting-buttons">${button('start-over:stop', '', ['undo', 'forget'].includes(waits) ? 'Cancel' : 'Do Not Reset')}${button('power:ask-restart', '', 'Restart…')}</span>`,
           'Only if that is within an hour',
         ),
       )

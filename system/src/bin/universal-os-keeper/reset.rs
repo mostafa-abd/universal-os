@@ -4,7 +4,9 @@
 //!
 //! "settings"    Files stay. Settings, apps from the Store and what apps have saved are put aside, for
 //!               a month. Notes, reminders and events are no settings, so they stay too.
-//! "undo"        Brings back what the reset has put aside. "forget" deletes it, at once.
+//! "undo"        Brings back what the reset has put aside. "forget" deletes it, at once. After a reset or
+//!               an "undo" that never came to its end, that has the only copy of notes and more. Then
+//!               nothing deletes it before these are back in the home folder.
 //! "everything"  Also the files go, with all their earlier versions, and the networks, paired devices
 //!               and printers of this computer. The people and their passwords stay. Only somebody who
 //!               manages the computer can ask for it. The others are only about the one who asks.
@@ -15,7 +17,7 @@ use crate::update::{self, now};
 use crate::people::{self, FIRST, GUEST};
 use crate::{account, household, past, safe, trial, Facts};
 use serde_json::{json, Value};
-use std::fs::{self, DirBuilder, OpenOptions};
+use std::fs::{self, DirBuilder, File, OpenOptions};
 use std::io::{Read, Write};
 use std::os::unix::fs::{fchown, lchown, DirBuilderExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
@@ -26,10 +28,13 @@ const BEFORE: &str = ".before-reset";
 const ANDROID: &str = ".universal-os-android";
 /// Beside it stands this note, when the new settings began with what somebody made.
 const KEPT: &str = "content-kept";
+/// And this one while everything comes back. What was made is then in both places, or in one of them.
+const COMING: &str = "coming-back";
 const MONTH: u64 = 30 * 24 * 3600;
 /// Whoever does not restart soon after asking may have changed their mind.
 const FRESH: u64 = 3600;
 const TRIES: u64 = 3;
+const INTERRUPTED: &str = "It was interrupted several times";
 /// Hidden, but made by the user, so it counts as files. Whoever keeps such things at a new place
 /// adds it here.
 const MADE: [&str; 28] = [
@@ -75,6 +80,9 @@ const MADE: [&str; 28] = [
     // Words that somebody added to the dictionary of an app.
     ".config/enchant",
 ];
+/// The end of a name whose place is taken, for what is from before the reset and for what came later.
+const BEFORE_RESET: &str = "before-reset";
+const SINCE_RESET: &str = "since-reset";
 const DESKTOP: &str = ".local/share/universal-os/desktop";
 const SETTINGS: &str = "settings.json";
 /// What somebody made and the page keeps between the settings. It is the list CONTENT in
@@ -141,8 +149,8 @@ fn person(name: &str) -> Answer<Person> {
 /// { "waits": what comes at the next start, "undo": until when a reset can be taken back, in seconds,
 ///   "failed": why the last one was not finished }
 pub fn state(asker: &people::Person) -> Value {
-    let time = when_put_aside(&aside_of(&asker.user));
-    let undo = time.map(|time| time + MONTH).filter(|end| *end > now());
+    let place = aside_of(&asker.user);
+    let undo = if is_unfinished(&place) { Some(now() + MONTH) } else { when_put_aside(&place).map(|time| time + MONTH).filter(|end| *end > now()) };
     json!({ "waits": request().filter(is_fresh).filter(|one| concerns(one, &asker.user)).map(|one| one["what"].clone()), "undo": undo, "failed": fs::read_to_string(failed()).ok() })
 }
 
@@ -173,6 +181,11 @@ fn when_put_aside(place: &Path) -> Option<u64> {
     fs::read_to_string(place.join("time")).ok()?.trim().parse().ok()
 }
 
+/// Whether notes and all else that was made can lie only in what was put aside.
+fn is_unfinished(place: &Path) -> bool {
+    place.join("home").exists() && (!place.join(KEPT).exists() || place.join(COMING).exists())
+}
+
 /// With nothing, what was asked for does not happen.
 pub fn ask(asker: &people::Person, password: &str, what: &str) -> Answer<()> {
     if asker.uid == GUEST {
@@ -194,7 +207,8 @@ pub fn ask(asker: &people::Person, password: &str, what: &str) -> Answer<()> {
         return Err("Only someone who manages this computer can remove everything".into());
     }
     account::verify(asker, password)?;
-    if what == "forget" {
+    // What was made goes home first, and that needs a time when no program has the files open.
+    if what == "forget" && !is_unfinished(&aside_of(&asker.user)) {
         return remove(&aside_of(&asker.user));
     }
     if update::is_running() {
@@ -273,39 +287,87 @@ fn folders(top: &Path, inside: &Path, person: &Person) -> Answer<Folder> {
     Ok(folder)
 }
 
-/// Moves what somebody made in the hidden folder `top` from one of the two places to the other, unless
-/// there is one already. What lies behind a link is somewhere else, so it stays where it is.
-fn move_made(from: &Path, to: &Path, person: &Person, top: &str) -> Answer<()> {
+/// Moves what somebody made in the hidden folder `top` from one of the two places to the other. What
+/// lies behind a link is somewhere else, so it stays where it is. `end` is for names, see `bring_both`.
+fn move_made(from: &Path, to: &Path, person: &Person, top: &str, end: &str) -> Answer<()> {
     for path in MADE.into_iter().filter(|path| Path::new(path).starts_with(top)) {
         let (inside, name) = path.rsplit_once('/').unwrap_or((".", path));
         let Some(source) = Folder::open(from, inside).filter(|folder| folder.path(name).symlink_metadata().is_ok()) else { continue };
         let target = folders(to, Path::new(inside), person)?;
         if target.path(name).symlink_metadata().is_err() {
             fs::rename(source.path(name), target.path(name)).map_err(|error| format!("{path}: {error}"))?;
+        } else {
+            bring_both(&source, &target, name, person, end).map_err(|error| format!("{path}: {error}"))?;
         }
     }
     Ok(())
 }
 
-/// The settings of the page in a home folder, if they are whole.
-fn settings_in(home: &Path) -> Option<Value> {
+/// Something was made under the same name in both places, because the desktop was used after a reset
+/// that had stopped. Notes and all else in lists of the page become one list. Of other files both
+/// stay, and the one that comes gets a name with `end`.
+fn bring_both(source: &Folder, target: &Folder, name: &str, person: &Person, end: &str) -> Answer<()> {
+    if let (Some(from), Some(to)) = (source.below(name), target.below(name)) {
+        for entry in fs::read_dir(from.path(".")).map_err(say)? {
+            let name = entry.map_err(say)?.file_name();
+            let is_free = to.path(".").join(&name).symlink_metadata().is_err();
+            match name.to_str() {
+                Some(name) if !is_free => bring_both(&from, &to, name, person, end)?,
+                _ => {
+                    let new = if is_free { to.path(".").join(&name) } else { free_name(&to.path("."), &name.to_string_lossy(), end) };
+                    fs::rename(from.path(".").join(&name), new).map_err(say)?;
+                }
+            }
+        }
+        return Ok(());
+    }
+    if let (Some(from), Some(mut to)) = (page_file(source, name), page_file(target, name)) {
+        for (key, value) in from["data"].as_object().into_iter().flatten() {
+            to["data"][key] = join(&to["data"][key], value);
+        }
+        to["number"] = (to["number"].as_u64().max(from["number"].as_u64()).unwrap_or_default() + 1).into();
+        return write_page_file(target, name, person, &to);
+    }
+    if is_same(source.file(name), target.file(name)) {
+        return Ok(());
+    }
+    fs::rename(source.path(name), free_name(&target.path("."), name, end)).map_err(say)
+}
+
+fn is_same(one: Option<File>, other: Option<File>) -> bool {
+    let (Some(mut one), Some(mut other)) = (one, other) else { return false };
+    let sizes = (one.metadata().map_or(0, |about| about.len()), other.metadata().map_or(1, |about| about.len()));
+    let (mut first, mut second) = (Vec::new(), Vec::new());
+    // Two large files are rather both kept than both read.
+    sizes.0 == sizes.1 && sizes.0 < 64 << 20 && one.read_to_end(&mut first).is_ok() && other.read_to_end(&mut second).is_ok() && first == second
+}
+
+/// A file of the page, such as its settings or the notes, if it is whole.
+fn page_file(folder: &Folder, name: &str) -> Option<Value> {
     let mut text = String::new();
-    Folder::open(home, DESKTOP)?.file(SETTINGS)?.take(64 << 20).read_to_string(&mut text).ok()?;
-    serde_json::from_str(&text).ok().filter(|settings: &Value| settings["data"].is_object())
+    folder.file(name)?.take(64 << 20).read_to_string(&mut text).ok()?;
+    serde_json::from_str(&text).ok().filter(|file: &Value| file["data"].is_object())
+}
+
+fn settings_in(home: &Path) -> Option<Value> {
+    page_file(&Folder::open(home, DESKTOP)?, SETTINGS)
 }
 
 fn write_settings(home: &Path, person: &Person, settings: &Value) -> Answer<()> {
-    let folder = folders(home, Path::new(DESKTOP), person)?;
-    let new = folder.path("settings.json.reset");
+    write_page_file(&folders(home, Path::new(DESKTOP), person)?, SETTINGS, person, settings)
+}
+
+fn write_page_file(folder: &Folder, name: &str, person: &Person, value: &Value) -> Answer<()> {
+    let new = folder.path(&format!("{name}.reset"));
     remove(&new)?;
     let made = OpenOptions::new().write(true).create_new(true).mode(0o600).open(&new);
     made.and_then(|mut file| {
         fchown(&file, Some(person.user), Some(person.group))?;
-        file.write_all(settings.to_string().as_bytes())?;
+        file.write_all(value.to_string().as_bytes())?;
         file.sync_all()
     })
-    .and_then(|()| fs::rename(&new, folder.path(SETTINGS)))
-    .map_err(|error| format!("{SETTINGS}: {error}"))
+    .and_then(|()| fs::rename(&new, folder.path(name)))
+    .map_err(|error| format!("{name}: {error}"))
 }
 
 /// The new settings begin with what somebody made, and with nothing else of the old ones.
@@ -326,7 +388,33 @@ fn keep_content(place: &Path, home: &Path, person: &Person) -> Answer<()> {
 /// Two lists of what somebody made, when nobody knows whether the later one began with the first.
 fn join(first: &Value, later: &Value) -> Value {
     match (first, later) {
-        (Value::Array(first), Value::Array(later)) => first.iter().chain(later.iter().filter(|one| !first.contains(one))).cloned().collect(),
+        (Value::Array(first), Value::Array(later)) => {
+            let mut all = first.clone();
+            for one in later {
+                let is_other = |id: &Value| all.iter().all(|known| known["id"] != *id);
+                if one["id"].is_null() || is_other(&one["id"]) {
+                    if !all.contains(one) {
+                        all.push(one.clone());
+                    }
+                    continue;
+                }
+                // Each list counts its albums from 1, and whoever deletes the first one means one.
+                let mut one = one.clone();
+                let id = one["id"].take();
+                let is_known = |known: &Value| {
+                    let mut known = known.clone();
+                    known["id"].take();
+                    known == one
+                };
+                if all.iter().any(is_known) {
+                    continue;
+                }
+                let next = |number: u64| id.as_u64().map_or_else(|| format!("{}-{number}", id.as_str().unwrap_or_default()).into(), |id| (id + number - 1).into());
+                one["id"] = (2..).map(next).find(is_other).unwrap_or_default();
+                all.push(one);
+            }
+            Value::Array(all)
+        }
         (Value::Object(first), Value::Object(later)) => Value::Object(first.clone().into_iter().chain(later.clone()).collect()),
         (Value::Null, _) => later.clone(),
         (Value::String(text), _) if text.is_empty() => later.clone(),
@@ -355,11 +443,11 @@ fn bring_content(home: &Path, place: &Path, person: &Person) -> Answer<()> {
 /// what it had put aside. It goes back to the home folder before that is deleted.
 fn rescue(place: &Path, home: &Path, person: &Person) -> Answer<()> {
     let old = place.join("home");
-    if !old.exists() || place.join(KEPT).exists() {
+    if !is_unfinished(place) {
         return Ok(());
     }
-    move_made(&old, home, person, ".local")?;
-    move_made(&old, home, person, ".config")?;
+    move_made(&old, home, person, ".local", BEFORE_RESET)?;
+    move_made(&old, home, person, ".config", BEFORE_RESET)?;
     if let (Some(then), Some(mut now)) = (settings_in(&old), settings_in(home)) {
         for key in CONTENT {
             if let Some(value) = then["data"].get(key) {
@@ -369,7 +457,8 @@ fn rescue(place: &Path, home: &Path, person: &Person) -> Answer<()> {
         now["number"] = (now["number"].as_u64().max(then["number"].as_u64()).unwrap_or_default() + 1).into();
         write_settings(home, person, &now)?;
     }
-    keep_content(place, home, person)
+    keep_content(place, home, person)?;
+    remove(&place.join(COMING))
 }
 
 /// Takes away what an earlier reset has put aside, and notes when that is done. It can be a lot, and
@@ -409,8 +498,8 @@ fn put_aside(top: &Path, person: &Person, start: &Path, with_android: bool) -> A
         fs::rename(android, aside).map_err(say)?;
     }
     begin_anew(&home, person, start)?;
-    move_made(&place.join("home"), &home, person, ".local")?;
-    move_made(&place.join("home"), &home, person, ".config")?;
+    move_made(&place.join("home"), &home, person, ".local", BEFORE_RESET)?;
+    move_made(&place.join("home"), &home, person, ".config", BEFORE_RESET)?;
     keep_content(&place, &home, person)
 }
 
@@ -425,22 +514,27 @@ fn reset_settings(top: &Path, person: &Person, start: &Path, with_android: bool)
 }
 
 /// A name that is free in this folder, for something that cannot go to where it belongs.
-fn free_name(folder: &Path, name: &str) -> PathBuf {
-    let names = (1..).map(|number| if number == 1 { format!("{name}.since-reset") } else { format!("{name}.since-reset-{number}") });
+fn free_name(folder: &Path, name: &str, end: &str) -> PathBuf {
+    // No name can have more than 255 bytes.
+    let name = &name[..name.floor_char_boundary(230)];
+    let names = (1..).map(|number| if number == 1 { format!("{name}.{end}") } else { format!("{name}.{end}-{number}") });
     names.map(|name| folder.join(name)).find(|path| path.symlink_metadata().is_err()).unwrap_or_default()
 }
 
 /// What was put aside takes its place again. What has come since then goes, but not what was made.
 fn take_back(top: &Path, person: &Person) -> Answer<()> {
     let (home, place) = (top.join(&person.name), top.join(BEFORE).join(&person.name));
+    if place.join("home").exists() {
+        safe::write(&place.join(COMING), b"", 0o600).map_err(say)?;
+    }
     // After a power cut, some have their place already, and with it what was made in them.
     for (name, path) in items(&place.join("home")) {
         // When the old folder is a link to somewhere else, nothing is put through it. What was made
         // stays beside it then, and everything else comes back all the same.
-        let made = move_made(&home, &place.join("home"), person, &name);
+        let made = move_made(&home, &place.join("home"), person, &name, SINCE_RESET);
         let made = made.and_then(|()| if name == ".local" { bring_content(&home, &place, person) } else { Ok(()) });
         if let Err(reason) = made {
-            let aside = free_name(&home, &name);
+            let aside = free_name(&home, &name, SINCE_RESET);
             eprintln!("What was made since the reset stays in {}: {reason}", aside.display());
             fs::rename(home.join(&name), aside).map_err(|error| format!("{name}: {error}"))?;
         }
@@ -451,6 +545,7 @@ fn take_back(top: &Path, person: &Person) -> Answer<()> {
         remove(&top.join(ANDROID))?;
         fs::rename(place.join("android"), top.join(ANDROID)).map_err(say)?;
     }
+    remove(&place.join("home"))?;
     remove(&place)
 }
 
@@ -488,14 +583,32 @@ fn erase_computer() -> Answer<()> {
     result
 }
 
+/// What a note asks for at this start, or nothing when it is too old or was tried too often. New
+/// settings that never got ready are taken back: the desktop would start without the notes, and it
+/// would begin new ones.
+fn work_of(request: &Value) -> Option<&str> {
+    let tries = request["tries"].as_u64().unwrap_or(2 * TRIES);
+    let what = request["what"].as_str().unwrap_or_default();
+    match tries {
+        _ if !is_fresh(request) => None,
+        0..TRIES => Some(what),
+        // Only what belongs to this reset, and not to an earlier one.
+        _ if tries < 2 * TRIES && what == "settings" && request["cleared"] == true => Some("back"),
+        _ => None,
+    }
+}
+
 /// The work of the reset service, at the start of the computer.
 pub fn run_reset(facts: &Facts) -> bool {
     let request = request().unwrap_or(Value::Null);
-    let (what, tries) = (request["what"].as_str().unwrap_or_default(), request["tries"].as_u64().unwrap_or(TRIES));
-    if !is_fresh(&request) || tries >= TRIES {
+    let tries = request["tries"].as_u64().unwrap_or_default();
+    let Some(what) = work_of(&request) else {
+        if tries > 0 {
+            let _ = safe::write(&failed(), INTERRUPTED.as_bytes(), 0o600);
+        }
         let _ = fs::remove_file(note());
         return true;
-    }
+    };
     let mut next = request.clone();
     next["tries"] = (tries + 1).into();
     if tries == 0 {
@@ -513,6 +626,8 @@ pub fn run_reset(facts: &Facts) -> bool {
             reset_settings(top, &person, start, person.user == FIRST)
         }),
         "undo" => person(user).and_then(|person| take_back(top, &person)),
+        "back" => person(user).and_then(|person| take_back(top, &person)).and(Err(INTERRUPTED.into())),
+        "forget" => person(user).and_then(|person| forget_earlier(&aside_of(&person.name), &top.join(&person.name), &person, &note(), &mut next)),
         "everything" => fs::read_to_string("/etc/passwd").map_err(say).and_then(|passwd| {
             let earlier = past::forget_all_now();
             let files = erase(top, &with_homes(&passwd), start);
@@ -529,10 +644,15 @@ pub fn run_reset(facts: &Facts) -> bool {
     done.is_ok()
 }
 
-/// Once an hour, together with the versions of the files.
+/// Once an hour, together with the versions of the files. What an unfinished reset has stays, because
+/// the desktop is running now, and nothing can be put below it.
 pub fn clean() {
-    for (_, place) in items(&Path::new(HOME).join(BEFORE)) {
-        if when_put_aside(&place).is_none_or(|time| now().saturating_sub(time) > MONTH) {
+    clean_in(Path::new(HOME));
+}
+
+fn clean_in(top: &Path) {
+    for (_, place) in items(&top.join(BEFORE)) {
+        if !is_unfinished(&place) && when_put_aside(&place).is_none_or(|time| now().saturating_sub(time) > MONTH) {
             let _ = remove(&place);
         }
     }
@@ -786,6 +906,112 @@ mod tests {
         forget_earlier(&place, &home, &omar, &note, &mut request).unwrap();
         assert_eq!(settings_in(&home).unwrap()["data"], json!({ "photoAlbums": [] }));
         fs::remove_dir_all(top).unwrap();
+    }
+
+    #[test]
+    fn a_reset_that_never_gets_ready_is_taken_back() {
+        let note = |what: &str, tries: u64, cleared: bool| json!({ "what": what, "asked": now(), "tries": tries, "cleared": cleared });
+        assert_eq!(work_of(&note("settings", 2, true)), Some("settings"));
+        assert_eq!(work_of(&note("settings", 3, true)), Some("back"));
+        assert_eq!(work_of(&note("settings", 5, true)), Some("back"));
+        for over in [note("settings", 6, true), note("settings", 3, false), note("undo", 3, true), note("everything", 3, true), Value::Null] {
+            assert_eq!(work_of(&over), None, "{over}");
+        }
+    }
+
+    /// Three power cuts, or a disk that cannot be written, and then the desktop was used for a while.
+    fn stopped_reset(name: &str) -> (PathBuf, Person) {
+        let (top, omar) = neighbours(name);
+        let (home, place) = (top.join("omar"), top.join(BEFORE).join("omar"));
+        let write = |text: &str| fs::write(home.join(DESKTOP).join("notes.json"), json!({ "format": 1, "number": 5, "data": { "notes": [{ "id": 1, "text": text }] } }).to_string()).unwrap();
+        write("then");
+        fs::create_dir_all(home.join(".local/share/Trash/files")).unwrap();
+        fs::write(home.join(".local/share/Trash/files/Old.txt"), "then").unwrap();
+        fs::create_dir_all(place.join("home")).unwrap();
+        fs::write(place.join("time"), (now() - 2 * MONTH).to_string()).unwrap();
+        for name in [".local", ".config"] {
+            fs::rename(home.join(name), place.join("home").join(name)).unwrap();
+        }
+        fs::create_dir_all(home.join(DESKTOP)).unwrap();
+        write("now");
+        fs::create_dir_all(home.join(".local/share/Trash/files")).unwrap();
+        fs::write(home.join(".local/share/Trash/files/Old.txt"), "now").unwrap();
+        fs::write(home.join(".local/share/Trash/files/New.txt"), "now").unwrap();
+        (top, omar)
+    }
+
+    fn has_both(home: &Path) {
+        let notes: Value = serde_json::from_slice(&fs::read(home.join(DESKTOP).join("notes.json")).unwrap()).unwrap();
+        let mut texts: Vec<_> = notes["data"]["notes"].as_array().unwrap().iter().map(|one| one["text"].as_str().unwrap()).collect();
+        texts.sort();
+        assert_eq!(texts, ["now", "then"]);
+        assert_ne!(notes["data"]["notes"][0]["id"], notes["data"]["notes"][1]["id"]);
+        assert_eq!(notes["number"], 6);
+        let trash = items(&home.join(".local/share/Trash/files"));
+        let mut texts: Vec<_> = trash.into_iter().map(|(_, path)| fs::read_to_string(path).unwrap()).collect();
+        texts.sort();
+        assert_eq!(texts, ["now", "now", "then"]);
+    }
+
+    #[test]
+    fn a_stopped_reset_is_not_deleted_after_a_month() {
+        let (top, omar) = stopped_reset("month");
+        let place = top.join(BEFORE).join("omar");
+        clean_in(&top);
+        assert!(place.join("home").join(DESKTOP).join("notes.json").exists(), "it has the only copy");
+        // Taken back later, nothing of both times is lost.
+        take_back(&top, &omar).unwrap();
+        has_both(&top.join("omar"));
+        assert!(!place.exists());
+        // One that came to its end goes after a month.
+        put_aside(&top, &omar, &top.join("skel"), false).unwrap();
+        clean_in(&top);
+        assert!(place.exists());
+        fs::write(place.join("time"), (now() - 2 * MONTH).to_string()).unwrap();
+        clean_in(&top);
+        assert!(!place.exists());
+        fs::remove_dir_all(top).unwrap();
+    }
+
+    #[test]
+    fn the_next_reset_keeps_what_was_made_before_and_after_a_stopped_one() {
+        let (top, omar) = stopped_reset("both");
+        let (home, place) = (top.join("omar"), top.join(BEFORE).join("omar"));
+        let mut request = json!({ "what": "settings", "user": "omar", "tries": 1, "cleared": false });
+        forget_earlier(&place, &home, &omar, &top.join("reset.json"), &mut request).unwrap();
+        has_both(&home);
+        fs::remove_dir_all(top).unwrap();
+    }
+
+    /// While the old folders come back, what was made lies for a moment only beside them.
+    #[test]
+    fn an_undo_that_stopped_is_not_deleted() {
+        let (top, omar) = neighbours("undo");
+        let (home, place) = (top.join("omar"), top.join(BEFORE).join("omar"));
+        put_aside(&top, &omar, &top.join("skel"), false).unwrap();
+        fs::rename(&home, top.join("away")).unwrap();
+        assert!(take_back(&top, &omar).is_err() && is_unfinished(&place));
+        fs::rename(top.join("away"), &home).unwrap();
+        // Here the power went.
+        move_made(&home, &place.join("home"), &omar, ".local", SINCE_RESET).unwrap();
+        fs::remove_dir_all(home.join(".local")).unwrap();
+        fs::write(place.join("time"), (now() - 2 * MONTH).to_string()).unwrap();
+        clean_in(&top);
+        assert!(place.exists());
+        let mut request = json!({ "what": "settings", "user": "omar", "tries": 1, "cleared": false });
+        forget_earlier(&place, &home, &omar, &top.join("reset.json"), &mut request).unwrap();
+        assert_eq!(fs::read_to_string(home.join(DESKTOP).join("notes.json")).unwrap(), "omar");
+        fs::remove_dir_all(top).unwrap();
+    }
+
+    #[test]
+    fn two_albums_with_the_same_number_stay_two() {
+        let (sea, lake) = (json!({ "id": 1, "name": "Sea" }), json!({ "id": 1, "name": "Lake" }));
+        let both = join(&json!([sea]), &json!([lake]));
+        assert_eq!(both, json!([sea, { "id": 2, "name": "Lake" }]));
+        // After a power cut it is done once more.
+        assert_eq!(join(&both, &json!([lake])), both);
+        assert_eq!(join(&json!([{ "id": "tidy", "on": true }]), &json!([{ "id": "tidy", "on": false }]))[1]["id"], "tidy-2");
     }
 
     #[test]

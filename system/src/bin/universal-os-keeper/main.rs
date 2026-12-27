@@ -29,7 +29,7 @@
 //! { "ask": "files-forget", "password" }     deletes them all
 //! { "ask": "homes", "on" }                  /run/homes: all home folders without what is mounted in them
 //! { "ask": "start-over-state" }             whether a reset can be taken back
-//! { "ask": "start-over", "what", "password" }  "settings", "everything" or "undo" at the next start, see reset.rs
+//! { "ask": "start-over", "what", "password" }  "settings", "everything", "undo" or "forget" at the next start, see reset.rs
 //! { "ask": "browsers" }                     whether a browser is being added, see browsers.rs
 //! { "ask": "add-browser", "browser" }       brings a browser or a tool, see browsers.rs
 //! { "ask": "windows" }                      the Windows from before that still waits, see windows.rs
