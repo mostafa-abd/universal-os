@@ -340,33 +340,43 @@ pub fn list(path: &str, hidden: bool) -> Answer<Value> {
     Ok(items.into())
 }
 
+/// So many pictures or songs are told at most, and then the newest ones.
+const MOST_COLLECTED: usize = 50_000;
+/// The pictures of an older computer often lie in a copy of all its folders.
+const DEEPEST: usize = 30;
+
 /// Pictures or music in a folder and in the folders below it, newest first.
 pub fn collect(path: &str, kind: &str) -> Answer<Value> {
-    const MOST: usize = 10_000;
+    collect_newest(path, kind, MOST_COLLECTED)
+}
+
+fn collect_newest(path: &str, kind: &str, most: usize) -> Answer<Value> {
     let root = existing(path)?;
-    let mut found = Vec::new();
+    let mut all = Vec::new();
     let mut folders = vec![(root.clone(), 0)];
     while let Some((folder, depth)) = folders.pop() {
         for entry in fs::read_dir(folder).into_iter().flatten().flatten() {
             let Ok(about) = entry.file_type() else { continue };
-            if entry.file_name().as_bytes().starts_with(b".") || about.is_symlink() || found.len() >= MOST {
+            if entry.file_name().as_bytes().starts_with(b".") || about.is_symlink() {
                 continue;
             }
             let full = entry.path();
             if about.is_dir() {
-                if depth < 6 && !vault::hide::is_hidden(&full) {
+                if depth < DEEPEST && !vault::hide::is_hidden(&full) {
                     folders.push((full, depth + 1));
                 }
             } else if kind_of(&full, false) == kind {
-                if let (Some(mut item), Some(place)) = (describe(&full), full.strip_prefix(&root).ok().and_then(Path::to_str)) {
-                    item["path"] = if path.is_empty() { place.into() } else { format!("{path}/{place}").into() };
-                    found.push(item);
-                }
+                all.push((entry.metadata().and_then(|about| about.modified()).ok(), full));
             }
         }
     }
-    found.sort_by_key(|item| std::cmp::Reverse(item["modified"].as_u64()));
-    Ok(found.into())
+    all.sort_by_key(|(time, _)| std::cmp::Reverse(*time));
+    let one = |(_, full): (_, PathBuf)| {
+        let (mut item, place) = (describe(&full)?, full.strip_prefix(&root).ok()?.to_str()?);
+        item["path"] = if path.is_empty() { place.into() } else { format!("{path}/{place}").into() };
+        Some(item)
+    };
+    Ok(all.into_iter().take(most).filter_map(one).collect::<Vec<_>>().into())
 }
 
 pub fn make_folder(path: &str, name: &str) -> Answer<Value> {
@@ -942,6 +952,25 @@ mod tests {
         fs::write(&made, "").unwrap();
         assert_eq!(why(fs::metadata(made.join("a")).unwrap_err()), "This item no longer exists");
         fs::remove_file(made).unwrap();
+    }
+
+    #[test]
+    fn the_newest_pictures_are_found_however_deep() {
+        let made = std::env::temp_dir().join(format!("uos-collect-{}", std::process::id()));
+        let deep = "Pictures/Old computer/Users/Mona/Pictures/2010/Summer/Sea/Boat";
+        fs::create_dir_all(made.join(deep)).unwrap();
+        HOME.set(Some(made.clone()));
+        let files = [(3, "Pictures/c.jpg".to_owned()), (4, format!("{deep}/d.jpg")), (1, "Pictures/a.jpg".into()), (2, "Pictures/b.jpg".into()), (9, "Pictures/x.txt".into())];
+        for (time, file) in &files {
+            let time = UNIX_EPOCH + std::time::Duration::from_secs(1_000_000 * time);
+            fs::File::create(made.join(file)).unwrap().set_modified(time).unwrap();
+        }
+        let found = |most| collect_newest("Pictures", "picture", most).unwrap().as_array().unwrap().iter().map(|item| item["path"].as_str().unwrap().to_owned()).collect::<Vec<_>>();
+        let (all, two) = (found(10), found(2));
+        HOME.set(None);
+        assert_eq!(all, [&*format!("{deep}/d.jpg"), "Pictures/c.jpg", "Pictures/b.jpg", "Pictures/a.jpg"]);
+        assert_eq!(two, all[..2], "the oldest are left out, not any");
+        fs::remove_dir_all(made).unwrap();
     }
 
     #[test]
