@@ -44,6 +44,7 @@ import {
   onComingBack,
   openWindow,
   renderWindow,
+  windowsOf,
 } from '../shell/windows.js';
 import { ask } from './archive-dialogs.js';
 import { askText } from './ask-text.js';
@@ -728,7 +729,7 @@ export function homePhotos() {
   });
   // Files can have deleted or added pictures meanwhile.
   onComingBack(APP, () => pictures.state.loaded && pictures.refresh());
-  pictures.follow();
+  pictures.follow(() => windowsOf(APP).length > 0);
   initEditor(() => state.editing);
   initExport();
   beforeEnd(keepEdit);
