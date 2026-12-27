@@ -360,7 +360,7 @@ function wifiChoice(network) {
 function diskRow(disk) {
   const picked = disk.id === answers.disk;
   const about = disk.problem ?? describeDisk(disk);
-  return `<button class="setting setup-disk" ${on('setup:disk', disk.id)} aria-pressed="${picked}" ${disk.problem || isRestoring() ? 'disabled' : ''}><span>${esc(disk.model)}, ${sizeOf(disk.size)}<small>${esc(about)}</small></span>${picked ? symbol('check', 2.6) : `<span class="value">${esc(disk.name)}</span>`}</button>`;
+  return `<button class="setting setup-disk" ${on('setup:disk', disk.id)} aria-pressed="${picked}" ${disk.problem || isRestoring() ? 'disabled' : ''}><span>${esc(disk.model)} · ${sizeOf(disk.size)}<small>${esc(about)}</small></span>${picked ? symbol('check', 2.6) : `<span class="value">${esc(disk.name)}</span>`}</button>`;
 }
 
 function modeRows(disk) {

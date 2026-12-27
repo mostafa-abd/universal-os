@@ -31,6 +31,10 @@ test('a text is found whole, with holes, and in parts', () => {
   assert.equal(look('Opened'), null);
   assert.equal(look('Open…'), 'فتح…');
   assert.equal(look('Opened…'), null);
+  assert.equal(look('Open.'), 'فتح.', 'a reason that is shown as a sentence');
+  assert.equal(look('Quit Files. Start it again.'), 'إنهاء الملفات. أعد تشغيله.');
+  assert.equal(look('Start it again. Nobody knows this.'), null, 'no half sentences');
+  assert.equal(look('Opened.'), null);
   assert.equal(look('Quit Files'), 'إنهاء الملفات');
   assert.equal(look('Quit Krita'), 'إنهاء Krita');
   assert.equal(look('Quit Files now'), 'إنهاء Files الآن');

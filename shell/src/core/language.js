@@ -112,6 +112,16 @@ export function makeDictionary(id, words) {
       const found = look(text.slice(0, -1));
       return found && `${found}…`;
     }
+    // Reasons come without a full stop, and a page that shows one as a sentence adds it. More than one
+    // sentence is only translated as a whole: half of a text in another language helps nobody.
+    if (/[^.]\.$/.test(text) && !text.includes(' · ')) {
+      const found = look(text.slice(0, -1));
+      if (found) return `${found}.`;
+      const said = text
+        .split(/(?<=[a-z)”]\.) (?=[A-Z“])/)
+        .map((one, _, all) => all.length > 1 && look(one));
+      return said.every(Boolean) ? said.join(' ') : null;
+    }
     // "Videos › Screen Recordings": the way to a folder. What the person has named stays.
     if (text.includes(' › ') && !text.includes(' · ')) {
       const steps = text.split(' › ');
