@@ -98,6 +98,7 @@ mod mail;
 mod maps;
 mod mixer;
 mod monitor;
+mod mouse;
 mod moving;
 mod notes;
 mod network;

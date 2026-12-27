@@ -26,6 +26,8 @@
 //! { "ask": "check", "stop" }                       reads everything on the disk of the system
 //! { "ask": "traffic" }                             what each app sends and receives, until the
 //!                                                  caller leaves
+//! { "ask": "buttons", "seconds" }                  presses of unusual buttons of the mouse, until the
+//!                                                  caller leaves
 //!
 //! What opens this computer to others, or erases a disk inside it, needs the "password" too. Accounts
 //! that do not manage the computer can only do what is in `FOR_ALL`.
@@ -33,11 +35,14 @@
 //! universal-os-warden --begin, --end: what counts from the start of the computer on
 //! universal-os-warden --extras: the work of the service that adds and removes parts
 
+mod buttons;
 mod choices;
 mod energy;
 mod extras;
 mod firewall;
 mod heard;
+#[path = "../../mouse.rs"]
+mod mouse;
 mod names;
 mod password;
 #[allow(dead_code)]
@@ -79,6 +84,10 @@ fn answer(request: &Value, caller: &mut socket::Caller) -> Answer<Value> {
     let text = |key: &str| request[key].as_str().unwrap_or_default();
     let done = |()| Value::Null;
     let uid = caller.uid;
+    // It waits by itself while the screen is locked.
+    if text("ask") == "buttons" {
+        return buttons::follow(caller, request["seconds"].as_u64());
+    }
     if password::is_locked(uid) {
         return Err("The screen is locked".into());
     }

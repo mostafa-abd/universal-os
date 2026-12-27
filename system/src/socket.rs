@@ -87,6 +87,12 @@ impl Caller {
         self.stream.write_all(&line_of(&json!({ "event": event }))).is_ok()
     }
 
+    /// The number of the open line, to wait for its end.
+    #[allow(dead_code)]
+    pub fn number(&self) -> i32 {
+        self.stream.as_raw_fd()
+    }
+
     fn finish(mut self, result: Answer<Value>) {
         let message = match result {
             Ok(value) => json!({ "answer": value }),

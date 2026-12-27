@@ -284,6 +284,8 @@ export const defaults = {
   ownShortcuts: [],
   /** What extra buttons of the mouse do, by the names in data/input-actions.js. */
   mouseButtons: {},
+  /** The ones that were found by pressing them. They stay in the list, also without any work. */
+  foundButtons: [],
   /** Keys with another meaning: code → code, "off", "switch" or "do:<action>". */
   keyRemap: {},
   /** "windows", "mac", or "apple" for a keyboard of Apple in Mac style. */

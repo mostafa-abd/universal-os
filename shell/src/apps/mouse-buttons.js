@@ -2,14 +2,15 @@
 import { registerActions } from '../core/actions.js';
 import { esc } from '../core/dom.js';
 import { prefs, setPref } from '../core/prefs.js';
+import { exactKeysOf } from '../core/keys.js';
 import { split } from '../core/shortcuts.js';
 import { call, onSystem, system } from '../core/system.js';
 import { symbol } from '../art/icons.js';
-import { actionGroups, mouseButtons } from '../data/input-actions.js';
+import { actionGroups, inOrder, mouseButtonName } from '../data/input-actions.js';
 import { inputFacts, loadInput } from '../shell/input.js';
 import { notify } from '../shell/notifications.js';
 import { renderWindow } from '../shell/windows.js';
-import { keysButton, record, recorderNote } from './keys-recorder.js';
+import { keycaps, keysButton, record, recorderNote, recordingOf } from './keys-recorder.js';
 import { button, group, heading, row } from './settings-rows.js';
 import { appChoices } from './shortcuts-pane.js';
 
@@ -55,6 +56,8 @@ export const problemWithKeys = (keys) =>
 /** While it looks for a button: a timer. Then the button that was found. */
 let looking = null;
 let found = null;
+/** Why the last search found nothing: '', 'silent', or the keys that came instead of a button. */
+let missed = '';
 /** Buttons whose keys were not pressed yet. */
 const waiting = new Set();
 
@@ -82,34 +85,55 @@ function buttonRow(id) {
       : kind === 'press'
         ? keysButton(recorderId(id), 'mouse:keys', id, act.slice(6), 'Choose Keys')
         : '';
-  const menu = actionMenu(`data-mouse-button="${id}"`, mouseButtons[id], [['', 'Standard']], kind);
+  const name = mouseButtonName(id);
+  const menu = actionMenu(`data-mouse-button="${id}"`, name, [['', 'Standard']], kind);
+  const isUnfinished = waiting.has(id) && !recordingOf(recorderId(id));
   return `<div class="mouse-button" ${found === id ? 'data-found' : ''}>${row(
-    mouseButtons[id],
+    name,
     `<span class="shortcut-keys">${more}${menu}</span>`,
-    recorderNote(recorderId(id)),
+    isUnfinished
+      ? 'No keys were chosen yet, so nothing has changed. Click “Choose Keys”, then press them on the keyboard.'
+      : recorderNote(recorderId(id)),
   )}</div>`;
 }
 
+/** Keys that came while a button was looked for. */
+const missedRow = () =>
+  row(
+    'Keys arrived instead of a button',
+    `${keycaps(missed)} ${button('settings:open', 'keys', 'Open Keys')}`,
+    'If the mouse sent them, that button works like a keyboard. A single key can be changed under Keys.',
+  );
+
+const HOW =
+  'Any button except the left and the right one. Some wheels can also be pushed to the side.';
+/** What helps when a button was pressed and the computer did not hear of it. */
+const SILENT =
+  'No button arrived. Some buttons only work inside the mouse, such as the one for the speed of the pointer. In a virtual computer, often only the left button, the right button and the wheel arrive.';
+
 export function mouseButtonsPart() {
-  const known = new Set([
+  const list = inOrder([
     ...inputFacts().buttons,
     ...Object.keys(prefs.mouseButtons),
-    ...(found ? [found] : []),
+    ...prefs.foundButtons,
+    ...waiting,
   ]);
-  const list = Object.keys(mouseButtons).filter((id) => known.has(id));
-  const isChanged = Object.keys(prefs.mouseButtons).length > 0;
+  const isChanged = Object.keys(prefs.mouseButtons).length + prefs.foundButtons.length > 0;
   return (
     heading('Buttons') +
     group(
       ...list.map(buttonRow),
+      missed && missed !== 'silent' ? missedRow() : '',
       row(
         looking ? 'Press a button on your mouse…' : 'Which button is which?',
         `<span class="setting-buttons">${isChanged ? button('mouse:restore', '', 'Restore Defaults') : ''}${button('mouse:find', '', looking ? 'Cancel' : 'Find a Button')}</span>`,
         looking
-          ? 'Any button except the left and the right one. Some wheels can also be pushed to the side.'
-          : list.length
-            ? ''
-            : 'No additional buttons were found on a mouse.',
+          ? HOW
+          : missed === 'silent'
+            ? SILENT
+            : list.length
+              ? ''
+              : 'No additional buttons were found on a mouse.',
       ),
     ) +
     `<p class="setting-note">The left and the right button are not changed. ${system ? 'The choice applies to every mouse and to every app.' : 'Other buttons work on Universal OS, not in a browser.'}</p>`
@@ -124,10 +148,16 @@ function stopLooking() {
   draw();
 }
 
+function giveUp(why) {
+  missed = why;
+  stopLooking();
+}
+
 function look() {
   if (looking) return stopLooking();
   found = null;
-  looking = setTimeout(stopLooking, PATIENCE);
+  missed = '';
+  looking = setTimeout(giveUp, PATIENCE, 'silent');
   if (system)
     call('keyboard.listen', 'button').catch(({ message }) => {
       stopLooking();
@@ -137,22 +167,43 @@ function look() {
 }
 
 function onFound(id) {
-  if (!looking || !mouseButtons[id]) return;
+  if (!looking || !mouseButtonName(id)) return;
   clearTimeout(looking);
   looking = null;
   found = id;
+  if (!prefs.foundButtons.includes(id)) setPref('foundButtons', [...prefs.foundButtons, id]);
   draw();
   document.querySelector('.mouse-button[data-found]')?.scrollIntoView({ block: 'nearest' });
 }
 
-export const openMouseButtons = () => loadInput().then(draw);
+/** Some mice send keys of a keyboard for their extra buttons. */
+function onKey(event) {
+  if (!looking || event.repeat) return;
+  const keys = exactKeysOf(event);
+  if (!keys) return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  if (keys === '⎋') stopLooking();
+  else giveUp(keys);
+}
+
+export function openMouseButtons() {
+  missed = '';
+  return loadInput().then(draw);
+}
 
 export function initMouseButtons() {
   registerActions({
     'mouse:keys': recordFor,
     'mouse:find': look,
-    'mouse:restore': () => (waiting.clear(), setPref('mouseButtons', {})),
+    'mouse:restore': () => {
+      waiting.clear();
+      found = null;
+      setPref('foundButtons', []);
+      setPref('mouseButtons', {});
+    },
   });
+  addEventListener('keydown', onKey, true);
   onSystem('button', onFound);
   // The browser only knows these by their numbers.
   if (!system)

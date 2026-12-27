@@ -65,3 +65,23 @@ export const mouseButtons = {
   'tilt-left': 'Wheel, left',
   'tilt-right': 'Wheel, right',
 };
+
+/**
+ * A mouse can have many more buttons. Those have a number, see system/src/mouse.rs: "button-9".
+ * Returns nothing for a name that no button has.
+ */
+export function mouseButtonName(id) {
+  const [, number] = id.match(/^button-([1-9]\d?)$/) ?? [];
+  return Object.hasOwn(mouseButtons, id)
+    ? mouseButtons[id]
+    : number >= 8 && number <= 64
+      ? `Button ${number}`
+      : undefined;
+}
+
+/** The ones with a name first, in the order above, then the others by their number. */
+export function inOrder(ids) {
+  const named = Object.keys(mouseButtons);
+  const place = (id) => (named.includes(id) ? named.indexOf(id) : 100 + Number(id.slice(7)));
+  return [...new Set(ids)].filter(mouseButtonName).sort((a, b) => place(a) - place(b));
+}

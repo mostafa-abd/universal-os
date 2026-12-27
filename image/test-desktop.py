@@ -1240,7 +1240,165 @@ def small_pictures(machine):
     close_terminals(machine)
 
 
-PARTS = [every_page, every_app, show_desktop, small_pictures, files, comes_back, tags, share, disk_image, notes, tabs, terminal, drawing, music, automations, words, spelling, sound_check, emoji, right_click, services, airplane, activity, reach, chats, files_of_apps, unknown_programs, arabic, locked, reports, robot, robot_arabic, long_running, full_memory]
+# A mouse with sixteen buttons and a wheel that tilts, as the kernel would show a real one.
+# It presses what is written into its pipe: the number of a button, or "left" and "right" for the wheel.
+MOUSE = r'''
+import fcntl, os, struct, time
+device = os.open('/dev/uinput', os.O_WRONLY)
+for request, values in ((0x40045564, (1, 2)), (0x40045565, range(0x110, 0x120)), (0x40045566, (0, 1, 6, 8))):
+    for value in values:
+        fcntl.ioctl(device, request, value)
+fcntl.ioctl(device, 0x405c5503, struct.pack('4H80sI', 3, 0x1d6b, 0x1234, 1, b'Mouse of the trial', 0))
+fcntl.ioctl(device, 0x5501)
+def send(*events):
+    for kind, code, value in (*events, (0, 0, 0)):
+        os.write(device, struct.pack('qqHHi', 0, 0, kind, code, value))
+while True:
+    with open('PIPE') as pipe:
+        for word in pipe.read().split():
+            if word in ('left', 'right'):
+                send((2, 6, -1 if word == 'left' else 1))
+            else:
+                send((1, int(word), 1))
+                time.sleep(0.08)
+                send((1, int(word), 0))
+            time.sleep(0.3)
+'''
+
+
+def mouse_buttons(machine):
+    """Finds every button of a mouse with many of them, gives them work, and sees whether it is done."""
+    pipe = '/run/trial-mouse'
+    machine.put(f'{PLACE}/mouse.py', MOUSE.replace('PIPE', pipe).encode(), owner='root')
+
+    def press(button):
+        machine.run(f'echo {button} > {pipe}')
+        time.sleep(1.2)
+
+    rows = """all('.window[data-window="settings"] .mouse-button').map((row) => row.innerText.split('\\n')[0])"""
+    machine.page("act('settings:open', 'pointer'); await until(() => one('[data-action=\"mouse:find\"]'))")
+    # The mouse of a virtual computer puts the pointer at a place, and moves nothing.
+    listed = machine.page(f'return {rows}')
+    check('the mouse of a virtual computer has its wheel', 'Middle button' in listed, listed)
+    machine.run(f'modprobe uinput; mkfifo {pipe}; systemd-run --quiet --collect --unit=trial-mouse python3 {PLACE}/mouse.py')
+    time.sleep(3)
+
+    def find(button):
+        machine.page("one('[data-action=\"mouse:find\"]').click(); await wait(900)")
+        press(button)
+        return machine.page("""
+          const row = await until(() => one('.mouse-button[data-found]'), 2500);
+          const looks = one('[data-action="mouse:find"]').innerText === 'Cancel';
+          if (looks) one('[data-action="mouse:find"]').click();
+          await wait(500);
+          return row && { name: row.innerText.split('\\n')[0], id: row.querySelector('[data-mouse-button]').dataset.mouseButton };
+        """)
+
+    def choose(button, act):
+        machine.page(f"""
+          const menu = one('[data-mouse-button="{button}"]');
+          menu.value = '{act}';
+          menu.dispatchEvent(new Event('change', {{ bubbles: true }}));
+          await wait(1500);
+        """)
+
+    found = {}
+    for button in [*range(0x112, 0x120), 'left', 'right']:
+        found[button] = find(button)
+    machine.shot('mouse-found')
+    print('  found:', found)
+    check('every button is found', all(found.values()), found)
+    names = [one['id'] for one in found.values() if one]
+    check('each of them is another one', len(set(names)) == len(names), names)
+    listed = machine.page(f'return {rows}')
+    check('all that were found stay in the list', len(listed) >= len(names), listed)
+
+    # Whoever wants keys for a button and does not press any finds the button again, with a hint.
+    choose('button-9', 'press')
+    machine.page("one('[data-window=\"settings\"] h3').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); await wait(600)")
+    machine.page("one('[data-action=\"mouse:find\"]').click(); await wait(300); one('[data-action=\"mouse:find\"]').click(); await wait(600)")
+    hint = machine.page("return one('[data-mouse-button=\"button-9\"]')?.closest('.mouse-button').innerText.includes('No keys were chosen yet')")
+    check('a button without its keys stays and says so', hint, hint)
+
+    # The steps of a person: the wheel gets work, and then the next button is looked for.
+    find(0x112)
+    choose('middle', 'launcher')
+    find(0x113)
+    listed = machine.page(f'return [{rows}, (await import("./src/core/prefs.js").catch(() => ({{}}))).prefs?.mouseButtons]')
+    check('the wheel is still there after the next search', any('iddle' in row or 'heel' in row for row in listed[0]), listed)
+    kept = machine.page('return one(\'[data-mouse-button="middle"]\')?.value')
+    check('its work is still chosen', kept == 'launcher', kept)
+
+    is_open = "return Boolean(await until(() => one('#launcher:not([hidden]), .launcher:not([hidden])'), 1500))"
+    machine.move(400, 300)
+    press(0x112)
+    check('the wheel opens Apps', machine.page(is_open))
+    machine.shot('mouse-launcher')
+    machine.keys('esc')
+    time.sleep(1)
+
+    # Keys that are pressed on the keyboard for a button.
+    choose('middle', 'press')
+    machine.keys('ctrl', 'a')
+    time.sleep(1.5)
+    shown = machine.page("return one('[data-mouse-button=\"middle\"]')?.closest('.mouse-button')?.innerText")
+    print('  the row with keys:', shown)
+    machine.shot('mouse-keys')
+    machine.page("act('window:close', 'settings'); act('window:open', 'notes'); await wait(1200)")
+    machine.page("""
+      const field = Object.assign(document.createElement('textarea'), { id: 'trial-field', value: 'three small words' });
+      field.style = 'position:fixed;z-index:99999;left:300px;top:200px;width:400px;height:200px;background:#fff;color:#000';
+      document.body.append(field);
+    """)
+    machine.click(500, 300)
+    press(0x112)
+    chosen = machine.page("const field = one('#trial-field'); return [field.selectionStart, field.selectionEnd, document.activeElement === field]")
+    check('the wheel presses its keys', chosen[:2] == [0, 17], chosen)
+    machine.shot('mouse-pressed')
+
+    # Every kind of work, over the desktop itself.
+    for act, result in (
+        ('copy', "return (await navigator.clipboard.readText().catch(({ message }) => message)) === 'three small words'"),
+        ('app:files', "return Boolean(await until(() => one('.window[data-window=\"files\"]'), 3000))"),
+        ('mission-control', "return Boolean(await until(() => document.body.classList.contains('overview'), 2000))"),
+    ):
+        machine.page("act('settings:open', 'pointer'); await until(() => one('[data-mouse-button=\"middle\"]'))")
+        choose('middle', act.split(':')[0])
+        machine.page("act('window:close', 'settings'); await wait(700)")
+        if act == 'copy':
+            machine.click(500, 300)
+            machine.keys('ctrl', 'a')
+        press(0x112)
+        check(f'the wheel does {act}', machine.page(result), machine.page('return document.body.className'))
+        machine.shot(f'mouse-{act.split(":")[0]}')
+        machine.keys('esc')
+        time.sleep(0.7)
+    machine.page("one('#trial-field')?.remove()")
+    machine.close_all()
+
+    # Over a window of a program, with an unusual button too.
+    for button, code in (('middle', 0x112), ('side', 0x113), ('button-11', 0x11a)):
+        machine.page("act('settings:open', 'pointer'); await until(() => one('[data-mouse-button=\"middle\"]'))")
+        choose(button, 'press')
+        machine.keys('ctrl', 'c')
+        time.sleep(1.5)
+        machine.page("act('window:close', 'settings'); await wait(500)")
+        open_window(machine, 'red')
+        left, top, right, bottom = places_of(machine, f'mouse-window-{button}')['red']
+        machine.click((left + right) / 2, (top + bottom) / 2)
+        press(code)
+        time.sleep(1)
+        check(f'the button {button} presses its keys for a program', not machine.run("pgrep -f '[s]leep 900' || true").strip())
+        close_terminals(machine)
+    machine.page("act('settings:open', 'pointer'); await until(() => one('[data-action=\"mouse:restore\"]')); act('mouse:restore'); await wait(800)")
+    # The mouse still says which named buttons it has. The ones with a number are only known from presses.
+    listed = machine.page(f'return {rows}')
+    check('Restore Defaults forgets what was found', listed and not any(name.startswith('Button') for name in listed), listed)
+    machine.run('systemctl stop trial-mouse')
+    machine.close_all()
+
+
+PARTS = [every_page, every_app, show_desktop, small_pictures, files, comes_back, tags, share, disk_image, notes, tabs, terminal, drawing, music, automations, words, spelling, sound_check, emoji, right_click, mouse_buttons, services, airplane, activity, reach, chats, files_of_apps, unknown_programs, arabic, locked, reports, robot, robot_arabic, long_running, full_memory]
 
 
 def main():

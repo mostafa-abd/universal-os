@@ -9,9 +9,11 @@
 use crate::access;
 use crate::files::home;
 use crate::keys::{self, Chord, Style};
+use crate::mouse;
 use crate::run::Answer;
 use crate::screen_keyboard;
 use crate::session;
+use crate::socket;
 use crate::virtual_keyboard::{self, News};
 use crate::xkb::{self, Gives};
 use serde_json::{json, Value};
@@ -26,8 +28,8 @@ const TRY: Duration = Duration::from_secs(15);
 /// Settings waits for a key or a button. Then shortcuts work again by themselves.
 const LISTEN: Duration = Duration::from_secs(20);
 const BRIDGE: &str = "/usr/libexec/universal-os/bridge";
-/// The other extra buttons are unknown to the compositor.
-/// "Task" is missing: the overlay presses it to find out which window is under the pointer.
+/// The compositor does what these are for. The warden tells about all others, which have a number.
+/// "Task" is one of those: the overlay presses it to find out which window is under the pointer.
 const BUTTONS: [&str; 5] = ["middle", "side", "extra", "forward", "back"];
 const TILTS: [&str; 2] = ["tilt-left", "tilt-right"];
 /// These also work while the screen is locked, and only these.
@@ -38,6 +40,7 @@ const WHILE_LOCKED: [&str; 15] = [
 /// Signs that no real key gives. Keys that do something get one each, and the compositor passes
 /// it on like a shortcut.
 const SPARE: std::ops::RangeInclusive<u32> = 25..=35;
+const WARDEN: &str = "/run/universal-os-warden.sock";
 const LAYOUT_LIST: &str = "/usr/share/X11/xkb/rules/base.lst";
 
 #[derive(Clone, Debug, PartialEq)]
@@ -106,7 +109,7 @@ struct Input {
     shortcuts: Vec<(Chord, String)>,
     switch: Vec<Chord>,
     layouts: Vec<Layout>,
-    buttons: Vec<(&'static str, Act)>,
+    buttons: Vec<(String, Act)>,
     style: Style,
     remap: Vec<(&'static str, Meaning)>,
     delay: u64,
@@ -158,8 +161,10 @@ impl Input {
             return Err("One to four keyboard layouts can be used at the same time".into());
         }
         for (button, act) in table("buttons")? {
-            let button = BUTTONS.iter().chain(&TILTS).find(|known| *known == button).ok_or(UNKNOWN)?;
-            input.buttons.push((*button, act.as_str().and_then(Act::read).ok_or(UNKNOWN)?));
+            if !BUTTONS.iter().chain(&TILTS).any(|known| known == button) && !mouse::is_numbered(button) {
+                return Err(UNKNOWN.into());
+            }
+            input.buttons.push((button.clone(), act.as_str().and_then(Act::read).ok_or(UNKNOWN)?));
         }
         for (code, meaning) in table("remap")? {
             let place = keys::place(code).ok_or("This key cannot be changed")?;
@@ -316,7 +321,8 @@ impl Input {
     }
 
     fn mousebinds(&self) -> String {
-        let mut lines: String = self.buttons.iter().map(|(button, act)| mousebind(button, &act.name(button))).collect();
+        let named = self.buttons.iter().filter(|(button, _)| !mouse::is_numbered(button));
+        let mut lines: String = named.map(|(button, act)| mousebind(button, &act.name(button))).collect();
         if self.control_menu {
             // With the keys of a Mac the key ⌃ is the Windows key for the compositor.
             let key = if self.style == Style::Windows { "C" } else { "W" };
@@ -491,7 +497,9 @@ fn apply(state: &mut State) -> Answer<()> {
         state.group = 0;
         state.wanted = text;
     }
-    session::set_input(written(state.input(), waiting, environment))
+    let result = session::set_input(written(state.input(), waiting, environment));
+    LISTENED.notify_all();
+    result
 }
 
 /// The same choice again, after access.rs has changed what goes with it.
@@ -528,6 +536,7 @@ pub fn start(on_news: impl Fn(&str, Value) + Send + Sync + 'static) {
             eprintln!("The keyboard layout is not known: {error}");
         }
     });
+    std::thread::spawn(follow_buttons);
 }
 
 /// Follows the key that is held while the apps are shown in a row, see app-switcher.js.
@@ -695,6 +704,61 @@ pub fn listen(what: &str) -> Answer<Value> {
     Ok(Value::Null)
 }
 
+/* ---------- Buttons with a number ---------- */
+
+/// Told whenever something was chosen, or is looked for.
+static LISTENED: Condvar = Condvar::new();
+
+/// Whether the unusual buttons matter now: until this changes, or only for a while.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Ears {
+    Closed,
+    Always,
+    AWhile,
+}
+
+fn ears(input: Option<&Input>, waiting: Waiting) -> Ears {
+    if input.is_some_and(|input| input.buttons.iter().any(|(button, _)| mouse::is_numbered(button))) {
+        Ears::Always
+    } else if waiting == Waiting::Button {
+        Ears::AWhile
+    } else {
+        Ears::Closed
+    }
+}
+
+/// What a press of such a button has to do, by the name that a key of the compositor would have.
+fn work_of(input: Option<&Input>, waiting: Waiting, button: &str) -> Option<String> {
+    if waiting == Waiting::Button {
+        return mouse::is_numbered(button).then(|| format!("found-{button}"));
+    }
+    input?.buttons.iter().find(|(other, _)| other == button).map(|(_, act)| act.name(button))
+}
+
+/// Hears from the warden, which has the right to listen to a mouse, but only while it matters.
+fn follow_buttons() {
+    loop {
+        let ears = {
+            let closed = |state: &mut Option<State>| state.as_ref().is_none_or(|state| ears(state.input.as_ref(), state.waiting) == Ears::Closed);
+            let state = LISTENED.wait_while(STATE.lock().unwrap(), closed).unwrap();
+            state.as_ref().map_or(Ears::Closed, |state| ears(state.input.as_ref(), state.waiting))
+        };
+        let seconds = (ears == Ears::AWhile).then_some(LISTEN.as_secs());
+        let ended = socket::follow(WARDEN, &json!({ "ask": "buttons", "seconds": seconds }), |button| {
+            let button = button.as_str().unwrap_or_default();
+            if let Some(name) = with(|state| work_of(state.input.as_ref(), state.waiting, button)) {
+                // The same way as all other keys, so the same rules count on the locked screen.
+                let _ = session::send_key(&name);
+            }
+            with(|state| self::ears(state.input.as_ref(), state.waiting)) != Ears::Closed
+        });
+        if let Err(reason) = ended {
+            eprintln!("The other buttons of the mouse are not heard: {reason}");
+            std::thread::sleep(Duration::from_secs(10));
+        }
+    }
+}
+
 /* ---------- Layouts ---------- */
 
 /// Puts on the layout with this number, or the next one.
@@ -749,36 +813,16 @@ fn layouts(list: &str) -> Vec<(String, String)> {
 
 /* ---------- What is connected ---------- */
 
-/// The numbers in files such as capabilities/key: groups of 64 bits, the highest first.
-fn has_bit(words: &str, bit: usize) -> bool {
-    let word = words.split_whitespace().rev().nth(bit / 64).and_then(|word| u64::from_str_radix(word, 16).ok());
-    word.is_some_and(|word| word >> (bit % 64) & 1 == 1)
-}
-
-/// The extra buttons that this mouse says it has. The names are those of the compositor.
-fn buttons_of(keys: &str, moves: &str) -> Vec<&'static str> {
-    // Left and right are always there, and a wheel or a pointer that moves.
-    if !has_bit(keys, 0x110) || !has_bit(moves, 0) {
-        return Vec::new();
-    }
-    let numbers = [("middle", 0x112), ("side", 0x113), ("extra", 0x114), ("forward", 0x115), ("back", 0x116)];
-    let mut found: Vec<&str> = numbers.into_iter().filter(|(_, bit)| has_bit(keys, *bit)).map(|(name, _)| name).collect();
-    if has_bit(moves, 6) {
-        found.extend(TILTS);
-    }
-    found
-}
-
 /// What the page needs for its settings: { layouts, buttons, apple } and what is in use.
 pub fn list() -> Answer<Value> {
     let events = fs::read_dir("/sys/class/input").into_iter().flatten().flatten().map(|event| event.path().join("device"));
     let (mut buttons, mut apple) = (BTreeSet::new(), false);
     for device in events {
-        let read = |file: &str| fs::read_to_string(device.join(file)).unwrap_or_default();
-        let keys = read("capabilities/key");
-        buttons.extend(buttons_of(&keys, &read("capabilities/rel")));
+        let known = mouse::Device::read(&device);
+        buttons.extend(known.buttons());
         // A device with the letter Q is a keyboard.
-        apple |= has_bit(&keys, 16) && ["05ac", "004c"].contains(&read("id/vendor").trim());
+        let maker = || fs::read_to_string(device.join("id/vendor")).unwrap_or_default();
+        apple |= mouse::has_bit(&known.keys, 16) && ["05ac", "004c"].contains(&maker().trim());
     }
     let mut view = with(|state| state.view());
     view["known"] = json!(layouts(&fs::read_to_string(LAYOUT_LIST).unwrap_or_default()));
@@ -906,6 +950,24 @@ mod tests {
     }
 
     #[test]
+    fn a_button_that_the_compositor_does_not_know_works_too() {
+        let input = with_change("buttons", json!({ "button-9": "press:⌃C", "button-12": "mouse-button-12", "middle": "copy" })).unwrap();
+        let mouse = input.mousebinds();
+        assert!(mouse.contains("Middle") && !mouse.contains("utton-"), "{mouse}");
+        assert!(input.chord_for("button-9").is_some());
+        let work = |waiting, button| work_of(Some(&input), waiting, button);
+        assert_eq!(work(Waiting::Nothing, "button-9").as_deref(), Some("press-button-9"));
+        assert_eq!(work(Waiting::Keys, "button-12").as_deref(), Some("mouse-button-12"));
+        assert_eq!((work(Waiting::Nothing, "button-10"), work(Waiting::Button, "x")), (None, None));
+        assert_eq!(work(Waiting::Button, "button-10").as_deref(), Some("found-button-10"));
+        // Nothing listens to a mouse without a reason.
+        assert_eq!(ears(Some(&input), Waiting::Nothing), Ears::Always);
+        let usual = Input::read(&asked()).unwrap();
+        assert_eq!([Waiting::Nothing, Waiting::Keys, Waiting::Button].map(|waiting| ears(Some(&usual), waiting)), [Ears::Closed, Ears::Closed, Ears::AWhile]);
+        assert!(with_change("buttons", json!({ "button-7": "copy" })).is_err() && with_change("buttons", json!({ "button-9\"": "copy" })).is_err());
+    }
+
+    #[test]
     fn control_and_a_click_is_a_right_click_if_wanted() {
         assert!(!Input::read(&asked()).unwrap().mousebinds().contains("-Left"));
         let mut asked = asked();
@@ -982,14 +1044,5 @@ mod tests {
         let found = layouts(list);
         assert_eq!(found, [("us", "English (US)"), ("ara", "Arabic"), ("ara(mac)", "Arabic (Macintosh)")].map(|(id, name)| (id.to_owned(), name.to_owned())));
         assert_eq!(Layout::read("ara(mac)").unwrap().id(), "ara(mac)");
-    }
-
-    #[test]
-    fn buttons_are_found_in_what_the_mouse_tells() {
-        // A mouse with five buttons and a wheel that tilts, and a keyboard.
-        assert_eq!(buttons_of("1f0000 0 0 0 0", "1943"), ["middle", "side", "extra", "tilt-left", "tilt-right"]);
-        assert_eq!(buttons_of("70000 0 0 0 0", "103"), ["middle"]);
-        assert!(buttons_of("1000000000007 ff9f207ac14057ff febeffdfffefffff fffffffffffffffe", "0").is_empty());
-        assert!(has_bit("fffffffffffffffe", 16) && !has_bit("", 16));
     }
 }

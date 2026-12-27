@@ -1,0 +1,79 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { beforeEach, mock, test } from 'node:test';
+import { heard } from './pretend-page.js';
+
+mock.timers.enable({ apis: ['setTimeout'] });
+const { initMouseButtons, mouseButtonsPart } = await import('../shell/src/apps/mouse-buttons.js');
+const { runAction } = await import('../shell/src/core/actions.js');
+const { prefs } = await import('../shell/src/core/prefs.js');
+const { inOrder, mouseButtonName } = await import('../shell/src/data/input-actions.js');
+const { inputFacts, requestFor } = await import('../shell/src/shell/input.js');
+
+initMouseButtons();
+// As in a virtual computer, whose mouse says nothing about its buttons.
+inputFacts().buttons.length = 0;
+
+const listed = () =>
+  [...mouseButtonsPart().matchAll(/data-mouse-button="([^"]+)"/g)].map(([, id]) => id);
+const tell = (name, event) => heard[name].forEach((listener) => listener(event));
+const press = (button) => tell('pointerdown', { button, preventDefault() {} });
+const choose = (id, value) => tell('change', { target: { value, dataset: { mouseButton: id } } });
+const find = (button) => (runAction('mouse:find'), press(button));
+
+beforeEach(() => Object.assign(prefs, { mouseButtons: {}, foundButtons: [] }));
+
+test('a button that was found stays in the list, also without any work', () => {
+  find(1);
+  assert.deepEqual(listed(), ['middle']);
+  runAction('mouse:find');
+  assert.deepEqual(listed(), ['middle'], 'while the next one is looked for');
+  press(3);
+  assert.deepEqual(listed(), ['middle', 'side']);
+});
+
+test('a button whose keys were not chosen yet stays, and says so', () => {
+  find(1);
+  prefs.foundButtons = [];
+  choose('middle', 'press');
+  runAction('mouse:find');
+  // Whoever clicks somewhere else has not chosen any keys.
+  mock.timers.tick(20_000);
+  assert.deepEqual(listed(), ['middle']);
+  assert.match(mouseButtonsPart(), /No keys were chosen yet/);
+  assert.deepEqual(prefs.mouseButtons, {});
+  choose('middle', 'copy');
+  assert.doesNotMatch(mouseButtonsPart(), /No keys were chosen yet/);
+  assert.deepEqual(requestFor().buttons, { middle: 'copy' });
+});
+
+test('a search that ends without a button says why that can be', () => {
+  runAction('mouse:find');
+  assert.doesNotMatch(mouseButtonsPart(), /No button arrived/);
+  mock.timers.tick(20_000);
+  assert.match(mouseButtonsPart(), /No button arrived/);
+  runAction('mouse:find');
+  assert.doesNotMatch(mouseButtonsPart(), /No button arrived/);
+  runAction('mouse:find');
+  assert.doesNotMatch(
+    mouseButtonsPart(),
+    /No button arrived/,
+    'Cancel is no search without a result',
+  );
+});
+
+test('a mouse can have any number of buttons', () => {
+  assert.equal(mouseButtonName('middle'), 'Middle button');
+  assert.equal(mouseButtonName('button-9'), 'Button 9');
+  for (const id of ['button-7', 'button-65', 'button-08', 'button-9"', 'toString', 'left', ''])
+    assert.equal(mouseButtonName(id), undefined, id);
+  assert.deepEqual(inOrder(['button-12', 'button-9', 'side', 'x', 'middle', 'side']), [
+    'middle',
+    'side',
+    'button-9',
+    'button-12',
+  ]);
+  // The bridge has the same numbers.
+  const bridge = readFileSync(new URL('../system/src/mouse.rs', import.meta.url), 'utf8');
+  assert.match(bridge, /is_numbered\("button-8"\) && is_numbered\("button-64"\)/);
+});
