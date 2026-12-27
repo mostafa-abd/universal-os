@@ -351,13 +351,37 @@ fn bring_content(home: &Path, place: &Path, person: &Person) -> Answer<()> {
     write_settings(&old, person, &settings)
 }
 
+/// An earlier reset that never came to its end, and could not be taken back, left what was made only in
+/// what it had put aside. It goes back to the home folder before that is deleted.
+fn rescue(place: &Path, home: &Path, person: &Person) -> Answer<()> {
+    let old = place.join("home");
+    if !old.exists() || place.join(KEPT).exists() {
+        return Ok(());
+    }
+    move_made(&old, home, person, ".local")?;
+    move_made(&old, home, person, ".config")?;
+    if let (Some(then), Some(mut now)) = (settings_in(&old), settings_in(home)) {
+        for key in CONTENT {
+            if let Some(value) = then["data"].get(key) {
+                now["data"][key] = join(value, &now["data"][key]);
+            }
+        }
+        now["number"] = (now["number"].as_u64().max(then["number"].as_u64()).unwrap_or_default() + 1).into();
+        write_settings(home, person, &now)?;
+    }
+    keep_content(place, home, person)
+}
+
 /// Takes away what an earlier reset has put aside, and notes when that is done. It can be a lot, and
 /// after a power cut in it the rest must not be taken for the settings of now: they would stay, and
 /// "undo" would put the old ones in their place.
-fn forget_earlier(place: &Path, note: &Path, request: &mut Value) -> Answer<()> {
+fn forget_earlier(place: &Path, home: &Path, person: &Person, note: &Path, request: &mut Value) -> Answer<()> {
     if request["cleared"] != false {
         return Ok(());
     }
+    rescue(place, home, person)?;
+    // The mark that says "nothing to rescue" goes last.
+    remove(&place.join("home"))?;
     remove(place)?;
     // First on the disk, then noted.
     unsafe { libc::sync() };
@@ -485,7 +509,7 @@ pub fn run_reset(facts: &Facts) -> bool {
     let user = request["user"].as_str().unwrap_or(&facts.user);
     let done = match what {
         "settings" => person(user).and_then(|person| {
-            forget_earlier(&aside_of(&person.name), &note(), &mut next)?;
+            forget_earlier(&aside_of(&person.name), &top.join(&person.name), &person, &note(), &mut next)?;
             reset_settings(top, &person, start, person.user == FIRST)
         }),
         "undo" => person(user).and_then(|person| take_back(top, &person)),
@@ -719,20 +743,48 @@ mod tests {
         fs::write(place.join("home/.config/app"), "a month ago").unwrap();
         fs::write(home.join(".config/app"), "now").unwrap();
         let mut request = json!({ "what": "settings", "user": "omar", "tries": 2, "cleared": false });
-        forget_earlier(&place, &note, &mut request).unwrap();
+        forget_earlier(&place, &home, &omar, &note, &mut request).unwrap();
         put_aside(&top, &omar, &top.join("skel"), false).unwrap();
         assert_eq!(fs::read_to_string(place.join("home/.config/app")).unwrap(), "now");
         // Another power cut: from now on, what is there is the only copy.
         let mut request: Value = serde_json::from_slice(&fs::read(&note).unwrap()).unwrap();
-        forget_earlier(&place, &note, &mut request).unwrap();
+        forget_earlier(&place, &home, &omar, &note, &mut request).unwrap();
         put_aside(&top, &omar, &top.join("skel"), false).unwrap();
         take_back(&top, &omar).unwrap();
         assert_eq!(fs::read_to_string(home.join(".config/app")).unwrap(), "now");
         // A version before this one has begun, and did not note it.
         let mut request = json!({ "what": "settings", "user": "omar", "tries": 1 });
         fs::create_dir_all(&place).unwrap();
-        forget_earlier(&place, &note, &mut request).unwrap();
+        forget_earlier(&place, &home, &omar, &note, &mut request).unwrap();
         assert!(place.exists());
+        fs::remove_dir_all(top).unwrap();
+    }
+
+    #[test]
+    fn what_only_an_unfinished_reset_has_is_not_deleted() {
+        let (top, omar) = neighbours("rescue");
+        let (home, place, note) = (top.join("omar"), top.join(BEFORE).join("omar"), top.join("reset.json"));
+        let write = |data: Value| fs::write(home.join(DESKTOP).join(SETTINGS), json!({ "format": 1, "number": 5, "data": data }).to_string()).unwrap();
+        write(json!({ "theme": "dark", "photoAlbums": ["Sea"] }));
+        // It stopped after everything was put aside, and the desktop was used since then.
+        fs::create_dir_all(place.join("home")).unwrap();
+        for name in [".local", ".config"] {
+            fs::rename(home.join(name), place.join("home").join(name)).unwrap();
+        }
+        fs::create_dir_all(home.join(DESKTOP)).unwrap();
+        write(json!({ "theme": "light", "photoAlbums": ["Lake"] }));
+        let mut request = json!({ "what": "settings", "user": "omar", "tries": 1, "cleared": false });
+        forget_earlier(&place, &home, &omar, &note, &mut request).unwrap();
+        assert!(!place.exists());
+        assert_eq!(fs::read_to_string(home.join(DESKTOP).join("notes.json")).unwrap(), "omar");
+        assert_eq!(settings_in(&home).unwrap()["data"], json!({ "theme": "light", "photoAlbums": ["Sea", "Lake"] }));
+
+        // One that came to its end has nothing more to give: what was deleted since then stays deleted.
+        put_aside(&top, &omar, &top.join("skel"), false).unwrap();
+        write(json!({ "photoAlbums": [] }));
+        request["cleared"] = false.into();
+        forget_earlier(&place, &home, &omar, &note, &mut request).unwrap();
+        assert_eq!(settings_in(&home).unwrap()["data"], json!({ "photoAlbums": [] }));
         fs::remove_dir_all(top).unwrap();
     }
 
