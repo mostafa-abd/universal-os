@@ -195,11 +195,26 @@ pub fn open(asker: &Person, on: bool) -> Answer<Value> {
 
 /// Everywhere, also where a window with files has opened it.
 fn close(part: &str) -> Answer<()> {
-    if places(part).is_empty() {
+    let let_go = || drop(run("nsenter", &["--mount=/proc/1/ns/mnt", "umount", "--all-targets", part], 120));
+    if is_closed_soon(|| places(part).is_empty(), let_go, Duration::from_secs(1)) {
         return Ok(());
     }
-    let _ = run("nsenter", &["--mount=/proc/1/ns/mnt", "umount", "--all-targets", part], 120);
-    if places(part).is_empty() { Ok(()) } else { Err("The drive of Windows is in use. Close the windows that show its files, and try again".into()) }
+    Err("The drive of Windows is in use. Close the windows that show its files, and try again".into())
+}
+
+/// Some program often looks at a drive for a moment, for example at its free space. Nobody has to be told
+/// to close something for that.
+fn is_closed_soon(is_closed: impl Fn() -> bool, let_go: impl Fn(), rest: Duration) -> bool {
+    for round in 0..10 {
+        if is_closed() {
+            return true;
+        }
+        if round > 0 {
+            std::thread::sleep(rest);
+        }
+        let_go();
+    }
+    is_closed()
 }
 
 /* ---------- Comparing every file ---------- */
@@ -757,6 +772,15 @@ mod tests {
 
     const DUMP: &str = "label: gpt\nunit: sectors\n\n/dev/sda1 : start=2048, size=2048, type=T, uuid=S\n/dev/sda2 : start=4096, size=100000, type=T, uuid=W\n\
         /dev/sda3 : start=200000, size=1000, type=T, uuid=D, name=\"Data\", attrs=\"GUID:63\"\n/dev/sda5 : start=34, size=2014, type=T, uuid=B\n";
+
+    #[test]
+    fn a_drive_that_is_only_looked_at_for_a_moment_is_closed() {
+        let tries = std::cell::Cell::new(0);
+        let let_go = || tries.set(tries.get() + 1);
+        assert!(is_closed_soon(|| true, let_go, Duration::ZERO) && tries.get() == 0);
+        assert!(is_closed_soon(|| tries.get() > 3, let_go, Duration::ZERO) && tries.get() == 4);
+        assert!(!is_closed_soon(|| false, let_go, Duration::ZERO), "a window that stays open is told");
+    }
 
     #[test]
     fn windows_and_its_start_become_one_partition() {
