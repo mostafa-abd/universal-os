@@ -1270,8 +1270,10 @@ def pdf(machine):
     time.sleep(1)
     with Image.open(f'{machine.folder}/pdf-12.png') as image:
         gray = image.convert('L')
-        light = [y for y in range(364, 456) for x in range(455, 745) if gray.getpixel((x, y)) > 200]
-    check('the name fits into its preview', light and min(light) > 368 and max(light) < 452, (light[:1], light[-1:]))
+        # Dark on light by day, and the other way round in the evening.
+        paper = gray.getpixel((455, 364))
+        ink = [y for y in range(364, 456) for x in range(455, 745) if abs(gray.getpixel((x, y)) - paper) > 120]
+    check('the name fits into its preview', ink and min(ink) > 368 and max(ink) < 452, (ink[:1], ink[-1:]))
     machine.step('click:786,526')
     time.sleep(2)
     machine.step(f'click:{x - 100},{y + 160}')
