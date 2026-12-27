@@ -3,3 +3,4 @@ desktop/shell.html
 package-lock.json
 shell/fonts/
 image/out/
+stores/tested.json
