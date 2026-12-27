@@ -57,6 +57,9 @@ test('what scripts put at a place on the screen keeps its sides', () => {
     assert.ok(rules.length, `${place} is in the styles`);
     for (const rule of rules) assert.match(rule, STAYS, `${rule} is not turned around`);
   }
+  // Drawn small around a corner, by the numbers of a script.
+  for (const small of ['.window-copy', '.space .thumb > *', '.shot > div'])
+    assert.match(small, STAYS, `${small} is not turned around`);
   for (const other of ['.map-scale', '.sidebar .nav-row > .nav-side', '.switch i'])
     assert.doesNotMatch(other, STAYS);
 });
