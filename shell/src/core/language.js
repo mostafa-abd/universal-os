@@ -230,7 +230,10 @@ const attributes = new WeakMap();
  * before it cannot be seen, and says that the number belongs to the letters behind it.
  */
 const NUMBER_FIRST = /(?<![\p{L}\p{N}\p{M}_.,:/\\\u200e-])(?=\d[\d.]*-?[A-Za-z]{2})/gu;
-export const steady = (text) => text.replace(NUMBER_FIRST, '\u200e');
+/** "E:", "Notepad++" and "C#" would read ":E", "++Notepad" and "#C" at the end of the same words. */
+const SIGN_LAST =
+  /(?<![\p{L}\p{N}\p{M}_])(?:[A-Z]:|[A-Za-z][\w.-]*(?:\+{1,2}|#))(?![\p{L}\p{N}\p{M}\\/\u200e+#])/gu;
+export const steady = (text) => text.replace(NUMBER_FIRST, '\u200e').replace(SIGN_LAST, '$&\u200e');
 
 function turnText(node) {
   if (texts.get(node)?.now === node.data) return;

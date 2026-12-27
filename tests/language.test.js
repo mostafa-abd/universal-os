@@ -222,6 +222,13 @@ test('a name that begins with a number stays in one piece among Arabic words', (
   assert.equal(steady('يبدأ 7-Zip الآن'), 'يبدأ \u200e7-Zip الآن');
   assert.equal(steady('«2048Game»'), '«\u200e2048Game»');
   assert.equal(steady(steady('7-Zip')), steady('7-Zip'));
+  assert.equal(steady('E:'), 'E:\u200e');
+  assert.equal(steady('القرص E: ممتلئ'), 'القرص E:\u200e ممتلئ');
+  assert.equal(steady('فتح Notepad++'), 'فتح Notepad++\u200e');
+  assert.equal(steady('C#'), 'C#\u200e');
+  assert.equal(steady(steady('E: وNotepad++')), steady('E: وNotepad++'));
+  for (const text of ['Wi-Fi: متصل', 'C:\\Windows', 'A+B', 'ctrl+c'])
+    assert.equal(steady(text), text);
   for (const text of ['بقي 7 دقائق', '12:30', 'Windows 11', 'v7-Zip', 'C:\\3dfiles', '5 م.ب'])
     assert.equal(steady(text), text);
 });
