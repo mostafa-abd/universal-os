@@ -163,6 +163,9 @@
 .head-cell.insert-left {
   box-shadow: inset 2px 0 var(--accent);
 }
+[dir='rtl'] .head-cell.insert-left {
+  box-shadow: inset -2px 0 var(--accent);
+}
 .file-list .file {
   display: grid;
   grid-template-columns: var(--tracks);
