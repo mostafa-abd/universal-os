@@ -418,7 +418,11 @@ async function store(doc) {
 
 /** `isGone` says that there is no file any more, so its own name is as good as a new one. */
 async function storeAs(doc, { isGone = false } = {}) {
-  const target = await chooseTarget(folderFor(doc), withEnd(doc.path ? doc.name : t(doc.name)), KINDS);
+  const target = await chooseTarget(
+    folderFor(doc),
+    withEnd(doc.path ? doc.name : t(doc.name)),
+    KINDS,
+  );
   setTimeout(focusText);
   if (!target) return false;
   const { folder, name, path } = target;
