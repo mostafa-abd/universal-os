@@ -15,6 +15,8 @@ const NOT_OURS =
   '[translate="no"], [dir="auto"]:not([data-ours]), [contenteditable], textarea, code, pre, style';
 const ATTRIBUTES = ['aria-label', 'title', 'placeholder'];
 const MOST_KEPT = 2000;
+/** No text of the system is longer. What is longer is a letter, a note or a file of the person. */
+const LONGEST = 2000;
 
 /* ---------- Finding a translation ---------- */
 
@@ -177,7 +179,7 @@ export function makeDictionary(id, words) {
   }
   /** The translation, or null. */
   function look(text) {
-    if (!/[A-Za-z]/.test(text)) return null;
+    if (text.length > LONGEST || !/[A-Za-z]/.test(text)) return null;
     if (kept.has(text)) return kept.get(text);
     if (kept.size > MOST_KEPT) kept.clear();
     const found = search(text);
@@ -237,6 +239,8 @@ export const steady = (text) => text.replace(NUMBER_FIRST, '\u200e').replace(SIG
 
 function turnText(node) {
   if (texts.get(node)?.now === node.data) return;
+  // The finished page carries its own script, millions of letters that nobody reads.
+  if (node.parentElement?.matches('script, style')) return;
   const source = node.data;
   const text = source.trim();
   const found = (text && look(text.replace(/\s+/g, ' '))) || text;

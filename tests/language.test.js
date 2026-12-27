@@ -218,6 +218,17 @@ test('two sentences that are known are not taken for one with a long name', () =
   assert.equal(look('This is Dr. Sam'), 'هذا هو Dr. Sam');
 });
 
+test('a very long text is nobody’s sentence and costs nothing', () => {
+  const look = makeDictionary('ar', {
+    '{} is ready': '{} جاهز',
+    'Its data is here': 'بياناته هنا',
+  });
+  const long = 'This is a page. Its data is here. '.repeat(80_000);
+  const before = performance.now();
+  assert.equal(look(`${long}Sam is ready`), null);
+  assert.ok(performance.now() - before < 200);
+});
+
 test('a name that begins with a number stays in one piece among Arabic words', () => {
   assert.equal(steady('يبدأ 7-Zip الآن'), 'يبدأ \u200e7-Zip الآن');
   assert.equal(steady('«2048Game»'), '«\u200e2048Game»');
