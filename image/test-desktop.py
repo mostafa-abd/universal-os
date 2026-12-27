@@ -1656,6 +1656,15 @@ def mouse_buttons(machine):
 PARTS = [every_page, every_app, show_desktop, small_pictures, files, comes_back, tags, share, disk_image, notes, tabs, terminal, drawing, music, automations, words, spelling, sound_check, emoji, right_click, mouse_buttons, services, airplane, activity, reach, chats, files_of_apps, unknown_programs, arabic, locked, reports, robot, robot_arabic, long_running, full_memory, pdf, office_print]
 
 
+def why(machine):
+    """What the computer wrote down about a desktop that ended, or a process that was closed for its memory."""
+    print(machine.run("""systemctl show universal-os.service -p ActiveState -p SubState -p Result -p NRestarts -p ExecMainStartTimestamp -p InvocationID
+        journalctl -b --no-pager -o short-precise -k | grep -iE 'killed process|out of memory|oom-kill|segfault|trap ' | cut -c1-300 | tail -15
+        journalctl -b --no-pager -o short-precise -u universal-os.service -u systemd-oomd.service | cut -c1-300 | tail -30
+        journalctl -b --no-pager -o short-precise -t universal-os-shell | cut -c1-300 | tail -30
+        ls -lat /var/lib/systemd/coredump 2> /dev/null | tail -5 || true"""))
+
+
 def main():
     global HOME
     names = {part.__name__: part for part in PARTS}
@@ -1683,6 +1692,7 @@ def main():
                 machine.shot(f'broken-{name}')
                 traceback.print_exc(limit=2)
                 check(f'{name} runs to its end', False, str(error)[:900])
+                why(machine)
         errors = machine.run("journalctl -b --no-pager -o cat -t universal-os-shell | grep -vE 'ERROR:|WARNING:' | sort | uniq -c | sort -rn | head -30 || true")
         print(f'\nWhat the desktop wrote down:\n{errors}')
     if keep.bad:
