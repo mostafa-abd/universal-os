@@ -25,6 +25,21 @@ $result.Folders = @(foreach ($name in 'Downloads', 'Downloads\Tool', 'AppData\Lo
     "$name $(if (Get-ProgramFolder $key $common) { 'own' } else { 'shared' })"
 })
 
+# Programs that do not say where they are: their picture, their uninstaller, and the installer of Windows.
+$entry = [pscustomobject]@{ Values = @{} }
+$entry | Add-Member ScriptMethod GetValue { param($Name) $this.Values[$Name] }
+$result.Places = @(foreach ($values in @(
+        @{ DisplayIcon = 'Q:\Apps\Pick\resources\app\static\pick.ico'; UninstallString = '"Q:\Apps\Pick\Uninstall Pick.exe" /allusers' },
+        @{ DisplayIcon = 'Q:\Apps\cam\bin\64bit\cam64.exe,0'; UninstallString = 'Q:\Apps\cam\uninstall.exe' },
+        @{ DisplayIcon = 'Q:\Apps\Maker\One\one.exe'; UninstallString = '"Q:\Apps\Maker\Remove\remove.exe" one' },
+        @{ DisplayIcon = 'Q:\Package Cache\{1}\Setup.exe'; UninstallString = 'MsiExec.exe /X{1}' })) {
+    $entry.Values = $values
+    "$(Get-ProgramFolder $entry $common)"
+})
+$result.Packed = Get-PackedId '{1FC1A6C2-576E-489A-9B4A-92D21F542136}'
+$result.Noted = Get-FolderOfFile @('02:\SOFTWARE\Tool\x', 'Q:\Apps\Tool\read.txt', 'Q:\Apps\Tool\bin\tool.exe', 'Q:\Apps\Tool\lib\a.dll', "$env:SystemRoot\System32\a.dll") $common
+$result.Library = "$(Get-FolderOfFile @('Q:\Apps\Library\a.dll') $common)"
+
 # A program and the games on a drive that was pulled out, but Windows still lists them.
 function Find-RegistryKey { }
 $known = [pscustomobject]@{ IsPart = $false; Rule = $null; Program = [pscustomobject]@{ Name = 'Old Game'; Version = '1'; Kind = 'desktop'; Folder = "${gone}:\Games\Old"; Publisher = '' } }

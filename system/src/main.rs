@@ -98,6 +98,7 @@ mod long_name;
 mod lookup;
 mod looks;
 mod mail;
+mod main_file;
 mod maps;
 mod mixer;
 mod monitor;

@@ -40,6 +40,8 @@ mod long_name;
 #[allow(dead_code)]
 #[path = "../../luks.rs"]
 mod luks;
+#[path = "../../main_file.rs"]
+mod main_file;
 mod moving;
 mod networks;
 mod ntfs;
@@ -47,6 +49,7 @@ mod ntfs;
 #[path = "../../people.rs"]
 mod people;
 mod plan;
+mod program_folder;
 mod programs;
 #[path = "../../recovery_key.rs"]
 mod recovery_key;

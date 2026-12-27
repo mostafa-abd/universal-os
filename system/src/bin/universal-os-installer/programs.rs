@@ -5,6 +5,8 @@
 
 use crate::hive::{Hive, Key};
 use crate::kept::{find, items, main_person, names_in, Unclear};
+use crate::main_file;
+use crate::program_folder::{is_inside, Folders};
 use regex_lite::Regex;
 use ring::digest::{digest, SHA256};
 use serde_json::{json, Value};
@@ -118,11 +120,6 @@ struct Old<'a> {
     classes: Option<Hive>,
 }
 
-fn is_inside(path: &str, folder: &str) -> bool {
-    let with_end = |path: &str| format!("{}\\", path.trim_end_matches('\\').to_lowercase());
-    with_end(path).starts_with(&with_end(folder))
-}
-
 fn leaf(path: &str) -> &str {
     path.trim_end_matches('\\').rsplit('\\').next().unwrap_or(path)
 }
@@ -217,30 +214,31 @@ impl<'a> Old<'a> {
         all
     }
 
-    /// Where a program is installed, if it has a folder of its own.
-    fn folder_of(&self, key: &Key, common: &[String]) -> Option<String> {
-        let mut folder = self.expand(key.text("InstallLocation").trim())?.trim_matches('"').trim_end_matches('\\').to_owned();
-        if folder.is_empty() {
-            let icon = self.expand(key.text("DisplayIcon").trim())?;
-            let icon = match icon.rsplit_once(',') {
-                Some((path, number)) if number.trim().parse::<i32>().is_ok() => path,
-                _ => &icon,
-            };
-            let icon = icon.trim_matches('"');
-            if icon.to_lowercase().ends_with(".exe") {
-                folder = icon.rsplit_once('\\')?.0.to_owned();
-            }
-        }
-        let folder = folder.replace('/', "\\");
-        // Shared places say nothing about one program.
-        let shared = ["%PROGRAMFILES%", "%PROGRAMFILES(X86)%"].iter().filter_map(|name| self.expand(name));
-        let letter = folder.split_once(":\\").filter(|(letter, rest)| letter.len() == 1 && letter.as_bytes()[0].is_ascii_alphabetic() && !rest.is_empty())?.0;
-        let is_shared = is_inside(&folder, &format!("{}:\\Windows", self.drive)) || shared.into_iter().any(|place| place.eq_ignore_ascii_case(&folder));
-        let is_good = names_in(&folder, letter).is_some() && !is_shared && !common.iter().any(|place| is_inside(place, &folder));
-        is_good.then_some(folder)
+    /// Where a program is installed, if it has a folder of its own. What is on another drive cannot be
+    /// looked for yet.
+    fn folder_of(&self, key: &Key, folders: &Folders) -> Option<String> {
+        let all = folders.of(key, |text| self.expand(text));
+        let is_there = |folder: &&String| !self.is_here(folder) || self.place(folder).is_some_and(|place| place.is_dir());
+        all.iter().find(is_there).or(all.first()).cloned()
     }
 
-    fn listed(&self, list: Option<Key>, common: &[String], all: &mut Vec<Installed>) {
+    /// Whether a folder has a file in it that can be the program.
+    fn has_program(&self, folder: &str) -> bool {
+        let mut open: Vec<(PathBuf, usize)> = self.place(folder).map(|place| (place, 0)).into_iter().collect();
+        while let Some((place, depth)) = open.pop() {
+            for (name, is_folder) in items(&place, &mut Unclear::default()) {
+                if !is_folder && main_file::can_be_program(&name) {
+                    return true;
+                }
+                if is_folder && depth < main_file::DEEPEST {
+                    open.push((place.join(name), depth + 1));
+                }
+            }
+        }
+        false
+    }
+
+    fn listed(&self, list: Option<Key>, folders: &Folders, all: &mut Vec<Installed>) {
         static UPDATE: OnceLock<Regex> = OnceLock::new();
         for key in list.iter().flat_map(Key::keys) {
             let name = key.text("DisplayName").trim().to_owned();
@@ -254,7 +252,7 @@ impl<'a> Old<'a> {
                 name,
                 version: key.text("DisplayVersion"),
                 kind: if is_web { Kind::Web } else { Kind::Desktop },
-                folder: if is_web { None } else { self.folder_of(&key, common) },
+                folder: if is_web { None } else { self.folder_of(&key, folders) },
                 publisher: key.text("Publisher").trim().to_owned(),
                 family: String::new(),
             });
@@ -289,11 +287,12 @@ impl<'a> Old<'a> {
     }
 
     fn installed(&self) -> Vec<Installed> {
-        let (mut all, common) = (Vec::new(), self.common());
+        let mut all = Vec::new();
+        let folders = Folders::new(self.machine.as_ref(), self.classes.as_ref(), self.drive, self.common());
         let machine = |path: &str| self.machine.as_ref().and_then(|hive| hive.key(path));
-        self.listed(machine(UNINSTALL), &common, &mut all);
-        self.listed(machine(&format!("WOW6432Node\\{UNINSTALL}")), &common, &mut all);
-        self.listed(self.own.as_ref().and_then(|own| own.key(&format!("Software\\{UNINSTALL}"))), &common, &mut all);
+        self.listed(machine(UNINSTALL), &folders, &mut all);
+        self.listed(machine(&format!("WOW6432Node\\{UNINSTALL}")), &folders, &mut all);
+        self.listed(self.own.as_ref().and_then(|own| own.key(&format!("Software\\{UNINSTALL}"))), &folders, &mut all);
         self.from_store(&mut all);
         // Some programs are in no list of Windows. Their data shows that they are used.
         for (test, rule) in &map().programs {
@@ -549,6 +548,10 @@ fn item(old: &Old, one: Installed) -> Item {
             folder = None;
         }
     }
+    // Without a file to start it, somebody has to install it again. Its files come along like data.
+    if let Some(own) = folder.take_if(|own| old.is_here(own) && !old.has_program(own)) {
+        data.push(Data { path: own, to: None, is_guess: false, is_secret: false });
+    }
     if !runs {
         data.retain(|data| !data.is_guess);
     }
@@ -664,7 +667,7 @@ mod tests {
             ("Users/Mona/AppData/Local/Google/Chrome/User Data/Profile 2/Bookmarks", 5), ("Users/Mona/AppData/Local/Google/Chrome/User Data/Guest Profile/Preferences", 5),
             ("Users/Mona/AppData/Local/Packages/5319275A.WhatsAppDesktop_cv1g1gvanyjgm/x", 5), ("Users/Mona/.claude/x", 5),
             ("Users/Mona/AppData/Roaming/Somebody/Trial Notes/more.db", 5), ("Users/Mona/AppData/Roaming/Trial Notes/Local State", 5),
-            ("Users/Mona/AppData/Local/Google/Chrome/User Data/Profile 2/Login Data", 5),
+            ("Users/Mona/AppData/Local/Google/Chrome/User Data/Profile 2/Login Data", 5), ("Program Files/Trial Pack/pack.dll", 5),
         ]);
         std::fs::write(sample.0.join("Program Files/WindowsApps/Chat/AppxManifest.xml"), "<Package><Properties><DisplayName>ms-resource:Name</DisplayName></Properties><Applications><Application Id=\"App\"></Application></Applications></Package>").unwrap();
         let mut software = Made::default();
@@ -674,6 +677,7 @@ mod tests {
         add(&mut software, "", "Google Chrome", "C:\\Program Files\\Google\\Chrome", "Google LLC");
         add(&mut software, "WOW6432Node\\", "Trial Game", "E:\\Games\\Trial Game", "Somebody else");
         add(&mut software, "", "Microsoft Visual C++ 2015 Redistributable (x64)", "", "Microsoft");
+        add(&mut software, "", "Trial Pack", "C:\\Program Files\\Trial Pack", "Somebody");
         add(&mut software, "", "Hidden thing", "C:\\Hidden", "x");
         software.put(&format!("{UNINSTALL}\\Hidden thing"), "SystemComponent", crate::hive::NUMBER, vec![1, 0, 0, 0]);
         software.text("Somebody\\Trial Notes", "Place", "C:\\Program Files\\Trial Notes");
@@ -717,7 +721,7 @@ mod tests {
         let mut ids: Vec<&str> = list.iter().map(|one| one["id"].as_str().unwrap()).collect();
         ids.sort_unstable();
         let drawing = id_of("أداة الرسم");
-        let mut wanted = vec!["chrome", "claude-code", "firefox", "trial-game", "trial-notes", "vlc", "whatsapp", drawing.as_str()];
+        let mut wanted = vec!["chrome", "claude-code", "firefox", "trial-game", "trial-notes", "trial-pack", "vlc", "whatsapp", drawing.as_str()];
         wanted.sort_unstable();
         assert_eq!(ids, wanted);
 
@@ -740,6 +744,9 @@ mod tests {
         assert_eq!([&firefox["stays"], &chrome["stays"], &firefox["again"], &by_id(&list, &drawing)["again"]], [true, false, false, true]);
         assert_eq!([&by_id(&list, "vlc")["account"], &chrome["account"], &notes["account"]], [false, true, true]);
         assert_eq!(by_id(&list, "whatsapp")["name"], "WhatsApp");
+        // Nothing in it can be started, but its files are not lost.
+        let pack = by_id(&list, "trial-pack");
+        assert_eq!((froms(pack, "program").len(), froms(pack, "data"), &pack["again"]), (0, vec!["C:\\Program Files\\Trial Pack".to_owned()], &json!(true)));
         assert_eq!(froms(by_id(&list, "trial-game"), "program"), ["E:\\Games\\Trial Game"]);
     }
 

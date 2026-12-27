@@ -22,21 +22,125 @@ function Get-CommonFolder {
     Get-PersonalFolder | ForEach-Object { $_.Path }
 }
 
-# Where a program is installed, if it has a folder of its own. $Common: what Get-CommonFolder gave,
-# because a program that was opened from the downloads names them as its folder.
-function Get-ProgramFolder($Key, [string[]] $Common) {
-    $folder = "$($Key.GetValue('InstallLocation'))".Trim().Trim('"').TrimEnd('\')
-    if (-not $folder) {
-        $icon = "$($Key.GetValue('DisplayIcon'))".Trim() -replace ',-?\d+$', ''
-        $icon = $icon.Trim('"')
-        if ($icon -match '^[A-Za-z]:\\.+\.exe$') { $folder = Split-Path $icon }
+# Whether a folder belongs to one program only. $Common: what Get-CommonFolder gave, because a program
+# that was opened from the downloads names them as its folder.
+function Test-ProgramFolder([string] $Folder, [string[]] $Common) {
+    if ($Folder -notmatch '^[A-Za-z]:\\.+' -or "$Folder\" -like "$env:SystemRoot\*") { return $false }
+    # They hold copies of installers, not programs.
+    if ("$Folder\" -match '\\(Package Cache|InstallShield Installation Information)\\') { return $false }
+    $shared = foreach ($place in $env:ProgramFiles, ${env:ProgramFiles(x86)}) { if ($place) { $place, "$place\Common Files" } }
+    foreach ($place in @($shared) + @($Common)) { if ("$place\".StartsWith("$Folder\", 'OrdinalIgnoreCase')) { return $false } }
+    return $true
+}
+
+function Get-ParentFolder([string] $Path) {
+    $end = $Path.TrimEnd('\').LastIndexOf('\')
+    if ($end -gt 0) { return $Path.Substring(0, $end) }
+    return ''
+}
+
+# Out of a folder such as "bin" into that of the whole program.
+function Get-WholeFolder([string] $Folder, [string[]] $Common) {
+    while ($Folder -match '\\(bin|(bin|x|win)?(32|64|86)(bit)?|resources|static|assets|icons?|images)$' -and
+        (Test-ProgramFolder (Get-ParentFolder $Folder) $Common)) { $Folder = Get-ParentFolder $Folder }
+    return $Folder
+}
+
+# "{1FC1A6C2-576E-489A-9B4A-92D21F542136}" as the installer of Windows writes it down.
+function Get-PackedId([string] $Id) {
+    if ($Id -notmatch '^\{[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}\}$') { return $null }
+    $digits = $Id -replace '[{}-]', ''
+    $at = 0
+    $out = foreach ($size in 8, 4, 4, 2, 2, 2, 2, 2, 2, 2, 2) {
+        $part = $digits.Substring($at, $size).ToCharArray()
+        [array]::Reverse($part)
+        -join $part
+        $at += $size
     }
-    # Shared places say nothing about one program.
-    $shared = @($env:SystemRoot, "$env:SystemRoot\System32", $env:ProgramFiles, ${env:ProgramFiles(x86)})
-    if ($folder -notmatch '^[A-Za-z]:\\.+' -or $shared -contains $folder -or
-        $folder -like "$env:SystemRoot\*") { return $null }
-    foreach ($place in $Common) { if ("$place\".StartsWith("$folder\", 'OrdinalIgnoreCase')) { return $null } }
-    return $folder
+    return (-join $out).ToUpperInvariant()
+}
+
+# The files that the installer of Windows has written down, for each program.
+function Get-InstallerNote {
+    $notes = @{}
+    $base = [Microsoft.Win32.RegistryKey]::OpenBaseKey('LocalMachine', 'Registry64')
+    $users = $base.OpenSubKey('SOFTWARE\Microsoft\Windows\CurrentVersion\Installer\UserData')
+    if ($null -eq $users) { return $notes }
+    foreach ($user in $users.GetSubKeyNames()) {
+        try { $list = $users.OpenSubKey("$user\Components") } catch { continue }
+        if ($null -eq $list) { continue }
+        foreach ($name in $list.GetSubKeyNames()) {
+            try { $part = $list.OpenSubKey($name) } catch { continue }
+            if ($null -eq $part) { continue }
+            foreach ($id in $part.GetValueNames()) {
+                if (-not $id) { continue }
+                if (-not $notes.ContainsKey($id)) { $notes[$id] = New-Object Collections.Generic.List[string] }
+                # What several programs share is written as "C?\".
+                $notes[$id].Add(("$($part.GetValue($id))" -replace '^([A-Za-z])\?\\', '$1:\'))
+            }
+            $part.Close()
+        }
+    }
+    return $notes
+}
+
+# The parts of a program that has several, each of them installed on its own.
+function Get-InstallerPart([string] $Id) {
+    foreach ($hive in 'LocalMachine', 'CurrentUser') {
+        $list = [Microsoft.Win32.RegistryKey]::OpenBaseKey($hive, 'Registry64').OpenSubKey('SOFTWARE\Classes\Installer\Dependencies')
+        if ($null -eq $list) { continue }
+        foreach ($name in $list.GetSubKeyNames()) {
+            try { $isPart = $null -ne $list.OpenSubKey("$name\Dependents\$Id") } catch { continue }
+            if ($isPart) { Get-PackedId "$($list.OpenSubKey($name).GetValue(''))" }
+        }
+    }
+}
+
+# The folder of a program out of the paths of its files.
+function Get-FolderOfFile([string[]] $Paths, [string[]] $Common) {
+    $folders = @{}
+    foreach ($path in $Paths) {
+        $folder = Get-ParentFolder $path
+        if (-not $folders.ContainsKey($folder)) {
+            if (-not (Test-ProgramFolder $folder $Common)) { continue }
+            $folders[$folder] = $false
+        }
+        if ($path -like '*.exe') { $folders[$folder] = $true }
+    }
+    $with = @($folders.Keys | Where-Object { $folders[$_] } | Sort-Object)
+    if (-not $with.Count) { return $null }
+    $start = $with[0]
+    foreach ($folder in $with) { while ($start -and -not "$folder\".StartsWith("$start\", 'OrdinalIgnoreCase')) { $start = Get-ParentFolder $start } }
+    if (-not (Test-ProgramFolder $start $Common)) { $start = $with[0] }
+    # Other files of it can lie above the program itself.
+    $top = $folders.Keys | Where-Object { "$start\".StartsWith("$_\", 'OrdinalIgnoreCase') } | Sort-Object Length | Select-Object -First 1
+    return Get-WholeFolder $(if ($top) { $top } else { $start }) $Common
+}
+
+# Where a program is installed, if it has a folder of its own. $Id is its name in the list of Windows, and
+# $Notes what Get-InstallerNote gave. The installer of the system has the same rules, see
+# system/src/bin/universal-os-installer/program_folder.rs.
+function Get-ProgramFolder($Key, [string[]] $Common, [string] $Id, $Notes) {
+    $named = "$($Key.GetValue('InstallLocation'))".Trim().Trim('"').Replace('/', '\').TrimEnd('\')
+    $icon = Get-ParentFolder (("$($Key.GetValue('DisplayIcon'))".Trim() -replace ',\s*-?\d+$', '').Trim('"').Replace('/', '\'))
+    $command = "$($Key.GetValue('UninstallString'))".Trim()
+    $remover = if ($command -match '^"([^"]+)"' -or $command -match '^(.+?\.exe)(?=[ ",]|$)') { Get-ParentFolder $Matches[1].Replace('/', '\') } else { '' }
+    if (-not (Test-ProgramFolder $icon $Common)) { $icon = '' }
+    if (-not (Test-ProgramFolder $remover $Common)) { $remover = '' }
+    # An uninstaller usually lies on top of all that it removes.
+    $beside = if ($icon -and -not ($remover -and "$icon\".StartsWith("$remover\", 'OrdinalIgnoreCase'))) { $icon } else { $remover }
+    $all = @(
+        if (Test-ProgramFolder $named $Common) { $named }
+        if ($beside) { Get-WholeFolder $beside $Common }
+    )
+    foreach ($folder in $all) { if ([IO.Directory]::Exists($folder)) { return $folder } }
+    if ($Notes -and (Get-PackedId $Id)) {
+        $paths = foreach ($part in @(Get-InstallerPart $Id) + (Get-PackedId $Id)) { if ($part -and $Notes.ContainsKey($part)) { $Notes[$part] } }
+        $noted = Get-FolderOfFile @($paths) $Common
+        if ($noted) { $all += $noted }
+    }
+    if ($all.Count) { return $all[0] }
+    return $null
 }
 
 # Programs of services and drivers, with their full paths.
@@ -71,6 +175,7 @@ function Get-DesktopProgram {
         @('LocalMachine', 'Registry64'), @('LocalMachine', 'Registry32'), @('CurrentUser', 'Default')
     )
     $common = @(Get-CommonFolder)
+    $notes = Get-InstallerNote
     foreach ($place in $places) {
         $base = [Microsoft.Win32.RegistryKey]::OpenBaseKey($place[0], $place[1])
         $list = $base.OpenSubKey('SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall')
@@ -88,7 +193,7 @@ function Get-DesktopProgram {
                 $isWeb = "$($key.GetValue('UninstallString'))" -match ' --uninstall-app-id='
                 [pscustomobject]@{
                     Name = $name; Version = "$($key.GetValue('DisplayVersion'))"; Kind = $(if ($isWeb) { 'web' } else { 'desktop' })
-                    Folder = $(if ($isWeb) { $null } else { Get-ProgramFolder $key $common })
+                    Folder = $(if ($isWeb) { $null } else { Get-ProgramFolder $key $common $id $notes })
                     Publisher = "$($key.GetValue('Publisher'))".Trim()
                 }
             }

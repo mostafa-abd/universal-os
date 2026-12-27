@@ -8,6 +8,7 @@
 use crate::apps::{self, Work};
 use crate::exe::Exe;
 use crate::files::{full_path, home, names};
+use crate::main_file;
 use crate::run::{run, Answer};
 use crate::safe;
 use crate::shortcut::{split_arguments, Shortcut};
@@ -578,10 +579,7 @@ fn from_folders(drive: &Drive, before: &HashSet<PathBuf>) -> Vec<Program> {
 
 /// The biggest program in a folder, which is most likely the one that people open.
 fn largest(drive: &Drive, folder: &Path) -> Option<Program> {
-    let exes = drive.collect(folder, ".exe", 3).into_iter().filter(|exe| {
-        let name = exe.file_stem().unwrap_or_default().to_string_lossy().to_lowercase();
-        !is_extra("", &exe.to_string_lossy()) && !["setup", "update", "crash", "helper"].iter().any(|word| name.contains(word))
-    });
+    let exes = drive.collect(folder, ".exe", main_file::DEEPEST).into_iter().filter(|exe| main_file::can_be_program(&exe.to_string_lossy()));
     let size = |exe: &PathBuf| drive.file(exe).and_then(|file| file.metadata().ok()).map_or(0, |about| about.len());
     let exe = exes.max_by_key(size)?;
     let name = drive.file(&exe).and_then(|file| Exe::new(file).name());

@@ -44,6 +44,13 @@ test('the downloads never belong to a program that was opened from there', optio
   ]);
 });
 
+test('the folder of a program is found when the list of Windows does not name it', options, () => {
+  const { Places, Packed, Noted, Library } = look();
+  assert.deepEqual(Places, ['Q:\\Apps\\Pick', 'Q:\\Apps\\cam', 'Q:\\Apps\\Maker\\One', '']);
+  assert.equal(Packed, '2C6A1CF1E675A984B9A4292DF1451263');
+  assert.deepEqual([Noted, Library], ['Q:\\Apps\\Tool', '']);
+});
+
 test('a second file with the same name does not take the first copy away', options, () => {
   assert.deepEqual(look().Twice, [1, 1, true]);
 });
