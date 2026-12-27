@@ -74,6 +74,11 @@ textarea {
 [dir='rtl'] :is(input, textarea)[dir='auto']:placeholder-shown {
   direction: rtl;
 }
+/* A name in the other direction stays at its icon. Whole paragraphs have a side of their own. */
+:where(b, em, strong, small, span, h1, h2, h3, a, bdi, button)[dir='auto'] {
+  text-align: -webkit-match-parent;
+  text-align: match-parent;
+}
 input::placeholder {
   color: var(--text-faint);
   opacity: 1;

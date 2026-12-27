@@ -2,6 +2,7 @@
  * The real files of the user, as the shell shows them. The computer keeps the files. This is
  * only a copy of the lists, read again when a folder opens and after every change.
  */
+import { t } from '../core/language.js';
 import { prefs } from '../core/prefs.js';
 import { decimal } from '../core/region.js';
 import { call } from '../core/system.js';
@@ -338,7 +339,7 @@ export function homeFiles() {
         ? call('files.fromTemplate', path, template)
         : typeof kind === 'function'
           ? kind(path)
-          : call('files.new', path, kind));
+          : call('files.new', path, kind, t('untitled')));
       note(batch, { kind: 'made', path: join(path, made) });
       await after(batch, place);
       return madeIn(batch, place, made);

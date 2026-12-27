@@ -1,6 +1,7 @@
 /** New files and folders: small documents, what lies in Templates, and a folder for the selection. */
 import { registerActions, runAction } from '../core/actions.js';
 import { $, $$, esc } from '../core/dom.js';
+import { t } from '../core/language.js';
 import { call, system } from '../core/system.js';
 import {
   createFile,
@@ -84,7 +85,7 @@ export const gatherRow = (ref, refs, disabled) =>
 export async function gather(refs, batch) {
   const place = holderOf(refs[0]);
   const first = newBatch();
-  await createFolder(place, first, 'New Folder with Items');
+  await createFolder(place, first, t('New Folder with Items'));
   const [folder] = await finishBatch(first);
   batch.steps.push(...first.steps);
   batch.title = 'New Folder with Items';

@@ -4,6 +4,7 @@
  *
  * Every change gives its result back, or a promise for it on the real system.
  */
+import { t } from '../core/language.js';
 import { prefs } from '../core/prefs.js';
 import { system } from '../core/system.js';
 import { diskAt } from './disks.js';
@@ -288,7 +289,7 @@ function take(place, item) {
   folder.hidden = (folder.hidden ?? []).filter(isOther);
 }
 
-export function createFolder(place, batch, wanted = NEW_FOLDER) {
+export function createFolder(place, batch, wanted = t(NEW_FOLDER)) {
   if (real) return real.createFolder(place, wanted, batch);
   const id = `folder-${nextId}`;
   const name = freeName(place, wanted);
@@ -296,19 +297,19 @@ export function createFolder(place, batch, wanted = NEW_FOLDER) {
   return collect(batch, add(place, withId(folder(name, id))));
 }
 
-const newNames = {
-  empty: 'untitled',
-  text: 'untitled.txt',
-  markdown: 'untitled.md',
-  document: 'untitled.docx',
-  table: 'untitled.xlsx',
-  slides: 'untitled.pptx',
+const endings = {
+  empty: '',
+  text: '.txt',
+  markdown: '.md',
+  document: '.docx',
+  table: '.xlsx',
+  slides: '.pptx',
 };
 /** Makes a file of a kind of system/src/fresh/, or a copy of the template with this name. */
 export function createFile(place, kind, batch, template = '') {
   if (!canHold(place)) return null;
   if (real) return real.createFile(place, kind, template, batch);
-  const name = freeName(place, newNames[kind]);
+  const name = freeName(place, t('untitled') + endings[kind]);
   const label = name.split('.')[1]?.toUpperCase() ?? '';
   const isText = ['text', 'markdown'].includes(kind);
   const item = { name, kind: isText ? 'text' : 'file', label, size: '0 bytes', text: ' ' };

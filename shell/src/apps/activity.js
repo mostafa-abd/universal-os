@@ -182,7 +182,7 @@ function rowOf(row) {
   const about = isGroup(row) ? (row.count > 1 ? `${row.count} processes` : '') : row.about;
   const isAsleep = isGroup(row) && sleepingGroups().includes(row.group);
   const night = isAsleep ? `<em class="activity-asleep">${symbol('moon', 2.4)}Asleep</em>` : '';
-  return `<button role="option" class="activity-row" data-key="${esc(row.key)}" ${on('activity:choose', row.key)} aria-selected="${row.key === state.chosen}" tabindex="-1">${iconOf(row)}<span><b dir="auto">${esc(row.name)}</b>${night}<small>${esc(about)}</small></span><span>${percent(row.cpu)}</span><span>${formatBytes(row.memory)}</span>${shownColumns()
+  return `<button role="option" class="activity-row" data-key="${esc(row.key)}" ${on('activity:choose', row.key)} aria-selected="${row.key === state.chosen}" tabindex="-1">${iconOf(row)}<span><b dir="auto" ${isGroup(row) ? 'data-ours' : ''}>${esc(row.name)}</b>${night}<small>${esc(about)}</small></span><span>${percent(row.cpu)}</span><span>${formatBytes(row.memory)}</span>${shownColumns()
     .map(({ cell }) => cell(row))
     .join('')}</button>`;
 }

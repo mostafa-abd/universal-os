@@ -418,7 +418,7 @@ async function store(doc) {
 
 /** `isGone` says that there is no file any more, so its own name is as good as a new one. */
 async function storeAs(doc, { isGone = false } = {}) {
-  const target = await chooseTarget(folderFor(doc), withEnd(doc.name), KINDS);
+  const target = await chooseTarget(folderFor(doc), withEnd(doc.path ? doc.name : t(doc.name)), KINDS);
   setTimeout(focusText);
   if (!target) return false;
   const { folder, name, path } = target;
@@ -529,7 +529,7 @@ function render() {
   const text = esc(doc.text.slice(0, PREVIEW));
   return {
     className: 'editor',
-    heading: `<div class="title"><b dir="auto">${esc(doc.name)}</b><small>${esc(about.filter(Boolean).join(' · '))}</small></div>`,
+    heading: `<div class="title"><b dir="auto" ${doc.path ? '' : 'data-ours'}>${esc(doc.name)}</b><small>${esc(about.filter(Boolean).join(' · '))}</small></div>`,
     page: 'text',
     tools:
       toolGroup([

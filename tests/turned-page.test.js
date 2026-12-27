@@ -29,7 +29,7 @@ globalThis.localStorage = {
 };
 globalThis.fetch = async () => ({ json: async () => ({ words: {} }) });
 
-const { STAYS } = await import('../shell/src/core/mirror.js');
+const { STAYS, turnStyles } = await import('../shell/src/core/mirror.js');
 const { initLanguage } = await import('../shell/src/core/language.js');
 const { setPref } = await import('../shell/src/core/prefs.js');
 const { nearest, neighbour } = await import('../shell/src/apps/file-views.js');
@@ -95,4 +95,24 @@ test('on the desktop every arrow key leads to the icon in its direction', () => 
   assert.equal(nearest(all, disk, 'ArrowDown').name, 'stick');
   assert.equal(nearest(all, disk, 'ArrowRight'), null);
   assert.equal(nearest(all, text, 'ArrowRight').name, 'disk');
+});
+
+test('a line at one side goes to the other one, also with a variable as its color', () => {
+  globalThis.CSSKeyframesRule ??= class {};
+  globalThis.CSSFontFaceRule ??= class {};
+  // As in a browser: with a variable in it, the parts of a line are empty.
+  const values = new Map([['border-left', '3px solid var(--color)']]);
+  const style = {
+    getPropertyValue: (name) => values.get(name) ?? '',
+    getPropertyPriority: () => '',
+    setProperty: (name, value) => values.set(name, value),
+    removeProperty: (name) => values.delete(name),
+  };
+  const sheets = globalThis.document.styleSheets;
+  globalThis.document.styleSheets = [{ cssRules: [{ selectorText: '.event', style }] }];
+  turnStyles();
+  assert.deepEqual([...values], [['border-right', '3px solid var(--color)']]);
+  turnStyles();
+  assert.deepEqual([...values], [['border-left', '3px solid var(--color)']]);
+  globalThis.document.styleSheets = sheets;
 });

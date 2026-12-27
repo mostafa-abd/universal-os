@@ -12,6 +12,8 @@ const SIDES = [
   ['left', 'right'],
   ['margin-left', 'margin-right'],
   ['padding-left', 'padding-right'],
+  // With a variable in it, a line is only whole. Otherwise it has three values of its own.
+  ['border-left', 'border-right'],
   ...['width', 'style', 'color'].map((part) => [`border-left-${part}`, `border-right-${part}`]),
   ['border-top-left-radius', 'border-top-right-radius'],
   ['border-bottom-left-radius', 'border-bottom-right-radius'],
