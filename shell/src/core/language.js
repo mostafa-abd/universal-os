@@ -238,13 +238,13 @@ const SIGN_LAST =
 /** "Virtual Disk · 256 GB": each part stands alone, or the number would go to the Latin name. */
 const BETWEEN = /(?<!\u200f) · /g;
 /** The same in "Virtual Disk, 256 GB", once the unit is an Arabic word. */
-const THEN_NUMBER = /(?<=[A-Za-z)]), (?=\d[\d.,]* \p{Script=Arabic})/gu;
+const THEN_NUMBER = /(?<=[A-Za-z)][,،]) (?=\d[\d.,]* \p{Script=Arabic})/gu;
 export const steady = (text) =>
   text
     .replace(NUMBER_FIRST, '\u200e')
     .replace(SIGN_LAST, '$&\u200e')
     .replace(BETWEEN, '\u200f · \u200f')
-    .replace(THEN_NUMBER, ',\u200f ');
+    .replace(THEN_NUMBER, '\u200f ');
 
 function turnText(node) {
   if (texts.get(node)?.now === node.data) return;
