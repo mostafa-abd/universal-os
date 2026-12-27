@@ -200,6 +200,16 @@ pub fn home_and_leave() {
         }
         call_home();
         std::thread::sleep(PAGE_IS_THERE);
+        // One that came in the same moment was accepted here, and gets a program of its own.
+        if let Ok(program) = std::env::current_exe() {
+            start_what_is_left(&program);
+        }
+    }
+}
+
+fn start_what_is_left(program: &Path) {
+    while let Some(files) = asked() {
+        let _ = Command::new(program).args(files).stdin(Stdio::null()).spawn();
     }
 }
 
@@ -287,6 +297,13 @@ mod tests {
             std::thread::sleep(Duration::from_millis(5));
         }
         assert_eq!(all, [vec![], vec![PathBuf::from("/tmp/a.docx"), PathBuf::from("/tmp/b.docx")]]);
+        // What nobody took before the program ends is started again.
+        let left = folder.join("left");
+        hand(&socket, &[left.clone()]).unwrap();
+        std::thread::sleep(Duration::from_millis(200));
+        start_what_is_left(Path::new("/bin/mkdir"));
+        std::thread::sleep(Duration::from_millis(500));
+        assert!(left.is_dir() && asked().is_none());
         std::fs::remove_dir_all(&folder).unwrap();
     }
 }

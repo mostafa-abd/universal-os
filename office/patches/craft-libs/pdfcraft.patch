@@ -1,0 +1,46 @@
+diff --git a/crates/review/src/ui/signature.rs b/crates/review/src/ui/signature.rs
+index 67e2481..02aa5c6 100644
+--- a/crates/review/src/ui/signature.rs
++++ b/crates/review/src/ui/signature.rs
+@@ -18,7 +18,7 @@ use craft_ui::fonts::FontRef;
+ use craft_ui::layout_components::Row;
+ use craft_ui::notices::{Notice, NoticeLayout};
+ use craft_ui::popover::DropVeil;
+-use craft_ui::primitives::{DocRun, DocText, Draw, HAlign, PaintShape, StrokeWidth, TextureCache};
++use craft_ui::primitives::{DocRun, DocText, Draw, PaintShape, StrokeWidth, TextureCache};
+ use craft_ui::runtime::drag::OsFile;
+ use craft_ui::runtime::env::Env;
+ use craft_ui::runtime::focus::{ActivateKeys, EditSet, KeyUse};
+@@ -164,17 +164,21 @@ fn paint_typed(ctx: &egui::Context, draw: &Draw<'_>, rect: Rect, label: &str, co
+     }
+     let tall = rect.height() * TYPED_HEIGHT_SHARE;
+     let width = rect.width() * TYPED_WIDTH_SHARE;
+-    // A name too wide at the height's size shrinks to the width, so it stays on one line.
+-    let wide = DocText::new(&[DocRun::new(label.to_owned(), FontRef::signature(), tall, color)])
+-        .layout(ctx, &Env::of_root(ctx).tokens, craft_i18n::Direction::Ltr)
+-        .size()
+-        .x;
+-    let size = if wide > width { tall * width / wide } else { tall };
+-    let room = Vec2::new(width, size);
+-    let run = [DocRun::new(label.to_owned(), FontRef::signature(), size, color)];
+-    let mut text = DocText::new(&run);
+-    text.align = HAlign::Center;
+-    draw.doc(Rect::from_center_size(rect.center(), room), &text);
++    let lay_out = |size: f32| {
++        DocText::new(&[DocRun::new(label.to_owned(), FontRef::signature(), size, color)])
++            .layout(ctx, &Env::of_root(ctx).tokens, craft_i18n::Direction::Ltr)
++    };
++    // What the letters cover, not the height of the line: letters that come from another face, such as Arabic
++    // ones, sit much lower in it. A name too wide or too tall at the height's size shrinks, so it stays on one
++    // line and inside the pad.
++    let first = lay_out(tall);
++    let ink = first.galley.mesh_bounds;
++    if !ink.is_finite() {
++        return;
++    }
++    let share = (width / ink.width().max(1.0)).min(tall / ink.height().max(1.0)).min(1.0);
++    let text = if share < 1.0 { lay_out(tall * share) } else { first };
++    draw.galley(rect.center() - text.galley.mesh_bounds.center().to_vec2(), &text);
+ }
+ 
+ /// `image` fitted into `rect` keeping its aspect.

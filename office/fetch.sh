@@ -28,6 +28,17 @@ for patch in "$here/patches/$1"/*.patch; do
   # In a folder below another repository, git apply would change nothing and say nothing.
   git -C "$2" apply --whitespace=nowarn "$patch"
 done
+# Letters that a PDF gets have to come from the program. We only bring the Arabic ones, 0.8 MB: the
+# list of craft-fonts with everything has 100 MB. The line says where the font is and what it is.
+if [ "$1" = pdfcraft ]; then
+  fonts="$2/our-fonts" from=https://raw.githubusercontent.com/storytold/craft-fonts/$(tr -d '[:space:]' < "$here/fonts.rev")
+  mkdir -p "$fonts/fonts/noto-sans-arabic"
+  cp "$here/fonts.txt" "$fonts/fonts/manifest.txt"
+  for file in NotoSansArabic.ttf OFL.txt; do
+    curl -fsSL --retry 5 -o "$fonts/fonts/noto-sans-arabic/$file" "$from/fonts/noto-sans-arabic/$file"
+  done
+  echo "$(awk -F ' [|] ' '/^Noto/ { print $7 }' "$here/fonts.txt")  $fonts/fonts/noto-sans-arabic/NotoSansArabic.ttf" | sha256sum -c --quiet
+fi
 # What is lost when a file is saved is found the same way in all programs that need it.
 if grep -qs '^pub mod kept;' "$2/crates/engine/src/lib.rs"; then
   cp "$here/kept/kept.rs" "$2/crates/engine/src/kept.rs"

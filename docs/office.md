@@ -55,12 +55,12 @@ Office is one icon in the dock and one window, although four programs are behind
 | PowerPoint files: text, pictures, tables, charts   | Works     | Slides                                                                   |
 | Animations                                         | Partly    | Some kinds are lost when the file is saved. Slides asks first            |
 | Charts                                             | Partly    | Most kinds are shown. Stock charts are not, but stay in the file         |
-| PDF: read, comment, sign, fill in                  | Partly    | It opens and shows Arabic files. The other features were not tried by us |
+| PDF: read, comment, sign, fill in                  | Works     | PDF. Tried in English and Arabic                                         |
 | Old files: doc, xls, ppt                           | Partly    | They open, and are saved in the new formats                              |
 | OpenDocument slides (odp)                          | Missing   | LibreOffice from the Store                                               |
 | Macros (VBA)                                       | Missing   | They stay in docm and xlsm files and never run. LibreOffice runs some    |
 | Password on a new file                             | Not tried |                                                                          |
-| Printing on paper                                  | Missing   | The system has no printer support yet. All programs save PDF files       |
+| Printing on paper                                  | Works     | All four programs. Tried with a pretend printer, not with a real one     |
 | Working on one file together, at the same time     | Missing   | The free web version of Microsoft 365, or Google Docs, as apps in Office |
 | Outlook                                            | Partly    | Mail and Calendar are built in. They do not know Exchange                |
 | OneNote                                            | Partly    | Notes is built in and simpler. OneNote itself is a web app in Office     |

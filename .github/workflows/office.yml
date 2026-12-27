@@ -53,6 +53,13 @@ jobs:
             ~/.cargo/git
             /build/target
           key: office-${{ matrix.program }}-${{ hashFiles('office/sources.txt', 'office/profile.toml') }}
+      # Left out: what expects all fonts of the makers. The program here brings only the Arabic letters.
+      - name: Test what our patch changes in the letters of a PDF
+        if: matrix.program == 'pdfcraft'
+        working-directory: /build
+        run: |
+          export CRAFT_FONTS_DIR="$PWD/our-fonts" CARGO_TARGET_DIR=/tmp/test-target
+          time cargo test --locked --no-fail-fast -p pdfcraft-fonts -p pdfcraft-annot -p pdfcraft-forms -p pdfcraft-edit --lib -- --skip craft_fonts_are_optional --skip plan::tests 2>&1 | grep -v '\.\.\. ok$'
       - name: Build
         run: |
           time office/build.sh ${{ matrix.program }} /build /out
