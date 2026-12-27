@@ -209,12 +209,13 @@ fn make_place(place: &Path) -> std::io::Result<()> {
 pub fn settle() {
     let (home, place) = (home(), home().join(BRINGING));
     if place.join("ready").exists() {
-        if let Err(reason) = settle_in(&home, &place, Path::new("")) {
+        // Without "new" a power cut came at the very end, and everything has its place already.
+        let done = if place.join("new").exists() { settle_in(&home, &place, Path::new("")) } else { Ok(()) };
+        if let Err(reason) = done {
             eprintln!("Not everything from the backup is in its place: {reason}");
             return;
         }
         let _ = safe::copy(&home.join(APPS), &home.join(WANTED));
-        // In this order. Without "new", "ready" would wait for it at every start.
         let _ = fs::remove_file(place.join("ready"));
         let _ = vault::twin::remove(&place.join("new"));
     }
@@ -266,6 +267,25 @@ fn settle_in(home: &Path, place: &Path, folder: &Path) -> std::io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_power_cut_at_the_very_end_leaves_nothing_waiting() {
+        let made = std::env::temp_dir().join(format!("uos-settle-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&made);
+        let place = made.join(BRINGING);
+        fs::create_dir_all(place.join("new/.config")).unwrap();
+        fs::write(place.join("new/.config/app"), "then").unwrap();
+        files::HOME.set(Some(made.clone()));
+        fs::write(place.join("ready"), "").unwrap();
+        settle();
+        let first = !place.join("ready").exists();
+        fs::write(place.join("ready"), "").unwrap();
+        settle();
+        files::HOME.set(None);
+        assert!(first && !place.join("ready").exists() && !place.join("new").exists());
+        assert_eq!(fs::read_to_string(made.join(".config/app")).unwrap(), "then");
+        fs::remove_dir_all(made).unwrap();
+    }
 
     #[test]
     fn a_folder_that_is_locked_on_one_side_gets_its_own_place() {
