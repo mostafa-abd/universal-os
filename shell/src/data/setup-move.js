@@ -142,12 +142,19 @@ const signIns = {
 };
 export function describeProgram(program) {
   if (program.expect === 'no') return program.why || 'This program cannot be used here';
-  const way = (ways[program.way] ?? (() => 'The version for Windows is tried'))(program);
-  return [way, program.signin || program.expect === 'ask' ? signIns[program.expect] : '']
+  // Nobody knows whether such a program has an account at all.
+  if (program.again) return 'The version for Windows must be installed again';
+  if (!ways[program.way]) return 'The version for Windows is tried';
+  const says = program.signin || program.stays || program.expect === 'ask';
+  return [ways[program.way](program), says ? signIns[program.expect] : '']
     .filter(Boolean)
     .map(t)
     .join('. ');
 }
+
+/** Whether passwords are saved in this browser, or can be. Only Windows itself can open them. */
+export const hasPasswords = ({ locked }) =>
+  Boolean(locked?.some((path) => path.endsWith('\\Login Data')));
 
 /** Whether a program and its data come along, after the choices of the person. */
 export function programNow(program, choices) {

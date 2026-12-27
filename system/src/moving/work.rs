@@ -9,6 +9,7 @@ use super::place::{self, Source, Windows};
 use super::shared::Copies;
 use super::{browsers, kept, registry};
 use crate::files::{home, why};
+use crate::hive::Hive;
 use crate::run::Answer;
 use crate::{apps, engine, long_name, owner, safe, socket, traces, wine};
 use serde_json::{json, Value};
@@ -721,7 +722,7 @@ impl Came {
     }
 }
 
-const DAMAGED_SETTINGS: &str = "The settings of this program in the package are damaged";
+const DAMAGED_SETTINGS: &str = "The settings of this program could not be read";
 
 /// What the work on the programs needs to know about files.
 struct Stock {
@@ -877,11 +878,19 @@ fn place_on_drive(package: &Package, stock: &Stock, program: &Program, (drive, u
     came.end()
 }
 
-/// Settings of a program out of the package, or nothing when they are damaged.
+/// Settings of a program out of the package, or else out of the registry on the drive of Windows.
+/// Nothing when they are damaged in both.
 fn settings_of(package: &Package, stock: &Stock, part: &Part) -> Option<Vec<u8>> {
-    let inside = part.inside.as_ref()?;
-    let bytes = fs::read(package.root.join(inside)).ok()?;
-    (stock.sums.get(inside) == super::package::sum_of(&bytes[..], |_| ()).ok().as_ref()).then_some(bytes)
+    let packed = part.inside.as_ref().and_then(|inside| {
+        let bytes = fs::read(package.root.join(inside)).ok()?;
+        (stock.sums.get(inside) == super::package::sum_of(&bytes[..], |_| ()).ok().as_ref()).then_some(bytes)
+    });
+    packed.or_else(|| {
+        let (file, inside, name) = registry::place_of(&part.from, package.drive, &package.user)?;
+        let hive = Hive::open(&kept::on_old_drives(package, &file).ok()?)?;
+        let text = hive.key(&inside)?.export(&name);
+        Some([&[0xef, 0xbb, 0xbf], text.as_bytes()].concat())
+    })
 }
 
 /// The old and the new places of a program. The registry has to name each one as it is here.
@@ -1766,6 +1775,34 @@ mod tests {
         fs::write(made.package().join("data/notes/2/2.reg"), "other").unwrap();
         change(|all| all["items"]["notes"] = Value::Null).unwrap();
         assert_eq!(missing(), [(key.to_owned(), DAMAGED_SETTINGS.to_owned())]);
+    }
+
+    #[test]
+    fn settings_come_from_the_drive_of_windows_without_a_package() {
+        let drives = Drives::new("settings-old");
+        let old = drives.made.home().join("old-windows");
+        let mut own = crate::hive::tests::Made::default();
+        own.text("Software\\Npp", "Place", "C:\\Npp\\notes");
+        own.write(&old.join("Users/Sam/ntuser.dat"));
+        let mut software = crate::hive::tests::Made::default();
+        software.text("WOW6432Node\\Npp", "a", "b");
+        software.write(&old.join("Windows/System32/config/SOFTWARE"));
+        kept::OLD.set(Some(old));
+        let part = |key: &str| json!({ "kind": "registry", "from": key, "to": null, "in": null });
+        let list = json!({ "version": 1, "from": { "drive": "C", "serial": "AABB-CCDD", "user": "C:\\Users\\Sam" }, "programs": [
+            { "id": "notes", "name": "Notes", "keep": true, "data": true, "way": "unknown", "parts": [
+                part("HKCU\\Software\\Npp"), part("HKLM\\Software\\WOW6432Node\\Npp"), part("HKCU\\Software\\Nothing"), part("HKLM\\System\\x")] }] });
+        let made = Made::new("settings-old-notes", &list, &[]);
+        let package = Package::open(&made.package()).unwrap();
+        let stock = Stock { sums: Sums::new(), copies: Copies::default() };
+        let all: Vec<Option<Vec<u8>>> = package.programs[0].parts.iter().map(|part| settings_of(&package, &stock, part)).collect();
+        assert_eq!(all.iter().map(Option::is_some).collect::<Vec<_>>(), [true, true, false, false]);
+        let files: Vec<Vec<u8>> = all.into_iter().flatten().collect();
+        let joined = registry::join(&files, &[("C:\\Npp".into(), "C:\\Here".into())]).unwrap();
+        let text = String::from_utf16(&joined[2..].chunks_exact(2).map(|pair| u16::from_le_bytes([pair[0], pair[1]])).collect::<Vec<_>>()).unwrap();
+        assert!(text.contains("[HKEY_CURRENT_USER\\Software\\Npp]\r\n\"Place\"=\"C:\\\\Here\\\\notes\""), "{text}");
+        assert!(text.contains("[HKEY_LOCAL_MACHINE\\Software\\WOW6432Node\\Npp]\r\n\"a\"=\"b\""), "{text}");
+        kept::OLD.set(None);
     }
 
     #[test]

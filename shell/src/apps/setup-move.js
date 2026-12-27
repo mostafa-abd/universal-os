@@ -9,6 +9,7 @@ import {
   fateOf,
   groupsOf,
   hasPackage,
+  hasPasswords,
   idOf,
   isKept,
   isMixed,
@@ -332,7 +333,7 @@ export const movePages = {
   }),
 
   programs: () => {
-    const { programs } = list();
+    const { programs, bare: isBare } = list();
     const prepared = hasPackage(move.looked, move.windows);
     return {
       title: 'Programs That You Keep',
@@ -341,7 +342,10 @@ export const movePages = {
         (prepared
           ? ''
           : unusedPackage() ||
-            '<p class="setting-note">Sign-ins cannot be moved in this way, because only Windows itself can open them. To keep them, start Windows, run “Move to Universal OS” there, and then start this installer again.</p>') +
+            '<p class="setting-note">Programs that store their sign-in openly remain signed in. In the others, such as Google Chrome and Microsoft Edge, you sign in once, because only Windows itself can open their sign-ins. If you want to keep those as well, you can start Windows, run “Move to Universal OS” there, and then start this installer again. This is optional.</p>') +
+        (isBare
+          ? '<p class="setting-problem" role="alert">The list of programs in Windows could not be read, so only their names are known, and their data is not transferred. Start Windows, shut it down completely, and then start this installer again.</p>'
+          : '') +
         (programs.length > 1
           ? `<div class="setting-end">${button('move:all', 'no', 'Keep None')}${button('move:all', 'yes', 'Keep All')}</div>`
           : '') +
@@ -375,6 +379,9 @@ function programRows(program) {
           on('move:data', program.id),
           'Settings and everything that you saved in it',
         )
+      : '',
+    data && hasPasswords(program)
+      ? '<p class="setting-note setup-locked">Passwords saved in this browser open only in Windows. If they are not synchronised with your account, start Windows and export them there before the installation.</p>'
       : '',
   );
 }

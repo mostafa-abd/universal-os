@@ -3,13 +3,15 @@
 //! of the choices, and moves them later.
 //!
 //! The list has the form of the package that the program in Windows makes, "Universal OS Move". Without
-//! a package it is made here, from the folders and the start menu of Windows.
+//! a package it is made here, from the folders and the registry of Windows.
 
-use crate::disks::{Disk, Glance, TAKEN};
+use crate::disks::{Disk, Glance, Part, TAKEN};
 use crate::has_windows::{self, is_windows};
 use crate::kept::{at, files, find, is_one_of, items, names_in, At, Choices, Found, Unclear, PACKAGE};
+use crate::left_out;
 use crate::ntfs;
 use crate::plan;
+use crate::programs;
 use crate::run::{run, Answer};
 use crate::undo::{Undo, UNDO};
 use serde_json::{json, Value};
@@ -86,8 +88,9 @@ fn shortcuts(folder: &Path, depth: u8, found: &mut Vec<String>) {
     }
 }
 
-/// What the start menu of Windows shows. The new system finds out later what each of them is.
-pub fn programs(root: &Path) -> Vec<Value> {
+/// What the start menu of Windows shows. This is only for a Windows whose registry cannot be read: then
+/// nobody knows here where a program keeps its files.
+fn programs_in_menu(root: &Path) -> Vec<Value> {
     const MENU: [&str; 4] = ["Microsoft", "Windows", "Start Menu", "Programs"];
     let mut found = Vec::new();
     let mut menus = vec![find(root, &[&["ProgramData"], &MENU[..]].concat())];
@@ -218,9 +221,10 @@ fn parts_of(program: &Value) -> impl Iterator<Item = &Value> {
     all(program, "parts").filter(|part| has_data(program) || program["keep"] != false && part["kind"] == "program")
 }
 
-/// Bytes in a file or folder, and how much of it could not be read. Links lead to places that count
-/// for themselves. `from` is its path on the drive of Windows, in small letters, when it is from there:
-/// then the kept files in it do not count.
+/// Bytes in a file or folder of a program, and how much of it could not be read. Links lead to places
+/// that count for themselves, and caches and what only opens in Windows do not come along. `from` is its
+/// path on the drive of Windows, in small letters, when it is from there: then the kept files in it do
+/// not count.
 fn weight(place: &Path, from: Option<Vec<String>>, kept: &Choices) -> (u64, u64) {
     let (mut bytes, mut unread, mut open) = (0, 0, vec![(place.to_owned(), from)]);
     while let Some((place, from)) = open.pop() {
@@ -228,6 +232,9 @@ fn weight(place: &Path, from: Option<Vec<String>>, kept: &Choices) -> (u64, u64)
             if about.is_dir() {
                 for entry in fs::read_dir(&place)? {
                     let entry = entry?;
+                    if left_out::is_bound(&entry.path()) || left_out::is_temporary(&entry.path()) {
+                        continue;
+                    }
                     let below = |from: &Vec<String>| [&from[..], &[entry.file_name().to_string_lossy().to_lowercase()]].concat();
                     open.push((entry.path(), from.as_ref().map(below)));
                 }
@@ -419,15 +426,55 @@ pub fn choose(found: &Value, wanted: &Value) -> Value {
         }
         list[kind] = known.into();
     }
+    // The new system names what this Windows has locked, and waits for none of it.
+    let locked: Vec<Value> = all(&list, "programs").filter(|program| has_data(program)).flat_map(|program| all(program, "locked")).map(|from| json!({ "from": from, "why": LOCKED })).collect();
+    if !locked.is_empty() {
+        let left = all(&list, "left").cloned().chain(locked).collect();
+        list["left"] = Value::Array(left);
+    }
     list
 }
 
-/// A list without a package.
-pub fn found(root: &Path, drive: &str, serial: &str, unclear: &mut Unclear) -> Value {
+/// The same words are in moving/package.rs of the new system.
+const LOCKED: &str = "opens only in this Windows";
+
+/// A list without a package. `drives` are the letters of the other drives, with their numbers.
+pub fn found(root: &Path, drive: &str, serial: &str, drives: &[(char, &Part)], unclear: &mut Unclear) -> Value {
+    let drives: Vec<Value> = drives.iter().map(|(letter, part)| json!({ "drive": letter, "serial": part.uuid })).collect();
+    let programs = programs::list(root, drive);
     json!({
-        "version": 1, "trial": false, "from": { "drive": drive, "serial": serial, "user": "" },
-        "files": files(root, drive, unclear), "programs": programs(root),
+        "version": 1, "trial": false, "from": { "drive": drive, "serial": serial, "user": programs::user(root, drive), "drives": drives },
+        "files": files(root, drive, unclear), "bare": programs.is_none(), "programs": programs.unwrap_or_else(|| programs_in_menu(root)),
     })
+}
+
+/// The other partitions with the letters that this Windows gave to them.
+pub fn drives<'a>(root: &Path, all: &'a [Disk]) -> Vec<(char, &'a Part)> {
+    let letters = programs::letters(root);
+    let mut found: Vec<(char, &Part)> = Vec::new();
+    for disk in all.iter().filter(|_| !letters.is_empty()) {
+        let first = crate::disks::first_sector(&disk.path);
+        for part in disk.parts.iter().filter(|part| is_ntfs(&part.format) && !part.uuid.is_empty()) {
+            let places = programs::place_on_disk(&first, crate::disks::start_of(&part.path), &crate::disks::number_of(&part.path));
+            if let Some((letter, _)) = letters.iter().find(|(letter, place)| *letter != 'C' && places.contains(place) && !found.iter().any(|(other, _)| other == letter)) {
+                found.push((*letter, part));
+            }
+        }
+    }
+    found.sort_by_key(|(letter, _)| *letter);
+    found
+}
+
+/// Takes the programs out of a new list that are not on their drives any more. `folder` is for looking
+/// into these drives.
+pub fn without_gone(list: &mut Value, drives: &[(char, &Part)], folder: &Path) {
+    for (letter, part) in drives {
+        let start = format!("{letter}:\\");
+        let is_wanted = all(list, "programs").flat_map(|program| all(program, "parts")).any(|part| part["from"].as_str().is_some_and(|from| from.starts_with(&start)));
+        if let Some(opened) = Some(()).filter(|()| is_wanted).and_then(|()| Opened::new(&part.path, folder, false).ok()) {
+            programs::without_gone(list, &letter.to_string(), &opened.place);
+        }
+    }
 }
 
 /* ---------- For the page ---------- */
@@ -476,7 +523,9 @@ pub fn look(disk: &Disk, all: &[Disk], folder: &Path) -> Answer<Value> {
                     about["freed"] = page_files(&opened.place).iter().map(|(_, size)| size).sum::<u64>().into();
                     about["back"] = undo.is_some().into();
                     let mut unclear = Unclear::default();
-                    about["list"] = found(&opened.place, "C", &part.uuid, &mut unclear);
+                    let drives = drives(&opened.place, all);
+                    about["list"] = found(&opened.place, "C", &part.uuid, &drives, &mut unclear);
+                    without_gone(&mut about["list"], &drives, &folder.join("other"));
                     let names = unclear.unreadable.iter().take(MOST_LARGE).map(|place| place.strip_prefix(&opened.place).unwrap_or(place).to_string_lossy().replace('/', "\\"));
                     about["unread"] = names.map(|name| format!("C:\\{name}")).collect();
                 } else if is_start(&opened.place) {
@@ -555,8 +604,27 @@ mod tests {
     #[test]
     fn programs_come_from_the_start_menu_once() {
         let sample = Sample::new("programs", &windows());
-        let names: Vec<Value> = programs(&sample.0).iter().map(|program| program["name"].clone()).collect();
+        let names: Vec<Value> = programs_in_menu(&sample.0).iter().map(|program| program["name"].clone()).collect();
         assert_eq!(names, ["Postman", "VLC media player"]);
+    }
+
+    #[test]
+    fn what_windows_has_locked_is_named_when_the_program_stays() {
+        let one = |id: &str| json!({ "id": id, "locked": [format!("C:\\{id}\\Local State")] });
+        let list = json!({ "files": [], "programs": [one("a"), one("b"), one("c"), { "id": "d" }] });
+        let chosen = choose(&list, &json!({ "programs": [{ "id": "b", "keep": false }, { "id": "c", "keep": true, "data": false }] }));
+        assert_eq!(chosen["left"], json!([{ "from": "C:\\a\\Local State", "why": LOCKED }]));
+        assert!(choose(&json!({ "files": [], "programs": [] }), &json!({}))["left"].is_null());
+    }
+
+    #[test]
+    fn caches_of_a_program_need_no_room() {
+        let c = Sample::new("no-room-for-caches", &[
+            ("Users/Mona/AppData/Roaming/chat/Preferences", 1), ("Users/Mona/AppData/Roaming/chat/Cache/a", 1_000), ("Users/Mona/AppData/Roaming/chat/Local State", 100),
+            ("Users/Mona/AppData/Roaming/chat/Storage/a", 10),
+        ]);
+        let list = json!({ "version": 1, "from": { "drive": "C" }, "files": [], "programs": [{ "id": "chat", "parts": [{ "kind": "data", "from": "C:\\Users\\Mona\\AppData\\Roaming\\chat", "in": null }] }] });
+        assert_eq!(loaded(&list, &c, None, None).0, 11);
     }
 
     #[test]
@@ -677,7 +745,7 @@ mod tests {
         let (_, about) = loaded(&list, &c, None, None);
         let sizes = size(&c.0, r"C:\Users\Mona", "C");
         let mut unclear = Unclear::default();
-        found(&c.0, "C", "", &mut unclear);
+        found(&c.0, "C", "", &[], &mut unclear);
         BROKEN.set(Vec::new());
         assert_eq!((&about["unread"], &sizes["unread"]), (&json!(2), &json!(1)));
         assert_eq!(unclear.unreadable, [c.0.join("Users/Mona/Videos"), c.0.join("Work")]);

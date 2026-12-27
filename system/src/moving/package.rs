@@ -494,6 +494,9 @@ fn why_not(from: &str, why: &str) -> Option<&'static str> {
         "was left out by your choice" => Some(LEFT_OUT),
         "can be downloaded again" => Some(AGAIN),
         "is locked by Windows for this computer" if from.contains("\\User Data\\") => Some("Windows locked it for one computer. The sign-ins of a browser are transferred with its extension instead"),
+        // The same words are in the installer, see moving.rs there.
+        "opens only in this Windows" if from.ends_with("\\Login Data") => Some("Windows locked the passwords of this browser for one computer. Please sign in to the browser, or to the websites, once"),
+        "opens only in this Windows" => Some("Windows locked it for one computer. Please sign in once in this program"),
         // No drive has these as a file that somebody could copy later.
         "could not be read" if from.starts_with("HK") => Some("Windows could not read these settings of a program. Please set it up again here"),
         "did not hand over its sign-in" => Some("It did not hand over its sign-in. Please sign in there once"),
@@ -926,6 +929,8 @@ pub mod tests {
         let known: Vec<_> = package.known.iter().map(|(from, _)| from.as_str()).collect();
         assert_eq!(known, ["C:\\Users\\Sam\\old", "C:\\Users\\Sam\\Notes\\state", "HKCU\\Software\\X", "GitHub CLI"]);
         assert_eq!(package.view()["known"][1]["why"], "Windows locked it for one computer. Please sign in once in this program");
+        assert!(why_not("C:\\Edge\\User Data\\Default\\Login Data", "opens only in this Windows").unwrap().contains("passwords"));
+        assert!(why_not("C:\\chat\\Local State", "opens only in this Windows").is_some());
         assert!(why_not("C:\\Users\\Sam\\Edge\\User Data\\Default\\Cookies", "is locked by Windows for this computer").unwrap().contains("extension"));
         assert_eq!(why_not("C:\\x", "could not be read"), None);
     }

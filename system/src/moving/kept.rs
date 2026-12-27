@@ -532,6 +532,11 @@ fn inner_of(package: &Package, drive: char, outer: &[String]) -> Inner {
 }
 
 pub fn gather(start: &Path, inner: &Inner) -> Found {
+    gather_without(start, inner, &|_| false)
+}
+
+/// The same without some folders and files, about which nothing is said.
+pub fn gather_without(start: &Path, inner: &Inner, is_out: &dyn Fn(&Path) -> bool) -> Found {
     let is_own = |path: &Path| {
         let rest = path.strip_prefix(start).unwrap_or(Path::new(""));
         !inner.is_empty() && inner.contains(&rest.components().map(|part| part.as_os_str().to_string_lossy().to_lowercase()).collect::<Vec<_>>())
@@ -553,7 +558,7 @@ pub fn gather(start: &Path, inner: &Inner) -> Found {
         } else if about.is_dir() {
             match list(&path) {
                 Ok(entries) if entries.is_empty() => found.empty.push(path),
-                Ok(entries) => open.extend(entries.iter().map(fs::DirEntry::path).filter(|path| !is_own(path))),
+                Ok(entries) => open.extend(entries.iter().map(fs::DirEntry::path).filter(|path| !is_own(path) && !is_out(path))),
                 Err(error) => found.not.push((path, unread(error))),
             }
         } else if about.is_symlink() {

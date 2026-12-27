@@ -384,6 +384,19 @@ const OF_WINDOWS: [&str; 24] = [
 const KNOWN: [&str; 6] = ["Desktop", "Documents", "Downloads", "Music", "Pictures", "Videos"];
 const NO_PEOPLE: [&str; 4] = ["all users", "default", "default user", "defaultuser0"];
 
+/// Whose Windows this is: whoever has a desktop there and was signed in last. The folders of others stay
+/// together, and the programs are those of this person.
+pub fn main_person(root: &Path) -> Option<String> {
+    let users = find(root, &["Users"])?;
+    let people = items(&users, &mut Unclear::default()).into_iter().filter(|(name, is_folder)| *is_folder && !is_one_of(name, &NO_PEOPLE) && !name.eq_ignore_ascii_case("public"));
+    let mut people: Vec<_> = people.filter(|(name, _)| find(&users, &[name, "Desktop"]).is_some()).map(|(name, _)| {
+        let last = find(&users, &[&name, "NTUSER.DAT"]).and_then(|file| about(&file).ok()).map_or(0, |about| about.mtime());
+        (std::cmp::Reverse(last), name)
+    }).collect();
+    people.sort();
+    people.into_iter().next().map(|(_, name)| name)
+}
+
 /// Every place that can hold something of a person, all of them kept until somebody says otherwise.
 /// `group` is "people", "drive" or "programs", for the page.
 pub fn files(root: &Path, drive: &str, unclear: &mut Unclear) -> Vec<Value> {
@@ -411,6 +424,7 @@ pub fn files(root: &Path, drive: &str, unclear: &mut Unclear) -> Vec<Value> {
             all_users.push((name, root.join(name)));
         }
     }
+    let main = main_person(root);
     for (called, users) in &all_users {
         // The names that Windows makes itself hold nothing of a person, and some of them are links.
         let mut in_users = Unclear::default();
@@ -421,8 +435,8 @@ pub fn files(root: &Path, drive: &str, unclear: &mut Unclear) -> Vec<Value> {
         for (name, _) in loose.iter().filter(|(name, _)| !name.eq_ignore_ascii_case("desktop.ini")) {
             add(&[called, name], format!("~/From Windows/{on_drive}/{called}/{name}"), "drive", "");
         }
-        // The first one with a desktop is the person who installs. The folders of others stay together.
-        let first = people.iter().find(|name| !name.eq_ignore_ascii_case("public") && find(users, &[name, "Desktop"]).is_some());
+        // Only in the folder where the person is, if there are two with nearly the same name.
+        let first = people.iter().find(|name| main.as_ref() == Some(name) && find(users, &[name, "Desktop"]).is_some());
         for person in &people {
             let home = users.join(person);
             // What lies on the drive itself has a folder beside those of the people.

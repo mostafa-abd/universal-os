@@ -6,7 +6,7 @@ use super::kept;
 use super::package::{files_at, open_plain, safe, sum_of, walk, Sums};
 use super::shared::Copies;
 use crate::files::why;
-use crate::long_name;
+use crate::{left_out, long_name};
 use crate::run::Answer;
 use crate::safe::settle;
 use ring::digest::{digest, SHA256};
@@ -209,7 +209,8 @@ impl Source<'_> {
     fn old_files(&self) -> Answer<Files> {
         let start = self.root.join(self.part);
         let name = |path: PathBuf| path.strip_prefix(&start).unwrap_or(&path).to_owned();
-        let found = kept::gather(&start, &Default::default());
+        // Every program makes its caches again, and what Windows has locked opens nowhere else.
+        let found = kept::gather_without(&start, &Default::default(), &|path| left_out::is_bound(path) || left_out::is_temporary(path));
         let mut files = Files { links: found.links.into_iter().filter(|path| !kept::is_old_name(path)).map(name).collect(), left: found.not.into_iter().map(|(path, why)| (name(path), why)).collect(), all: Vec::new() };
         for path in found.files {
             match open_plain(&path).and_then(|file| sum_of(file, |_| ())) {

@@ -18,6 +18,8 @@ mail-parser = { version = "0.11.9", features = ["full_encoding"] }
 miniz_oxide = "0.9"
 # Makes the key and the certificate by which phones know this computer. rustls brings it along.
 ring = "0.17"
+# Reads the patterns in migration/app-map.json. It needs no other package.
+regex-lite = "0.1"
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 serde_json = "1"
 # Whether a signature leads to somebody whom the system trusts. rustls brings it along.

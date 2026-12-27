@@ -21,6 +21,9 @@ mod install;
 #[path = "../../has_windows.rs"]
 mod has_windows;
 #[allow(dead_code)]
+#[path = "../../hive.rs"]
+mod hive;
+#[allow(dead_code)]
 #[path = "../../joined.rs"]
 mod joined;
 #[allow(dead_code)]
@@ -29,6 +32,8 @@ mod junction;
 #[allow(dead_code)]
 #[path = "../../kept.rs"]
 mod kept;
+#[path = "../../left_out.rs"]
+mod left_out;
 #[path = "../../long_name.rs"]
 #[allow(dead_code)]
 mod long_name;
@@ -42,6 +47,7 @@ mod ntfs;
 #[path = "../../people.rs"]
 mod people;
 mod plan;
+mod programs;
 #[path = "../../recovery_key.rs"]
 mod recovery_key;
 mod replace;

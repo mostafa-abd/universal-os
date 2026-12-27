@@ -8,6 +8,7 @@ use std::collections::HashMap;
 use std::fs;
 use std::hash::{Hash, Hasher};
 use std::io::Read;
+use std::path::Path;
 
 pub const SMALLEST: u64 = 16_000_000_000;
 /// Partitions begin and end at full megabytes, which suits every kind of disk.
@@ -369,6 +370,20 @@ pub fn first_sector(path: &str) -> Vec<u8> {
     let mut start = Vec::new();
     let read = fs::File::open(path).and_then(|disk| disk.take(512).read_to_end(&mut start));
     read.map(|_| start).unwrap_or_default()
+}
+
+/// Where a partition begins, in bytes.
+pub fn start_of(part: &str) -> u64 {
+    let name = Path::new(part).file_name().unwrap_or_default().to_string_lossy().into_owned();
+    // The kernel counts in 512 bytes, whatever the sectors of the disk are.
+    fs::read_to_string(format!("/sys/class/block/{name}/start")).ok().and_then(|start| start.trim().parse::<u64>().ok()).unwrap_or(0) * 512
+}
+
+/// The number of a partition in its table, which is not that of its file system.
+pub fn number_of(part: &str) -> String {
+    let own = fs::canonicalize(part).ok();
+    let all = fs::read_dir("/dev/disk/by-partuuid").into_iter().flatten().flatten();
+    all.filter(|entry| own.is_some() && entry.path().canonicalize().ok() == own).map(|entry| entry.file_name().to_string_lossy().into_owned()).next().unwrap_or_default()
 }
 
 pub fn now() -> Answer<Vec<Disk>> {

@@ -82,6 +82,8 @@ mod hand;
 mod handover;
 #[allow(dead_code)]
 mod hardware;
+#[allow(dead_code)]
+mod hive;
 mod history;
 mod icons;
 mod idle;
@@ -91,6 +93,7 @@ mod keyboard;
 mod keys;
 mod labels;
 mod lock;
+mod left_out;
 mod long_name;
 mod lookup;
 mod looks;

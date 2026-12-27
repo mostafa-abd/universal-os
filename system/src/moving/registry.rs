@@ -10,6 +10,21 @@ fn text(bytes: &[u8]) -> String {
     }
 }
 
+/// Where a key of a program is on the drive of Windows: the file, the path of the key in it, and its
+/// whole name. Only for the two places that hold settings of programs.
+pub fn place_of(key: &str, drive: char, user: &str) -> Option<(String, String, String)> {
+    let (root, inside) = key.split_once('\\')?;
+    let (start, rest) = inside.split_once('\\')?;
+    if !start.eq_ignore_ascii_case("software") {
+        return None;
+    }
+    match root.to_ascii_uppercase().as_str() {
+        "HKCU" if !user.is_empty() => Some((format!("{}\\NTUSER.DAT", user.trim_end_matches('\\')), inside.to_owned(), format!("HKEY_CURRENT_USER\\{inside}"))),
+        "HKLM" => Some((format!("{drive}:\\Windows\\System32\\config\\SOFTWARE"), rest.to_owned(), format!("HKEY_LOCAL_MACHINE\\{inside}"))),
+        _ => None,
+    }
+}
+
 /// Settings of programs, and nothing that changes Windows itself or starts something with it.
 fn is_wanted(key: &str) -> bool {
     let key = key.to_lowercase();

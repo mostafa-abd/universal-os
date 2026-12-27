@@ -6,6 +6,7 @@ import {
   emptyText,
   fateOf,
   groupsOf,
+  hasPasswords,
   isKept,
   isMixed,
   largest,
@@ -148,6 +149,26 @@ test('a program says how it comes along, and promises nothing', () => {
   assert.match(describeProgram({ ...tool, signin: 'x' }), /You should remain signed in/);
   assert.equal(describeProgram({ expect: 'no', why: 'It is a driver' }), 'It is a driver');
   assert.match(describeProgram({ way: 'unknown' }), /is tried/);
+  assert.equal(
+    describeProgram({ way: 'unknown', expect: 'ask' }),
+    'The version for Windows is tried',
+  );
+  assert.match(describeProgram({ way: 'wine', expect: 'ask', again: true }), /installed again/);
+  assert.match(
+    describeProgram({ ...browser, expect: 'ready', stays: true }),
+    /You should remain signed in/,
+  );
+  assert.equal(
+    describeProgram({ ...browser, expect: 'ready' }),
+    'Sample Browser for Linux is installed',
+  );
+});
+
+test('only a browser with passwords says that Windows has locked them', () => {
+  const place = 'C:\\Users\\Mona\\AppData\\Local\\Browser\\User Data\\Default\\Login Data';
+  assert.equal(hasPasswords({ locked: [place] }), true);
+  assert.equal(hasPasswords({ locked: ['C:\\Users\\Mona\\chat\\Local State'] }), false);
+  assert.equal(hasPasswords({}), false);
 });
 
 test('what needs the most room stays on the page after it was left out', () => {

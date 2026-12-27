@@ -122,7 +122,12 @@ fn study<'a>(windows: u32, moving: &Value, disk: &'a Disk, all: &'a [Disk]) -> A
     }
     // What cannot be read is no part of the list, and the page has named it. It keeps Windows later.
     let mut unclear = Unclear::default();
-    let base = if package.is_null() { moving::found(&opened.place, "C", &part.uuid, &mut unclear) } else { kept::with_rest(&package["list"], &opened.place, &mut unclear) };
+    let base = if package.is_null() {
+        let drives = moving::drives(&opened.place, all);
+        let mut list = moving::found(&opened.place, "C", &part.uuid, &drives, &mut unclear);
+        moving::without_gone(&mut list, &drives, &Path::new(FOLDER).join("other"));
+        list
+    } else { kept::with_rest(&package["list"], &opened.place, &mut unclear) };
     let list = moving::choose(&base, moving);
     let (moves, about) = load(&list, &opened, part, package["path"].as_str(), disk, all)?;
     let freed = moving::page_files(&opened.place).iter().map(|(_, size)| size).sum();
