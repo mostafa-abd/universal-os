@@ -4,9 +4,27 @@ The goal is that nobody loses a file, and that every program has a way back. Fil
 
 Windows programs are harder than files, because they are tied to the registry, services, drivers and licences of one Windows installation. So there are three ways, from the lightest to the most complete: the Linux version with the old data, the Windows program itself with its data, or the whole old Windows.
 
+**The short way:** start the computer from the USB drive with Universal OS. The installation opens by itself. Choose "Replace Windows", and then the files and programs that stay, each program with or without its data. Nothing has to be prepared in Windows. See [Choose during the installation](#choose-during-the-installation).
+
 > **Status:** the whole way works in virtual computers: the window "Move to Universal OS" in Windows, the installation in the place of Windows, the transfer of files, programs and sign-ins, the comparison of every file, and the removal of Windows. It is tried again with every change, on a disk with a copy of Windows Server and made-up personal files. It has not been tried on a real computer yet, and only small Windows programs have been started afterwards.
 
-## Move to Universal OS
+## Choose during the installation
+
+The installer opens the partition of Windows read-only and finds everything itself:
+
+- **Files.** Every folder of every person, and what lies outside of them, with its size. Everything is kept unless you turn it off.
+- **Programs.** The desktop programs and those of the Microsoft Store, from the registry of Windows. For each one you choose whether it stays, and whether its data stays. The page says whether the Linux version is installed or the Windows version is used, and whether you sign in once.
+- **Data.** Settings, chats, projects, saved games and the like, from the folders in which each program keeps them. For programs in the [list](../migration/app-map.json) these places are known. For others, folders and registry keys with the name of the program are taken. Caches are left behind, because programs create them again.
+
+After the first start, "Bring Your Things" copies the files and the data from the old partition, installs the programs, and compares every file. Windows remains on the disk until you remove it yourself.
+
+**What stays signed in:** programs that keep their sign-in in open files, such as Firefox, Thunderbird, Telegram, FileZilla, Claude Code and your SSH keys. **What asks once:** programs whose sign-in Windows has locked for one computer, such as Chrome, Edge, Brave and Visual Studio Code. Nobody can open those outside of that Windows, so Universal OS does not try. The same is true for passwords that are saved in Chrome, Edge and Brave: synchronise them with your account, or export them, before you install.
+
+If you want to take these sign-ins and passwords along too, use the next section before the installation. It is optional.
+
+The programs are those of the person who was signed in to Windows last. The files of everybody else are kept too. Before you start, shut Windows down completely, not into sleep, so that its files are complete.
+
+## Move to Universal OS (optional)
 
 Double-click `migration/windows/Move to Universal OS.cmd` in Windows 10 or 11. Nothing is installed and nothing is downloaded. The window is available in English and Arabic.
 
@@ -67,16 +85,15 @@ What Windows has locked for one computer is not copied, and the window says so. 
 
 ## The journey
 
-1. **Choose.** "Move to Universal OS" shows your files and programs, and creates the package.
-2. **Install in the place of Windows.** In the installer, choose "Replace Windows". It makes the Windows partition smaller, installs Universal OS in the space behind it, and leaves all other partitions as they are. Before the last button you see how much space is required and what takes the most of it. Windows and all its files remain, and you can go back to it. The installer refuses, with the reason, when it cannot do this safely, for example with BitLocker or Fast Startup.
-3. **Copy the files.** Windows is opened read-only. Every file is copied, compared by checksum, and listed in a report. A file that fails is named, never skipped in silence. Files outside the personal folders are shown too, so you can choose them.
-4. **Bring over the rest.** Bookmarks, wallpaper, language, keyboard layout and Wi-Fi networks. Wi-Fi passwords are copied only if you agree.
-5. **Bring the programs with their data**, from the plan. You see each choice first and can change it:
+1. **Install in the place of Windows.** In the installer, choose "Replace Windows", and then the files and programs that stay. If you created a package with "Move to Universal OS", its choices are shown there. The installer makes the Windows partition smaller, installs Universal OS in the space behind it, and leaves all other partitions as they are. Before the last button you see how much space is required and what takes the most of it. Windows and all its files remain, and you can go back to it. The installer refuses, with the reason, when it cannot do this safely, for example with BitLocker or Fast Startup.
+2. **Copy the files.** Windows is opened read-only. Every file is copied, compared by checksum, and listed in a report. A file that fails is named, never skipped in silence. Files outside the personal folders are shown too, so you can choose them.
+3. **Bring over the rest.** Bookmarks, wallpaper, language, keyboard layout and Wi-Fi networks. Wi-Fi passwords are copied only if you agree.
+4. **Bring the programs with their data**, from the plan. You see each choice first and can change it:
    - **Linux version, with the old data.** The data is put where the new version looks for it.
    - **The Windows program itself, with its data.** The program, its data and its registry keys keep their folders in a private Wine space. If it does not start, the maker's installer is used, and the data stays.
    - **The whole old Windows**, on a strong computer: it starts inside the Windows space, with every program and login as it was.
    - **Steam games** are copied and then checked by Steam, so most of a game is not downloaded again.
-6. **Confirm.** The Windows partition stays until you remove it yourself with "Remove Windows". This window first compares every file that you keep with its copy and names everything that is missing, different or cannot be read. Windows can only be removed when nothing is open. Then its space joins the system. This cannot be undone.
+5. **Confirm.** The Windows partition stays until you remove it yourself with "Remove Windows". This window first compares every file that you keep with its copy and names everything that is missing, different or cannot be read. Windows can only be removed when nothing is open. Then its space joins the system. This cannot be undone.
 
 **To go back**, choose "Go Back to Windows" in "Remove Windows", or in the installer on the USB drive when Universal OS does not start. This is possible until you remove Windows. Everything that was created in Universal OS is deleted. The installer also gives Windows its full space again. After going back from "Remove Windows", the drive of Windows works but remains smaller, until you choose "Go Back to Windows" in the installer as well, because Universal OS cannot change the space that it runs from. On a computer with UEFI, you can also only choose Windows in the start menu, and both systems remain. A computer that starts with a BIOS cannot do that, because the partition table is a different one: there, Windows starts again only after you go back.
 

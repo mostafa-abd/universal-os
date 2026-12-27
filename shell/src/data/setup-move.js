@@ -202,6 +202,7 @@ export const sampleLook = {
             way: 'linux',
             target: 'Sample Browser',
             expect: 'ask',
+            locked: ['C:\\Users\\Mona\\Sample Browser\\User Data\\Default\\Login Data'],
           },
           {
             id: 'sample-tool',

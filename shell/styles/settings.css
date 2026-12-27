@@ -325,6 +325,7 @@
 }
 .setting-end {
   display: flex;
+  gap: 8px;
   justify-content: flex-end;
   margin-bottom: 14px;
 }
@@ -483,6 +484,12 @@
   color: var(--accent);
 }
 /* A folder of Windows, moved in as deep as it lies. */
+.setup-locked {
+  margin: 0;
+  padding: 0 13px 10px;
+  color: var(--text-soft);
+  font-size: 12px;
+}
 .setup-path {
   padding-inline-start: calc(14px + var(--depth, 0) * 22px);
 }
