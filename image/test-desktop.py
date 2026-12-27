@@ -780,7 +780,7 @@ def little_memory(machine):
     check('the desktop needs little memory', begin < 460, begin)
     check('11 windows need little memory', full < 550, full)
     check('closed windows give their memory back', end < begin + 60, end)
-    check('nothing for sound runs before it is needed', not machine.run('pgrep -f audio.mojom.AudioService || true').strip())
+    check('nothing for sound runs before it is needed', not machine.run('pgrep -f [a]udio.mojom.AudioService || true').strip())
 
 
 def full_memory(machine):
