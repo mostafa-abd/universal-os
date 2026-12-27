@@ -2,6 +2,7 @@ import { $ } from '../core/dom.js';
 import { isTurned, turnNow } from '../core/language.js';
 import { prefs } from '../core/prefs.js';
 import { system } from '../core/system.js';
+import { isAlone } from './alone.js';
 import { closePopovers, togglePopover } from './overlays.js';
 
 const providers = [];
@@ -44,6 +45,7 @@ export function initContextMenus() {
     )
       return;
     event.preventDefault();
+    if (isAlone()) return;
     // A finger that rests is a press like any other, if somebody wants it so.
     if (event.pointerType === 'touch' && !prefs.touchMenu) return;
     // The innermost element counts: a file on the desktop comes before the desktop.

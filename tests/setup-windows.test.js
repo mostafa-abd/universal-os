@@ -19,6 +19,7 @@ Object.assign(globalThis, {
   CSS: { supports: () => false },
   matchMedia: () => ({ matches: true, addEventListener() {} }),
   document: {
+    body: { classList: { contains: () => false, toggle() {} } },
     addEventListener: (name, listener) => name === 'input' && listeners.push(listener),
     querySelector: (name) => ({ '#layer': layer, '#layer > .dialog': dialog })[name] ?? null,
     querySelectorAll: () => [],
@@ -36,7 +37,7 @@ const { initArchiveDialogs } = await import('../shell/src/apps/archive-dialogs.j
 const { setup } = await import('../shell/src/apps/setup.js');
 initArchiveDialogs();
 setup.init();
-registerActions({ 'window:close': () => {} });
+registerActions({ 'window:open': () => {}, 'window:close': () => {} });
 
 const pause = () => new Promise((resolve) => setTimeout(resolve, 5));
 /** The oldest open question with this name. */

@@ -21,6 +21,21 @@ export const stepsFor = ({ encrypt, mode }) =>
       (encrypt || step !== 'key') && (mode === 'replace' || !['files', 'programs'].includes(step)),
   );
 
+/** The steps in a few words, for the list beside the questions. */
+export const stepNames = {
+  language: 'Language',
+  keyboard: 'Keyboard',
+  access: 'Ease of Use',
+  fit: 'Compatibility',
+  network: 'Internet',
+  disk: 'Where to Install',
+  files: 'Files',
+  programs: 'Programs',
+  user: 'Account',
+  key: 'Recovery Key',
+  summary: 'Installation',
+};
+
 /** The same limits as in the installer itself: system/src/bin/universal-os-installer/request.rs */
 export const SHORTEST_PASSWORD = 8;
 const LONGEST_PASSWORD = 128;

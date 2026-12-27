@@ -4,6 +4,7 @@ import { exactKeysOf, isEngineKey, keysOf } from '../core/keys.js';
 import { prefs } from '../core/prefs.js';
 import { actionFor, isLogoKey, shownKeys } from '../core/shortcuts.js';
 import { system } from '../core/system.js';
+import { isAlone } from './alone.js';
 import { flashTitle } from './menu-bar.js';
 import { menusOf, typing } from './menus.js';
 import { layerIsOpen } from './overlays.js';
@@ -37,7 +38,7 @@ function onKey(event) {
   if (event.defaultPrevented || event.getModifierState('AltGraph')) return;
   const [exact, keys] = [exactKeysOf(event), keysOf(event)];
   if (!exact) return;
-  if (document.body.classList.contains('locked') || !$('#power').hidden) return;
+  if (document.body.classList.contains('locked') || isAlone() || !$('#power').hidden) return;
   // Alt is no Windows key for what only that one does.
   const isLogo = keys && keys !== exact && isLogoKey(keys);
   const direct = actionFor(exact) ?? (keys && !isLogo && actionFor(keys));

@@ -1,6 +1,7 @@
 import { runAction } from '../core/actions.js';
 import { isSmallScreen } from '../core/dom.js';
 import { prefs } from '../core/prefs.js';
+import { isAlone } from './alone.js';
 
 /** What a screen corner can do when the pointer rests in it. */
 export const cornerActions = {
@@ -31,7 +32,7 @@ export function initHotCorners() {
   let last = null;
   let timer;
   document.addEventListener('pointermove', (event) => {
-    if (event.pointerType === 'touch' || isSmallScreen()) return;
+    if (event.pointerType === 'touch' || isSmallScreen() || isAlone()) return;
     const corner = cornerAt(event.clientX, event.clientY, innerWidth, innerHeight);
     if (corner === last) return;
     last = corner;

@@ -14,6 +14,7 @@ import { mouseButtons } from '../data/input-actions.js';
 import { folders, refOf, refreshFolders } from '../data/folders.js';
 import { commonLayouts, labelOf } from '../data/layouts.js';
 import { shortcuts } from '../data/shortcuts.js';
+import { isAlone } from './alone.js';
 import { addContextMenu } from './context-menu.js';
 import { item, line } from './menu.js';
 import { notify } from './notifications.js';
@@ -236,7 +237,7 @@ async function runOwn(id) {
 
 /** Keys and buttons that open an app, and own shortcuts. The rest has a handler of its own. */
 function onKey(name) {
-  if (screenIsLocked() || document.body.classList.contains('locked')) return;
+  if (screenIsLocked() || document.body.classList.contains('locked') || isAlone()) return;
   if (name.startsWith('own-')) return runOwn(name);
   const [, kind, place] = name.match(/^(mouse|key)-(.+)$/) ?? [];
   const act = kind === 'mouse' ? prefs.mouseButtons[place] : prefs.keyRemap[place]?.slice(3);

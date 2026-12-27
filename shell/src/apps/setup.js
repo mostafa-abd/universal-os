@@ -25,6 +25,7 @@ import {
   sampleDisks,
   sampleNetworks,
   sizeOf,
+  stepNames,
   systemNameOf,
   stepsFor,
   suggestUser,
@@ -39,7 +40,14 @@ import { problemWithLastGroup, sampleKey } from '../data/recovery-key.js';
 import { countries, zonesOf } from '../data/regions.js';
 import { allZones, currentZone, systemName } from '../data/zones.js';
 import { symbol } from '../art/icons.js';
-import { chosenLayouts, layoutName, toggleLayout } from '../shell/input.js';
+import { setAlone } from '../shell/alone.js';
+import {
+  chosenLayouts,
+  currentLayout,
+  layoutName,
+  onLayout,
+  toggleLayout,
+} from '../shell/input.js';
 import { notify } from '../shell/notifications.js';
 import { renderWindow, windows } from '../shell/windows.js';
 import { loadNetworks, wifiPart } from './device-panes.js';
@@ -63,6 +71,7 @@ import {
 } from './setup-move.js';
 import { keyView } from './recovery-key.js';
 import { button, group, heading, menuRow, row, switchRow, value } from './settings-rows.js';
+import { ask } from './archive-dialogs.js';
 import { demoNote } from './ui.js';
 
 /** Keyboards that can type every password. The installer has the same list. */
@@ -98,8 +107,8 @@ const state = {
   news: '',
   metered: false,
   skips: false,
-  /** On the first page after the start from the medium. */
-  isStart: false,
+  /** After the start from the medium the installation has the whole screen. */
+  isAlone: false,
 };
 
 const draw = () => renderWindow('setup');
@@ -275,10 +284,18 @@ const pages = {
     };
   },
 
+  /** The computer started from the medium again after installing, because it is still connected. */
+  already: () => ({
+    title: 'Universal OS Is Already Installed',
+    text: 'This computer started from the installation medium. Restart the computer, and remove the medium as soon as the screen turns black.',
+    html: `<div class="setup-other"><button class="text-button" ${on('setup:step', 'language')}>Open the Installation</button></div>`,
+    next: 'Restart…',
+  }),
+
   progress: () => ({
     title: system ? 'Installing Universal OS' : 'Installing (Demo)',
     text: `${work[state.work] ?? 'Working'}…`,
-    html: `<div class="setup-bar" role="progressbar" aria-label="Installation" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${state.percent}"><i style="width:${state.percent}%"></i></div><p class="setup-text">${state.work === 'updates' ? 'The system is installed. If the network is slow, you can skip this step. The updates are then installed after the first start.' : 'This takes some time. Leave the computer switched on, and do not remove the installation medium. You can use other apps in the meantime.'}</p>`,
+    html: `<div class="setup-bar" role="progressbar" aria-label="Installation" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${state.percent}"><i style="width:${state.percent}%"></i></div><p class="setup-text">${state.work === 'updates' ? 'The system is installed. If the network is slow, you can skip this step. The updates are then installed after the first start.' : `This takes some time. Leave the computer switched on, and do not remove the installation medium.${state.isAlone ? '' : ' You can use other apps in the meantime.'}`}</p>`,
     next: state.work === 'updates' ? 'Skip the Updates' : undefined,
     ready: !state.skips,
   }),
@@ -445,16 +462,97 @@ const startHint = () =>
   (answers.mode === 'replace' && roomHint()) ||
   (answers.confirmed ? '' : 'Select the confirmation above.');
 
+/* ---------- The whole screen ---------- */
+
+const LOGO =
+  '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8.6 8v4.200a3.400 3.400 0 0 0 6.800 0V8"/></svg>';
+
+/** The way through the installation. Whoever wants to change an answer goes back to its step. */
+function stepList() {
+  const steps = stepsFor(answers);
+  const at = steps.indexOf(state.step);
+  // While it installs, and after it, the questions are over.
+  const now = state.step === 'already' ? 0 : at < 0 ? steps.length - 1 : at;
+  const isOver = state.step === 'done';
+  const rows = steps.map((step, i) => {
+    const isPast = i < now || isOver;
+    const isNow = i === now && !isOver;
+    return `<li><button ${on('setup:step', step)} ${isPast && at >= 0 && !isRestoring() ? '' : 'disabled'} ${isNow ? 'aria-current="step"' : ''} ${isPast ? 'data-past' : ''}><i>${isPast ? symbol('check', 2.8) : i + 1}</i>${stepNames[step]}</button></li>`;
+  });
+  return `<ol class="setup-steps" aria-label="Steps of the installation">${rows.join('')}</ol>`;
+}
+
+/** Beside the questions: the way, and what the menu bar would offer. */
+function sidePart() {
+  const charge = status()?.battery?.charge;
+  const layout = layoutName(currentLayout());
+  const isAtWork = state.step === 'progress';
+  return (
+    `<div class="setup-brand">${LOGO}<b translate="no">Universal OS</b></div>${stepList()}<span class="grow"></span>` +
+    (charge == null
+      ? ''
+      : `<p class="setup-fact"><span>Battery</span><span>${charge}%</span></p>`) +
+    (chosenLayouts().length > 1 && !isAtWork
+      ? `<button class="setup-side" ${on('input:next')} title="Changes to the next one">${symbol('letters')}<span>${esc(layout)}</span></button>`
+      : '') +
+    (state.step === 'done'
+      ? ''
+      : `<button class="setup-side setup-cancel" ${on('setup:cancel')} ${isRestoring() ? 'disabled' : ''}>${symbol('desktop')}<span>${isAtWork ? 'Show the Desktop' : 'Try Without Installing'}</span></button>`) +
+    (isAtWork
+      ? ''
+      : `<button class="setup-side" ${on('power:ask-off')}>${symbol('power')}<span>Shut Down…</span></button>`)
+  );
+}
+
+/** The desktop appears, and the installation is an app like any other from now on. */
+function showDesktop() {
+  if (!state.isAlone) return;
+  state.isAlone = false;
+  setAlone(false);
+  setPref('wasWelcomed', true);
+}
+
+async function leave() {
+  // The work goes on in its window.
+  if (state.step === 'progress') {
+    showDesktop();
+    return draw();
+  }
+  if (state.isAlone && stepsFor(answers).indexOf(state.step) > 0) {
+    const yes = await ask(
+      'Try Universal OS without installing it?',
+      'The desktop opens, and nothing on this computer is changed. Your answers are not kept. “Install Universal OS” on the desktop starts the installation again.',
+      [
+        ['', 'Continue Installing'],
+        ['try', 'Try Without Installing'],
+      ],
+      '',
+      'setup',
+    );
+    // It can have changed while the question was open.
+    if (yes !== 'try' || state.step === 'progress') return;
+  }
+  showDesktop();
+  answers = fresh();
+  // The next time begins with a new look at the disks.
+  state.disks = null;
+  forgetMove();
+  goTo('language');
+  runAction('window:close', 'setup');
+}
+
 /* ---------- Window ---------- */
 
 function render() {
   const { title, text, html, next, ready = true, hint, danger } = pages[state.step]();
   const place = stepsFor(answers).indexOf(state.step);
-  const back = place > 0 ? `<button class="text-button" ${on('setup:back')}>Back</button>` : '';
-  const leave = state.isStart ? 'Try Without Installing' : 'Cancel';
+  const back =
+    place > 0
+      ? `<button class="text-button setup-back" ${on('setup:back')} ${isRestoring() ? 'disabled' : ''}>Back</button>`
+      : '';
   const cancel =
-    place >= 0
-      ? `<button class="text-button setup-cancel" ${on('setup:cancel')} ${isRestoring() ? 'disabled' : ''}>${leave}</button>`
+    place >= 0 && !state.isAlone
+      ? `<button class="text-button setup-cancel" ${on('setup:cancel')} ${isRestoring() ? 'disabled' : ''}>Cancel</button>`
       : '';
   const go = next
     ? `<button class="text-button ${danger ? 'setup-danger' : 'setup-go'}" ${on('setup:next')} ${ready ? '' : 'disabled'}>${next}</button>`
@@ -467,6 +565,7 @@ function render() {
         : '';
   return {
     className: 'setup',
+    sidebar: state.isAlone ? sidePart() : '',
     title: 'Install Universal OS',
     page: state.step,
     row: place >= 0 ? 'questions' : undefined,
@@ -489,8 +588,9 @@ function goTo(step) {
     lookAtCost();
   }
   // Nothing is erased by pressing Enter too often.
-  if (step === 'summary') $('.setup-cancel')?.focus();
-  if (step === 'user') $('[data-setup=name]')?.focus();
+  if (step === 'summary') $('.setup-back')?.focus({ preventScroll: true });
+  // The page is still moving in. A field that is brought into view would move everything with it.
+  if (step === 'user') $('[data-setup=name]')?.focus({ preventScroll: true });
   if (step === 'key') showKey();
 }
 
@@ -502,7 +602,7 @@ async function showKey() {
     state.problem = error.message;
   }
   draw();
-  $('[data-setup=lastGroup]')?.focus();
+  $('[data-setup=lastGroup]')?.focus({ preventScroll: true });
 }
 
 async function loadDisks() {
@@ -538,7 +638,7 @@ function finish(problem = '', news = '') {
   Object.assign(state, { step: problem ? 'failed' : 'done', problem, news, disks: null });
   Object.assign(answers, { password: '', again: '', key: '', lastGroup: '', confirmed: false });
   draw();
-  if (!windows.has('setup') && system)
+  if (!windows.has('setup') && !state.isAlone && system)
     notify(
       'setup',
       'Install Universal OS',
@@ -593,7 +693,6 @@ async function follow() {
 }
 
 function next() {
-  welcomed();
   if (state.step === 'user')
     Object.assign(answers, { user: systemNameOf(answers.user), host: systemNameOf(answers.host) });
   if (['user', 'key'].includes(state.step)) {
@@ -617,6 +716,7 @@ function next() {
     state.disks = null;
     return goTo('disk');
   }
+  if (state.step === 'already') return runAction('power:ask-restart');
   if (state.step === 'done') {
     if (system) return runAction('power:ask-restart');
     answers = fresh();
@@ -625,19 +725,27 @@ function next() {
   move(1);
 }
 
-/** The start from the medium leads straight to the installation. Whoever closes it can try the system
- * without installing it, and is not asked again. */
-export async function welcome() {
-  await follow();
-  if (prefs.wasWelcomed || state.step !== 'language') return;
-  state.isStart = true;
-  runAction('window:open', 'setup');
+/** Nobody who forgot the medium in the computer should begin again on the disk of the new system. */
+async function lookForEarlier() {
+  const disks = await call('install.disks').catch(() => []);
+  if (state.isAlone && state.step === 'language' && disks.some(({ replace }) => replace?.back))
+    goTo('already');
 }
 
-function welcomed() {
-  if (!state.isStart) return;
-  state.isStart = false;
-  setPref('wasWelcomed', true);
+/**
+ * The start from the medium leads straight to the installation, without the desktop. Whoever wants to
+ * try the system first is not asked again. An installation that goes on already is shown as it is:
+ * its news come one after the other, and the answer to `follow` only at its end.
+ */
+export async function welcome() {
+  if (prefs.wasWelcomed) return follow();
+  state.isAlone = true;
+  setAlone(true);
+  const end = follow();
+  await Promise.race([end, wait(1200)]);
+  runAction('window:open', 'setup');
+  lookForEarlier();
+  return end;
 }
 
 function move(by) {
@@ -676,15 +784,8 @@ export const setup = {
     registerActions({
       'setup:next': next,
       'setup:back': () => move(-1),
-      'setup:cancel': () => {
-        welcomed();
-        answers = fresh();
-        // The next time begins with a new look at the disks.
-        state.disks = null;
-        forgetMove();
-        goTo('language');
-        runAction('window:close', 'setup');
-      },
+      'setup:cancel': leave,
+      'setup:step': goTo,
       'setup:look': loadDisks,
       'setup:language': useLanguage,
       'setup:help': (id) => {
@@ -731,7 +832,9 @@ export const setup = {
     document.addEventListener('input', onInput);
     if (!system || installed) return;
     onSystem('install', onWork);
+    onLayout(() => state.isAlone && draw());
     onStatus(() => {
+      if (state.isAlone) draw();
       if (state.step !== 'network') return;
       draw();
       lookAtCost();

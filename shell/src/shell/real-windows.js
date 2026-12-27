@@ -13,6 +13,7 @@ import { ownerOf as appOf } from '../data/office.js';
 import { isReal, openApp } from '../data/real-apps.js';
 import { isWindowsProgram } from '../data/store-ids.js';
 import { idOfWindow } from '../data/window-owner.js';
+import { isKeptFromDesktop } from './alone.js';
 import { fitsBeside, zonesOf } from './beside.js';
 import { behindCards } from './cards.js';
 import { notify } from './notifications.js';
@@ -689,6 +690,7 @@ export function initRealWindows() {
   onSystem('windows', onList);
   onSystem('key', (name) => {
     if (document.body.classList.contains('locked') || !Object.hasOwn(keys, name)) return;
+    if (isKeptFromDesktop(name)) return;
     prepare();
     keys[name]();
   });

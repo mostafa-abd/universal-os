@@ -578,6 +578,155 @@
   background: #d70015;
 }
 
+/* After the start from the medium: only the installation, on the whole screen. */
+.installing :is(#scene, #menu-bar, #dock-zone, #stage-icons, #apps-picture, #apps-behind),
+.installing .window:not(.setup),
+.installing .setup .edge {
+  visibility: hidden;
+}
+.installing .window.setup {
+  top: 0 !important;
+  left: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  border-radius: 0;
+  box-shadow: none;
+  transform: none !important;
+  animation: none;
+}
+.installing .setup .bar {
+  display: none;
+}
+.installing .setup .sidebar {
+  width: clamp(210px, 25vw, 320px);
+}
+.installing .setup .sidebar .part[data-part='sidebar'] {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 0;
+  padding: clamp(18px, 4vh, 44px) 14px 16px;
+  overflow: auto;
+}
+.installing .setup .body,
+.installing .setup-buttons {
+  padding-inline: max(24px, calc((100% - 640px) / 2));
+}
+.installing .setup .body {
+  padding-top: clamp(16px, 6vh, 72px);
+  scrollbar-gutter: stable both-edges;
+}
+.installing .setup-buttons {
+  padding-block: 16px clamp(16px, 4vh, 40px);
+}
+.installing .setup-head {
+  padding-bottom: 26px;
+}
+.installing .setup-head h2 {
+  font-size: 26px;
+}
+.setup-other {
+  display: grid;
+  justify-items: center;
+}
+.setup-brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 0 10px 18px;
+  font-size: 17px;
+}
+.setup-brand svg {
+  width: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+}
+.setup-steps {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.setup-steps button,
+.setup-side {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 32px;
+  padding: 4px 10px;
+  border-radius: 10px;
+  text-align: start;
+}
+.setup-steps button {
+  color: var(--text-soft);
+}
+.setup-steps button:disabled {
+  opacity: 1;
+}
+.setup-steps button[data-past],
+.setup-steps button[aria-current] {
+  color: var(--text);
+}
+.setup-steps button[aria-current] {
+  background: var(--selection);
+  font-weight: 600;
+}
+.setup-steps button:not(:disabled):hover,
+.setup-side:not(:disabled):hover {
+  background: var(--control);
+}
+.setup-steps i {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--control-strong);
+  font-size: 11px;
+  font-style: normal;
+}
+.setup-steps button[aria-current] i,
+.setup-steps button[data-past] i {
+  background: color-mix(in srgb, var(--accent), black 8%);
+  color: #fff;
+}
+.setup-steps .symbol {
+  width: 12px;
+}
+.setup-side .symbol {
+  flex: none;
+  width: 18px;
+}
+.setup-side:disabled {
+  opacity: 0.45;
+}
+.setup-fact {
+  display: flex;
+  justify-content: space-between;
+  margin: 0;
+  padding: 4px 10px;
+  color: var(--text-soft);
+}
+/* On a narrow or low screen the way takes less room. */
+@media (max-height: 640px) {
+  .setup-steps button,
+  .setup-side {
+    min-height: 26px;
+    padding-block: 2px;
+  }
+}
+@media (max-width: 640px) {
+  .setup-steps {
+    display: none;
+  }
+}
+
 /* Drivers */
 .part {
   justify-content: flex-start;

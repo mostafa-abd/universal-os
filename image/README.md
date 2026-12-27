@@ -106,7 +106,7 @@ Visible, but not working yet. The system says so when they are used:
 
 ## Install
 
-After the start from the medium, the installation opens by itself. "Try Without Installing" on its first page closes it and changes nothing on the computer. Afterwards, "Install Universal OS" is on the desktop of the live system and in Apps. The installation asks for the keyboard, the disk, your name and a password. Then it says what will be erased and waits for a tick. Until then nothing changes on any disk.
+After the start from the medium, the installation has the whole screen, and its steps are listed at the side. "Try Without Installing" opens the desktop and changes nothing on the computer. If the medium is still connected after installing, the installation says that the system is installed already. Afterwards, "Install Universal OS" is on the desktop of the live system and in Apps. The installation asks for the keyboard, the disk, your name and a password. Then it says what will be erased and waits for a tick. Until then nothing changes on any disk.
 
 - **Erase the whole disk** makes a system that starts with a BIOS and with UEFI.
 - **Replace Windows and keep what you choose** makes the partition of Windows smaller and installs into the room behind it. You choose the files and programs that you keep. All other partitions stay as they are. The files of Windows stay on the disk until you remove Windows in the new system, and until then you can go back to it. Shut Windows down before, turn BitLocker off, and have 16 GB free on its drive.

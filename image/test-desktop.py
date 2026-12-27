@@ -245,28 +245,32 @@ def settings(machine, part, tries=True, **changes):
 def try_or_install(machine):
     """The start from the medium leads straight to the installation, in both languages, and only once."""
     look = "const page = () => one('.window[data-window=\"setup\"]'); const leave = () => one('.setup-cancel')?.textContent;"
+    look += "const seen = (name) => getComputedStyle(one(name)).visibility === 'visible'; const parts = ['#menu-bar', '#dock-zone', '#desktop'];"
     settings(machine, 'settings', tries=False, wasWelcomed=False)
     found = machine.page(look + '''
       await until(() => page() && leave(), 15000);
       const english = leave();
+      const box = page().getBoundingClientRect();
+      const alone = !parts.some(seen) && box.x === 0 && box.y === 0 && box.width === innerWidth && box.height === innerHeight;
       one('[data-action="setup:language"][data-value="ar"]')?.click();
       await until(() => document.documentElement.lang === 'ar', 8000);
       await wait(600);
-      return { english, arabic: leave(), goes: Boolean(one('.setup-go')) };
+      return { english, arabic: leave(), goes: Boolean(one('.setup-go')), alone };
     ''', 40)
     machine.shot('try-or-install')
     check('the installation opens by itself', found['english'] == 'Try Without Installing' and found['goes'], found)
+    check('it has the whole screen, without the desktop', found['alone'], found)
     check('it is in Arabic too', found['arabic'] not in (None, found['english']), found)
     closed = machine.page(look + '''
       one('[data-action="setup:language"][data-value="en"]').click();
       await until(() => document.documentElement.lang === 'en', 8000);
       one('.setup-cancel').click();
-      const closed = Boolean(await until(() => !page()));
+      const closed = Boolean(await until(() => !page())) && parts.every(seen);
       // Changes go to the disk together, at most every 1.5 seconds. The next step stops the desktop at once.
       await wait(2500);
       return closed;
     ''', 20)
-    check('it can be closed to try the system', closed)
+    check('it can be closed to try the system, and the desktop is there', closed)
     again(machine, tries=False)
     time.sleep(4)
     check('whoever tries it is not asked again', not machine.page(look + 'return Boolean(page())'))
