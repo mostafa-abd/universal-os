@@ -4,7 +4,7 @@ The goal is that nobody loses a file, and that every program has a way back. Fil
 
 Windows programs are harder than files, because they are tied to the registry, services, drivers and licences of one Windows installation. So there are three ways, from the lightest to the most complete: the Linux version with the old data, the Windows program itself with its data, or the whole old Windows.
 
-> **Status:** the window "Move to Universal OS", the browser extension, the scanner and the copy tool work on Windows. They were tested with made-up data. The steps on the side of Universal OS are being built, and no copied program has been started there yet.
+> **Status:** the whole way works in virtual computers: the window "Move to Universal OS" in Windows, the installation in the place of Windows, the transfer of files, programs and sign-ins, the comparison of every file, and the removal of Windows. It is tried again with every change, on a disk with a copy of Windows Server and made-up personal files. It has not been tried on a real computer yet, and only small Windows programs have been started afterwards.
 
 ## Move to Universal OS
 

@@ -46,8 +46,9 @@ Order matters more than dates here. [Goals](goals.md) says what each part has to
 - [x] Install on a whole virtual disk with encryption, and start from it
 - [ ] Test the other ways to install, and real disks
 - [x] Make room next to Windows without leaving the installer
-- [ ] Bring files and settings from Windows
-- [ ] Bring programs together with their data
+- [x] Replace Windows and keep the chosen files, tried in virtual computers only
+- [x] Bring programs together with their data and their sign-ins, tried in virtual computers only
+- [ ] Replace Windows on real computers
 - [ ] Start the old Windows inside the Windows space
 - [x] Disk encryption, password, and updates with rollback, tried in virtual computers only
 - [ ] Updates of the desktop itself, signed
