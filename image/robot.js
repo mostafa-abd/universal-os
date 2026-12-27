@@ -73,6 +73,13 @@ globalThis.robot ??= (() => {
         !/^(power|language|region|reset)/.test(node.dataset.value ?? node.dataset.pref ?? ''),
     );
 
+  // An English word of ours inside of an Arabic text: "Document جديد".
+  let translated = (word) => word;
+  import('./src/core/language.js').then((language) => (translated = language.t)).catch(() => {});
+  const isMixed = (text) =>
+    /[\u0600-\u06ff]/.test(text) &&
+    (text.match(/[A-Z][a-z]{2,}(?: [a-z]+)*/g) ?? []).some((words) => translated(words) !== words);
+
   const isOwn = (text) => WORDS.some((word) => word.length > 2 && text.includes(word.slice(0, 60)));
   function read() {
     const isArabic = document.documentElement.lang === 'ar';
@@ -84,6 +91,13 @@ globalThis.robot ??= (() => {
       const where = parent.closest('.window')?.dataset.window ?? parent.closest('[id]')?.id;
       if (BAD.test(text)) note('text', `${text.slice(0, 160)} [${where}]`);
       if (isArabic && /[A-Za-z]{3,}/.test(text) && !/[\u0600-\u06ff]/.test(text) && seen(parent))
+        robot.english.set(text.slice(0, 100), where);
+      if (
+        isArabic &&
+        !parent.closest('[dir=auto]:not([data-ours])') &&
+        isMixed(text) &&
+        seen(parent)
+      )
         robot.english.set(text.slice(0, 100), where);
     }
   }

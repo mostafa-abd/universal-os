@@ -227,10 +227,25 @@
     "About this computer and software updates.": "حول هذا الحاسوب وتحديثات البرامج.",
     "About {t}": "حول {}",
     "About {} MB are downloaded from Debian.": "يُنزَّل نحو {} م.ب من ديبيان.",
-    "About {} hours left": "بقيت نحو {} ساعة",
+    "About {} hours left": {
+      "one": "بقيت نحو ساعة",
+      "two": "بقيت نحو ساعتين",
+      "few": "بقيت نحو {} ساعات",
+      "other": "بقيت نحو {} ساعة"
+    },
     "About {} left at the current rate": "بقي نحو {} بهذا المعدل",
-    "About {} minutes left": "بقيت نحو {} دقيقة",
-    "About {} seconds left": "بقيت نحو {} ثانية",
+    "About {} minutes left": {
+      "one": "بقيت نحو دقيقة واحدة",
+      "two": "بقيت نحو دقيقتين",
+      "few": "بقيت نحو {} دقائق",
+      "other": "بقيت نحو {} دقيقة"
+    },
+    "About {} seconds left": {
+      "one": "بقيت نحو ثانية واحدة",
+      "two": "بقيت نحو ثانيتين",
+      "few": "بقيت نحو {} ثوانٍ",
+      "other": "بقيت نحو {} ثانية"
+    },
     "About, since the desktop started": "تقريبًا، منذ بدء سطح المكتب",
     "Abu Dhabi": "أبوظبي",
     "Accept": "قبول",
@@ -436,7 +451,12 @@
     "Also Screen Sharing on a Mac": "مشاركة الشاشة على Mac أيضًا",
     "Also delete its data": "حذف بياناته أيضًا",
     "Also delete one document in it": "حذف مستند واحد فيها أيضًا",
-    "Also delete {} documents in it": "حذف {} مستندات فيها أيضًا",
+    "Also delete {} documents in it": {
+      "one": "حذف مستند واحد فيها أيضًا",
+      "two": "حذف مستندين فيها أيضًا",
+      "few": "حذف {} مستندات فيها أيضًا",
+      "other": "حذف {} مستندًا فيها أيضًا"
+    },
     "Also game controllers and USB devices": "وكذلك أذرع التحكم وأجهزة USB",
     "Also in other apps": "في التطبيقات الأخرى أيضًا",
     "Also over a connection that is charged by use": "عبر اتصال مدفوع أيضًا",
@@ -680,6 +700,30 @@
     "Asks before it shuts down": "يسأل قبل إيقاف التشغيل",
     "Asks every time": "يسأل كل مرة",
     "Asleep": "ساكن",
+    "1 second": "ثانية واحدة",
+    "1 minute": "دقيقة واحدة",
+    "1 hour": "ساعة واحدة",
+    "Asleep for {} seconds": {
+      "one": "ساكن منذ ثانية",
+      "two": "ساكن منذ ثانيتين",
+      "few": "ساكن منذ {} ثوانٍ",
+      "other": "ساكن منذ {} ثانية"
+    },
+    "Asleep for {} minutes": {
+      "one": "ساكن منذ دقيقة",
+      "two": "ساكن منذ دقيقتين",
+      "few": "ساكن منذ {} دقائق",
+      "other": "ساكن منذ {} دقيقة"
+    },
+    "Asleep for {} hours": {
+      "one": "ساكن منذ ساعة",
+      "two": "ساكن منذ ساعتين",
+      "few": "ساكن منذ {} ساعات",
+      "other": "ساكن منذ {} ساعة"
+    },
+    "Asleep for 1 second": "ساكن منذ ثانية",
+    "Asleep for 1 minute": "ساكن منذ دقيقة",
+    "Asleep for 1 hour": "ساكن منذ ساعة",
     "Asleep for {}": "ساكن منذ {}",
     "Currently asleep: {}": "في السكون الآن: {}",
     "At 3%. Warnings appear at 20%, 10% and 5%": "عند 3%. تُنبَّه عند 20% و10% و5%",
@@ -1356,6 +1400,7 @@
     "Count my time": "حساب وقتي",
     "Counting…": "جارٍ العد…",
     "Counting… {} items": {
+      "zero": "جارٍ العد…",
       "one": "جارٍ العد… عنصر واحد",
       "two": "جارٍ العد… عنصران",
       "few": "جارٍ العد… {} عناصر",
@@ -2593,7 +2638,12 @@
     "It ends before it starts.": "ينتهي قبل أن يبدأ.",
     "It failed for an unknown reason": "فشل ذلك بلا سبب معروف",
     "It is filled automatically with the songs that match, including those added later.": "تمتلئ تلقائيًا بالأغاني المطابقة، وكذلك بما يُضاف منها لاحقًا.",
-    "The previous setting returns in {} seconds.": "تعود إلى ما كانت عليه خلال {} ثانية.",
+    "The previous setting returns in {} seconds.": {
+      "one": "تعود إلى ما كانت عليه خلال ثانية واحدة.",
+      "two": "تعود إلى ما كانت عليه خلال ثانيتين.",
+      "few": "تعود إلى ما كانت عليه خلال {} ثوانٍ.",
+      "other": "تعود إلى ما كانت عليه خلال {} ثانية."
+    },
     "It is sent only to": "لا تُرسل إلا إلى",
     "It will be moved to the Trash.": "يُنقل إلى سلة المهملات.",
     "It grows for a moment over the desktop and the apps of Universal OS. {} enlarges it everywhere.": "يكبر للحظة فوق سطح المكتب وتطبيقات Universal OS. {} يفعل ذلك في كل مكان.",
@@ -3516,6 +3566,13 @@
     "New Files Window": "نافذة ملفات جديدة",
     "New Focus…": "وضع تركيز جديد…",
     "New Folder": "مجلد جديد",
+    "New Document": "مستند جديد",
+    "New Table": "جدول جديد",
+    "New Presentation": "عرض تقديمي جديد",
+    "Documents that you save in your home folder appear here.": "المستندات التي تحفظها في مجلد المنزل تظهر هنا.",
+    "Tables that you save in your home folder appear here.": "الجداول التي تحفظها في مجلد المنزل تظهر هنا.",
+    "Slides that you save in your home folder appear here.": "العروض التي تحفظها في مجلد المنزل تظهر هنا.",
+    "PDF that you save in your home folder appear here.": "ملفات PDF التي تحفظها في مجلد المنزل تظهر هنا.",
     "New Folder with Items": "مجلد جديد به عناصر",
     "New Folder with {} Items": {
       "one": "مجلد جديد به عنصر واحد",
@@ -5649,7 +5706,12 @@
     "Starts": "يبدأ",
     "Starts in 1 hour, at {}.": "يبدأ خلال ساعة، في {}.",
     "Starts in 1 minute, at {}.": "يبدأ خلال دقيقة، في {}.",
-    "Starts in {} minutes, at {}.": "يبدأ خلال {} دقيقة، في {}.",
+    "Starts in {} minutes, at {}.": {
+      "one": "يبدأ خلال دقيقة واحدة، في {2}.",
+      "two": "يبدأ خلال دقيقتين، في {2}.",
+      "few": "يبدأ خلال {1} دقائق، في {2}.",
+      "other": "يبدأ خلال {1} دقيقة، في {2}."
+    },
     "Starts next time": "يبدأ في المرة القادمة",
     "Starts now.": "يبدأ الآن.",
     "Starts on {t} at {}.": "يبدأ يوم {} في {}.",
@@ -6411,7 +6473,10 @@
     "The password needs {} characters or more.": "تحتاج كلمة السر إلى {} أحرف أو أكثر.",
     "The password of a ZIP file can only contain Latin letters, digits and symbols": "كلمة سر ملف ZIP لا تقبل إلا الحروف اللاتينية والأرقام والرموز",
     "The password of a network must have at least 8 characters": "يجب أن تتكون كلمة سر الشبكة من 8 أحرف على الأقل",
-    "The password of a parent adds {} more minutes": "كلمة سر أحد الوالدين تعطي {} دقيقة إضافية",
+    "The password of a parent adds {} more minutes": {
+      "few": "كلمة سر أحد الوالدين تعطي {} دقائق إضافية",
+      "other": "كلمة سر أحد الوالدين تعطي {} دقيقة إضافية"
+    },
     "The password of an encrypted disk is requested before the system starts. There, every key works as printed on it.": "تُطلب كلمة سر القرص المشفّر قبل بدء النظام. هناك يفعل كل مفتاح ما هو مطبوع عليه.",
     "The password of the backup is missing. Set it up again": "كلمة سر النسخة الاحتياطية غير موجودة. أعد إعداد النسخ الاحتياطي",
     "The password of the disk is always requested, and then the desktop of {} opens.": "تُطلب كلمة سر القرص في كل الأحوال، ثم يُفتح سطح مكتب {}.",
@@ -6950,7 +7015,12 @@
     "They receive a message with the event and can answer it.": "ستصلهم رسالة فيها الحدث ويمكنهم الرد عليها.",
     "They receive a message with the event as it is now.": "ستصلهم رسالة فيها الحدث كما هو الآن.",
     "They receive a message.": "ستصلهم رسالة.",
-    "The previous keys return in {} seconds.": "تعود إلى ما كانت عليه خلال {} ثانية.",
+    "The previous keys return in {} seconds.": {
+      "one": "تعود إلى ما كانت عليه خلال ثانية واحدة.",
+      "two": "تعود إلى ما كانت عليه خلال ثانيتين.",
+      "few": "تعود إلى ما كانت عليه خلال {} ثوانٍ.",
+      "other": "تعود إلى ما كانت عليه خلال {} ثانية."
+    },
     "They go to Pictures, Music, Videos, Documents, Archives and Apps inside Downloads. The list in the Browser can no longer find them there.": "تُنقل إلى الصور والموسيقى والأفلام والمستندات والأرشيفات والتطبيقات داخل التنزيلات. لن تجدها قائمة المتصفح هناك بعد ذلك.",
     "They help when a file was changed or deleted. Only a backup on another disk helps if the disk fails or the computer is lost.": "تفيد عند تغيير ملف أو حذفه. إذا تعطّل القرص أو ضاع الحاسوب فلا تفيد إلا نسخة احتياطية على قرص آخر.",
     "They are kept in memory and are deleted when you sign out. Keep what you need on a USB stick": "محفوظة في الذاكرة وتُحذف عند تسجيل الخروج. احفظ ما تحتاجه على ذاكرة USB",
@@ -7847,7 +7917,12 @@
     "Wait": "انتظار",
     "Delay before it repeats": "الانتظار قبل التكرار",
     "Please wait until it is finished.": "انتظر حتى ينتهي.",
-    "Wait {} seconds before you try again": "انتظر {} ثانية قبل أن تحاول مجددًا",
+    "Wait {} seconds before you try again": {
+      "one": "انتظر ثانية واحدة قبل أن تحاول مجددًا",
+      "two": "انتظر ثانيتين قبل أن تحاول مجددًا",
+      "few": "انتظر {} ثوانٍ قبل أن تحاول مجددًا",
+      "other": "انتظر {} ثانية قبل أن تحاول مجددًا"
+    },
     "Waiting": "في الانتظار",
     "Waiting for the page…": "في انتظار الصفحة…",
     "Wallpaper": "الخلفية",
@@ -8488,6 +8563,7 @@
     "{} MB": "{} م.ب",
     "{} Mbit/s": "{} ميغابت/ث",
     "{} Pictures": {
+      "zero": "لا صور",
       "one": "صورة واحدة",
       "two": "صورتان",
       "few": "{} صور",
@@ -8540,6 +8616,7 @@
     "{} app. It opens in a window of its own.": "تطبيق {}. يُفتح في نافذة خاصة به.",
     "{} app. {} In the installed system, it is shown in this window.": "تطبيق {}. {} في النظام المكتمل تراه في هذه النافذة.",
     "{} apps": {
+      "zero": "لا تطبيقات",
       "one": "تطبيق واحد",
       "two": "تطبيقان",
       "few": "{} تطبيقات",
@@ -8596,12 +8673,14 @@
     "{} cannot run here": "لا يمكن تشغيل {} هنا",
     "{} changed": "تغيّر {}",
     "{} changes are waiting.": {
+      "zero": "لا تغييرات في الانتظار.",
       "one": "تغيير واحد في الانتظار.",
       "two": "تغييران في الانتظار.",
       "few": "{} تغييرات في الانتظار.",
       "other": "{} تغييرًا في الانتظار."
     },
     "{} channels": {
+      "zero": "لا قنوات",
       "two": "قناتان",
       "few": "{} قنوات",
       "other": "{} قناة"
@@ -8613,6 +8692,7 @@
       "other": "{} جهة اتصال"
     },
     "{} contacts": {
+      "zero": "لا جهات اتصال",
       "one": "جهة اتصال واحدة",
       "two": "جهتا اتصال",
       "few": "{} جهات اتصال",
@@ -8620,13 +8700,19 @@
     },
     "{} copied. You can paste it anywhere.": "تم نسخ {}. الصقه في أي مكان.",
     "{} copies": {
+      "zero": "لا نسخ",
       "one": "نسخة واحدة",
       "two": "نسختان",
       "few": "{} نسخ",
       "other": "{} نسخة"
     },
     "{} could not be downloaded": "تعذّر تنزيل {}",
-    "{} damaged items were left out": "تُركت {} عناصر تالفة",
+    "{} damaged items were left out": {
+      "one": "تُرك عنصر تالف واحد",
+      "two": "تُرك عنصران تالفان",
+      "few": "تُركت {} عناصر تالفة",
+      "other": "تُرك {} عنصرًا تالفًا"
+    },
     "{} has not decided yet.": "لم يقرر {} بعد.",
     "{} did not open": "لم يُفتح {}",
     "{} did not quit": "لم يُنهَ {}",
@@ -8645,12 +8731,19 @@
     "{} edited": "{} معدّلة",
     "{} empty": "{} فارغ",
     "{} entries were left out": {
+      "zero": "لم يُترك أي عنصر",
       "one": "تُرك عنصر واحد",
       "two": "تُرك عنصران",
       "few": "تُركت {} عناصر",
       "other": "تُرك {} عنصرًا"
     },
-    "{} events": "{} أحداث",
+    "{} events": {
+      "zero": "لا أحداث",
+      "one": "حدث واحد",
+      "two": "حدثان",
+      "few": "{} أحداث",
+      "other": "{} حدثًا"
+    },
     "{} file": {
       "one": "ملف واحد",
       "other": "{} ملف"
@@ -8659,8 +8752,15 @@
       "one": "فُحص ملف واحد.",
       "other": "فُحص {} ملف."
     },
-    "{} files": "{} ملفات",
+    "{} files": {
+      "zero": "لا ملفات",
+      "one": "ملف واحد",
+      "two": "ملفان",
+      "few": "{} ملفات",
+      "other": "{} ملفًا"
+    },
     "{} files checked.": {
+      "zero": "لم يُفحص أي ملف.",
       "two": "فُحص ملفان.",
       "few": "فُحصت {} ملفات.",
       "other": "فُحص {} ملفًا."
@@ -8757,9 +8857,19 @@
       "few": "{} عناصر",
       "other": "{} عنصرًا"
     },
-    "{} items are": "{} عنصر الآن",
+    "{} items are": {
+      "one": "عنصر واحد الآن",
+      "two": "عنصران الآن",
+      "few": "{} عناصر الآن",
+      "other": "{} عنصرًا الآن"
+    },
     "{} items are not files or folders, so they are not in this archive.": "{} من العناصر ليست ملفات ولا مجلدات، لذا فهي ليست في هذا الأرشيف.",
-    "{} items are now in {}": "{} عنصر الآن في {}",
+    "{} items are now in {}": {
+      "one": "عنصر واحد الآن في {2}",
+      "two": "عنصران الآن في {2}",
+      "few": "{1} عناصر الآن في {2}",
+      "other": "{1} عنصرًا الآن في {2}"
+    },
     "{} items kept their rights.": {
       "one": "احتفظ عنصر واحد بصلاحياته.",
       "two": "احتفظ عنصران بصلاحياتهما.",
@@ -8802,7 +8912,12 @@
     "{} miles": "{} ميل",
     "{} min": "{} د",
     "{} min ago": "منذ {} د",
-    "{} minutes": "{} دقيقة",
+    "{} minutes": {
+      "one": "دقيقة واحدة",
+      "two": "دقيقتان",
+      "few": "{} دقائق",
+      "other": "{} دقيقة"
+    },
     "{} errors were found and repaired": {
       "one": "عُثر على خطأ واحد وأُصلح",
       "two": "عُثر على خطأين وأُصلحا",
@@ -8817,14 +8932,30 @@
       "few": "{} أحداث أخرى",
       "other": "{} حدثًا آخر"
     },
-    "{} more files": "{} ملفات أخرى",
+    "{} seconds": {
+      "one": "ثانية واحدة",
+      "two": "ثانيتان",
+      "few": "{} ثوانٍ",
+      "other": "{} ثانية"
+    },
+    "{} more files": {
+      "one": "ملف آخر",
+      "two": "ملفان آخران",
+      "few": "{} ملفات أخرى",
+      "other": "{} ملفًا آخر"
+    },
     "{} more messages": {
       "one": "رسالة أخرى",
       "two": "رسالتان أخريان",
       "few": "{} رسائل أخرى",
       "other": "{} رسالة أخرى"
     },
-    "{} more minutes": "بقيت {} دقائق",
+    "{} more minutes": {
+      "one": "بقيت دقيقة واحدة",
+      "two": "بقيت دقيقتان",
+      "few": "بقيت {} دقائق",
+      "other": "بقيت {} دقيقة"
+    },
     "{} more pages. Open the file to see them.": {
       "one": "صفحة أخرى. افتح الملف لتراها.",
       "two": "صفحتان أخريان. افتح الملف لتراهما.",
@@ -8844,6 +8975,7 @@
       "other": "{} رسالة جديدة"
     },
     "{} new messages": {
+      "zero": "لا رسائل جديدة",
       "one": "رسالة جديدة",
       "two": "رسالتان جديدتان",
       "few": "{} رسائل جديدة",
@@ -8856,6 +8988,7 @@
       "other": "{} ملاحظة"
     },
     "{} notes were saved": {
+      "zero": "لم تُحفظ أي ملاحظة",
       "one": "حُفظت ملاحظة واحدة",
       "two": "حُفظت ملاحظتان",
       "few": "حُفظت {} ملاحظات",
@@ -8881,18 +9014,25 @@
     "{} of {}{}": "{} من {}{}",
     "{} on and off, {} and {} in steps. {} It also works on the locked screen.": "{} للتشغيل والإيقاف، و{} و{} للتدرّج. {} ويعمل أيضًا على شاشة القفل.",
     "{} on the disk": "{} على القرص",
-    "{} packages were updated": "حُدّثت {} حزمة",
+    "{} packages were updated": {
+      "one": "حُدّثت حزمة واحدة",
+      "two": "حُدّثت حزمتان",
+      "few": "حُدّثت {} حزم",
+      "other": "حُدّثت {} حزمة"
+    },
     "{} page so far": {
       "one": "صفحة واحدة حتى الآن",
       "other": "{} صفحة حتى الآن"
     },
     "{} pages are ready": {
+      "zero": "لا صفحات جاهزة",
       "one": "صفحة واحدة جاهزة",
       "two": "صفحتان جاهزتان",
       "few": "{} صفحات جاهزة",
       "other": "{} صفحة جاهزة"
     },
     "{} pages so far": {
+      "zero": "لا صفحات حتى الآن",
       "two": "صفحتان حتى الآن",
       "few": "{} صفحات حتى الآن",
       "other": "{} صفحة حتى الآن"
@@ -8918,6 +9058,7 @@
       "other": "{1} جزءًا من النظام"
     },
     "{} parts of the system were updated": {
+      "zero": "لم يُحدّث أي جزء من النظام",
       "two": "حُدّث جزءان من النظام",
       "few": "حُدّثت {} أجزاء من النظام",
       "other": "حُدّث {} جزءًا من النظام"
@@ -8952,6 +9093,7 @@
       "other": "توجد {} من الصور والتسجيلات على سطح المكتب"
     },
     "{} pictures were saved": {
+      "zero": "لم تُحفظ أي صورة",
       "one": "حُفظت صورة واحدة",
       "two": "حُفظت صورتان",
       "few": "حُفظت {} صور",
@@ -8965,21 +9107,34 @@
     },
     "{} now plays to the chosen device.": "يشغّل {} الصوت على الجهاز المختار الآن.",
     "{} plays to “{}” and not to the device that you have chosen.": "يشغّل {} الصوت على «{}» وليس على الجهاز الذي اخترته.",
-    "{} processes": "{} عملية",
+    "{} processes": {
+      "one": "عملية واحدة",
+      "two": "عمليتان",
+      "few": "{} عمليات",
+      "other": "{} عملية"
+    },
     "{} programs are still running and will then end.": {
       "two": "ما زال برنامجان يعملان وسيتوقفان عندها.",
       "few": "ما زالت {} برامج تعمل وستتوقف عندها.",
       "other": "ما زال عدد من البرامج يعمل ({}) وسيتوقف عندها."
     },
-    "{} ratings": "{} تقييمًا",
+    "{} ratings": {
+      "zero": "لا تقييمات",
+      "one": "تقييم واحد",
+      "two": "تقييمان",
+      "few": "{} تقييمات",
+      "other": "{} تقييمًا"
+    },
     "{} received, {} sent": "استُلم {}، وأُرسل {}",
     "{} recent files": {
+      "zero": "لا ملفات أخيرة",
       "one": "ملف أخير واحد",
       "two": "ملفان أخيران",
       "few": "{} ملفات أخيرة",
       "other": "{} ملفًا أخيرًا"
     },
     "{} reminders": {
+      "zero": "لا تذكيرات",
       "one": "تذكير واحد",
       "two": "تذكيران",
       "few": "{} تذكيرات",
@@ -8994,6 +9149,7 @@
     "{} remove": "{} إزالة",
     "{} replaced": "استُبدل {}",
     "{} results were removed.": {
+      "zero": "لم تُزل أي نتيجة.",
       "one": "أُزيلت نتيجة واحدة.",
       "two": "أُزيلت نتيجتان.",
       "few": "أُزيلت {} نتائج.",
@@ -9003,13 +9159,19 @@
     "{} redirects to another server, {}": "يحيل {} إلى خادم آخر، {}",
     "{} redirects to another server, {}. Enter that one as the server if you trust it": "يحيل {} إلى خادم آخر، {}. أدخله كخادم إذا كنت تثق به",
     "{} shared part, up to {}": "جزء مشترك واحد ({})، حتى {}",
-    "{} shared parts, up to {}": "{} أجزاء مشتركة، حتى {}",
+    "{} shared parts, up to {}": {
+      "one": "جزء مشترك واحد، حتى {2}",
+      "two": "جزءان مشتركان، حتى {2}",
+      "few": "{1} أجزاء مشتركة، حتى {2}",
+      "other": "{1} جزءًا مشتركًا، حتى {2}"
+    },
     "{} signal": "إشارة {}",
     "{} song": {
       "one": "أغنية واحدة",
       "other": "{} أغنية"
     },
     "{} songs": {
+      "zero": "لا أغانٍ",
       "one": "أغنية واحدة",
       "two": "أغنيتان",
       "few": "{} أغانٍ",
@@ -9022,6 +9184,7 @@
       "other": "{} أغنية في قائمة التشغيل"
     },
     "{} steps": {
+      "zero": "لا خطوات",
       "one": "خطوة واحدة",
       "two": "خطوتان",
       "few": "{} خطوات",
@@ -9069,6 +9232,7 @@
       "other": "{} نسخة"
     },
     "{} versions": {
+      "zero": "لا نسخ",
       "one": "نسخة واحدة",
       "two": "نسختان",
       "few": "{} نسخ",
@@ -9112,7 +9276,13 @@
     "{}, {} dpi": "{}، {} نقطة في البوصة",
     "{}, {} h {} min": "{}، {} س {} د",
     "{}, {} min": "{}، {} د",
-    "{}, {} threads": "{}، {} خيطًا",
+    "{} threads": {
+      "one": "خيط واحد",
+      "two": "خيطان",
+      "few": "{} خيوط",
+      "other": "{} خيطًا"
+    },
+    "Wired connection {}": "الاتصال السلكي {}",
     "{}, {}on Debian 13 without a graphics card{}": "{}، {}على ديبيان 13 بدون بطاقة رسومات{}",
     "{}-day forecast": "توقعات {} أيام",
     "{}. Changes to the next one": "{}. ينتقل إلى التالي",
@@ -9264,7 +9434,10 @@
     "Its certificate is for another name.": "شهادته صادرة لاسم آخر.",
     "Its certificate is not valid today. Is the date of this computer correct?": "شهادته غير صالحة اليوم. هل تاريخ هذا الحاسوب صحيح؟",
     "There is not enough free space. A copy is made and checked before the old files are deleted. This requires {}, and {} are free": "لا توجد مساحة فارغة كافية. تُنشأ نسخة وتُفحص قبل حذف الملفات القديمة. يلزم {}، والمتاح {}",
-    "{t}. The password of a parent adds {} more minutes": "{}. تضيف كلمة سر أحد الوالدين {} دقيقة أخرى",
+    "{t}. The password of a parent adds {} more minutes": {
+      "few": "{1}. تضيف كلمة سر أحد الوالدين {2} دقائق أخرى",
+      "other": "{1}. تضيف كلمة سر أحد الوالدين {2} دقيقة أخرى"
+    },
     "{t}. Check the internet connection": "{}. تحقق من الاتصال بالإنترنت",
     "{t}. It may be turned off or disconnected.": "{}. قد يكون متوقفًا أو غير موصول.",
     "“{}” was not sent": "لم تُرسل «{}»",
@@ -9304,6 +9477,7 @@
       "other": "{} عائلة"
     },
     "{} styles": {
+      "zero": "لا أنماط",
       "two": "نمطان",
       "few": "{} أنماط",
       "many": "{} نمطًا",
@@ -9568,7 +9742,7 @@
       "one": "ملف واحد لا يفتحه إلا Windows",
       "two": "ملفان لا يفتحهما إلا Windows",
       "few": "{} ملفات لا يفتحها إلا Windows",
-      "other": "{} ملفًا لا يفتحها إلا Windows"
+      "other": "{} ملفًا لا يفتحه إلا Windows"
     },
     "Opening the folder…": "جارٍ فتح المجلد…",
     "{} more items follow the choice of the folder": {
@@ -9942,6 +10116,7 @@
     "One moment…": "لحظة واحدة…",
     "All files are correct": "جميع الملفات صحيحة",
     "{} files were compared.": {
+      "zero": "لم تُطابَق أي ملفات.",
       "one": "تمت مطابقة ملف واحد.",
       "two": "تمت مطابقة ملفين.",
       "few": "تمت مطابقة {} ملفات.",

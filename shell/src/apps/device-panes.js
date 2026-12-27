@@ -275,7 +275,7 @@ const nameOf = (facts) => [facts.maker, facts.model].filter(Boolean).join(' ') |
 export const factRows = (facts) =>
   [
     ['Computer', nameOf(facts)],
-    ['Processor', facts.processor && `${facts.processor}, ${facts.cores} threads`],
+    ['Processor', facts.processor && `${facts.processor} · ${facts.cores} threads`],
     ['Memory', `${memoryOf(facts)} GB`],
     [
       'Graphics',
