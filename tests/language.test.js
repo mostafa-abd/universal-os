@@ -203,6 +203,21 @@ test('what our own store says about its apps is translated', async () => {
   );
 });
 
+test('two sentences that are known are not taken for one with a long name', () => {
+  const look = makeDictionary('ar', {
+    'It is only for Windows. Use this instead: {}': 'هو لنظام Windows فقط. استخدم هذا: {}',
+    'This is {}': 'هذا هو {}',
+    'This is a page': 'هذه صفحة',
+    'Its data is here': 'بياناته هنا',
+  });
+  assert.equal(look('This is a page. Its data is here'), 'هذه صفحة. بياناته هنا');
+  assert.equal(
+    look('It is only for Windows. Use this instead: Ark. Its data is here'),
+    'هو لنظام Windows فقط. استخدم هذا: Ark. بياناته هنا',
+  );
+  assert.equal(look('This is Dr. Sam'), 'هذا هو Dr. Sam');
+});
+
 test('a name that begins with a number stays in one piece among Arabic words', () => {
   assert.equal(steady('يبدأ 7-Zip الآن'), 'يبدأ \u200e7-Zip الآن');
   assert.equal(steady('«2048Game»'), '«\u200e2048Game»');

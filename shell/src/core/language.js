@@ -18,6 +18,8 @@ const MOST_KEPT = 2000;
 
 /* ---------- Finding a translation ---------- */
 
+/** Between two sentences. */
+const SENTENCE = /(?<=[a-z)”]\.) (?=[A-Z“])/;
 const escaped = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const HOLE = /\{t?\}/;
 /** A size such as "21 GB", or a whole sentence. Nobody gives such a name to a file or an app. */
@@ -94,6 +96,19 @@ export function makeDictionary(id, words) {
   }
 
   const kept = new Map();
+  /** In as few parts as possible, and only when each of them is known. */
+  function bySentence(text) {
+    const all = text.split(SENTENCE);
+    for (let at = all.length - 1; at > 0; at -= 1) {
+      const first = all.slice(0, at).join(' ');
+      // Without its full stop, which could belong to a name.
+      const bare = look(first.slice(0, -1));
+      const begin = whole.get(first) ?? (bare && `${bare}.`);
+      const rest = begin && look(all.slice(at).join(' '));
+      if (rest) return `${begin} ${rest}`;
+    }
+    return null;
+  }
   function search(text) {
     if (whole.has(text)) return whole.get(text);
     let swallowed;
@@ -106,6 +121,10 @@ export function makeDictionary(id, words) {
           swallowed ??= [pattern, found.slice(1)];
           continue;
         }
+        // "This is a page. Its data is here": what we know as two sentences is not one with a long name.
+        const isOpen = (part, at) => SENTENCE.test(part) && !(pattern.turns[at] && look(part));
+        const said = found.slice(1).some(isOpen) && bySentence(text);
+        if (said) return said;
         return fill(pattern, found.slice(1));
       }
     if (text.endsWith('…')) {
@@ -116,11 +135,7 @@ export function makeDictionary(id, words) {
     // sentence is only translated as a whole: half of a text in another language helps nobody.
     if (/[^.]\.$/.test(text) && !text.includes(' · ')) {
       const found = look(text.slice(0, -1));
-      if (found) return `${found}.`;
-      const said = text
-        .split(/(?<=[a-z)”]\.) (?=[A-Z“])/)
-        .map((one, _, all) => all.length > 1 && look(one));
-      return said.every(Boolean) ? said.join(' ') : null;
+      return found ? `${found}.` : bySentence(text);
     }
     // "Videos › Screen Recordings": the way to a folder. What the person has named stays.
     if (text.includes(' › ') && !text.includes(' · ')) {
