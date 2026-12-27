@@ -369,8 +369,23 @@ pub fn room(folder: &Path) -> u64 {
     if unsafe { libc::statvfs(c_path(folder).as_ptr(), &mut about) } == 0 { about.f_bavail * about.f_frsize } else { 0 }
 }
 
-/// Programs that have a file of this folder open, or work in it.
+/// Programs that have a file of this folder open, or work in it. A program that is only being started has
+/// for a moment everything open that this one has, and one that ends needs a moment as well. So whoever is
+/// there has to be there for longer.
 pub fn users(folder: &Path) -> Vec<String> {
+    let mut found = users_now(folder);
+    for _ in 0..10 {
+        if found.is_empty() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+        let now = users_now(folder);
+        found.retain(|name| now.contains(name));
+    }
+    found
+}
+
+fn users_now(folder: &Path) -> Vec<String> {
     let me = std::process::id().to_string();
     let mut found: Vec<String> = Vec::new();
     for entry in fs::read_dir("/proc").into_iter().flatten().flatten() {
@@ -531,6 +546,10 @@ pub mod tests {
     fn a_program_that_works_in_a_folder_is_named() {
         let top = folder("users");
         assert!(users(&top).is_empty());
+        // One that is gone in a moment does not count.
+        let mut short = std::process::Command::new("sleep").arg("0.15").current_dir(&top).spawn().unwrap();
+        assert!(!users_now(&top).is_empty() && users(&top).is_empty());
+        short.wait().unwrap();
         let mut child = std::process::Command::new("sleep").arg("20").current_dir(&top).spawn().unwrap();
         let found = users(&top);
         let _ = child.kill();
