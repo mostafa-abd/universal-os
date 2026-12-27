@@ -777,8 +777,8 @@ def little_memory(machine):
     machine.close_all()
     end = used()
     print(f'  in use: {begin} MB, with 11 windows {full} MB, and {end} MB after they were closed')
-    check('the desktop needs little memory', begin < 460, begin)
-    check('11 windows need little memory', full < 550, full)
+    check('the desktop needs little memory', begin < 480, begin)
+    check('11 windows need little memory', full < 570, full)
     check('closed windows give their memory back', end < begin + 60, end)
     check('nothing for sound runs before it is needed', not machine.run('pgrep -f [a]udio.mojom.AudioService || true').strip())
 
@@ -1196,7 +1196,7 @@ def pdf(machine):
     window = machine.page(f'return {is_open}', 40)
     check('a PDF opens', bool(window), window)
     time.sleep(4)
-    places = places_of(machine, 'pdf-1')
+    places = places_of(machine, 'pdf-1', 70)
     check('its page is drawn', set(places) == set(COLORS), places)
     red, blue = places['red'], places['blue']
     wide = red[2] - red[0]
@@ -1231,7 +1231,7 @@ def pdf(machine):
 
     # A text beside the red square. The page is smaller by then.
     tool('add a text box', '4')
-    places = places_of(machine, 'pdf-5')
+    places = places_of(machine, 'pdf-5', 70)
     red = places.get('red', red)
     wide = red[2] - red[0]
     x, y = middle(red)
@@ -1436,8 +1436,9 @@ def is_near(dot, name):
     return all(abs(part - wanted) < 14 for part, wanted in zip(dot, COLORS[name]))
 
 
-def places_of(machine, shot):
-    """Where each color is on the display, as (left, top, right, bottom)."""
+def places_of(machine, shot, size=None):
+    """Where each color is on the display, as (left, top, right, bottom). What is not larger than `size` is
+    looked for only near most of the color, because the calendar and the weather have some of it too."""
     machine.shot(shot)
     time.sleep(1)
     with Image.open(f'{machine.folder}/{shot}.png') as image:
@@ -1445,6 +1446,9 @@ def places_of(machine, shot):
         found = {}
         for name in COLORS:
             dots = [(x, y) for y in range(0, image.height, 4) for x in range(0, image.width, 4) if is_near(image.getpixel((x, y)), name)]
+            if size and dots:
+                x, y = (sorted(dot[i] for dot in dots)[len(dots) // 2] for i in (0, 1))
+                dots = [dot for dot in dots if abs(dot[0] - x) < size and abs(dot[1] - y) < size]
             if len(dots) > 50:
                 found[name] = (min(x for x, _ in dots), min(y for _, y in dots), max(x for x, _ in dots), max(y for _, y in dots))
         return found

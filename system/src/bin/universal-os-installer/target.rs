@@ -56,7 +56,7 @@ fn grub(with_windows: bool) -> String {
          GRUB_TIMEOUT_STYLE={style}\n\
          GRUB_TIMEOUT={seconds}\n\
          GRUB_DISTRIBUTOR=\"Universal OS\"\n\
-         GRUB_CMDLINE_LINUX_DEFAULT=\"quiet splash loglevel=3 udev.log_level=3 vt.global_cursor_default=0 transparent_hugepage=madvise\"\n\
+         GRUB_CMDLINE_LINUX_DEFAULT=\"quiet splash loglevel=3 udev.log_level=3 vt.global_cursor_default=0\"\n\
          GRUB_GFXPAYLOAD_LINUX=keep\n\
          GRUB_DISABLE_RECOVERY=true\n\
          GRUB_DISABLE_OS_PROBER=true\n"
