@@ -390,6 +390,16 @@ fn put_aside(top: &Path, person: &Person, start: &Path, with_android: bool) -> A
     keep_content(&place, &home, person)
 }
 
+/// When this stops at a mistake, all is as it was before. Otherwise notes and all else that was made
+/// could lie only in what was put aside, and that is deleted by the next reset.
+fn reset_settings(top: &Path, person: &Person, start: &Path, with_android: bool) -> Answer<()> {
+    put_aside(top, person, start, with_android).inspect_err(|_| {
+        if let Err(problem) = take_back(top, person) {
+            eprintln!("What was put aside stays there: {problem}");
+        }
+    })
+}
+
 /// A name that is free in this folder, for something that cannot go to where it belongs.
 fn free_name(folder: &Path, name: &str) -> PathBuf {
     let names = (1..).map(|number| if number == 1 { format!("{name}.since-reset") } else { format!("{name}.since-reset-{number}") });
@@ -476,7 +486,7 @@ pub fn run_reset(facts: &Facts) -> bool {
     let done = match what {
         "settings" => person(user).and_then(|person| {
             forget_earlier(&aside_of(&person.name), &note(), &mut next)?;
-            put_aside(top, &person, start, person.user == FIRST)
+            reset_settings(top, &person, start, person.user == FIRST)
         }),
         "undo" => person(user).and_then(|person| take_back(top, &person)),
         "everything" => fs::read_to_string("/etc/passwd").map_err(say).and_then(|passwd| {
@@ -586,6 +596,22 @@ mod tests {
         assert_eq!(read("mona/.local/share/Trash/files/Old.txt").as_deref(), Some("old"));
         assert_eq!(read(".universal-os-android/data").as_deref(), Some("android"));
         assert!(!top.join(BEFORE).join("mona").exists());
+        fs::remove_dir_all(top).unwrap();
+    }
+
+    #[test]
+    fn a_reset_that_fails_changes_nothing() {
+        let (top, omar) = neighbours("fails");
+        let home = top.join("omar");
+        fs::write(home.join(".config/app"), "mine").unwrap();
+        // The first files are there, and then notes have no folder to go to.
+        fs::write(top.join("skel/.local"), "").unwrap();
+        for _ in 0..2 {
+            assert!(reset_settings(&top, &omar, &top.join("skel"), false).is_err());
+            assert_eq!(fs::read_to_string(home.join(DESKTOP).join("notes.json")).unwrap(), "omar");
+            assert_eq!(fs::read_to_string(home.join(".config/app")).unwrap(), "mine");
+            assert!(!top.join(BEFORE).join("omar").exists());
+        }
         fs::remove_dir_all(top).unwrap();
     }
 
