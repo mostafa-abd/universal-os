@@ -16,6 +16,7 @@ import {
   describeDisk,
   describeNetwork,
   hasWindows,
+  modeFor,
   problemWith,
   requestFor,
   sampleDisks,
@@ -63,7 +64,8 @@ const FOR_PASSWORDS = ['us', 'gb', 'fr', 'de', 'es', 'tr', 'it', 'pt'];
 
 const fresh = () => ({
   disk: null,
-  mode: 'whole',
+  /** 'replace', 'whole' or 'beside', and '' while it is not decided. */
+  mode: '',
   confirmed: false,
   name: '',
   user: '',
@@ -187,7 +189,7 @@ const pages = {
     text: 'No disk is changed until you confirm it at the end.',
     html: diskList(),
     next: 'Continue',
-    ready: Boolean(chosenDisk()) && (answers.mode !== 'replace' || moveReady()),
+    ready: Boolean(chosenDisk() && answers.mode) && (answers.mode !== 'replace' || moveReady()),
   }),
 
   ...movePages,
@@ -654,10 +656,13 @@ export const setup = {
       },
       'setup:disk': (id) => {
         answers.disk = id;
-        // Erasing is the only way that works on every disk, and the last page asks about it.
-        answers.mode = 'whole';
+        answers.mode = modeFor(chosenDisk());
         forgetMove();
+        if (answers.mode === 'replace') lookAtWindows();
         draw();
+        // What is still to be decided is below the disks.
+        if (!answers.mode)
+          $('[data-action="setup:mode"]:last-of-type')?.scrollIntoView({ block: 'nearest' });
       },
       'setup:updates': () => {
         answers.updates = !wantsUpdates();
@@ -668,6 +673,7 @@ export const setup = {
         draw();
       },
       'setup:mode': (mode) => {
+        if (mode === answers.mode) return;
         answers.mode = mode;
         if (mode === 'replace') lookAtWindows();
         draw();

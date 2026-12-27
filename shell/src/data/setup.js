@@ -90,14 +90,28 @@ export const hasWindows = ({ contents }) => contents.some((name) => name.startsW
 export const canReplace = ({ replace }) => !replace?.problem || Boolean(replace.back);
 
 /**
+ * What is chosen for a disk before the person decides. Where Windows is, it is what keeps the files.
+ * Only an empty disk is erased without being asked for it. Everything else is a question: ''.
+ */
+export function modeFor(disk) {
+  if (hasWindows(disk) && !disk.replace?.problem) return 'replace';
+  return isEmpty(disk) ? 'whole' : '';
+}
+
+/**
  * What is still chosen after the disks were read again. When the way that was chosen is not possible any
  * more, no disk is chosen: erasing never takes the place of another answer by itself.
  */
 export function choiceAfter(disk, mode) {
-  const isPossible = { whole: true, beside: disk?.beside?.free, replace: disk && canReplace(disk) };
+  const isPossible = {
+    '': true,
+    whole: true,
+    beside: disk?.beside?.free,
+    replace: disk && canReplace(disk),
+  };
   return disk && !disk.problem && isPossible[mode]
     ? { disk: disk.id, mode }
-    : { disk: null, mode: 'whole' };
+    : { disk: null, mode: '' };
 }
 
 /** What is on a disk, in a few words. */

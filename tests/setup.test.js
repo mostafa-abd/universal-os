@@ -11,6 +11,7 @@ import {
   describeDisk,
   describeNetwork,
   hasWindows,
+  modeFor,
   problemWith,
   requestFor,
   sampleDisks,
@@ -90,14 +91,23 @@ test('Windows can be replaced once, and after that the way back stays open', () 
 });
 
 test('erasing never takes the place of another answer', () => {
-  const none = { disk: null, mode: 'whole' };
-  for (const mode of ['whole', 'replace'])
+  const none = { disk: null, mode: '' };
+  for (const mode of ['whole', 'replace', ''])
     assert.deepEqual(choiceAfter(windows, mode), { disk: windows.id, mode });
   const replace = { problem: 'Windows is hibernated', back: false };
   assert.deepEqual(choiceAfter({ ...windows, replace }, 'replace'), none);
   assert.deepEqual(choiceAfter({ ...windows, beside: { free: 0 } }, 'beside'), none);
   assert.deepEqual(choiceAfter({ ...windows, problem: 'It is in use' }, 'whole'), none);
   assert.deepEqual(choiceAfter(undefined, 'replace'), none);
+});
+
+test('only an empty disk is erased without a decision, and Windows is replaced with its files kept', () => {
+  assert.equal(modeFor(windows), 'replace');
+  assert.equal(modeFor(empty), 'whole');
+  const replace = { problem: 'Windows is hibernated', back: false };
+  assert.equal(modeFor({ ...windows, replace }), '');
+  assert.equal(modeFor({ ...empty, contents: ['Files'] }), '');
+  assert.equal(modeFor({ ...empty, contents: ['A Linux system', 'Files'] }), '');
 });
 
 test('disks are described in a few words', () => {
