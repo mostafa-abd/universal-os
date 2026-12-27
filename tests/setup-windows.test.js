@@ -3,6 +3,9 @@ import { test } from 'node:test';
 
 /** The installer is asked, and the test answers when it wants to. */
 const asked = [];
+/** Those that hear what is typed. */
+const listeners = [];
+const typed = (event) => listeners.forEach((listener) => listener(event));
 const dialog = { isConnected: true, focus() {}, querySelector: () => null };
 const layer = { classList: { toggle() {} }, removeAttribute() {}, querySelector: () => dialog };
 class Observer {
@@ -16,7 +19,7 @@ Object.assign(globalThis, {
   CSS: { supports: () => false },
   matchMedia: () => ({ matches: true, addEventListener() {} }),
   document: {
-    addEventListener() {},
+    addEventListener: (name, listener) => name === 'input' && listeners.push(listener),
     querySelector: (name) => ({ '#layer': layer, '#layer > .dialog': dialog })[name] ?? null,
     querySelectorAll: () => [],
     documentElement: { dataset: {}, style: { setProperty() {} } },
@@ -123,4 +126,54 @@ test('while Windows gets its place back, nothing else can be chosen, and the end
   (await next('install.look')).refuse(new Error('Something else'));
   await pause();
   assert.match(page(), /The disk is in use/);
+});
+
+const hint = () => /class="setup-hint"[^>]*>([^<]*)</.exec(setup.render().footer)?.[1] ?? '';
+const canGoOn = () => !/data-action="setup:next"[^>]* disabled/.test(setup.render().footer);
+async function openDisks(...disks) {
+  runAction('setup:cancel');
+  asked.length = 0;
+  while (setup.render().page !== 'disk') runAction('setup:next');
+  await answer('install.disks', disks);
+}
+
+test('a name with capital letters is accepted when the page is left', async () => {
+  await openDisks(disk('one', false));
+  await answer('install.look', looked(false));
+  while (setup.render().page !== 'user') runAction('setup:next');
+  const type = (key, value) =>
+    typed({ target: { dataset: { setup: key }, value, closest: () => null } });
+  type('user', 'Mostafa');
+  type('name', 'Mostafa');
+  type('host', 'Mostafa ');
+  type('password', 'long enough');
+  type('again', 'long enough');
+  runAction('setup:next');
+  assert.equal(setup.render().page, 'key');
+  runAction('setup:back');
+  assert.match(page(), /data-setup="host"[^>]* value="mostafa"/);
+});
+
+test('the only disk with Windows is chosen by itself', async () => {
+  await openDisks(disk('one', false));
+  assert.deepEqual([canGoOn(), hint()], [false, 'Looking at the partitions…']);
+  await answer('install.look', looked(false));
+  assert.deepEqual([canGoOn(), hint()], [true, '']);
+});
+
+test('a button that does nothing yet says what it waits for', async () => {
+  const other = { ...disk('two', false), contents: ['Files'] };
+  await openDisks(disk('one', false), other);
+  assert.deepEqual([canGoOn(), hint()], [false, 'Choose a disk to continue.']);
+  runAction('setup:disk', 'two');
+  assert.deepEqual([canGoOn(), hint()], [false, 'Choose the type of installation.']);
+  runAction('setup:mode', 'whole');
+  assert.deepEqual([canGoOn(), hint()], [true, '']);
+  // Another click on the same disk changes nothing.
+  runAction('setup:disk', 'two');
+  assert.ok(canGoOn());
+  runAction('setup:disk', 'one');
+  (await next('install.look')).refuse(new Error('It cannot be read'));
+  await pause();
+  assert.deepEqual([canGoOn(), hint()], [false, 'The reason is explained above.']);
 });

@@ -75,6 +75,18 @@ export function forgetMove() {
 
 /** Whether the installation can go on with the partition that was chosen. */
 export const moveReady = () => Boolean(windows() && !windows().problem && !move.busy);
+/** Why it cannot go on yet, in a few words beside the buttons. */
+export function moveHint() {
+  if (move.busy) return 'Windows is being restored…';
+  if (move.problem || windows()?.problem) return 'The reason is explained above.';
+  return move.looked ? '' : 'Looking at the partitions…';
+}
+/** The same for the last question. */
+export function roomHint() {
+  if (move.roomProblem) return 'The reason is explained above.';
+  if (!move.room) return 'Calculating…';
+  return move.room.fits ? '' : 'More space is required.';
+}
 export const moveAnswers = () => ({ windows: move.windows, moving: movingFor(move) });
 /** Until this is over, nothing else on the page can be chosen. */
 export const isRestoring = () => move.busy;

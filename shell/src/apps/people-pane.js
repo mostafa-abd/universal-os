@@ -4,7 +4,7 @@ import { registerActions, runAction } from '../core/actions.js';
 import { $, esc, on } from '../core/dom.js';
 import { prefs, saveAll } from '../core/prefs.js';
 import { call, installed } from '../core/system.js';
-import { problemWithPassword, suggestUser } from '../data/setup.js';
+import { problemWithPassword, suggestUser, systemNameOf } from '../data/setup.js';
 import { avatar } from '../art/icons.js';
 import { hueOfPerson, initialsOf, knownAccount, loadAccount } from '../shell/account.js';
 import { ownFace, signs, usePhoto, useSign } from '../shell/face.js';
@@ -171,7 +171,10 @@ function askAdd() {
 
 async function submitAdd(form) {
   const field = (id) => $(`#${id}`, form);
-  const [name, user] = [field('person-name').value.trim(), field('person-user').value.trim()];
+  const [name, user] = [
+    field('person-name').value.trim(),
+    systemNameOf(field('person-user').value),
+  ];
   const next = field('person-password').value;
   if (!/^[a-z]([a-z0-9-]{0,29}[a-z0-9])?$/.test(user))
     return refuse(

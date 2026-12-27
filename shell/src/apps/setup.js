@@ -11,9 +11,12 @@ import { country } from '../core/region.js';
 import { call, installed, onStatus, onSystem, status, system } from '../core/system.js';
 import { iconFor } from '../data/apps.js';
 import {
+  SHORTEST_PASSWORD,
+  asSystemName,
   canReplace,
   choiceAfter,
   describeDisk,
+  firstChoice,
   describeNetwork,
   hasWindows,
   modeFor,
@@ -22,6 +25,7 @@ import {
   sampleDisks,
   sampleNetworks,
   sizeOf,
+  systemNameOf,
   stepsFor,
   suggestUser,
   updateNews,
@@ -47,11 +51,13 @@ import {
   isRestoring,
   lookAtWindows,
   moveAnswers,
+  moveHint,
   movePages,
   countRoom,
   moveReady,
   lacksRoom,
   roomFits,
+  roomHint,
   roomPart,
   windowsPart,
 } from './setup-move.js';
@@ -190,6 +196,7 @@ const pages = {
     html: diskList(),
     next: 'Continue',
     ready: Boolean(chosenDisk() && answers.mode) && (answers.mode !== 'replace' || moveReady()),
+    hint: diskHint(),
   }),
 
   ...movePages,
@@ -201,7 +208,11 @@ const pages = {
       group(
         field('name', 'Your name', { autocomplete: 'off', maxlength: 64 }),
         field('user', 'Account name', { maxlength: 31, detail: 'The name of your home folder' }),
-        field('password', 'Password', { type: 'password', maxlength: 128 }),
+        field('password', 'Password', {
+          type: 'password',
+          maxlength: 128,
+          detail: `At least ${SHORTEST_PASSWORD} characters`,
+        }),
         field('again', 'Repeat the password', { type: 'password', maxlength: 128 }),
       ) +
       group(
@@ -259,6 +270,7 @@ const pages = {
         ),
       next: warning.button,
       ready: canStart(),
+      hint: startHint(),
       danger: true,
     };
   },
@@ -421,10 +433,22 @@ function diskList() {
 const again = () =>
   `<div class="setting-end"><button class="text-button" ${on('setup:look')} ${isRestoring() ? 'disabled' : ''}>Look Again</button></div>`;
 
+/** A button that does nothing yet always says what it waits for. */
+function diskHint() {
+  if (!state.disks) return '';
+  if (!chosenDisk()) return 'Choose a disk to continue.';
+  if (!answers.mode) return 'Choose the type of installation.';
+  return answers.mode === 'replace' ? moveHint() : '';
+}
+
+const startHint = () =>
+  (answers.mode === 'replace' && roomHint()) ||
+  (answers.confirmed ? '' : 'Select the confirmation above.');
+
 /* ---------- Window ---------- */
 
 function render() {
-  const { title, text, html, next, ready = true, danger } = pages[state.step]();
+  const { title, text, html, next, ready = true, hint, danger } = pages[state.step]();
   const place = stepsFor(answers).indexOf(state.step);
   const back = place > 0 ? `<button class="text-button" ${on('setup:back')}>Back</button>` : '';
   const leave = state.isStart ? 'Try Without Installing' : 'Cancel';
@@ -438,7 +462,9 @@ function render() {
   const problem =
     state.problem && ['user', 'key'].includes(state.step)
       ? `<p class="setting-problem" role="alert">${esc(state.problem)}</p>`
-      : '';
+      : hint && !ready
+        ? `<span class="setup-hint" role="status">${hint}</span>`
+        : '';
   return {
     className: 'setup',
     title: 'Install Universal OS',
@@ -487,7 +513,11 @@ async function loadDisks() {
   } catch (error) {
     state.problem = error.message;
   }
-  Object.assign(answers, choiceAfter(chosenDisk(), answers.mode));
+  // Only at the first look. What is not possible any more is never replaced by another answer.
+  const choice = answers.disk
+    ? choiceAfter(chosenDisk(), answers.mode)
+    : firstChoice(state.disks ?? []);
+  Object.assign(answers, choice);
   const disk = chosenDisk();
   // The partitions can be others than before.
   if (answers.mode === 'replace' && disk) await lookAtWindows();
@@ -564,6 +594,8 @@ async function follow() {
 
 function next() {
   welcomed();
+  if (state.step === 'user')
+    Object.assign(answers, { user: systemNameOf(answers.user), host: systemNameOf(answers.host) });
   if (['user', 'key'].includes(state.step)) {
     const problem =
       state.step === 'user'
@@ -623,6 +655,14 @@ function onInput({ target }) {
   }
   if (key === 'region') return useRegion(target.value);
   const wasSuggested = answers.user === suggestUser(answers.name);
+  if (['user', 'host'].includes(key)) {
+    const fitting = asSystemName(target.value);
+    if (fitting !== target.value) {
+      const place = target.selectionStart;
+      target.value = fitting;
+      target.setSelectionRange?.(place, place);
+    }
+  }
   answers[key] = target.value;
   if (key === 'name' && wasSuggested) {
     answers.user = suggestUser(answers.name);
@@ -639,6 +679,8 @@ export const setup = {
       'setup:cancel': () => {
         welcomed();
         answers = fresh();
+        // The next time begins with a new look at the disks.
+        state.disks = null;
         forgetMove();
         goTo('language');
         runAction('window:close', 'setup');
@@ -655,6 +697,8 @@ export const setup = {
         draw();
       },
       'setup:disk': (id) => {
+        // The disk that is chosen already keeps what was chosen for it.
+        if (id === answers.disk) return;
         answers.disk = id;
         answers.mode = modeFor(chosenDisk());
         forgetMove();

@@ -58,6 +58,11 @@ export function suggestUser(name) {
   return (plain.split(/[ -]+/)[0] ?? '').replace(/^[0-9]+/, '').slice(0, 31);
 }
 
+/** Account and computer names have only small letters and no spaces, so nobody has to know that. */
+export const asSystemName = (text) => text.toLowerCase().replace(/[ _]/g, '-');
+/** The same when the typing is over: a space at the end is no part of the name. */
+export const systemNameOf = (text) => asSystemName(text).replace(/^-+|-+$/g, '');
+
 /** The first thing that is wrong with these answers, or an empty text. */
 export function problemWith({ name, user, password, again, host }) {
   if (!name.trim()) return 'Enter your name.';
@@ -96,6 +101,18 @@ export const canReplace = ({ replace }) => !replace?.problem || Boolean(replace.
 export function modeFor(disk) {
   if (hasWindows(disk) && !disk.replace?.problem) return 'replace';
   return isEmpty(disk) ? 'whole' : '';
+}
+
+/**
+ * The disk that is chosen before anybody chose one: the only one inside the computer, and only where
+ * Windows and its files are kept. A disk that would be erased is always chosen by the person.
+ */
+export function firstChoice(disks) {
+  const inside = disks.filter(({ removable }) => !removable);
+  const [disk] = inside;
+  return inside.length === 1 && !disk.problem && modeFor(disk) === 'replace'
+    ? { disk: disk.id, mode: 'replace' }
+    : { disk: null, mode: '' };
 }
 
 /**

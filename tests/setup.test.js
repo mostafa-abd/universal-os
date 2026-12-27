@@ -6,9 +6,11 @@ import { helps, helpsIn, settingsFrom } from '../shell/src/data/first-start.js';
 import { languages } from '../shell/src/data/languages.js';
 import { dayOf, problemWithLastGroup, sampleKey } from '../shell/src/data/recovery-key.js';
 import {
+  asSystemName,
   canReplace,
   choiceAfter,
   describeDisk,
+  firstChoice,
   describeNetwork,
   hasWindows,
   modeFor,
@@ -18,6 +20,7 @@ import {
   sizeOf,
   stepsFor,
   suggestUser,
+  systemNameOf,
   warningFor,
   work,
 } from '../shell/src/data/setup.js';
@@ -37,6 +40,14 @@ const answers = {
   host: 'universal-os',
 };
 const [windows, empty] = sampleDisks;
+
+test('capital letters and spaces in the name of the computer become what is allowed', () => {
+  const answers = { name: 'Mostafa', user: asSystemName('Mostafa'), password: 'long enough' };
+  for (const host of ['Mostafa', 'My Computer', 'OFFICE_2'])
+    assert.equal(problemWith({ ...answers, again: 'long enough', host: asSystemName(host) }), '');
+  assert.equal(asSystemName('My Computer'), 'my-computer');
+  assert.equal(systemNameOf(' Mostafa '), 'mostafa');
+});
 
 test('an account name is suggested from the name', () => {
   assert.equal(suggestUser('Mona Adel'), 'mona');
@@ -108,6 +119,18 @@ test('only an empty disk is erased without a decision, and Windows is replaced w
   assert.equal(modeFor({ ...windows, replace }), '');
   assert.equal(modeFor({ ...empty, contents: ['Files'] }), '');
   assert.equal(modeFor({ ...empty, contents: ['A Linux system', 'Files'] }), '');
+});
+
+test('only a disk where Windows is kept is chosen by itself, and only when there is no other', () => {
+  const none = { disk: null, mode: '' };
+  const stick = { ...empty, id: 'stick', removable: true };
+  assert.deepEqual(firstChoice([stick, windows]), { disk: windows.id, mode: 'replace' });
+  assert.deepEqual(firstChoice([windows, { ...empty, removable: false }]), none);
+  assert.deepEqual(firstChoice([{ ...empty, removable: false }]), none);
+  assert.deepEqual(firstChoice([{ ...windows, problem: 'It is in use' }]), none);
+  const replace = { problem: 'Windows is hibernated', back: false };
+  assert.deepEqual(firstChoice([{ ...windows, replace }]), none);
+  assert.deepEqual(firstChoice([]), none);
 });
 
 test('disks are described in a few words', () => {

@@ -561,6 +561,11 @@
 .setup-buttons .setting-problem {
   margin: 0 4px;
 }
+.setup-hint {
+  color: var(--text-soft);
+  font-size: 12px;
+  text-align: end;
+}
 .setup-buttons .text-button:disabled {
   opacity: 0.45;
 }
