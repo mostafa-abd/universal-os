@@ -19,6 +19,8 @@ use crate::xkb::{self, Gives};
 use serde_json::{json, Value};
 use std::collections::BTreeSet;
 use std::fs;
+use std::net::Shutdown;
+use std::os::unix::net::UnixStream;
 use std::path::PathBuf;
 use std::sync::{Condvar, Mutex, OnceLock};
 use std::time::{Duration, Instant};
@@ -499,6 +501,9 @@ fn apply(state: &mut State) -> Answer<()> {
     }
     let result = session::set_input(written(state.input(), waiting, environment));
     LISTENED.notify_all();
+    if ears(state.input.as_ref(), state.waiting) == Ears::Closed {
+        hang_up();
+    }
     result
 }
 
@@ -735,6 +740,23 @@ fn work_of(input: Option<&Input>, waiting: Waiting, button: &str) -> Option<Stri
     input?.buttons.iter().find(|(other, _)| other == button).map(|(_, act)| act.name(button))
 }
 
+/// The open line to the warden. Whoever holds it does not wait for the state.
+static LINE: Mutex<Option<UnixStream>> = Mutex::new(None);
+
+/// Nobody needs the buttons any more, so the warden stops listening now and not at the next press.
+/// Says whether a line was open.
+fn hang_up() -> bool {
+    let line = LINE.lock().unwrap().take();
+    line.map(|line| line.shutdown(Shutdown::Both)).is_some()
+}
+
+/// Asks the warden on a line that `hang_up` can close.
+fn open_line(door: &str, request: &Value) -> Answer<UnixStream> {
+    let line = socket::call(door, request)?;
+    *LINE.lock().unwrap() = Some(line.try_clone().map_err(|error| error.to_string())?);
+    Ok(line)
+}
+
 /// Hears from the warden, which has the right to listen to a mouse, but only while it matters.
 fn follow_buttons() {
     loop {
@@ -744,19 +766,31 @@ fn follow_buttons() {
             state.as_ref().map_or(Ears::Closed, |state| ears(state.input.as_ref(), state.waiting))
         };
         let seconds = (ears == Ears::AWhile).then_some(LISTEN.as_secs());
-        let ended = socket::follow(WARDEN, &json!({ "ask": "buttons", "seconds": seconds }), |button| {
-            let button = button.as_str().unwrap_or_default();
-            if let Some(name) = with(|state| work_of(state.input.as_ref(), state.waiting, button)) {
-                // The same way as all other keys, so the same rules count on the locked screen.
-                let _ = session::send_key(&name);
-            }
-            with(|state| self::ears(state.input.as_ref(), state.waiting)) != Ears::Closed
-        });
-        if let Err(reason) = ended {
+        if let Err(reason) = hear_buttons(seconds) {
             eprintln!("The other buttons of the mouse are not heard: {reason}");
             std::thread::sleep(Duration::from_secs(10));
         }
     }
+}
+
+fn hear_buttons(seconds: Option<u64>) -> Answer<()> {
+    let is_closed = || with(|state| ears(state.input.as_ref(), state.waiting)) == Ears::Closed;
+    let line = open_line(WARDEN, &json!({ "ask": "buttons", "seconds": seconds }))?;
+    // They can have become useless just before the line was there.
+    if is_closed() {
+        hang_up();
+        return Ok(());
+    }
+    let ended = socket::follow_line(line, |button| {
+        let button = button.as_str().unwrap_or_default();
+        if let Some(name) = with(|state| work_of(state.input.as_ref(), state.waiting, button)) {
+            // The same way as all other keys, so the same rules count on the locked screen.
+            let _ = session::send_key(&name);
+        }
+        !is_closed()
+    });
+    // An end that came from here is no mistake.
+    if hang_up() { ended } else { Ok(()) }
 }
 
 /* ---------- Layouts ---------- */
@@ -965,6 +999,23 @@ mod tests {
         let usual = Input::read(&asked()).unwrap();
         assert_eq!([Waiting::Nothing, Waiting::Keys, Waiting::Button].map(|waiting| ears(Some(&usual), waiting)), [Ears::Closed, Ears::Closed, Ears::AWhile]);
         assert!(with_change("buttons", json!({ "button-7": "copy" })).is_err() && with_change("buttons", json!({ "button-9\"": "copy" })).is_err());
+    }
+
+    #[test]
+    fn the_line_to_the_warden_ends_at_once() {
+        let door = std::env::temp_dir().join(format!("uos-line-{}", std::process::id()));
+        let _ = fs::remove_file(&door);
+        let warden = std::os::unix::net::UnixListener::bind(&door).unwrap();
+        let line = open_line(door.to_str().unwrap(), &json!({ "ask": "buttons" })).unwrap();
+        let (mut other, _) = warden.accept().unwrap();
+        other.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+        let bridge = std::thread::spawn(move || socket::follow_line(line, |_| true));
+        assert!(hang_up() && !hang_up());
+        assert!(bridge.join().unwrap().is_err(), "it does not wait for the next press");
+        let mut said = String::new();
+        std::io::Read::read_to_string(&mut other, &mut said).unwrap();
+        assert!(said.contains("buttons"), "and the warden sees the end");
+        fs::remove_file(door).unwrap();
     }
 
     #[test]

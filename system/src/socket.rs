@@ -38,9 +38,20 @@ pub fn ask(door: &str, request: &Value, on_event: impl FnMut(Value)) -> Answer<V
 
 /// For news that go on and on: it leaves as soon as `on_event` says no.
 #[allow(dead_code)]
-pub fn follow(door: &str, request: &Value, mut on_event: impl FnMut(Value) -> bool) -> Answer<()> {
+pub fn follow(door: &str, request: &Value, on_event: impl FnMut(Value) -> bool) -> Answer<()> {
+    follow_line(call(door, request)?, on_event)
+}
+
+/// Sends one request. The line that is open then can also be closed from somewhere else.
+#[allow(dead_code)]
+pub fn call(door: &str, request: &Value) -> Answer<UnixStream> {
     let mut stream = UnixStream::connect(door).map_err(|_| "This is not available on this system".to_owned())?;
     stream.write_all(&line_of(request)).map_err(|error| error.to_string())?;
+    Ok(stream)
+}
+
+#[allow(dead_code)]
+pub fn follow_line(stream: UnixStream, mut on_event: impl FnMut(Value) -> bool) -> Answer<()> {
     let mut lines = BufReader::new(stream).lines();
     while let Some(Ok(line)) = lines.next() {
         // One line at a time, so that this knows about each of them.
@@ -179,7 +190,11 @@ pub fn serve(
         if ready <= 0 {
             continue;
         }
-        let Ok((stream, _)) = door.accept() else { continue };
+        let Ok((stream, _)) = door.accept() else {
+            // Too many lines are open. The one who waits is still there, so this would never rest.
+            std::thread::sleep(Duration::from_millis(100));
+            continue;
+        };
         let Some(uid) = user_of(&stream).filter(|uid| (USER_ID..=LAST_USER).contains(uid)) else { continue };
         let _ = stream.set_read_timeout(Some(Duration::from_secs(10)));
         let _ = stream.set_write_timeout(Some(Duration::from_secs(10)));

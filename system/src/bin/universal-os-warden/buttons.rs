@@ -7,11 +7,13 @@ use crate::password;
 use crate::run::Answer;
 use crate::socket::Caller;
 use serde_json::Value;
+use std::collections::BTreeSet;
 use std::fs::{self, File, OpenOptions};
 use std::io::{ErrorKind, Read};
 use std::os::fd::{AsRawFd, FromRawFd};
 use std::os::unix::fs::OpenOptionsExt;
 use std::path::Path;
+use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 const DEVICES: &str = "/dev/input";
@@ -104,8 +106,35 @@ fn may_hear(uid: u32) -> bool {
     !password::is_locked(uid) && fs::read_to_string(SEAT).is_ok_and(|seat| is_active(&seat, uid))
 }
 
+static LISTENING: Mutex<BTreeSet<u32>> = Mutex::new(BTreeSet::new());
+
+/// The place of somebody who listens. One for each person is enough, or a program could open the mouse
+/// so often that nobody else gets a turn.
+struct Place(u32);
+
+impl Place {
+    /// The one from before may just be leaving.
+    fn take(uid: u32, patience: Duration) -> Option<Self> {
+        let end = Instant::now() + patience;
+        while !LISTENING.lock().unwrap().insert(uid) {
+            if Instant::now() >= end {
+                return None;
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        Some(Place(uid))
+    }
+}
+
+impl Drop for Place {
+    fn drop(&mut self) {
+        LISTENING.lock().unwrap().remove(&self.0);
+    }
+}
+
 /// Tells about each press until the caller leaves, or for so many seconds.
 pub fn follow(caller: &mut Caller, seconds: Option<u64>) -> Answer<Value> {
+    let _place = Place::take(caller.uid, Duration::from_secs(1)).ok_or("Somebody listens to the buttons already")?;
     let end = seconds.map(|seconds| Instant::now() + Duration::from_secs(seconds.min(60)));
     let mut news = watch().map_err(|error| error.to_string())?;
     let mut mice = Vec::new();
@@ -154,6 +183,18 @@ mod tests {
     fn the_mouse_belongs_to_the_desktop_on_the_displays() {
         let seat = "# private\nIS_SEAT0=1\nACTIVE=c2\nACTIVE_UID=1001\nSESSIONS=c1 c2\nUIDS=1000 1001\n";
         assert!(is_active(seat, 1001) && !is_active(seat, 1000) && !is_active("", 1000));
+    }
+
+    #[test]
+    fn everybody_listens_once() {
+        let place = Place::take(1001, Duration::ZERO).unwrap();
+        assert!(Place::take(1001, Duration::ZERO).is_none() && Place::take(1002, Duration::ZERO).is_some());
+        let leaving = std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(100));
+            drop(place);
+        });
+        assert!(Place::take(1001, Duration::from_secs(5)).is_some(), "it waits for the one that leaves");
+        leaving.join().unwrap();
     }
 
     #[test]
