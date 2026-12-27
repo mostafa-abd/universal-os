@@ -631,6 +631,8 @@ export function homePhotos() {
 
   async function deleteAlbum(id) {
     const album = prefs.photoAlbums.find((one) => one.id === Number(id));
+    // The menu can still be open when the album is gone already.
+    if (!album) return;
     const answer = await ask(
       `Delete the album “${album.name}”?`,
       'The pictures stay where they are.',
@@ -905,6 +907,7 @@ export function homePhotos() {
       },
       'photos:album-drop': deleteAlbum,
       'photos:album-play'(id) {
+        if (!prefs.photoAlbums.some((album) => album.id === Number(id))) return;
         openSection(`album:${id}`);
         runAction('photos:slideshow');
       },
