@@ -169,6 +169,9 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.activity-totals .activity-swap {
+  white-space: normal;
+}
 .activity-cores {
   display: flex;
   align-items: flex-end;

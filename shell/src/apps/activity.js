@@ -278,7 +278,7 @@ function totals() {
   if (!seen) return '';
   const { cpu, memory, memoryTotal, swap, swapTotal, squeezed, read, written, come, gone } = seen;
   const swapText = swapTotal
-    ? `<small title="Memory that was not used for some time. It is kept compressed.">Swap ${formatBytes(swap)}${swap > 1e6 && squeezed ? `, compressed to ${formatBytes(squeezed)}` : ''}</small>`
+    ? `<small class="activity-swap" title="Memory that was not used for some time. It is kept compressed.">Swap ${formatBytes(swap)}${swap > 1e6 && squeezed ? `, compressed to ${formatBytes(squeezed)}` : ''}</small>`
     : '<small>No swap</small>';
   return `<section><h3>Processor</h3><b>${percent(cpu)}</b>${coresPart(seen)}${graph(history.cpu)}</section><section><h3>Memory</h3><b>${formatBytes(memory)}</b><small>of ${formatBytes(memoryTotal)}</small>${swapText}${graph(history.memory)}</section><section><h3>Disk</h3>${pair('Read', 'Written', speed(read), speed(written))}</section><section><h3>Network</h3>${pair('Received', 'Sent', speed(come), speed(gone))}${networkNote(seen)}</section>${graphicsPart(seen)}`;
 }
