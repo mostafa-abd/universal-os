@@ -112,9 +112,11 @@ impl Exe {
         if long(&picture, 0)? != 40 {
             return None;
         }
-        // Any other icon needs the short head that it has in a file of its own.
-        let mut file = vec![0, 0, 1, 0, 1, 0];
-        file.extend(&best[..8]);
+        // Any other icon needs the short head that it has in a file of its own. Some programs name a wrong
+        // size in their list, so it comes from the picture, where the height counts its mask too.
+        let (width, height) = (long(&picture, 4)?, long(&picture, 8)? / 2);
+        let mut file = vec![0, 0, 1, 0, 1, 0, width as u8, height as u8];
+        file.extend(&best[2..8]);
         file.extend((picture.len() as u32).to_le_bytes());
         file.extend(22u32.to_le_bytes());
         file.extend(picture);
@@ -204,9 +206,10 @@ mod tests {
             assert_eq!(exe.icon(), Some(("png", png.clone())));
             assert_eq!(exe.name().as_deref(), Some("My Tool"));
         }
-        let old = [numbers(&[40]), vec![5; 60]].concat();
+        // The list says 32 × 0 points.
+        let old = [numbers(&[40, 48, 96]), vec![5; 60]].concat();
         let (end, file) = open(&program(&old, true), "ico").icon().unwrap();
-        assert_eq!((end, &file[..6], &file[22..]), ("ico", &[0, 0, 1, 0, 1, 0][..], &old[..]));
+        assert_eq!((end, &file[..8], &file[22..]), ("ico", &[0, 0, 1, 0, 1, 0, 48, 48][..], &old[..]));
         assert_eq!(open(&program(b"something else", true), "none").icon(), None);
     }
 

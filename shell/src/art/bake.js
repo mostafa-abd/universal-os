@@ -159,6 +159,12 @@ function place(pen, picture, side, { x, y, width, height, full }) {
   pen.drawImage(picture, ...from, (side - size[0]) / 2, (side - size[1]) / 2, ...size);
 }
 
+/** The icons on the screen that are still drawn with this picture, each with the part that shows it. */
+const shownWith = (url) =>
+  [...document.querySelectorAll('svg.icon')]
+    .map((shown) => [shown, shown.querySelector('.app-picture')])
+    .filter(([, part]) => part?.getAttribute('href') === url);
+
 /**
  * The whole icon of an app from outside as points: the tile, its picture and the light. Null until
  * it is ready, and for good when its site does not allow it. `read` gets pictures from this
@@ -175,7 +181,11 @@ export function bakedPicture(key, { url, full, below, above, outline, gray, colo
     const fit = LOOK / Math.max(w, h);
     sample.drawImage(picture, (LOOK - w * fit) / 2, (LOOK - h * fit) / 2, w * fit, h * fit);
     const box = measure(sample.getImageData(0, 0, LOOK, LOOK).data, LOOK);
-    if (!box) throw new Error('This picture is empty');
+    if (!box) {
+      // The engine took it without an error, but nothing of it is to be seen.
+      for (const [, part] of shownWith(url)) part.dispatchEvent(new Event('error'));
+      throw new Error('This picture is empty');
+    }
     if (small) box.full = false;
 
     const [layer, art] = canvasOf(side());
@@ -210,8 +220,7 @@ export function bakedPicture(key, { url, full, below, above, outline, gray, colo
     return finish(canvas);
   };
   const show = (points) => {
-    for (const shown of document.querySelectorAll('svg.icon')) {
-      if (shown.querySelector('.app-picture')?.getAttribute('href') !== url) continue;
+    for (const [shown] of shownWith(url)) {
       const image = new Image();
       Object.assign(image, { className: 'icon', src: points, alt: '', draggable: false });
       shown.replaceWith(image);
