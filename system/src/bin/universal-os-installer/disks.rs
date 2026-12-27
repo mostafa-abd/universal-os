@@ -11,6 +11,8 @@ use std::io::Read;
 use std::path::Path;
 
 pub const SMALLEST: u64 = 16_000_000_000;
+/// The name of the small partition with the start menu and the kernels.
+pub const START_LABEL: &str = "start";
 /// Partitions begin and end at full megabytes, which suits every kind of disk.
 pub const STEP: u64 = 1024 * 1024;
 /// NAME is what makes lsblk put partitions into their disks.
@@ -178,6 +180,8 @@ pub struct Glance {
     pub windows: HashMap<String, bool>,
     /// Windows can get its place back.
     pub back: bool,
+    /// Universal OS is on this disk, and its installation came to the end.
+    pub installed: bool,
 }
 
 /// Only a guess. The names depend on the language of Windows, and an old table has no such types.
@@ -207,6 +211,8 @@ pub fn contents(disk: &Disk, glance: &Glance) -> Vec<String> {
             "BitLocker" => add("Windows, encrypted with BitLocker"),
             "ntfs" if glance.windows.get(&part.path).copied().unwrap_or(has_windows) => add("Windows"),
             "ntfs" | "vfat" | "exfat" => add("Files"),
+            "ext4" if glance.installed && part.label == START_LABEL => add("Universal OS"),
+            "crypto_LUKS" | "btrfs" if glance.installed => add("Universal OS"),
             "crypto_LUKS" => add("An encrypted Linux system"),
             "ext2" | "ext3" | "ext4" | "btrfs" | "xfs" | "f2fs" | "LVM2_member" => add("Linux"),
             "apfs" | "hfsplus" => add("macOS"),
@@ -314,6 +320,7 @@ pub fn describe(disk: &Disk, glance: &Glance) -> Value {
             Err(reason) => json!({ "problem": reason }),
         },
         "replace": { "problem": disk.replace.as_ref().err(), "back": glance.back },
+        "installed": glance.installed,
     })
 }
 
@@ -454,6 +461,17 @@ mod tests {
         assert_eq!(contents(&disks[0], &Glance::default()), ["Windows"]);
     }
 
+    #[test]
+    fn an_installed_system_has_its_name() {
+        let mut boot = part("sda3", "ext4", "x");
+        boot["label"] = START_LABEL.into();
+        let found = &read(vec![disk("sda", 500 * GB, vec![part("sda1", "", "x"), part("sda2", "vfat", EFI), boot, part("sda4", "crypto_LUKS", "x")])])[0];
+        let about = describe(found, &Glance { installed: true, ..Glance::default() });
+        assert_eq!((&about["contents"], &about["installed"]), (&json!(["Universal OS"]), &json!(true)));
+        // One that was not finished is not called so.
+        assert_eq!(contents(found, &Glance::default()), ["Linux", "An encrypted Linux system"]);
+    }
+
     /// An old table without any names, as many computers have it.
     #[test]
     fn a_windows_without_a_name_is_not_only_files() {
@@ -462,12 +480,12 @@ mod tests {
         let found = &read(vec![node])[0];
         assert_eq!(contents(found, &Glance::default()), ["Files"]);
         let looked = HashMap::from([("/dev/sda1".to_owned(), true), ("/dev/sda2".to_owned(), true), ("/dev/sda3".to_owned(), false)]);
-        let about = describe(found, &Glance { windows: looked, back: true });
+        let about = describe(found, &Glance { windows: looked, back: true, ..Glance::default() });
         assert_eq!(about["contents"], json!(["Windows", "Files"]));
         assert_eq!(about["replace"]["back"], true, "also when the table is our own and cannot be replaced again");
         // The names say Windows, but only files are left there.
         let old = &read(vec![windows()])[0];
-        assert_eq!(contents(old, &Glance { windows: HashMap::from([("/dev/sda3".to_owned(), false)]), back: false }), ["Files"]);
+        assert_eq!(contents(old, &Glance { windows: HashMap::from([("/dev/sda3".to_owned(), false)]), ..Glance::default() }), ["Files"]);
     }
 
     #[test]

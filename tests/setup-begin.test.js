@@ -104,7 +104,7 @@ test('a step that is over can be opened again, and a later one cannot', async ()
 test('whoever left the medium in after installing is told so, and does not install again by mistake', async () => {
   runAction('setup:cancel');
   setPref('wasWelcomed', false);
-  let disks = [{ ...disk, replace: { problem: 'Taken', back: true } }];
+  let disks = [{ ...disk, installed: true }];
   answers['install.disks'] = () => disks;
   await start();
   await pause();

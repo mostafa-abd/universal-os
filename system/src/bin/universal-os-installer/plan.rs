@@ -1,7 +1,7 @@
 //! What will be written to the disk, worked out before anything is written. Nothing here runs a
 //! program: every command is only built.
 
-use crate::disks::{Gap, STEP};
+use crate::disks::{Gap, START_LABEL, STEP};
 use crate::luks::GUESS_MEMORY;
 use crate::request::Mode;
 use crate::run::Answer;
@@ -194,7 +194,7 @@ pub fn format_efi(part: &str, id: &str) -> Command {
 }
 
 pub fn format_boot(part: &str, uuid: &str) -> Command {
-    command(&["mkfs.ext4", "-q", "-F", "-L", "start", "-U", uuid, part])
+    command(&["mkfs.ext4", "-q", "-F", "-L", START_LABEL, "-U", uuid, part])
 }
 
 pub fn format_root(device: &str, uuid: &str) -> Command {

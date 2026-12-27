@@ -5,7 +5,7 @@
 //! The list has the form of the package that the program in Windows makes, "Universal OS Move". Without
 //! a package it is made here, from the folders and the registry of Windows.
 
-use crate::disks::{Disk, Glance, Part, TAKEN};
+use crate::disks::{Disk, Glance, Part, START_LABEL, TAKEN};
 use crate::has_windows::{self, is_windows};
 use crate::kept::{at, files, find, is_one_of, items, names_in, At, Choices, Found, Unclear, PACKAGE};
 use crate::left_out;
@@ -493,7 +493,23 @@ pub fn glance(disk: &Disk, folder: &Path) -> Glance {
             glance.back |= is_windows && Undo::load(&opened.place.join(UNDO)).is_some();
         }
     }
+    let mut starts = disk.parts.iter().filter(|part| disk.problem.is_none() && part.format == "ext4" && part.label == START_LABEL);
+    glance.installed = starts.any(|part| has_our_menu(&part.path, &folder.join("start")));
     glance
+}
+
+/// The start menu is one of the last things that an installation writes.
+fn has_our_menu(part: &str, place: &Path) -> bool {
+    let shown = place.to_string_lossy();
+    // Without its journal nothing is written, also after a hard stop.
+    let command = plan::mount("ext4", "ro,noload,nosuid,nodev,noexec", part, &shown);
+    let args: Vec<&str> = command[1..].iter().map(String::as_str).collect();
+    if fs::create_dir_all(place).is_err() || run(&command[0], &args, 60).is_err() {
+        return false;
+    }
+    let menu = fs::read(place.join("grub/grub.cfg")).unwrap_or_default();
+    let _ = run("umount", &[&shown], 60);
+    String::from_utf8_lossy(&menu).contains("--id 'universal-os'")
 }
 
 /// Looks into every partition with the format of Windows. `folder` belongs to the installer alone.

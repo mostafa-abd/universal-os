@@ -726,7 +726,7 @@ function next() {
 /** Nobody who forgot the medium in the computer should begin again on the disk of the new system. */
 async function lookForEarlier() {
   const disks = await call('install.disks').catch(() => []);
-  if (state.isAlone && state.step === 'language' && disks.some(({ replace }) => replace?.back))
+  if (state.isAlone && state.step === 'language' && disks.some(({ installed }) => installed))
     goTo('already');
 }
 
