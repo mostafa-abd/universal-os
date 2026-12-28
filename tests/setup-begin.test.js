@@ -27,6 +27,7 @@ const done = [];
 registerActions({
   'window:open': (id) => done.push(`open ${id}`),
   'window:close': (id) => done.push(`close ${id}`),
+  'power:restart': () => done.push('restart'),
 });
 const disk = {
   ...{ id: 'one', size: 5e11, model: 'Disk', name: 'sda', removable: false, problem: null },
@@ -104,12 +105,15 @@ test('a step that is over can be opened again, and a later one cannot', async ()
 test('whoever left the medium in after installing is told so, and does not install again by mistake', async () => {
   runAction('setup:cancel');
   setPref('wasWelcomed', false);
-  let disks = [{ ...disk, installed: true }];
+  let disks = [{ ...disk, installed: 'ar' }];
   answers['install.disks'] = () => disks;
   await start();
   await pause();
-  assert.equal(page(), 'already');
-  assert.match(setup.render().footer, /setup:next[^>]*>Restart…</);
+  assert.deepEqual([page(), prefs.language], ['already', 'ar'], 'in the language of that system');
+  assert.match(setup.render().footer, /setup:next[^>]*>Restart</);
+  // No app is open that could lose something, so the computer restarts without a question.
+  runAction('setup:next');
+  assert.equal(done.at(-1), 'restart');
   runAction('setup:step', 'language');
   assert.equal(page(), 'language');
 

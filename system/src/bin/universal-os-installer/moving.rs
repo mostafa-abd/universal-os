@@ -494,22 +494,28 @@ pub fn glance(disk: &Disk, folder: &Path) -> Glance {
         }
     }
     let mut starts = disk.parts.iter().filter(|part| disk.problem.is_none() && part.format == "ext4" && part.label == START_LABEL);
-    glance.installed = starts.any(|part| has_our_menu(&part.path, &folder.join("start")));
+    glance.installed = starts.find_map(|part| our_language(&part.path, &folder.join("start")));
     glance
 }
 
 /// The start menu is one of the last things that an installation writes.
-fn has_our_menu(part: &str, place: &Path) -> bool {
+fn our_language(part: &str, place: &Path) -> Option<String> {
     let shown = place.to_string_lossy();
     // Without its journal nothing is written, also after a hard stop.
     let command = plan::mount("ext4", "ro,noload,nosuid,nodev,noexec", part, &shown);
     let args: Vec<&str> = command[1..].iter().map(String::as_str).collect();
     if fs::create_dir_all(place).is_err() || run(&command[0], &args, 60).is_err() {
-        return false;
+        return None;
     }
-    let menu = fs::read(place.join("grub/grub.cfg")).unwrap_or_default();
+    let read = |name: &str| String::from_utf8_lossy(&fs::read(place.join("grub").join(name)).unwrap_or_default()).into_owned();
+    let (menu, notes) = (read("grub.cfg"), read("grubenv"));
     let _ = run("umount", &[&shown], 60);
-    String::from_utf8_lossy(&menu).contains("--id 'universal-os'")
+    menu.contains("--id 'universal-os'").then(|| language_in(&notes))
+}
+
+fn language_in(notes: &str) -> String {
+    let language = notes.lines().find_map(|line| line.strip_prefix("uos_language=")).unwrap_or_default();
+    language.chars().filter(char::is_ascii_lowercase).take(3).collect()
 }
 
 /// Looks into every partition with the format of Windows. `folder` belongs to the installer alone.
@@ -596,6 +602,13 @@ mod tests {
             ("Work/plan.txt", 30),
             ("Universal OS Undo/undo.json", 1),
         ]
+    }
+
+    #[test]
+    fn the_language_of_an_installed_system_is_in_the_notes_of_its_menu() {
+        assert_eq!(language_in("# GRUB Environment Block\nuos_language=ar\nsaved_entry=x\n####"), "ar");
+        assert_eq!(language_in("# GRUB Environment Block\n####"), "", "an older one wrote none down");
+        assert_eq!(language_in("uos_language=../A r"), "r", "nothing but letters");
     }
 
     #[test]

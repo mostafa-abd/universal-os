@@ -180,8 +180,9 @@ pub struct Glance {
     pub windows: HashMap<String, bool>,
     /// Windows can get its place back.
     pub back: bool,
-    /// Universal OS is on this disk, and its installation came to the end.
-    pub installed: bool,
+    /// The language of the Universal OS on this disk, when its installation came to the end. Empty when
+    /// it did not write one down.
+    pub installed: Option<String>,
 }
 
 /// Only a guess. The names depend on the language of Windows, and an old table has no such types.
@@ -211,8 +212,8 @@ pub fn contents(disk: &Disk, glance: &Glance) -> Vec<String> {
             "BitLocker" => add("Windows, encrypted with BitLocker"),
             "ntfs" if glance.windows.get(&part.path).copied().unwrap_or(has_windows) => add("Windows"),
             "ntfs" | "vfat" | "exfat" => add("Files"),
-            "ext4" if glance.installed && part.label == START_LABEL => add("Universal OS"),
-            "crypto_LUKS" | "btrfs" if glance.installed => add("Universal OS"),
+            "ext4" if glance.installed.is_some() && part.label == START_LABEL => add("Universal OS"),
+            "crypto_LUKS" | "btrfs" if glance.installed.is_some() => add("Universal OS"),
             "crypto_LUKS" => add("An encrypted Linux system"),
             "ext2" | "ext3" | "ext4" | "btrfs" | "xfs" | "f2fs" | "LVM2_member" => add("Linux"),
             "apfs" | "hfsplus" => add("macOS"),
@@ -466,8 +467,8 @@ mod tests {
         let mut boot = part("sda3", "ext4", "x");
         boot["label"] = START_LABEL.into();
         let found = &read(vec![disk("sda", 500 * GB, vec![part("sda1", "", "x"), part("sda2", "vfat", EFI), boot, part("sda4", "crypto_LUKS", "x")])])[0];
-        let about = describe(found, &Glance { installed: true, ..Glance::default() });
-        assert_eq!((&about["contents"], &about["installed"]), (&json!(["Universal OS"]), &json!(true)));
+        let about = describe(found, &Glance { installed: Some("ar".into()), ..Glance::default() });
+        assert_eq!((&about["contents"], &about["installed"]), (&json!(["Universal OS"]), &json!("ar")));
         // One that was not finished is not called so.
         assert_eq!(contents(found, &Glance::default()), ["Linux", "An encrypted Linux system"]);
     }

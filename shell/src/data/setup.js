@@ -154,7 +154,7 @@ export const describeDisk = (disk) =>
 
 /** What happens to the disk, in clear words, before anything happens. */
 export function warningFor(disk, mode) {
-  const name = `${disk.model}, ${t(sizeOf(disk.size))}`;
+  const name = `${disk.model} · ${t(sizeOf(disk.size))}`;
   if (mode === 'replace')
     return {
       title: 'Universal OS will take the place of Windows',

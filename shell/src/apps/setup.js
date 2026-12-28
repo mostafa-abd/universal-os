@@ -290,7 +290,7 @@ const pages = {
     title: 'Universal OS Is Already Installed',
     text: 'This computer started from the installation medium. Restart the computer, and remove the medium as soon as the screen turns black.',
     html: `<div class="setup-other"><button class="text-button" ${on('setup:step', 'language')}>Open the Installation</button></div>`,
-    next: 'Restart…',
+    next: restartWord(),
   }),
 
   progress: () => ({
@@ -312,7 +312,7 @@ const pages = {
           ? '<p class="setup-text">The files and programs that you keep are moved after the first start. Windows remains on the disk until you remove it yourself.</p>'
           : '')
       : '',
-    next: system ? 'Restart…' : 'Start Again',
+    next: system ? restartWord() : 'Start Again',
   }),
 
   failed: () => ({
@@ -327,6 +327,8 @@ function field(key, name, { type = 'text', maxlength, detail = '' }) {
   const input = `<input class="setup-field" data-setup="${key}" type="${type}" value="${esc(answers[key])}" aria-label="${name}" maxlength="${maxlength}" autocomplete="off" autocapitalize="off" spellcheck="false">`;
   return row(name, input, detail);
 }
+
+const restartWord = () => (state.isAlone ? 'Restart' : 'Restart…');
 
 const languageRow = ([id, { name }]) =>
   `<button class="setting setup-disk" ${on('setup:language', id)} aria-pressed="${id === prefs.language}"><span lang="${id}" dir="auto">${name}</span>${id === prefs.language ? symbol('check', 2.6) : ''}</button>`;
@@ -690,6 +692,9 @@ async function follow() {
   }
 }
 
+/** Without the desktop no app is open that could lose something, so there is nothing to ask. */
+const restart = () => runAction(state.isAlone ? 'power:restart' : 'power:ask-restart');
+
 function next() {
   if (state.step === 'user')
     Object.assign(answers, { user: systemNameOf(answers.user), host: systemNameOf(answers.host) });
@@ -714,9 +719,9 @@ function next() {
     state.disks = null;
     return goTo('disk');
   }
-  if (state.step === 'already') return runAction('power:ask-restart');
+  if (state.step === 'already') return restart();
   if (state.step === 'done') {
-    if (system) return runAction('power:ask-restart');
+    if (system) return restart();
     answers = fresh();
     return goTo('language');
   }
@@ -726,8 +731,12 @@ function next() {
 /** Nobody who forgot the medium in the computer should begin again on the disk of the new system. */
 async function lookForEarlier() {
   const disks = await call('install.disks').catch(() => []);
-  if (state.isAlone && state.step === 'language' && disks.some(({ installed }) => installed))
-    goTo('already');
+  const own = disks.find(({ installed }) => typeof installed === 'string');
+  if (!own || !state.isAlone || state.step !== 'language') return;
+  // The page is in the language of the system that is there.
+  if (Object.hasOwn(languages, own.installed) && own.installed !== prefs.language)
+    useLanguage(own.installed);
+  goTo('already');
 }
 
 /**
