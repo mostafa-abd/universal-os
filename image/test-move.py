@@ -152,11 +152,13 @@ def pages_of_start(machine, name):
     machine.click(middle[0], middle[1] + 169)
     time.sleep(3)
     check('and back to the password', boxes('back') == [False, False])
-    for expected in (True, False):
-        machine.step('key:tab')
+    # On the page for the password the first Tab goes to the eye. That one shows the letters and stays.
+    for tabs, expected in ((1, False), (2, True), (1, False)):
+        for _ in range(tabs):
+            machine.step('key:tab')
         machine.step('key:ret')
         time.sleep(3)
-        check('Tab and Enter do the same', boxes('tab') == [expected] * 2)
+        check(f'{tabs} times Tab and Enter do the same', boxes('tab') == [expected] * 2)
 
 
 def start(machine, encrypted, name):
