@@ -2,7 +2,7 @@
  * Says what has the focus or lies under the pointer, for people who do not see it well. It knows
  * the desktop and the apps of the shell.
  */
-import { $ } from '../core/dom.js';
+import { $, isSecret } from '../core/dom.js';
 import { onPrefChange, prefs } from '../core/prefs.js';
 import { prepareSpeech, speak, stopSpeaking } from './speech.js';
 
@@ -70,7 +70,7 @@ function stateOf(element, role) {
   if (role === 'slider') return `${element.value ?? is('valuenow')}`;
   if (role === 'combobox') return clean(element.selectedOptions?.[0]?.textContent);
   // Nobody near should hear a password.
-  if (role === 'textbox') return element.type === 'password' ? 'password' : clean(element.value);
+  if (role === 'textbox') return isSecret(element) ? 'password' : clean(element.value);
   return [
     is('pressed') === 'true' && 'chosen',
     is('current') && 'chosen',
@@ -109,7 +109,7 @@ function onPointer({ target }) {
 }
 /** What changes by a key or a click is said again. */
 const onChange = ({ target }) => {
-  if (target.type !== 'password') read(target);
+  if (!isSecret(target)) read(target);
 };
 function onClick({ target }) {
   const thing = target.closest?.('[role=switch], [aria-pressed], [role=tab]');

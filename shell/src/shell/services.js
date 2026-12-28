@@ -3,6 +3,7 @@
  * apps and in others, or with the files that are chosen.
  */
 import { registerActions, runAction } from '../core/actions.js';
+import { isSecret } from '../core/dom.js';
 import { numberText } from '../core/region.js';
 import { call, system } from '../core/system.js';
 import { canText } from '../apps/share.js';
@@ -20,7 +21,7 @@ const number = (value, name) => `${numberText(value)} ${name}${value === 1 ? '' 
 function markedHere() {
   const field = document.activeElement;
   if (field?.matches?.('input, textarea')) {
-    if (field.type === 'password') return '';
+    if (isSecret(field)) return '';
     // Some kinds of fields, such as numbers, do not tell what is marked.
     if (field.selectionStart == null) return '';
     return field.value.slice(field.selectionStart, field.selectionEnd);

@@ -29,3 +29,14 @@ test('the setup draws its fields again with the eye as it was', () => {
   assert.match(setup, /isSecret && eyeIsOpen\(`setup-\$\{key\}`\) \? 'text' : type/);
   assert.match(setup, /isSecret \? withEye\(input, `setup-\$\{key\}`\) : input/);
 });
+
+test('a password that is shown is neither copied, corrected nor read aloud', () => {
+  const read = (name) => readFileSync(new URL(name, root), 'utf8');
+  const field = read('shell/secret-fields.js');
+  assert.match(field, /for \(const kind of \['copy', 'cut'\]\)/);
+  assert.match(field, /input\.spellcheck = false;\n\s*input\.type = isShown/);
+  for (const name of ['shell/reader.js', 'shell/services.js']) {
+    assert.match(read(name), /isSecret\(/, name);
+    assert.doesNotMatch(read(name), /type [!=]== 'password'/, name);
+  }
+});

@@ -36,6 +36,8 @@ export function showSecret(input, isShown) {
   if (key && isShown) open.add(key);
   else open.delete(key);
   const end = [input.selectionStart, input.selectionEnd];
+  // Nothing puts its words right.
+  input.spellcheck = false;
   input.type = isShown ? 'text' : 'password';
   if (document.activeElement === input) input.setSelectionRange(...end);
   eye.setAttribute('aria-pressed', isShown);
@@ -106,6 +108,17 @@ export function initSecretFields() {
     event.preventDefault();
     turnOver(event.target);
   });
+  // It cannot be copied behind its dots, and not without them either: the clipboard has a history.
+  for (const kind of ['copy', 'cut'])
+    document.addEventListener(
+      kind,
+      (event) => {
+        if (!event.target.matches?.(FIELDS)) return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+      },
+      true,
+    );
   document.addEventListener('keyup', sayCaps);
   document.addEventListener('focusin', useEnglish);
 }

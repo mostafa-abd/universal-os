@@ -10,3 +10,7 @@ export const isSmallScreen = () => innerWidth <= 640;
 
 /** Builds the data attributes that core/actions.js listens for. */
 export const on = (action, value = '') => `data-action="${action}" data-value="${esc(value)}"`;
+
+/** Whether a password belongs there, also while it is shown. See shell/secret-fields.js. */
+export const isSecret = (field) =>
+  Boolean(field?.matches?.('[type=password], .secret-box > input'));
