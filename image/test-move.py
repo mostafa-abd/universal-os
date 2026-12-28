@@ -208,8 +208,10 @@ def install(machine, encrypted, cut_at=None, is_straight=False):
     desktop.start(machine)
     machine.run('systemctl stop universal-os.service', 90)
     machine.run('systemctl reset-failed universal-os.service; systemctl start universal-os.service')
-    desktop.ready(machine)
-    machine.page("act('window:open', 'setup'); await until(() => shown('setup'))")
+    # One way goes through the pages as they come after the start, on the whole screen. The others open
+    # the installation on the desktop.
+    desktop.ready(machine, tries=not is_straight)
+    machine.page(f"{'' if is_straight else 'act(`window:open`, `setup`); '}await until(() => shown('setup'))")
     seen, end = [], time.time() + 900
     while time.time() < end:
         title = machine.page("return shown('setup')?.querySelector('.setup-head h2')?.textContent ?? ''")
@@ -278,6 +280,8 @@ def install(machine, encrypted, cut_at=None, is_straight=False):
         if 'Universal OS Is Installed' in now or 'Was Not Installed' in now:
             machine.shot('setup-end')
             check('the system is installed', 'Is Installed' in now, now)
+            alone = machine.page("return document.body.classList.contains('installing')")
+            check('the installation had the whole screen until its end' if is_straight else 'the installation was a window', alone == is_straight)
             if 'Is Installed' not in now:
                 print(machine.run('journalctl -b --no-pager -u "universal-os-installer*" | tail -n 60', may_fail=True))
                 raise RuntimeError('It was not installed')
