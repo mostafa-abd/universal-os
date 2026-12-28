@@ -50,6 +50,7 @@ import {
   toggleLayout,
 } from '../shell/input.js';
 import { notify } from '../shell/notifications.js';
+import { closeEyes, eyeIsOpen, withEye } from '../shell/secret-fields.js';
 import { renderWindow, windows } from '../shell/windows.js';
 import { loadNetworks, wifiPart } from './device-panes.js';
 import { fitAnswer, loadFit } from './fit-part.js';
@@ -156,7 +157,7 @@ const pages = {
           switchRow(esc(layoutName(id)), chosenLayouts().includes(id), on('setup:layout', id)),
         ),
       ) +
-      `<p class="setting-note">The password at the start of the computer is typed with the keyboard for ${esc(t(layoutName(keyboards()[0])))}. Press Alt and Shift together to change between keyboards.</p>`,
+      `<p class="setting-note">Passwords are always typed with the keyboard for ${esc(t(layoutName(keyboards()[0])))}. Press Alt and Shift together to change between keyboards for everything else.</p>`,
     next: 'Continue',
   }),
 
@@ -217,7 +218,11 @@ const pages = {
     html:
       group(
         field('name', 'Your name', { autocomplete: 'off', maxlength: 64 }),
-        field('user', 'Account name', { maxlength: 31, detail: 'The name of your home folder' }),
+        field('user', 'Account name', {
+          maxlength: 31,
+          detail: 'The name of your home folder',
+          isEnglish: true,
+        }),
         field('password', 'Password', {
           type: 'password',
           maxlength: 128,
@@ -237,6 +242,7 @@ const pages = {
       ) +
       group(
         field('host', 'Computer name', {
+          isEnglish: true,
           maxlength: 63,
           detail: 'The name that others see on the network',
         }),
@@ -252,6 +258,7 @@ const pages = {
       '<p class="setup-text setup-key-note">Write the key on paper and keep it away from the computer. It is never shown again. If you forget the password, choose “Forgot your password?” when the computer starts, and type the key there. Dashes and capital letters do not matter.</p>' +
       group(
         field('lastGroup', 'Last group of the key', {
+          isEnglish: true,
           maxlength: 8,
           detail: 'Type it as it is written on your paper',
         }),
@@ -323,9 +330,12 @@ const pages = {
   }),
 };
 
-function field(key, name, { type = 'text', maxlength, detail = '' }) {
-  const input = `<input class="setup-field" data-setup="${key}" type="${type}" value="${esc(answers[key])}" aria-label="${name}" maxlength="${maxlength}" autocomplete="off" autocapitalize="off" spellcheck="false">`;
-  return row(name, input, detail);
+function field(key, name, { type = 'text', maxlength, detail = '', isEnglish = false }) {
+  const isSecret = type === 'password';
+  // The page is drawn again while somebody writes, and an eye that is open stays open.
+  const shown = isSecret && eyeIsOpen(`setup-${key}`) ? 'text' : type;
+  const input = `<input class="setup-field" data-setup="${key}" type="${shown}" value="${esc(answers[key])}" aria-label="${name}" maxlength="${maxlength}" autocomplete="off" autocapitalize="off" spellcheck="false" ${isEnglish ? 'data-english' : ''}>`;
+  return row(name, isSecret ? withEye(input, `setup-${key}`) : input, detail);
 }
 
 const restartWord = () => (state.isAlone ? 'Restart' : 'Restart…');
@@ -578,6 +588,7 @@ function render() {
 function goTo(step) {
   Object.assign(state, { step, problem: '' });
   answers.confirmed = false;
+  closeEyes();
   draw();
   if (step === 'disk' && !state.disks) loadDisks();
   if (step === 'files') countSizes();

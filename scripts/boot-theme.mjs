@@ -8,6 +8,7 @@
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { symbols } from '../shell/src/art/symbols.js';
 import { close, run, send, wait } from './browser.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -22,6 +23,7 @@ const TEXTS = {
     password: 'Enter your password',
     'password-wrong': 'Wrong password. Try again.',
     'password-link': 'Forgot your password?',
+    caps: 'Caps Lock is on',
     key: 'Enter your recovery key',
     'key-short': 'Fill in all eight boxes first',
     'key-wrong': 'The recovery key is incorrect. Try again.',
@@ -32,6 +34,7 @@ const TEXTS = {
     password: 'اكتب كلمة السر',
     'password-wrong': 'كلمة السر غير صحيحة. حاول مجددًا.',
     'password-link': 'هل نسيت كلمة السر؟',
+    caps: 'مفتاح Caps Lock مفعّل',
     key: 'اكتب مفتاح الاسترداد',
     'key-short': 'املأ الخانات الثماني أولًا',
     'key-wrong': 'مفتاح الاسترداد غير صحيح. حاول مجددًا.',
@@ -42,6 +45,18 @@ const TEXTS = {
 const COLORS = { '-wrong': '#ff6961', '-link': '#fff' };
 /** The letters of a recovery key, in the order of their numbers: system/src/recovery_key.rs */
 const KEY_LETTERS = 'bcdefhjklnprstux';
+/** Every sign that a password can have, for the open eye. They are in one picture, row by row. */
+const SIGNS = Array.from({ length: 95 }, (_, i) => String.fromCharCode(32 + i)).join('');
+const [SIGNS_IN_ROW, SIGN_WIDTH, SIGN_HEIGHT] = [19, 10, 24];
+const inMarkup = (text) =>
+  text.replace(
+    /[&<> ]/g,
+    (sign) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', ' ': '&nbsp;' })[sign],
+  );
+/** Languages that are written from right to left have the eye on the left. */
+const FROM_RIGHT = ['ar'];
+const eye = (more) =>
+  `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${more}"/></svg>`;
 const POINTER =
   '<svg width="20" height="26" viewBox="0 0 20 26"><path d="M2 2v18.500l4.700-4.400 3 7 3.300-1.400-3-6.900h6.500z" fill="#fff" stroke="#000" stroke-width="1.500" stroke-linejoin="round"/></svg>';
 
@@ -141,7 +156,7 @@ async function draw() {
   await shape(
     'field',
     'border-radius:17px;background:#ffffff1f;border:1px solid #ffffff38',
-    240,
+    280,
     34,
   );
 
@@ -156,6 +171,15 @@ async function draw() {
     await picture(name, await run(`return box(document.querySelector('#shape'))`), 0);
   };
   await part('pointer', POINTER, 'line-height:0');
+  await part('eye', eye(symbols.eye), 'line-height:0');
+  await part('eye-off', eye(symbols.eyeOff), 'line-height:0');
+  await part(
+    'signs',
+    [...SIGNS]
+      .map((sign) => `<span style="width:${SIGN_WIDTH}px">${inMarkup(sign)}</span>`)
+      .join(''),
+    `display:grid;grid-template-columns:repeat(${SIGNS_IN_ROW},${SIGN_WIDTH}px);text-align:center;color:#fff;font:400 16px/${SIGN_HEIGHT}px ui-monospace,'DejaVu Sans Mono',monospace`,
+  );
   // One box for each group of a recovery key, with its number, as the key stands on paper.
   for (const [name, border] of [
     ['box', '#ffffff38'],
@@ -328,6 +352,7 @@ fun refresh() {
     global.shaking = Math.Max(0, shaking - 0.02);
     place_page(Math.Int(Math.Sin(shaking * 42) * shaking * 28));
   }
+  if (asking) show_caps();
 }
 Plymouth.SetRefreshFunction(refresh);
 
@@ -347,8 +372,9 @@ else Plymouth.SetBootProgressFunction(progress);
 #
 # It takes the place of the bar. Under its field, "Forgot your password?" opens a second page with a box
 # for each group of the recovery key. /usr/lib/universal-os/unlock asks for one or the other. Tab chooses
-# the line under the field and Enter opens it, so there is always a way without a mouse. The answer then
-# has a Tab in it, and that is how the other side knows.
+# the eye, which shows the letters, and then the line under the field, and Enter presses it, so there is
+# always a way without a mouse. The answer has a Tab in it when the line was chosen, and that is how the
+# other side knows. The Tab for the eye stays here.
 
 # A Tab, because the language of this file has no sign for it.
 TAB = "\t";
@@ -358,6 +384,9 @@ FIELD_Y = 62;
 LINK_Y[0] = 110;
 LINK_Y[1] = 158;
 LINK_REACH = 130;
+EYE_X = 117;
+${FROM_RIGHT.map((id) => `if (language == "${id}") EYE_X = -EYE_X;`).join('\n')}
+EYE_REACH = 18;
 under = word_y + WORD_HEIGHT;
 
 GROUPS = 8;
@@ -376,6 +405,9 @@ answers = 0;
 page = 0;
 # Whether Tab has chosen the line under the field.
 is_on_link = 0;
+# Whether Tab has chosen the eye, and whether it is open. It stays as it is until the disk is open.
+is_on_eye = 0;
+is_shown = 0;
 was_clicked = 0;
 has_mouse = 0;
 mouse_x = 0;
@@ -391,7 +423,7 @@ key_typed[0] = 0;
 title = Sprite();
 link = Sprite();
 field = Sprite(Image("field.png"));
-field_x = Math.Int(middle_x - 120);
+field_x = Math.Int(middle_x - 140);
 field.SetPosition(field_x, under + FIELD_Y, 20);
 field.SetOpacity(0);
 dot_image = Image("dot.png");
@@ -400,6 +432,29 @@ for (i = 0; i < MOST_DOTS; i++) {
   dot[i] = Sprite(dot_image);
   dot[i].SetOpacity(0);
 }
+eye_image = Image("eye.png");
+eye_off_image = Image("eye-off.png");
+eye = Sprite(eye_image);
+eye.SetPosition(Math.Int(middle_x + EYE_X - eye_image.GetWidth() / 2), under + FIELD_Y + 6, 21);
+eye.SetOpacity(0);
+SIGNS = "${SIGNS.replace(/["\\]/g, '\\$&')}";
+signs_image = Image("signs.png");
+for (i = 0; i < ${SIGNS.length}; i++) {
+  sign_number[SIGNS.CharAt(i)] = i;
+  sign_image[i] = signs_image.Crop((i % ${SIGNS_IN_ROW}) * ${SIGN_WIDTH}, Math.Int(i / ${SIGNS_IN_ROW}) * ${SIGN_HEIGHT}, ${SIGN_WIDTH}, ${SIGN_HEIGHT});
+}
+# What was typed, as numbers. The end of a long password is what somebody looks at.
+sign_typed[0] = 0;
+letters_there[0] = 0;
+MOST_SIGNS = 20;
+for (i = 0; i < MOST_SIGNS; i++) {
+  sign[i] = Sprite();
+  sign[i].SetOpacity(0);
+}
+caps_image = picture_of("caps");
+caps_line = Sprite(caps_image);
+caps_line.SetPosition(Math.Int(middle_x - caps_image.GetWidth() / 2), under + LINK_Y[0] + 30, 20);
+caps_line.SetOpacity(0);
 box_image = Image("box.png");
 box_now_image = Image("box-now.png");
 for (i = 0; i < GROUPS; i++) {
@@ -434,6 +489,60 @@ fun show_link() {
   else link.SetOpacity(0.6);
 }
 
+fun show_eye() {
+  far = Math.Max(mouse_x - (middle_x + EYE_X), middle_x + EYE_X - mouse_x);
+  from_top = mouse_y - (under + FIELD_Y);
+  is_over = has_mouse && far <= EYE_REACH && from_top >= 0 && from_top <= 34;
+  if (is_shown) eye.SetImage(eye_off_image);
+  else eye.SetImage(eye_image);
+  if (asking == 0 || page == 1) eye.SetOpacity(0);
+  else if (is_on_eye || is_over) eye.SetOpacity(1);
+  else eye.SetOpacity(0.55);
+}
+
+# The password: as dots, or as letters while the eye is open.
+fun show_typed() {
+  count = 0;
+  for (place = 0; place < typed_now; place++) {
+    if (is_tab[place] == 0) {
+      letters_there[count] = sign_typed[place] + 0;
+      count = count + 1;
+    }
+  }
+  if (asking == 0 || page == 1) count = 0;
+  dots = Math.Min(count, MOST_DOTS) * (1 - is_shown);
+  for (place = 0; place < MOST_DOTS; place++) {
+    dot[place].SetPosition(Math.Int(middle_x - dots * 7 + 3 + place * 14), under + FIELD_Y + 13, 21);
+    if (place < dots) dot[place].SetOpacity(1);
+    else dot[place].SetOpacity(0);
+  }
+  signs = Math.Min(count, MOST_SIGNS) * is_shown;
+  for (place = 0; place < MOST_SIGNS; place++) {
+    if (place < signs) {
+      which = letters_there[count - signs + place];
+      # A letter that no password has.
+      if (which < 0) sign[place].SetImage(dot_image);
+      else sign[place].SetImage(sign_image[which]);
+      if (which < 0) lower = 8;
+      else lower = 0;
+      sign[place].SetPosition(Math.Int(middle_x - signs * 5) + place * ${SIGN_WIDTH}, under + FIELD_Y + 5 + lower, 21);
+      sign[place].SetOpacity(1);
+    } else sign[place].SetOpacity(0);
+  }
+}
+
+fun turn_eye() {
+  global.is_shown = 1 - is_shown;
+  global.is_on_eye = 0;
+  show_eye();
+  show_typed();
+}
+
+fun show_caps() {
+  if (asking && page == 0 && Plymouth.GetCapslockState()) caps_line.SetOpacity(1);
+  else caps_line.SetOpacity(0);
+}
+
 fun place_page(moved) {
   if (page == 0) {
     field.SetX(field_x + moved);
@@ -455,7 +564,9 @@ fun show_page() {
     box[place].SetOpacity(asking * page);
     number[place].SetOpacity(asking * page);
   }
-  if (asking == 0 || page == 1) for (place = 0; place < MOST_DOTS; place++) dot[place].SetOpacity(0);
+  show_typed();
+  show_eye();
+  show_caps();
   if (asking == 0 || page == 0)
     for (place = 0; place < GROUPS * GROUP; place++) key_letter[place].SetOpacity(0);
   show_link();
@@ -465,6 +576,8 @@ fun open_page(wanted) {
   global.asking = 1;
   global.page = wanted;
   global.is_on_link = 0;
+  global.is_on_eye = 0;
+  global.typed_now = 0;
   global.was_clicked = 0;
   global.is_turning = 0;
   global.letters_now = 0;
@@ -488,13 +601,10 @@ fun ask_password(prompt, typed) {
   tabs = 0;
   for (place = 0; place < typed; place++) if (is_tab[place]) tabs = tabs + 1;
   global.is_on_link = tabs % 2;
+  global.is_on_eye = 0;
   show_link();
-  count = Math.Min(typed - tabs, MOST_DOTS);
-  for (place = 0; place < MOST_DOTS; place++) {
-    dot[place].SetPosition(Math.Int(middle_x - count * 7 + 3 + place * 14), under + FIELD_Y + 13, 21);
-    if (place < count) dot[place].SetOpacity(1);
-    else dot[place].SetOpacity(0);
-  }
+  show_eye();
+  show_typed();
 }
 Plymouth.SetDisplayPasswordFunction(ask_password);
 
@@ -578,10 +688,20 @@ fun validate(typed, more) {
   if (more == TAB) {
     # A click chooses the line, also when Tab has done it already.
     if (was_clicked && is_on_link) return 0;
+    if (page == 0 && is_on_link == 0 && is_on_eye == 0 && was_clicked == 0) {
+      global.is_on_eye = 1;
+      show_eye();
+      return 0;
+    }
+    global.is_on_eye = 0;
     is_tab[typed_now] = 1;
     return 1;
   }
   if (more == "\\n") {
+    if (is_on_eye) {
+      turn_eye();
+      return 0;
+    }
     if (is_on_link) {
       global.is_turning = 1;
       return 1;
@@ -596,6 +716,8 @@ fun validate(typed, more) {
   if (is_on_link) return 0;
   if (page == 0) {
     is_tab[typed_now] = 0;
+    if (sign_number[more] >= 0) sign_typed[typed_now] = sign_number[more] + 0;
+    else sign_typed[typed_now] = -1;
     return 1;
   }
   if (key_number[more] >= 0) {
@@ -610,6 +732,12 @@ fun back_to_normal() {
   if (is_turning) global.answers = 0;
   else global.answers = answers + asking;
   global.asking = 0;
+  # Nobody needs the letters any more.
+  for (place = 0; place < typed_now; place++) {
+    sign_typed[place] = 0;
+    letters_there[place] = 0;
+  }
+  global.typed_now = 0;
   if (is_turning == 0) show_page();
 }
 Plymouth.SetDisplayNormalFunction(back_to_normal);
@@ -629,6 +757,7 @@ mouse_b = 0;
 mouse_c = 32;
 fun hear(status) {
   if (status == "mouse-click") global.was_clicked = 1;
+  if (status == "mouse-eye" && asking && page == 0) turn_eye();
   if (across[status] >= 0) global.mouse_a = across[status];
   if (across_rest[status] >= 0) global.mouse_b = across_rest[status];
   if (down[status] >= 0) global.mouse_c = down[status];
@@ -640,6 +769,7 @@ fun hear(status) {
     pointer.SetPosition(mouse_x - 1, mouse_y - 1, 30);
     pointer.SetOpacity(asking);
     show_link();
+    show_eye();
   }
 }
 Plymouth.SetUpdateStatusFunction(hear);

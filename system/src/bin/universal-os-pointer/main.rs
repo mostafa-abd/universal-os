@@ -3,7 +3,8 @@
 //! ends by itself as soon as the disk is open. Without it everything works, only without an arrow.
 //!
 //! A click on "Forgot your password?" types a Tab and an Enter, as a person without a mouse would do it.
-//! So Plymouth and "unlock" need no other way to hear about it.
+//! So Plymouth and "unlock" need no other way to hear about it. A click on the eye only shows the letters,
+//! which the theme does by itself. This also turns on Num Lock.
 //!
 //! The place goes to Plymouth as "status", because its page of text does not show those. Plymouth
 //! remembers every new one, so there are only a few: see `words`. The theme puts them together
@@ -36,6 +37,14 @@ const LINK: [i32; 2] = [110, 158];
 const REACH: i32 = 130;
 const ABOVE: i32 = 6;
 const BELOW: i32 = 28;
+/// The eye in the field: from the middle of the screen to its own middle, how far it reaches to both sides,
+/// where the field begins, and how high it is. In a language that is written from right to left it is on the
+/// left, and then there is this file: see the script "universal-os-language".
+const EYE: i32 = 117;
+const EYE_REACH: i32 = 18;
+const FIELD: i32 = 62;
+const FIELD_HEIGHT: i32 = 34;
+const FROM_RIGHT: &str = "/run/universal-os/start-language-ar.png";
 /// The second click of a double click must not lead back.
 const REST: Duration = Duration::from_millis(700);
 /// The numbers of the kernel for the keys Tab, Enter and A.
@@ -75,6 +84,11 @@ impl Place {
     fn is_on_link(&self, page: usize) -> bool {
         let down = self.at.1 - self.size.1 / 2 - LINK[page];
         (self.at.0 - self.size.0 / 2).abs() <= REACH && (-ABOVE..=BELOW).contains(&down)
+    }
+
+    fn is_on_eye(&self, from_right: bool) -> bool {
+        let across = self.at.0 - self.size.0 / 2 - if from_right { -EYE } else { EYE };
+        across.abs() <= EYE_REACH && (0..=FIELD_HEIGHT).contains(&(self.at.1 - self.size.1 / 2 - FIELD))
     }
 
     /// Across and down from 0 to 4095, each as two numbers below 64.
@@ -205,6 +219,23 @@ fn type_key(key: u16, letter: u8) -> io::Result<()> {
     Ok(())
 }
 
+/// The number pad writes numbers here in any case, see the hook for the start-up image. This is for the lamp on
+/// the keyboard, and for the keys / * - + and Enter of the pad.
+fn lock_numbers() -> io::Result<()> {
+    const NUM_LOCK: libc::c_ulong = 2;
+    // The numbers of the kernel for the state of the locks, see linux/kd.h.
+    const KDGKBLED: u64 = 0x4b64;
+    const KDSKBLED: u64 = 0x4b65;
+    let console = OpenOptions::new().read(true).open("/dev/tty0")?;
+    let mut locks: libc::c_char = 0;
+    // SAFETY: the kernel writes one byte, and takes a number.
+    let is_done = unsafe {
+        libc::ioctl(console.as_raw_fd(), KDGKBLED as _, &mut locks) == 0
+            && libc::ioctl(console.as_raw_fd(), KDSKBLED as _, (locks as libc::c_ulong & 7) | NUM_LOCK) == 0
+    };
+    if is_done { Ok(()) } else { Err(io::Error::last_os_error()) }
+}
+
 fn wait_for(mice: &File) {
     let mut wait = libc::pollfd { fd: mice.as_raw_fd(), events: libc::POLLIN, revents: 0 };
     // SAFETY: one valid entry, and the call ends after a quarter of a second.
@@ -233,6 +264,9 @@ fn follow() -> io::Result<()> {
             sleep(PAUSE);
         }
         let page = usize::from(fs::read_to_string(ASKING).is_ok_and(|page| page.trim() == "key"));
+        if is_click && page == 0 && place.is_on_eye(fs::symlink_metadata(FROM_RIGHT).is_ok()) {
+            screen.send("mouse-eye")?;
+        }
         if is_click && place.is_on_link(page) && last_click.is_none_or(|last| last.elapsed() > REST) {
             last_click = Some(Instant::now());
             screen.send("mouse-click")?;
@@ -247,6 +281,9 @@ fn main() {
     let _ = fs::create_dir_all("/run/universal-os");
     if OpenOptions::new().write(true).create_new(true).open(MARK).is_err() {
         return;
+    }
+    if let Err(error) = lock_numbers() {
+        eprintln!("Num Lock stays as it is: {error}");
     }
     if let Err(error) = follow() {
         eprintln!("No mouse on the start-up screen: {error}");
@@ -282,6 +319,10 @@ mod tests {
         assert!(theme.contains("for (i = 0; i < 64; i++) {") && theme.contains("status == \"mouse-click\""));
         assert!(theme.contains(&format!("LINK_Y[0] = {};\nLINK_Y[1] = {};\nLINK_REACH = {REACH};\n", LINK[0], LINK[1])));
         assert!(theme.contains(&format!("from_top >= -{ABOVE} && from_top <= {BELOW};")));
+        assert!(theme.contains(&format!("\nEYE_X = {EYE};\nif (language == \"ar\") EYE_X = -EYE_X;\nEYE_REACH = {EYE_REACH};\n")));
+        assert_eq!(theme.matches("EYE_X = -EYE_X").count(), 1);
+        assert!(theme.contains(&format!("from_top >= 0 && from_top <= {FIELD_HEIGHT};")) && theme.contains(&format!("\nFIELD_Y = {FIELD};\n")));
+        assert!(theme.contains("status == \"mouse-eye\""));
         assert!(theme.contains("\nunder = word_y + WORD_HEIGHT;\n") && theme.contains("word_y = Math.Int(Window.GetHeight() / 2 - WORD_HEIGHT);"));
         for word in ["mouse-a", "mouse-b", "mouse-c", "mouse-d"] {
             assert!(theme.contains(&format!("[\"{word}\" + i] = i;")), "{word}");
@@ -301,6 +342,11 @@ mod tests {
         assert_eq!(on(512, 384 + 120), [true, false]);
         assert_eq!(on(400, 384 + 170), [false, true]);
         assert_eq!(on(300, 384 + 120), [false, false]);
+        let mut on = |x, y| {
+            place.at = (x, y);
+            [place.is_on_eye(false), place.is_on_eye(true)]
+        };
+        assert_eq!([on(629, 384 + 79), on(395, 384 + 79), on(512, 384 + 79), on(629, 384 + 110)], [[true, false], [false, true], [false, false], [false, false]]);
     }
 
     #[test]

@@ -9,7 +9,7 @@ use std::collections::HashMap;
 
 pub const LOCK: u32 = 1 << 1;
 pub const CONTROL: u32 = 1 << 2;
-const ALT: u32 = 1 << 3;
+pub const ALT: u32 = 1 << 3;
 const SUPER: u32 = 1 << 6;
 const REAL: [&str; 8] = ["Shift", "Lock", "Control", "Mod1", "Mod2", "Mod3", "Mod4", "Mod5"];
 /// Used where the text does not say which key makes them.
@@ -403,6 +403,27 @@ impl Keymap {
         Keymap { types, keys, names }
     }
 
+    /// Whether most of the keys in the three rows of letters write English ones.
+    fn has_english(&self, layout: usize) -> bool {
+        let signs = (16..=25).chain(30..=38).chain(44..=50).map(|key| self.sign(key, 0, layout));
+        let (all, english) = signs.filter(|sign| *sign != Sign::Nothing).fold((0, 0), |(all, english), sign| {
+            (all + 1, english + i32::from(matches!(sign, Sign::Letter(letter) if letter.is_ascii_alphabetic())))
+        });
+        english * 2 > all
+    }
+
+    /// The layout for a password: the one that is on, or the first with English letters when that one has
+    /// none, because no password has others.
+    pub fn english(&self, layout: usize) -> usize {
+        if self.has_english(layout) { layout } else { (0..self.names.len()).find(|at| self.has_english(*at)).unwrap_or(layout) }
+    }
+
+    /// The name of the layout that writes the password, when there is another one with English letters.
+    pub fn name_for_password(&self, layout: usize) -> &str {
+        let count = (0..self.names.len()).filter(|at| self.has_english(*at)).count();
+        if count > 1 { &self.names[self.english(layout % self.names.len())] } else { "" }
+    }
+
     /// `code` is the number of the kernel. `mods` are all modifiers that count now.
     pub fn sign(&self, code: u32, mods: u32, layout: usize) -> Sign {
         let Some(groups) = self.keys.get(&(code + 8)).filter(|groups| !groups.is_empty()) else { return Sign::Nothing };
@@ -459,8 +480,17 @@ mod tests {
             assert_eq!(map.sign(42, 0, layout), Sign::Nothing);
             assert_eq!(map.sign(57, 0, layout), Sign::Letter(b' '));
         }
-        // The numbers on the right need Num Lock.
+        // The letters come from a layout that has English ones.
+        assert_eq!([0, 1, 2].map(|layout| map.english(layout)), [0, 0, 2]);
+        assert_eq!([0, 1, 2].map(|layout| map.name_for_password(layout)), ["English (US)", "English (US)", "German"]);
+        // The numbers on the right need Num Lock, unless the desktop has asked for numbers only.
         assert_eq!((map.sign(79, NUM, 0), map.sign(79, 0, 0)), (Sign::Letter(b'1'), Sign::Nothing));
+        let usual = "modifiers= Shift+NumLock;\n\t\tmap[NumLock]= 2;\n\t\tlevel_name[1]= \"Base\";";
+        assert!(SAMPLE.contains(usual));
+        let only = Keymap::read(&SAMPLE.replace(usual, "modifiers= none;\n\t\tmap[none]= 2;"));
+        for mods in [0, NUM, SHIFT, LOCK] {
+            assert_eq!((only.sign(79, mods, 0), only.sign(79, mods, 1)), (Sign::Letter(b'1'), Sign::Letter(b'1')));
+        }
         assert_eq!(map.sign(999, 0, 0), Sign::Nothing);
     }
 

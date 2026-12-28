@@ -15,7 +15,12 @@ const FORM_HEIGHT: f32 = 144.0;
 const FIELD: [f32; 4] = [85.0, 105.0, 190.0, 30.0];
 /// The line of the link. It stands below the layout of the keyboard.
 const LINK: [f32; 4] = [80.0, 179.0, 200.0, 21.0];
-const MOST_DOTS: usize = 15;
+/// The eye at the end of the field, which shows what was typed. The other one is for languages that are
+/// written from right to left.
+const EYES: [[f32; 3]; 2] = [[248.0, 110.0, 20.0], [92.0, 110.0, 20.0]];
+const MOST_DOTS: usize = 11;
+/// How wide the letters may be. The middle of the field stays the middle.
+const LETTERS: f32 = 126.0;
 const SHADOW: Color = [0.0, 0.0, 0.0, 0.32];
 
 /// Where the parts stand on a screen of this size.
@@ -33,11 +38,20 @@ pub fn is_on_link([x, y]: [f32; 2]) -> bool {
     (left..left + width).contains(&x) && (top - 3.0..top + height + 3.0).contains(&y)
 }
 
+/// Whether this place on the form is the eye.
+pub fn is_on_eye([x, y]: [f32; 2], from_right: bool) -> bool {
+    let [left, top, size] = EYES[usize::from(from_right)];
+    (left - 6.0..left + size + 6.0).contains(&x) && (top - 5.0..top + size + 5.0).contains(&y)
+}
+
 pub struct Form<'a> {
     pub face: &'a Face,
     /// What stands in the empty field.
     pub placeholder: &'a str,
     pub letters: usize,
+    /// The letters themselves, while the eye is open.
+    pub shown: Option<&'a str>,
+    pub from_right: bool,
     /// The keeper is looking at the password.
     pub busy: bool,
     pub message: &'a str,
@@ -146,12 +160,47 @@ pub fn draw_form(canvas: &mut Canvas, fonts: &mut Fonts, scale: f32, form: &Form
     canvas.round(field, field[3] / 2.0, None, |_| white(0.28));
     canvas.round(field, field[3] / 2.0, Some(scale.max(1.0) / 2.0), |_| white(0.4));
     canvas.fill(&placeholder, |_| white(0.7));
+    let mut eye = empty();
+    draw_eye(&mut eye, EYES[usize::from(form.from_right)].map(|side| side * scale), form.shown.is_some());
+    canvas.fill(&eye, |_| white(if form.shown.is_some() { 1.0 } else { 0.75 }));
+    if let Some(shown) = form.shown {
+        let mut letters = empty();
+        // The end is what somebody is typing.
+        let ends = shown.char_indices().map(|(at, _)| &shown[at..]);
+        let fits = |line: &Line| line.width <= LETTERS * scale;
+        if let Some(line) = ends.filter_map(|end| fonts.line(end, Style::Regular, 15.0 * scale, 0.04)).find(fits) {
+            fonts.draw(&line, &mut letters, field[0] + (field[2] - line.width) / 2.0, field[1] + 20.5 * scale);
+        }
+        return canvas.fill(&letters, |_| white(if form.busy { 0.5 } else { 1.0 }));
+    }
     let dots = form.letters.min(MOST_DOTS);
     let (size, step) = (7.0 * scale, 11.0 * scale);
     let left = field[0] + field[2] / 2.0 - (dots as f32 * step - step + size) / 2.0;
     for dot in 0..dots {
         let place = [left + dot as f32 * step, field[1] + (field[3] - size) / 2.0, size, size];
         canvas.round(place, size / 2.0, None, |_| white(if form.busy { 0.5 } else { 1.0 }));
+    }
+}
+
+/// The same eye as in the shell, see art/symbols.js. An open one is crossed out: that hides the letters.
+fn draw_eye(mask: &mut Mask, [left, top, size]: [f32; 3], is_open: bool) {
+    const FINE: i32 = 4;
+    let length = |x: f32, y: f32| (x * x + y * y).sqrt();
+    let is_drawn = |x: f32, y: f32| {
+        // The lids are two circles, and where they meet are the corners.
+        let lids = (length(x, y - 3.7) - 10.2).max(length(x, y + 3.7) - 10.2);
+        let along = ((x * 7.0 + y * 8.0) / 113.0).clamp(-1.0, 1.0);
+        let line = length(x - along * 7.0, y - along * 8.0);
+        let is_eye = lids.abs() < 0.85 || (length(x, y) - 2.6).abs() < 0.85;
+        if is_open { line < 0.85 || (is_eye && line > 2.0) } else { is_eye }
+    };
+    let dots = |from: f32| from.floor() as i32..(from + size).ceil() as i32;
+    for y in dots(top) {
+        for x in dots(left) {
+            let part = |at: i32, fine: i32, from: f32| (at as f32 + (fine as f32 + 0.5) / FINE as f32 - from) / size * 24.0 - 12.0;
+            let hits = (0..FINE * FINE).filter(|fine| is_drawn(part(x, fine % FINE, left), part(y, fine / FINE, top))).count();
+            mask.add(x, y, hits as f32 / (FINE * FINE) as f32);
+        }
     }
 }
 
@@ -223,6 +272,24 @@ mod tests {
     }
 
     #[test]
+    fn the_eye_is_at_the_end_of_the_field() {
+        assert!(is_on_eye([258.0, 120.0], false) && !is_on_eye([258.0, 120.0], true) && is_on_eye([102.0, 120.0], true));
+        for ([left, top, size], from_right) in EYES.into_iter().zip([false, true]) {
+            assert!(left > FIELD[0] && left + size < FIELD[0] + FIELD[2] && top > FIELD[1] && top + size < FIELD[1] + FIELD[3]);
+            assert!(!is_on_link([left, top + size]) && !is_on_eye([180.0, 120.0], from_right));
+            // Neither the letters nor the dots reach it.
+            assert!((left + size / 2.0 - 180.0).abs() - size / 2.0 > LETTERS.max(MOST_DOTS as f32 * 11.0) / 2.0);
+        }
+        let count = |is_open| {
+            let mut mask = Mask::new(20, 20);
+            draw_eye(&mut mask, [0.0, 0.0, 20.0], is_open);
+            [(10, 10), (10, 5), (1, 10), (0, 0), (4, 3)].map(|(x, y)| mask.at(x, y) > 60)
+        };
+        assert_eq!((count(false)[1], count(false)[3], count(false)[4]), (true, false, false));
+        assert!(count(true)[0] && count(true)[4]);
+    }
+
+    #[test]
     fn every_state_can_be_drawn_in_every_size() {
         let mut fonts = Fonts::new();
         for scale in [1.0, 1.25, 2.0] {
@@ -230,9 +297,11 @@ mod tests {
             let mut pixels = vec![0; width * height];
             let mut canvas = Canvas { width, height, pixels: &mut pixels };
             let long = "A very long name that does not fit into the middle of the screen";
-            for (letters, busy) in [(0, false), (3, false), (128, true)] {
+            for (letters, busy, shown) in [(0, false, None), (3, false, None), (128, true, None), (0, false, Some("")), (63, false, Some(long))] {
                 let face = Face::new("a", long.into(), "AV".into(), 1000);
-                let form = Form { face: &face, placeholder: "Enter Password", letters, busy, message: long, layout: "Arabic", link: long, is_on_link: busy };
+                let form = Form {
+                    face: &face, placeholder: "Enter Password", letters, shown, from_right: busy, busy, message: long, layout: "Arabic", link: long, is_on_link: busy,
+                };
                 draw_form(&mut canvas, &mut fonts, scale, &form);
             }
             // The first and the last column stay empty, so nothing was cut off.

@@ -38,7 +38,8 @@ fn crypttab(ids: &Ids) -> String {
 }
 
 fn keyboard(layouts: &[String]) -> String {
-    let options = if layouts.len() > 1 { "grp:alt_shift_toggle" } else { "" };
+    // The number pad always writes numbers, as on the desktop: `NUMBERS` in keyboard.rs.
+    let options = if layouts.len() > 1 { "grp:alt_shift_toggle,numpad:mac" } else { "numpad:mac" };
     // "us(dvorak)" is the layout "us" in the variant "dvorak".
     let (names, variants): (Vec<&str>, Vec<&str>) = layouts.iter().map(|id| id.trim_end_matches(')').split_once('(').unwrap_or((id, ""))).unzip();
     format!(
@@ -272,9 +273,9 @@ mod tests {
     #[test]
     fn the_keyboard_of_the_password_comes_first() {
         let keys = text(&request(&[]), "etc/default/keyboard").unwrap();
-        assert!(keys.contains("XKBLAYOUT=\"us,ara\"\nXKBVARIANT=\",\"\n") && keys.contains("grp:alt_shift_toggle"));
+        assert!(keys.contains("XKBLAYOUT=\"us,ara\"\nXKBVARIANT=\",\"\n") && keys.contains("XKBOPTIONS=\"grp:alt_shift_toggle,numpad:mac\"\n"));
         let keys = text(&request(&[("layouts", serde_json::json!(["de"]))]), "etc/default/keyboard").unwrap();
-        assert!(keys.contains("XKBLAYOUT=\"de\"\n") && keys.contains("XKBOPTIONS=\"\"\n"));
+        assert!(keys.contains("XKBLAYOUT=\"de\"\n") && keys.contains("XKBOPTIONS=\"numpad:mac\"\n"));
         assert!(keyboard(&["us".into(), "ara(mac)".into()]).contains("XKBLAYOUT=\"us,ara\"\nXKBVARIANT=\",mac\"\n"));
     }
 }

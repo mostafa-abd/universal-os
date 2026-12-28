@@ -21,7 +21,7 @@ impl Words {
         text.split(" · ").map(sentences).collect::<Vec<_>>().join(" · ")
     }
 
-    /// "{}" in the list stands for a number or for the names of keys.
+    /// "{}" in the list stands for a number.
     fn sentence(&self, text: &str) -> Option<String> {
         let words = self.0["words"].as_object()?;
         if let Some(own) = words.get(text) {
@@ -32,6 +32,11 @@ impl Words {
             let hole = text.strip_prefix(before)?.strip_suffix(after)?;
             Some(own.as_str()?.replace("{}", hole))
         })
+    }
+
+    /// Whether the language is written from right to left.
+    pub fn is_from_right(&self) -> bool {
+        self.say("Enter Password").chars().next().is_some_and(|first| ('\u{590}'..='\u{8ff}').contains(&first))
     }
 
     pub fn has_24_hours(&self) -> bool {
@@ -69,6 +74,12 @@ mod tests {
         assert!(words.has_24_hours());
         assert_eq!(words.date(1, 25, 1).as_deref(), Some("Mo 25 Feb"));
         assert_eq!(words.date(6, 25, 1), None);
+    }
+
+    #[test]
+    fn the_side_of_the_eye_follows_the_language() {
+        assert!(!Words::read(FILE.as_bytes()).is_from_right() && !Words::default().is_from_right());
+        assert!(Words::read(r#"{ "words": { "Enter Password": "أدخل كلمة السر" } }"#.as_bytes()).is_from_right());
     }
 
     #[test]

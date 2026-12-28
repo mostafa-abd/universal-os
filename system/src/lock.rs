@@ -192,9 +192,8 @@ fn keep_note_in(path: &Path, text: &str) -> std::io::Result<()> {
 
 /// Returns true when it ended because the screen was unlocked.
 fn run_program() -> bool {
-    // The message about a wrong layout names the keys that change it.
     let mut command = Command::new(PROGRAM);
-    command.arg(picture()).arg(words()).env("UNIVERSAL_OS_SWITCH", crate::keyboard::switch_words()).env("UNIVERSAL_OS_NOTE", fs::read_to_string(note()).unwrap_or_default()).stdin(Stdio::piped()).stdout(Stdio::piped());
+    command.arg(picture()).arg(words()).env("UNIVERSAL_OS_NOTE", fs::read_to_string(note()).unwrap_or_default()).stdin(Stdio::piped()).stdout(Stdio::piped());
     if crate::access::has_keyboard() {
         command.env("UNIVERSAL_OS_KEYBOARD", "1");
     }

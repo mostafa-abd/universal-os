@@ -43,6 +43,9 @@ const WHILE_LOCKED: [&str; 15] = [
 /// it on like a shortcut.
 const SPARE: std::ops::RangeInclusive<u32> = 25..=35;
 const WARDEN: &str = "/run/universal-os-warden.sock";
+/// The number pad always writes numbers. Num Lock is on as well, for the few layouts with a pad of their
+/// own and for programs that ask for it: see rc.xml.
+const NUMBERS: &str = "numpad:mac";
 const LAYOUT_LIST: &str = "/usr/share/X11/xkb/rules/base.lst";
 
 #[derive(Clone, Debug, PartialEq)]
@@ -215,10 +218,8 @@ impl Input {
     }
 
     fn options(&self) -> String {
-        if self.layouts.len() < 2 {
-            return String::new();
-        }
-        self.switch.iter().filter_map(|keys| keys.switch(self.style)).collect::<Vec<_>>().join(",")
+        let switches = self.switch.iter().filter(|_| self.layouts.len() > 1).filter_map(|keys| keys.switch(self.style));
+        switches.chain([NUMBERS]).collect::<Vec<_>>().join(",")
     }
 
     fn is_plain(&self) -> bool {
@@ -484,11 +485,33 @@ fn add_english(input: &mut Input) {
     if input.layouts.iter().any(|layout| matches!(layout.name.as_str(), "us" | "gb") && layout.variant.is_empty()) {
         return;
     }
-    let has_letters = |layout: &Layout| xkb::compile("evdev", &layout.name, &layout.variant, "").is_ok_and(|text| xkb::has_english_letters(&text));
     if xkb::compile("evdev", "us", "", "").is_ok() && !input.layouts.iter().any(has_letters) {
         input.layouts.truncate(3);
         input.layouts.push(Layout { name: "us".into(), variant: String::new() });
     }
+}
+
+/// Puts on a layout with English letters for a password, unless the one that is on has them. Answers with
+/// the number of the one from before, or with nothing when all stays as it is.
+pub fn english() -> Answer<Value> {
+    let (layouts, current) = with(|state| (state.input().layouts.clone(), state.current()));
+    let Some(to) = english_of(&layouts, current, has_letters) else { return Ok(Value::Null) };
+    switch(Some(to))?;
+    Ok(json!({ "before": current, "now": to }))
+}
+
+/// The first layout with English letters, if the current one has none.
+fn english_of(layouts: &[Layout], current: usize, has_letters: impl Fn(&Layout) -> bool) -> Option<usize> {
+    let is_plain = |layout: &Layout| matches!(layout.name.as_str(), "us" | "gb") && layout.variant.is_empty();
+    let has = |layout: &Layout| is_plain(layout) || has_letters(layout);
+    if layouts.len() < 2 || layouts.get(current).is_some_and(has) {
+        return None;
+    }
+    layouts.iter().position(has)
+}
+
+fn has_letters(layout: &Layout) -> bool {
+    xkb::compile("evdev", &layout.name, &layout.variant, "").is_ok_and(|text| xkb::has_english_letters(&text))
 }
 
 /// Uses what is in the state. When the keymap does not work, nothing changes.
@@ -869,14 +892,6 @@ pub fn state() -> Answer<Value> {
     Ok(with(|state| state.view()))
 }
 
-/// How to change the layout, for the locked screen: "Alt and Shift". Nothing with one layout.
-pub fn switch_words() -> String {
-    with(|state| {
-        let input = state.input();
-        input.switch.first().filter(|_| input.layouts.len() > 1).map(Chord::words).unwrap_or_default()
-    })
-}
-
 /* ---------- What keys and buttons do ---------- */
 
 /// Presses a key for the app in front. `held` are "ctrl", "shift" and "alt", `name` is that of
@@ -980,7 +995,7 @@ mod tests {
         assert!(input.chord_for("extra").is_some() && input.chord_for("side").is_none() && input.chord_for("KeyA").is_none());
         assert_eq!(input.names(0), ("us,ara".into(), ",mac".into()));
         assert_eq!(input.names(1), ("ara,us".into(), "mac,".into()));
-        assert_eq!(input.options(), "grp:alt_shift_toggle");
+        assert_eq!(input.options(), "grp:alt_shift_toggle,numpad:mac");
     }
 
     #[test]
@@ -1031,10 +1046,19 @@ mod tests {
     #[test]
     fn other_keys_change_the_layout_through_the_bridge() {
         let input = with_change("switch", json!(["⌃⌥L", "⌘Space"])).unwrap();
-        assert_eq!(input.options(), "grp:win_space_toggle");
+        assert_eq!(input.options(), "grp:win_space_toggle,numpad:mac");
         assert!(input.keybinds().contains(r#"key="C-A-l" allowWhenLocked="yes"><action name="Execute" command="/usr/libexec/universal-os/bridge --key input-next""#));
         let alone = with_change("layouts", json!(["us"])).unwrap();
-        assert_eq!(alone.options(), "");
+        assert_eq!(alone.options(), "numpad:mac");
+    }
+
+    #[test]
+    fn a_password_is_written_with_english_letters() {
+        let all = |ids: &[&str]| ids.iter().map(|id| Layout::read(id).unwrap()).collect::<Vec<_>>();
+        let to = |ids: &[&str], current| english_of(&all(ids), current, |layout| layout.name == "de");
+        assert_eq!((to(&["us", "ara"], 1), to(&["us", "ara"], 0)), (Some(0), None));
+        assert_eq!((to(&["ara", "de", "us"], 0), to(&["ara", "de", "us"], 2)), (Some(1), None));
+        assert_eq!((to(&["ara"], 0), to(&["ara", "ru"], 1)), (None, None));
     }
 
     #[test]

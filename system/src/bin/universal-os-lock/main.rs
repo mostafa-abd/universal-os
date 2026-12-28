@@ -70,6 +70,8 @@ const KEEPER: &str = "/run/universal-os-keeper.sock";
 /// The keeper itself waits up to 20 seconds for the program that compares passwords.
 const PATIENCE: Duration = Duration::from_secs(30);
 const LETTER_U: u32 = 22;
+/// With Alt the eye of the field, as in the shell and in Windows.
+const F8: u32 = 66;
 const TAB: u32 = 15;
 const ARROWS: [u32; 2] = [105, 106];
 const UP: u32 = 103;
@@ -129,6 +131,8 @@ struct Lock {
     /// How many messages came meanwhile.
     messages: u32,
     secret: Secret,
+    /// Whether the letters of the password are shown.
+    is_shown_secret: bool,
     question: Option<Question>,
     crowd: Crowd,
     forgot: Forgot,
@@ -297,7 +301,10 @@ impl Lock {
             self.is_on_link = has_link && if key == TAB { !self.is_on_link } else { key == DOWN };
             return self.form_changed();
         }
-        let sign = self.keymap.sign(key, self.mods, self.layout);
+        if key == F8 && self.mods & keymap::ALT != 0 {
+            return self.press_eye();
+        }
+        let sign = self.keymap.sign(key, self.mods, self.keymap.english(self.layout));
         if is_shortcut(self.mods) && sign != Sign::Nothing && !self.is_busy() {
             // As in every text field: Ctrl U, and Ctrl or Alt with Backspace, delete all of it.
             if (key == LETTER_U && self.mods & keymap::CONTROL != 0) || sign == Sign::Backspace {
@@ -332,12 +339,7 @@ impl Lock {
             Sign::Enter if self.secret.len() == 0 => return,
             Sign::Enter if !self.secret.is_possible() => {
                 self.secret.clear();
-                let has_others = self.keymap.names.len() > 1;
                 self.message = "The password can only contain English letters".into();
-                if has_others {
-                    let keys = std::env::var("UNIVERSAL_OS_SWITCH").unwrap_or_default();
-                    self.message += &if keys.is_empty() { String::new() } else { format!(". Press {keys}") };
-                }
             }
             Sign::Enter => {
                 self.message.clear();
@@ -349,12 +351,18 @@ impl Lock {
                     tell("later");
                 }
                 self.secret.clear();
+                self.is_shown_secret = false;
             }
             sign => {
                 self.message.clear();
                 self.secret.press(sign);
             }
         }
+        self.form_changed();
+    }
+
+    fn press_eye(&mut self) {
+        self.is_shown_secret = !self.is_shown_secret;
         self.form_changed();
     }
 
@@ -390,7 +398,7 @@ impl Lock {
     fn choose(&mut self, at: usize) {
         self.crowd.choose(at);
         self.forgot.end();
-        self.is_on_link = false;
+        (self.is_on_link, self.is_shown_secret) = (false, false);
         self.secret.clear();
         self.message.clear();
         self.people_changed();
@@ -451,6 +459,8 @@ impl Lock {
         } else if surface == screen.form.surface {
             if look::is_on_link(place) {
                 self.press_link();
+            } else if look::is_on_eye(place, self.words.is_from_right()) {
+                self.press_eye();
             }
         } else if surface == screen.people.surface {
             if let Some(at) = self.crowd.at(place[0]) {
@@ -683,18 +693,20 @@ impl Lock {
             (true, message) => format!("{message} · Caps Lock is on"),
             (false, message) => message.to_owned(),
         };
-        let names = &self.keymap.names;
-        let layout = if names.len() > 1 { names[self.layout % names.len()].as_str() } else { "" };
+        let layout = self.keymap.name_for_password(self.layout);
         let chosen = self.crowd.chosen();
         let message = turned(&self.words, &mut self.fonts, &message);
         let layout = turned(&self.words, &mut self.fonts, layout);
         let placeholder = turned(&self.words, &mut self.fonts, if chosen.is_guest() { "Press Enter" } else { self.forgot.placeholder() });
         let link = if self.is_busy() { "" } else { self.link() };
         let link = turned(&self.words, &mut self.fonts, link);
+        let mut shown = if self.is_shown_secret { self.secret.shown() } else { String::new() };
         let form = Form {
             face: chosen,
             placeholder: &placeholder,
             letters: self.secret.len(),
+            shown: self.is_shown_secret.then_some(shown.as_str()),
+            from_right: self.words.is_from_right(),
             busy: self.is_busy(),
             message: &message,
             layout: &layout,
@@ -736,6 +748,7 @@ impl Lock {
                 screen.button.draw(&self.wayland, self.offers.shm, factor, paint);
             }
         }
+        wipe(unsafe { shown.as_bytes_mut() });
     }
 
     /// How long nothing has to be done, in milliseconds.
@@ -871,7 +884,7 @@ fn main() {
     let mut lock = Lock {
         wayland, sync, offers: Offers::default(), outputs: Vec::new(), screens: Vec::new(), picture: None, fonts: Fonts::new(),
         words: read_words(), lock: 0, is_locked: false, is_shown: false, is_open: false, keyboard: 0, pointer: 0, keymap: Keymap::default(), mods: 0,
-        layout: 0, messages: 0, repeat: None, next_repeat: None, secret: Secret::new(), question: None, crowd: Crowd::default(),
+        layout: 0, messages: 0, repeat: None, next_repeat: None, secret: Secret::new(), question: None, is_shown_secret: false, crowd: Crowd::default(),
         forgot: Forgot::default(), is_first: true, is_held: false, is_on_link: false,
         note: String::new(), message: String::new(), shape: 0, under: None, touch: 0, board: Board::of_lock(),
         // The bridge says whether it was there on the desktop.

@@ -382,6 +382,7 @@ impl System {
             "keyboard.list" => keyboard::list(),
             "keyboard.set" => keyboard::set(args.first().unwrap_or(&Value::Null)),
             "keyboard.try" => keyboard::try_out(args.first().unwrap_or(&Value::Null)),
+            "keyboard.english" => keyboard::english(),
             "keyboard.keep" => keyboard::keep(),
             "keyboard.back" => keyboard::back(),
             "keyboard.listen" => keyboard::listen(text(0)),

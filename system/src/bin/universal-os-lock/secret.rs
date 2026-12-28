@@ -67,6 +67,14 @@ impl Secret {
         std::str::from_utf8(&self.memory.letters[..self.length]).unwrap_or_default()
     }
 
+    /// To be shown, with a dot for a letter that no password has. Whoever takes it wipes it.
+    pub fn shown(&self) -> String {
+        // It never grows, so there is no other copy of it.
+        let mut shown = String::with_capacity(MOST * '•'.len_utf8());
+        shown.extend(self.memory.letters[..self.length].iter().map(|&letter| if letter == FOREIGN { '•' } else { char::from(letter) }));
+        shown
+    }
+
     /// What was typed, at the same place in memory. The field is empty after that.
     pub fn take(&mut self) -> Self {
         std::mem::take(self)

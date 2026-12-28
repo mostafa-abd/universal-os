@@ -39,6 +39,7 @@
   <keyboard>
     <repeatDelay>500</repeatDelay>
     <repeatRate>25</repeatRate>
+    <numlock>on</numlock>
     <!-- Starts the desktop again if it hangs. -->
     <keybind key="C-A-BackSpace"><action name="Exit" /></keybind>
     <!-- The next ones are the same as in shell/src/data/shortcuts.js, and Settings can change

@@ -202,13 +202,6 @@ impl Chord {
             _ => None,
         }
     }
-
-    /// In words, for the locked screen.
-    pub fn words(&self) -> String {
-        let names = [(CONTROL, "Ctrl"), (OPTION, "Alt"), (SHIFT, "Shift"), (COMMAND, "the Windows key")];
-        let held = names.iter().filter(|(bit, _)| self.held & bit != 0).map(|(_, name)| *name);
-        held.chain(self.key.map(|(sign, ..)| *sign)).collect::<Vec<_>>().join(" and ")
-    }
 }
 
 #[cfg(test)]
@@ -263,6 +256,5 @@ mod tests {
         assert_eq!(option("⌥⇧", Style::Windows), Some("grp:alt_shift_toggle"));
         assert_eq!(option("⌘Space", Style::Mac), Some("grp:ctrl_space_toggle"));
         assert_eq!(option("⌃⌥T", Style::Windows), None);
-        assert_eq!(Chord::read("⌥⇧").unwrap().words(), "Alt and Shift");
     }
 }

@@ -18,6 +18,33 @@ if [ -f /etc/universal-os/installed.json ]; then
   manual_add_modules btrfs sd_mod hyperv_keyboard hid-hyperv
   # The arrow of the mouse, next to the question for the password.
   copy_exec /usr/libexec/universal-os/pointer
+
+  # No password has other letters than English ones, so only the first layout goes along, which has them:
+  # `order_layouts` of the installer. Nobody can be in the wrong one there. The number pad always writes
+  # numbers. The hooks of the packages have run before this one.
+  keys="$DESTDIR/etc/default/keyboard"
+  if [ -f "$keys" ]; then
+    # shellcheck disable=SC1090
+    . "$keys"
+    layout="${XKBLAYOUT%%,*}"
+    variant="${XKBVARIANT%%,*}"
+    printf 'XKBMODEL="%s"\nXKBLAYOUT="%s"\nXKBVARIANT="%s"\nXKBOPTIONS="numpad:mac"\nBACKSPACE="guess"\n' \
+      "${XKBMODEL:-pc105}" "$layout" "$variant" > "$keys.new"
+    mv "$keys.new" "$keys"
+    # Plymouth reads the text console, because the rules of XKB are not in here. "setupcon" has written the
+    # map for it, under a name of its own. Its numbers become plain ones, also without Num Lock.
+    for map in "$DESTDIR"/etc/console-setup/tmpkbd.* "$DESTDIR"/etc/console-setup/cached_*.kmap*; do
+      [ -f "$map" ] || continue
+      # The old one stays when this does not work.
+      ckbcomp -model "${XKBMODEL:-pc105}" -layout "$layout" -variant "$variant" > "$DESTDIR/keys.new" 2> /dev/null \
+        || zcat -f "$map" > "$DESTDIR/keys.new"
+      sed -i -e 's/KP_0/zero/g; s/KP_1/one/g; s/KP_2/two/g; s/KP_3/three/g; s/KP_4/four/g; s/KP_5/five/g' \
+        -e 's/KP_6/six/g; s/KP_7/seven/g; s/KP_8/eight/g; s/KP_9/nine/g; s/KP_Period/period/g; s/KP_Comma/comma/g' \
+        "$DESTDIR/keys.new"
+      case "$map" in *.gz) gzip -9nc "$DESTDIR/keys.new" > "$map" ;; *) cat "$DESTDIR/keys.new" > "$map" ;; esac
+      rm -f "$DESTDIR/keys.new"
+    done
+  fi
   exit 0
 fi
 

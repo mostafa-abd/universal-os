@@ -1,13 +1,12 @@
 /** What the locked screen can say, for the program that draws it (words.rs of universal-os-lock). */
 
-/** Its own sentences and those of the keeper. "{}" is a number or the names of keys. */
+/** Its own sentences and those of the keeper. "{}" is a number. */
 export const lockTexts = [
   'Enter Password',
   'Press Enter',
   'Guest',
   'Caps Lock is on',
   'The password can only contain English letters',
-  'Press {}',
   '1 new message',
   'The password is not correct',
   'Wait {} seconds before you try again',
