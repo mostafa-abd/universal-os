@@ -1,5 +1,5 @@
 /** The recovery key in System Settings: whether there is one, a new one, and a new password with it. */
-import { registerActions } from '../core/actions.js';
+import { registerActions, runAction } from '../core/actions.js';
 import { esc } from '../core/dom.js';
 import { call } from '../core/system.js';
 import { dayOf, problemWithLastGroup } from '../data/recovery-key.js';
@@ -111,7 +111,14 @@ export function initRecoveryKey() {
       notify(
         'settings',
         'You started with the recovery key',
-        'Set a new password in System Settings, under Users & Password.',
+        'Set a new password, so that you do not need the key again.',
+        {
+          actions: [['password', 'Set a New Password…']],
+          act: () => {
+            runAction('settings:open', 'users');
+            askRecovery();
+          },
+        },
       );
   });
 }

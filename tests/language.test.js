@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import { test } from 'node:test';
-import { initLanguage, makeDictionary, steady } from '../shell/src/core/language.js';
+import {
+  initLanguage,
+  makeDictionary,
+  onceTranslated,
+  steady,
+} from '../shell/src/core/language.js';
 import {
   negative,
   partsOf,
@@ -177,13 +182,17 @@ test('a language that cannot be read is asked for once, and never again and agai
   const before = prefs.language;
   prefs.language = 'ar';
   const problems = [];
+  let isSaid = false;
   initLanguage(
     () => {},
     (error) => problems.push(error.message),
   );
+  onceTranslated(() => (isSaid = true));
+  assert.equal(isSaid, false, 'a message waits for the words');
   await new Promise((done) => setTimeout(done, 20));
   prefs.language = before;
   assert.deepEqual([asked, problems], [1, ['no answer']]);
+  assert.equal(isSaid, true, 'but not for ever');
 });
 
 test('what our own store says about its apps is translated', async () => {

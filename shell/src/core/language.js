@@ -369,6 +369,24 @@ async function load() {
   return true;
 }
 
+/** What waits for the first words, or null when nothing has to wait. */
+let waiting = null;
+
+/**
+ * Runs something that is translated once and never again, such as a message. At the first start the words
+ * of the chosen language come a moment after the page.
+ */
+export function onceTranslated(run) {
+  if (waiting) waiting.push(run);
+  else run();
+}
+
+function wordsAreThere() {
+  const all = waiting ?? [];
+  waiting = null;
+  for (const run of all) run();
+}
+
 /** Runs before anything is drawn. `redraw` is called later, when the language has changed. */
 export function initLanguage(redraw, onProblem) {
   const follow = () =>
@@ -384,6 +402,9 @@ export function initLanguage(redraw, onProblem) {
   const { id, words } = kept() ?? {};
   if (id && id === prefs.language) use(id, words);
   // An update of the system can bring a better file, and the start of the computer learns the language.
-  if (system || id || prefs.language !== 'en') follow();
+  if (system || id || prefs.language !== 'en') {
+    if (!look && prefs.language !== 'en') waiting = [];
+    follow().finally(wordsAreThere);
+  }
   onPrefChange((key) => key === 'language' && follow());
 }

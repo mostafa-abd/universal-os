@@ -249,7 +249,7 @@ const pages = {
     text: 'If you forget your password, only this key opens the disk. If you lose both, your files cannot be recovered.',
     html:
       (answers.key ? keyView(answers.key) : group(value('Creating a key…', ''))) +
-      '<p class="setup-text setup-key-note">Write the key on paper and keep it away from the computer. It is never shown again. You type it where the password is requested. Dashes and capital letters do not matter.</p>' +
+      '<p class="setup-text setup-key-note">Write the key on paper and keep it away from the computer. It is never shown again. If you forget the password, choose “Forgot your password?” when the computer starts, and type the key there. Dashes and capital letters do not matter.</p>' +
       group(
         field('lastGroup', 'Last group of the key', {
           maxlength: 8,
@@ -307,7 +307,7 @@ const pages = {
       ? 'Restart the computer, and remove the installation medium as soon as the screen turns black.'
       : 'Nothing was installed and nothing was changed.',
     html: system
-      ? `<p class="setup-text">${answers.encrypt ? 'Your password is requested before the system starts. If you forget it, type the recovery key instead.' : 'Your password is requested when the desktop appears.'} Files that you saved in this live system are not copied. ${updateNews[state.news] ?? ''} If you have a backup, connect its disk after the start, and choose Restore in System Settings, Backup.</p>` +
+      ? `<p class="setup-text">${answers.encrypt ? 'Your password is requested before the system starts. If you forget it, choose “Forgot your password?” there and type the recovery key.' : 'Your password is requested when the desktop appears.'} Files that you saved in this live system are not copied. ${updateNews[state.news] ?? ''} If you have a backup, connect its disk after the start, and choose Restore in System Settings, Backup.</p>` +
         (answers.mode === 'replace'
           ? '<p class="setup-text">The files and programs that you keep are moved after the first start. Windows remains on the disk until you remove it yourself.</p>'
           : '')

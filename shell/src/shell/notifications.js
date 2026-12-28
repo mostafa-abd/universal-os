@@ -5,7 +5,7 @@
 import { registerActions, runAction } from '../core/actions.js';
 import { $, esc, on } from '../core/dom.js';
 import { isFresh } from '../core/fresh.js';
-import { t, turnNow } from '../core/language.js';
+import { onceTranslated, t, turnNow } from '../core/language.js';
 import { patch } from '../core/patch.js';
 import { prefs, setPref } from '../core/prefs.js';
 import { call, onSystem, screenIsLocked, system } from '../core/system.js';
@@ -68,14 +68,16 @@ function complete(notice) {
  * `theirs` names what a person wrote, which is never translated: ['title', 'text'].
  */
 export const notify = (app, title, text, { actions = [], act, theirs = [] } = {}) =>
-  receive(
-    complete({
-      app,
-      title: theirs.includes('title') ? title : t(title),
-      text: theirs.includes('text') ? text : text && t(text),
-      actions: actions.map(([id, label]) => [id, t(label)]),
-      act,
-    }),
+  onceTranslated(() =>
+    receive(
+      complete({
+        app,
+        title: theirs.includes('title') ? title : t(title),
+        text: theirs.includes('text') ? text : text && t(text),
+        actions: actions.map(([id, label]) => [id, t(label)]),
+        act,
+      }),
+    ),
   );
 
 const centerIsOpen = () => !$('#notification-center').hidden;
