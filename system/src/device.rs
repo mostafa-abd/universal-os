@@ -8,6 +8,7 @@ use serde_json::{json, Value};
 use std::ffi::CString;
 use std::fs;
 use std::path::PathBuf;
+use std::process::{Command, Stdio};
 
 fn read(path: impl AsRef<std::path::Path>) -> Option<String> {
     fs::read_to_string(path).ok().map(|text| text.trim().to_owned())
@@ -44,7 +45,7 @@ pub fn about() -> Answer<Value> {
         "base": field("/etc/os-release", "PRETTY_NAME"),
         "kernel": read("/proc/sys/kernel/osrelease"),
         // A live system keeps everything in memory and forgets it at shutdown.
-        "live": read("/proc/cmdline").is_some_and(|line| line.contains("boot=live") && !line.contains("persistence")),
+        "live": is_live() && !read("/proc/cmdline").is_some_and(|line| line.contains("persistence")),
         "installed": crate::owner::is_installed(),
         "user": std::env::var("USER").ok(),
         "layouts": field("/etc/default/keyboard", "XKBLAYOUT").map(|names| {
@@ -55,6 +56,48 @@ pub fn about() -> Answer<Value> {
 
 /* ---------- Power ---------- */
 
+fn is_live() -> bool {
+    read("/proc/cmdline").is_some_and(|line| line.contains("boot=live"))
+}
+
+/// What still runs after the desktop has ended.
+const AT_THE_END: [&str; 9] = [
+    "/usr/lib/systemd/systemd-shutdown",
+    "/usr/lib/systemd/systemd-executor",
+    "/usr/bin/systemctl",
+    "/usr/bin/mount",
+    "/usr/bin/umount",
+    "/usr/bin/udevadm",
+    "/usr/bin/plymouth",
+    "/usr/sbin/plymouthd",
+    "/usr/sbin/swapoff",
+];
+const SCREEN_AT_THE_END: [&str; 3] = [
+    "/usr/lib/x86_64-linux-gnu/plymouth",
+    "/usr/lib/x86_64-linux-gnu/plymouth/renderers",
+    "/usr/share/plymouth/themes/universal-os",
+];
+
+/// The files that "ldd" names: "libc.so.6 => /lib/x86_64-linux-gnu/libc.so.6 (0x…)".
+fn libraries(text: &str) -> impl Iterator<Item = &str> {
+    text.split_whitespace().filter(|word| word.starts_with('/') && !word.ends_with(':'))
+}
+
+/// The medium is taken away as soon as the screen is black, and the end is not over by then. What was read
+/// once stays in memory.
+fn read_the_end() {
+    let found = Command::new("ldd").args(AT_THE_END).stderr(Stdio::null()).output().map(|output| output.stdout);
+    let found = String::from_utf8(found.unwrap_or_default()).unwrap_or_default();
+    let mut files: Vec<PathBuf> = AT_THE_END.iter().copied().chain(libraries(&found)).map(PathBuf::from).collect();
+    files.extend(SCREEN_AT_THE_END.iter().flat_map(|folder| children(folder)));
+    files.sort();
+    files.dedup();
+    for file in files {
+        // A folder or a missing file does no harm.
+        let _ = fs::read(file);
+    }
+}
+
 pub fn power(what: &str) -> Answer<Value> {
     let command = match what {
         "off" => "poweroff",
@@ -62,6 +105,9 @@ pub fn power(what: &str) -> Answer<Value> {
         "sleep" => "suspend",
         _ => return Err("Unknown request".into()),
     };
+    if what != "sleep" && is_live() {
+        read_the_end();
+    }
     run("systemctl", &[command], 20).map(|_| Value::Null)
 }
 
@@ -352,6 +398,14 @@ mod tests {
     fn layouts_come_with_their_variants() {
         assert_eq!(layouts("us,ara", ",mac"), "us,ara(mac)");
         assert_eq!(layouts("us", ""), "us");
+    }
+
+    #[test]
+    fn the_libraries_of_programs_are_found() {
+        let text = "/usr/bin/umount:\n\tlinux-vdso.so.1 (0x00007ffe)\n\tlibc.so.6 => /lib/x86_64-linux-gnu/libc.so.6 (0x00007f)\n\
+                    \t/lib64/ld-linux-x86-64.so.2 (0x00007f)\n/usr/bin/plymouth:\n\tlibgone.so => not found\n";
+        let found: Vec<&str> = libraries(text).collect();
+        assert_eq!(found, ["/lib/x86_64-linux-gnu/libc.so.6", "/lib64/ld-linux-x86-64.so.2"]);
     }
 
     #[test]

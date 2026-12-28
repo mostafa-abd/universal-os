@@ -5,6 +5,7 @@
 etc/hostname
 etc/hosts
 etc/systemd/journald.conf.d/zz-universal-os-live.conf
+etc/systemd/system.conf.d/zz-universal-os-live.conf
 etc/systemd/system/getty@tty2.service.d
 etc/systemd/system/universal-os-installer.service
 etc/systemd/system/universal-os-installer.socket

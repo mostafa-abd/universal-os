@@ -122,8 +122,9 @@ pub fn files(request: &Request, ids: &Ids, efi: Option<&Efi>, windows: bool, mac
 }
 
 /// Parts of the live system that an installed one must not have.
-pub const UNWANTED: [&str; 10] = [
+pub const UNWANTED: [&str; 11] = [
     "etc/systemd/journald.conf.d/zz-universal-os-live.conf",
+    "etc/systemd/system.conf.d/zz-universal-os-live.conf",
     // Opens the text console without a password.
     "etc/systemd/system/getty@tty2.service.d",
     "etc/systemd/system/universal-os-measure.service",

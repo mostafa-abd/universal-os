@@ -146,8 +146,9 @@ def pages_of_start(machine, name):
     time.sleep(3)
     check('a click on the line opens the boxes of the key', boxes('key') == [True, True])
     machine.step('type:bcdfh')
+    machine.step('key:ret')
     time.sleep(1)
-    machine.shot(f'{name}-key-mistake')
+    machine.shot(f'{name}-key-short')
     machine.click(middle[0], middle[1] + 169)
     time.sleep(3)
     check('and back to the password', boxes('back') == [False, False])
@@ -338,6 +339,25 @@ def install(machine, encrypted, cut_at=None, is_straight=False):
 def leave(machine):
     machine.run('sync; systemd-run --on-active=1 systemctl poweroff', may_fail=True)
     machine.process.wait(120)
+
+
+def leave_by_hand(machine):
+    """Presses the button, and takes the medium away as soon as the screen is black, as the page says."""
+    # A restart ends the virtual computer.
+    machine.ask('set-action', reboot='shutdown')
+    # The page answers first, and is gone after that.
+    machine.page("setTimeout(() => one('.setup-buttons [data-action=\"setup:next\"]').click(), 300)")
+    for _ in range(40):
+        machine.shot('setup-restart')
+        if keep.screens.is_dark(f'{machine.folder}/setup-restart.png', 3):
+            break
+        time.sleep(0.25)
+    machine.ask('eject', device='c', force=True)
+    try:
+        machine.process.wait(100)
+    except subprocess.TimeoutExpired:
+        machine.shot('setup-restart-stuck')
+    check('the computer restarts without the medium', machine.process.poll() is not None)
 
 
 # ---------- What comes along ----------
@@ -623,7 +643,7 @@ def main():
     say('Installing in the place of Windows')
     with Machine(work, results, iso) as machine:
         install(machine, encrypted, is_straight=straight)
-        leave(machine)
+        leave_by_hand(machine) if straight else leave(machine)
     outside(work, truth)
 
     say('The first start')
