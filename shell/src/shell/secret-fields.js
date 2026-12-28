@@ -48,14 +48,22 @@ export function showSecret(input, isShown) {
 
 const turnOver = (input) => showSecret(input, input.type === 'password');
 
-function sayCaps(event) {
-  const input = event.target;
-  if (!input.matches?.(FIELDS) || !event.getModifierState) return;
-  const text = event.getModifierState('CapsLock') ? 'Caps Lock is on' : '';
+/** Known since the last key, wherever it was pressed. */
+let capsIsOn = false;
+
+/** Only the field where somebody writes says it. */
+function sayCaps(input, isSaid) {
+  if (!input.matches?.(FIELDS)) return;
+  const text = isSaid ? 'Caps Lock is on' : '';
   const note = $('.secret-note', input.parentElement);
-  if (note.dataset.says === text) return;
+  if ((note.dataset.says ?? '') === text) return;
   note.dataset.says = text;
   note.textContent = text;
+}
+
+function onKey(event) {
+  if (event.getModifierState) capsIsOn = event.getModifierState('CapsLock');
+  sayCaps(event.target, capsIsOn);
 }
 
 /* ---------- English letters ---------- */
@@ -102,7 +110,7 @@ export function initSecretFields() {
     if (event.target.closest?.('.secret-eye')) event.preventDefault();
   });
   document.addEventListener('keydown', (event) => {
-    sayCaps(event);
+    onKey(event);
     // As in Windows: the eye without a mouse.
     if (event.key !== 'F8' || !event.altKey || !event.target.matches?.(FIELDS)) return;
     event.preventDefault();
@@ -119,6 +127,8 @@ export function initSecretFields() {
       },
       true,
     );
-  document.addEventListener('keyup', sayCaps);
+  document.addEventListener('keyup', onKey);
   document.addEventListener('focusin', useEnglish);
+  document.addEventListener('focusin', ({ target }) => sayCaps(target, capsIsOn));
+  document.addEventListener('focusout', ({ target }) => sayCaps(target, false));
 }
