@@ -6,7 +6,7 @@ import { test } from 'node:test';
 
 const rest = () => new Promise((resolve) => setTimeout(resolve, 20));
 const { runAction } = await import('../shell/src/core/actions.js');
-const { setPref } = await import('../shell/src/core/prefs.js');
+const { prefs, setPref } = await import('../shell/src/core/prefs.js');
 const { initFileDialog } = await import('../shell/src/apps/file-dialog.js');
 const { music } = await import('../shell/src/apps/music.js');
 initFileDialog();
@@ -62,4 +62,12 @@ test('a folder that could not be read is not said to have no songs', async () =>
   await rest();
   const text = drawn.join(' ');
   assert.ok(text.includes('The disk cannot be read') && !text.includes('There are no songs in it'));
+});
+
+test('a playlist that is gone while its menu is open is not renamed, and nothing is asked', async () => {
+  setPref('playlists', []);
+  drawn.length = 0;
+  await runAction('music:rename', '1');
+  assert.deepEqual(prefs.playlists, []);
+  assert.ok(!drawn.some((text) => String(text).includes('Rename Playlist')));
 });

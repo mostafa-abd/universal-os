@@ -682,6 +682,8 @@ async function editRules(id) {
 
 async function rename(id) {
   const list = prefs.playlists.find((one) => one.id === Number(id));
+  // The menu can still be open while the playlist goes away.
+  if (!list) return;
   const name = await askText({ title: 'Rename Playlist', value: list.name, done: 'Rename' });
   setPref('playlists', renamed(prefs.playlists, id, name));
   draw();
