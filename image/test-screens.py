@@ -128,12 +128,13 @@ class Computer:
             raise SystemExit(f'Unknown step: {step}')
 
 
-def is_dark(path):
-    """The screen is black until the start-up picture, and that is dark, too. The desktop is not."""
+def is_dark(path, limit=40):
+    """The screen is black until the start-up picture, and that is dark, too. The desktop is not. The pages
+    of the installation are in between."""
     from PIL import Image
 
     small = Image.open(path).convert('L').resize((32, 20))
-    return sum(small.getdata()) / 640 < 40
+    return sum(small.getdata()) / 640 < limit
 
 
 def main():
@@ -147,11 +148,11 @@ def main():
         while time.time() - start < 240:
             time.sleep(1)
             computer.shot('start')
-            if not is_dark(f'{folder}/start.png'):
+            if not is_dark(f'{folder}/start.png', 20):
                 break
         else:
-            raise SystemExit('There was no desktop after 4 minutes. See start.png.')
-        print(f'The desktop was there after {time.time() - start:.0f} seconds.')
+            raise SystemExit('Neither the installation nor the desktop was there after 4 minutes. See start.png.')
+        print(f'The installation was there after {time.time() - start:.0f} seconds.')
         time.sleep(6)
         computer.shot('desktop')
         for step in steps:
