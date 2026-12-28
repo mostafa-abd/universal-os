@@ -282,7 +282,18 @@
   padding: 10px 0 90px;
   color: var(--text);
   scrollbar-width: none;
+  /* It comes from the side that it stands on. */
+  --side: 1;
   animation: slide-in var(--time-glide) var(--spring-glide);
+}
+[dir='rtl'] #notification-center {
+  --side: -1;
+}
+/* There it stands above the widgets of the desktop, and its headings have nothing behind them. It shows
+   the same widgets itself. */
+[dir='rtl'] body:has(#notification-center:not([hidden])) #widgets {
+  opacity: 0;
+  pointer-events: none;
 }
 #notification-center header {
   display: flex;
@@ -702,7 +713,7 @@
 @keyframes slide-in {
   from {
     opacity: 0;
-    transform: translateX(110%);
+    transform: translateX(calc(var(--side) * 110%));
   }
   20% {
     opacity: 1;

@@ -134,6 +134,7 @@
   display: grid;
   grid-template-columns: 165px 165px;
   gap: 16px;
+  transition: opacity 0.2s;
 }
 .widget {
   position: relative;
