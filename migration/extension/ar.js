@@ -43,4 +43,5 @@ export default {
   'Some websites bind a sign-in to one computer. These websites ask you to sign in again. This is expected.':
     'يربط بعض المواقع تسجيل الدخول بحاسوب واحد. ستطلب منك هذه المواقع تسجيل الدخول من جديد، وهذا أمر متوقع.',
   'Remove this extension': 'إزالة هذه الإضافة',
+  'Show password': 'إظهار كلمة السر',
 };

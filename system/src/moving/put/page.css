@@ -49,7 +49,7 @@ label {
   margin-top: 8px;
   font-weight: 400;
 }
-input[type='password'] {
+.secret input {
   width: 100%;
   margin-top: 4px;
   padding: 10px 12px;
@@ -74,6 +74,47 @@ button {
   font: inherit;
   font-weight: 600;
   cursor: pointer;
+}
+.secret {
+  position: relative;
+  display: block;
+}
+/* Signs stay where they were typed, also in Arabic. */
+.secret input {
+  unicode-bidi: plaintext;
+  padding-inline-end: 48px;
+}
+.eye {
+  position: absolute;
+  inset-block-end: 1px;
+  inset-inline-end: 1px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: calc(100% - 6px);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--soft);
+}
+.eye:hover {
+  color: var(--text);
+}
+.eye svg {
+  width: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.eye path + path,
+.eye[aria-pressed='true'] path {
+  display: none;
+}
+.eye[aria-pressed='true'] path + path {
+  display: inline;
 }
 button:disabled {
   opacity: 0.5;

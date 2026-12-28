@@ -83,6 +83,47 @@ button {
   font: inherit;
   cursor: pointer;
 }
+.secret {
+  position: relative;
+  display: block;
+}
+/* Signs stay where they were typed, also in Arabic. */
+.secret input {
+  unicode-bidi: plaintext;
+  padding-inline-end: 48px;
+}
+.eye {
+  position: absolute;
+  inset-block-end: 1px;
+  inset-inline-end: 1px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: calc(100% - 8px);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--soft);
+}
+.eye:hover {
+  color: var(--text);
+}
+.eye svg {
+  width: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.eye path + path,
+.eye[aria-pressed='true'] path {
+  display: none;
+}
+.eye[aria-pressed='true'] path + path {
+  display: inline;
+}
 button[type='submit'] {
   margin-top: 24px;
   border-color: transparent;

@@ -115,10 +115,15 @@ function Find-Button([string[]] $Text, $In = $Body) {
     }
 }
 
-# Fills in the password twice, as a person does.
+# Fills in the password twice, as a person does: once while it is shown, and once behind dots.
 function Set-Boxes([string] $First, [string] $Second) {
     $use = Find-Button 'Use this password'
-    $use.Tag[0].Password = $First; $use.Tag[1].Password = $Second
+    $letters, $eye = $use.Tag[0].Parent.Children[1, 2]
+    $use.Tag[0].Password = 'x'; Push-Button $eye
+    if (-not $letters.IsVisible -or $letters.Text -cne 'x' -or $use.Tag[0].IsVisible) { throw 'The password is not shown.' }
+    $letters.Text = $First; Push-Button $eye
+    if ($letters.Text -or $letters.IsVisible -or $use.Tag[0].Password -cne $First) { throw 'The password was not hidden again.' }
+    $use.Tag[1].Password = $Second
     Push-Button $use
 }
 

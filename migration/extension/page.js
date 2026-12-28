@@ -28,6 +28,10 @@ function show() {
   document.title = t('Move to Universal OS');
   $('language').textContent = language === 'ar' ? 'English' : 'العربية';
   $('language').lang = language === 'ar' ? 'en' : 'ar';
+  for (const eye of document.querySelectorAll('.eye')) {
+    eye.title = t('Show password');
+    eye.ariaLabel = eye.title;
+  }
   const [text, bad] = state();
   $('state').textContent = text;
   $('state').className = bad ? 'bad' : '';
@@ -37,6 +41,16 @@ function say(text, bad = false) {
   state = () => [text && t(text), bad];
   show();
 }
+
+// The eye shows what was typed.
+for (const eye of document.querySelectorAll('.eye'))
+  eye.addEventListener('click', () => {
+    const isShown = eye.getAttribute('aria-pressed') !== 'true';
+    eye.setAttribute('aria-pressed', isShown);
+    const field = eye.previousElementSibling;
+    field.type = isShown ? 'text' : 'password';
+    field.focus();
+  });
 
 function download(file, name) {
   const link = document.createElement('a');

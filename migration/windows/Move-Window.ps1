@@ -679,6 +679,29 @@ function New-CopyLine([string] $Text) {
     return New-Line $box $button (Get-Edge 0 4 0 8)
 }
 
+# A field for a password with a button that shows what was typed. The password itself stays in the first
+# field, which is what the rest of the window reads.
+function New-PasswordField([string] $Name) {
+    $dots = New-Object Windows.Controls.PasswordBox
+    $letters = New-Object Windows.Controls.TextBox
+    foreach ($box in $dots, $letters) {
+        $box.Padding = 6; $box.Width = 320; $box.BorderBrush = Get-Brush '#C3C8D2'; $box.FlowDirection = 'LeftToRight'
+        [Windows.Automation.AutomationProperties]::SetName($box, (T $Name))
+    }
+    $letters.Visibility = 'Collapsed'; $letters.Tag = $dots
+    $letters.Add_TextChanged({ if ($this.IsVisible) { $this.Tag.Password = $this.Text } })
+    $eye = New-Button (T 'Show') 'Pill' @($dots, $letters) {
+        $dots, $letters = $this.Tag
+        $isShown = $letters.Visibility -eq 'Visible'
+        if ($isShown) { $dots.Visibility = 'Visible'; $letters.Visibility = 'Collapsed'; $letters.Text = '' }
+        else { $letters.Text = $dots.Password; $letters.Visibility = 'Visible'; $dots.Visibility = 'Collapsed' }
+        $this.Content = $(if ($isShown) { T 'Show' } else { T 'Hide' })
+        [void] $(if ($isShown) { $dots } else { $letters }).Focus()
+    } (T $Name)
+    $eye.Margin = Get-Edge 8 0 0 0
+    return New-Stack 'Horizontal' @($dots, $letters, $eye)
+}
+
 function New-PasswordCard {
     $parts = @(New-Text (T 'Your password for the move') 17 'text' $true)
     if ($State.Password) {
@@ -687,13 +710,9 @@ function New-PasswordCard {
         return New-Card (New-Stack 'Vertical' $parts)
     }
     $parts += New-Text (T 'It locks everything that gives access to your accounts. You need it once on Universal OS, and nobody can open these files without it. Use at least 10 characters.') 14 'text' $false (Get-Edge 0 2 0 6)
-    $boxes = @(foreach ($name in 'Password', 'Repeat the password') {
-        $box = New-Object Windows.Controls.PasswordBox
-        $box.Padding = 6; $box.Width = 320; $box.HorizontalAlignment = 'Left'; $box.BorderBrush = Get-Brush '#C3C8D2'
-        [Windows.Automation.AutomationProperties]::SetName($box, (T $name))
-        $box
-    })
-    $parts += (New-Text (T 'Password') 13 'soft'), $boxes[0], (New-Text (T 'Repeat the password') 13 'soft' $false (Get-Edge 0 8 0 0)), $boxes[1]
+    $fields = @((New-PasswordField 'Password'), (New-PasswordField 'Repeat the password'))
+    $boxes = @($fields | ForEach-Object { $_.Children[0] })
+    $parts += (New-Text (T 'Password') 13 'soft'), $fields[0], (New-Text (T 'Repeat the password') 13 'soft' $false (Get-Edge 0 8 0 0)), $fields[1]
     $Live.Told = New-Text '' 14 'bad' $true (Get-Edge 0 6 0 0)
     $use = New-Button (T 'Use this password') 'Main' $boxes { Set-Password $this.Tag[0] $this.Tag[1] }
     $parts += $Live.Told, (New-Stack 'Horizontal' @($use) (Get-Edge 0 6 0 0))

@@ -18,7 +18,19 @@
       </p>
       <form id="form">
         <label for="password">Password for the file</label>
-        <input id="password" type="password" autocomplete="off" required autofocus />
+        <span class="secret">
+          <input id="password" type="password" autocomplete="off" required autofocus />
+          <button class="eye" type="button" aria-controls="password">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d="M2.5 12S6 5.5 12 5.5 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12ZM12 9.500a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5Z"
+              />
+              <path
+                d="M4 4l16 16M9.500 6.700A9 9 0 0 1 12 6.300c5 0 8 4 9 5.700-.5.900-1.500 2.300-3 3.500M6.300 8.200C4.600 9.500 3.500 11 3 12c1 1.700 4 5.700 9 5.700 1.300 0 2.500-.3 3.500-.7"
+              />
+            </svg>
+          </button>
+        </span>
         <p class="hint">Enter the password that you chose in the previous browser or in Windows.</p>
         <label class="box"
           ><input id="signins" type="checkbox" checked /> <span>Sign-ins</span></label

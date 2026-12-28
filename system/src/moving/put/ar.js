@@ -36,4 +36,5 @@ export default {
   'Everything is in place': 'كل شيء في مكانه',
   'Some items could not be added': 'تعذّرت إضافة بعض العناصر',
   'This did not work. Please try again.': 'لم ينجح ذلك. يُرجى المحاولة مرة أخرى.',
+  'Show password': 'إظهار كلمة السر',
 };

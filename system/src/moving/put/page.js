@@ -29,6 +29,17 @@ if (about.name) {
   $('profile').hidden = false;
 }
 
+// The eye shows what was typed.
+const eye = document.querySelector('.eye');
+eye.title = t('Show password');
+eye.ariaLabel = eye.title;
+eye.addEventListener('click', () => {
+  const isShown = eye.getAttribute('aria-pressed') !== 'true';
+  eye.setAttribute('aria-pressed', isShown);
+  $('password').type = isShown ? 'text' : 'password';
+  $('password').focus();
+});
+
 function say(text, isBad = false) {
   $('state').textContent = text;
   $('state').className = isBad ? 'bad' : '';
