@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import { test } from 'node:test';
 import {
+  holdUntil,
   initLanguage,
   makeDictionary,
   onceTranslated,
@@ -193,6 +194,31 @@ test('a language that cannot be read is asked for once, and never again and agai
   prefs.language = before;
   assert.deepEqual([asked, problems], [1, ['no answer']]);
   assert.equal(isSaid, true, 'but not for ever');
+});
+
+test('a message waits until the language is known and its words are there', async (t) => {
+  const { words } = JSON.parse(await readFile(new URL('ar.json', folder), 'utf8'));
+  let answer;
+  t.mock.method(globalThis, 'fetch', () => new Promise((resolve) => (answer = resolve)));
+  const said = [];
+  const say = (name) => onceTranslated(() => said.push(name));
+  const tick = () => new Promise((done) => setTimeout(done, 5));
+  say('before');
+  // The first start finds out the language, and only then its words are read.
+  let found;
+  holdUntil(new Promise((resolve) => (found = resolve)));
+  say('first');
+  holdUntil(fetch('ar').then(() => assert.ok(words)));
+  found();
+  await tick();
+  say('second');
+  assert.deepEqual(said, ['before']);
+  answer();
+  await tick();
+  assert.deepEqual(said, ['before', 'first', 'second'], 'in their order');
+  await holdUntil(Promise.reject(new Error('no answer')));
+  say('after');
+  assert.equal(said.at(-1), 'after', 'a failure holds nothing up');
 });
 
 test('what our own store says about its apps is translated', async () => {

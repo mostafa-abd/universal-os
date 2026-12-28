@@ -1,5 +1,5 @@
 import { listenForActions } from './core/actions.js';
-import { initLanguage } from './core/language.js';
+import { holdUntil, initLanguage } from './core/language.js';
 import { publishTimings } from './core/motion.js';
 import { onPrefChange, prefs, setPref } from './core/prefs.js';
 import { ownPrefs } from './data/own-prefs.js';
@@ -286,7 +286,7 @@ startAlarms();
 startReminders();
 initAssist();
 initCalm();
-initFirstStart();
+holdUntil(initFirstStart());
 initFamily();
 initUsage();
 initReset();

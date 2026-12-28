@@ -369,22 +369,32 @@ async function load() {
   return true;
 }
 
-/** What waits for the first words, or null when nothing has to wait. */
-let waiting = null;
+/** What waits for the words of the language, and how much has to end before. */
+const waiting = [];
+let holds = 0;
+/** After this time it is better said in English than not at all. */
+const LONGEST_HOLD = 10_000;
 
 /**
- * Runs something that is translated once and never again, such as a message. At the first start the words
- * of the chosen language come a moment after the page.
+ * Runs something that is translated once and never again, such as a message. At the first start the
+ * chosen language is known a moment after the page, and its words come after that.
  */
 export function onceTranslated(run) {
-  if (waiting) waiting.push(run);
+  if (holds) waiting.push(run);
   else run();
 }
 
-function wordsAreThere() {
-  const all = waiting ?? [];
-  waiting = null;
-  for (const run of all) run();
+/** Lets such things wait for the end of `work`, which finds out the language or reads its words. */
+export async function holdUntil(work) {
+  holds += 1;
+  let timer;
+  await Promise.race([
+    Promise.resolve(work).catch(() => {}),
+    new Promise((resolve) => (timer = setTimeout(resolve, LONGEST_HOLD))),
+  ]);
+  clearTimeout(timer);
+  holds -= 1;
+  if (!holds) for (const run of waiting.splice(0)) run();
 }
 
 /** Runs before anything is drawn. `redraw` is called later, when the language has changed. */
@@ -403,8 +413,8 @@ export function initLanguage(redraw, onProblem) {
   if (id && id === prefs.language) use(id, words);
   // An update of the system can bring a better file, and the start of the computer learns the language.
   if (system || id || prefs.language !== 'en') {
-    if (!look && prefs.language !== 'en') waiting = [];
-    follow().finally(wordsAreThere);
+    const work = follow();
+    if (!look && prefs.language !== 'en') holdUntil(work);
   }
-  onPrefChange((key) => key === 'language' && follow());
+  onPrefChange((key) => key === 'language' && holdUntil(follow()));
 }
