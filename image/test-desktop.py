@@ -126,7 +126,8 @@ with line.makefile('rw') as file:
 HELPERS = r'''
 globalThis.trialErrors ??= (() => {
   const all = [];
-  addEventListener('error', (event) => all.push(`${event.message} ${String(event.error?.stack).split('\n').slice(1, 5).join(' ').replaceAll(/file:\S+html\S*?:(\d+:\d+)/g, '$1')}`));
+  // The first one is no error: a size is reported with the next picture.
+  addEventListener('error', (event) => event.message?.startsWith('ResizeObserver loop completed') || all.push(`${event.message} ${String(event.error?.stack).split('\n').slice(1, 5).join(' ').replaceAll(/file:\S+html\S*?:(\d+:\d+)/g, '$1')}`));
   addEventListener('unhandledrejection', (event) => all.push(String(event.reason?.stack ?? event.reason)));
   return all;
 })();

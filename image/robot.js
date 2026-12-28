@@ -31,9 +31,12 @@ globalThis.robot ??= (() => {
     if (old) old.times += 1;
     else robot.problems.set(key, { times: 1, steps: robot.steps.slice(-4).join(' > ') });
   };
+  // The browser says so when a size that changed is reported with the next picture instead of this one.
+  // Nothing has failed then, and nobody can see it.
+  const isLater = ({ message }) => message.startsWith('ResizeObserver loop completed');
   addEventListener(
     'error',
-    (event) => event.message && note('error', event.message, event.error?.stack),
+    (event) => event.message && !isLater(event) && note('error', event.message, event.error?.stack),
   );
   addEventListener('unhandledrejection', ({ reason }) =>
     note('unhandled', reason?.message ?? reason, reason?.stack),
