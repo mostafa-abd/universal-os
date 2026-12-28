@@ -6,6 +6,13 @@
 # not. The disk knows it as 40 small letters. Every other text goes on exactly as it was typed.
 # The same rule is in system/src/recovery_key.rs, which refuses passwords in this form.
 
+# The arrow of the mouse. What this file writes is the password, so nothing else may write there, and
+# whoever waits for its end must not wait for the arrow.
+pointer=/usr/libexec/universal-os/pointer
+if [ -x "$pointer" ]; then
+  "$pointer" < /dev/null > /dev/null 2>&1 &
+fi
+
 typed="$(/lib/cryptsetup/askpass "Password or recovery key: ")" || exit 1
 key="$(printf %s "$typed" | tr -cd A-Za-z | tr A-Z a-z)"
 

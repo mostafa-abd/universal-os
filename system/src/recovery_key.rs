@@ -186,9 +186,16 @@ mod tests {
         std::fs::create_dir_all(&folder).unwrap();
         let mark = folder.join("run/started-with-key");
         assert!(script.contains("/lib/cryptsetup/askpass \"") && script.contains("/run/universal-os/started-with-key"));
+        // The arrow of the mouse stays while the disk is checked, and nobody waits for it.
+        let (arrow, came) = (folder.join("pointer"), folder.join("came"));
+        std::fs::write(&arrow, format!("#!/bin/sh\necho not the password\ntouch {}\nexec sleep 20\n", came.display())).unwrap();
+        std::fs::set_permissions(&arrow, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+        assert!(script.contains("=/usr/libexec/universal-os/pointer\n"));
+        let began = std::time::Instant::now();
         let script = script
             .replace("/lib/cryptsetup/askpass", "cat; :")
-            .replace("/run/universal-os/started-with-key", mark.to_str().unwrap());
+            .replace("/run/universal-os/started-with-key", mark.to_str().unwrap())
+            .replace("/usr/libexec/universal-os/pointer", arrow.to_str().unwrap());
         let ask = |typed: &str| {
             let mut child =
                 Command::new("sh").args(["-c", &script]).stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().unwrap();
@@ -207,6 +214,7 @@ mod tests {
             assert_eq!(ask(password), (password.to_owned(), false), "a password goes on as it was typed");
             assert!(!looks_like_one(password));
         }
+        assert!(began.elapsed().as_secs() < 15 && came.exists());
         std::fs::remove_dir_all(folder).unwrap();
     }
 }

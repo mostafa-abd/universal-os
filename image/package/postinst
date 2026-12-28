@@ -34,7 +34,9 @@ rm -f /etc/apt/trusted.gpg.d/brave-browser-release.gpg
 note=/var/lib/universal-os/start-image
 sum="$(cat /usr/share/plymouth/themes/universal-os/* /etc/initramfs-tools/hooks/universal-os \
   /etc/initramfs-tools/conf.d/universal-os \
-  /etc/initramfs-tools/scripts/local-premount/universal-os-joined /usr/lib/universal-os/unlock | sha256sum)"
+  /etc/initramfs-tools/scripts/init-top/universal-os-language \
+  /etc/initramfs-tools/scripts/local-premount/universal-os-joined /usr/lib/universal-os/unlock \
+  /usr/libexec/universal-os/pointer | sha256sum)"
 if [ "$sum" != "$(cat "$note" 2> /dev/null)" ]; then
   if update-initramfs -u; then
     mkdir -p "${note%/*}"

@@ -15,7 +15,9 @@ manual_add_modules hv_storvsc vmw_pvscsi bochs virtio-gpu vmwgfx vboxvideo hyper
 # gets the drivers for every disk and keyboard. Graphics start with what the firmware offers.
 if [ -f /etc/universal-os/installed.json ]; then
   auto_add_modules base scsi ata block mmc usb_storage firewire
-  manual_add_modules btrfs sd_mod hyperv_keyboard
+  manual_add_modules btrfs sd_mod hyperv_keyboard hid-hyperv
+  # The arrow of the mouse, next to the question for the password.
+  copy_exec /usr/libexec/universal-os/pointer
   exit 0
 fi
 

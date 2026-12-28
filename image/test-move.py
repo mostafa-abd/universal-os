@@ -116,13 +116,29 @@ def language_of_start(machine, language):
     check('the start-up screen knows it', f'start-language-{language}.png' in there, there)
 
 
+def arrow_of_start(machine, name):
+    """While the password is asked, a white arrow is where the mouse is, and it goes along."""
+    from PIL import Image
+
+    white = lambda spot: sum(value > 200 for value in Image.open(f'{machine.folder}/{name}.png').convert('L').crop((spot[0], spot[1], spot[0] + 20, spot[1] + 26)).getdata())
+    first, second = (300, 200), (1000, 640)
+    for spot, other in ((first, second), (second, first)):
+        machine.move(*spot)
+        time.sleep(2)
+        machine.shot(name)
+        check(f'the arrow is at {spot}', white(spot) > 60 and white(other) == 0, (white(spot), white(other)))
+
+
 def start(machine, encrypted, name):
     """The start of the installed system, with the question for the password of the disk."""
     if encrypted:
-        end, tried = time.time() + 300, False
+        end, tried, moved = time.time() + 300, False, False
         while time.time() < end:
             time.sleep(20)
             machine.shot(f'{name}-disk')
+            if not moved:
+                moved = True
+                arrow_of_start(machine, f'{name}-disk-mouse')
             if name == 'last' and not tried:
                 tried = True
                 machine.step('type:wrong one')
