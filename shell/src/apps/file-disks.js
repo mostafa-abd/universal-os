@@ -11,6 +11,7 @@ import { setDiskPlaces } from '../data/folders.js';
 import { item as menuItem, line } from '../shell/menu.js';
 import { notify } from '../shell/notifications.js';
 import { closeDialog, openLayer } from '../shell/overlays.js';
+import { withEye } from '../shell/secret-fields.js';
 import { askName } from './file-ask.js';
 import { diskIconRow, diskPicture } from './file-icons.js';
 import { openRows } from './file-rows.js';
@@ -132,7 +133,7 @@ const say = (title, text, more = '') =>
 
 function askPassword({ id, name }) {
   openLayer(
-    `<form class="dialog password-dialog glass thick" data-form="disk-password" data-disk="${id}" role="dialog" aria-label="Password for the disk"><span class="way-icon">${symbol('lock')}</span><h2>Unlock “${esc(name)}”</h2><p>This disk is encrypted. Enter its password to open it.</p><input id="disk-password" type="password" aria-label="Password" autocomplete="off" spellcheck="false" required maxlength="512"><label><input type="checkbox" id="disk-show"> Show password</label><div><button type="button" ${on('layer:close')}>Cancel</button><button class="primary">Unlock</button></div></form>`,
+    `<form class="dialog password-dialog glass thick" data-form="disk-password" data-disk="${id}" role="dialog" aria-label="Password for the disk"><span class="way-icon">${symbol('lock')}</span><h2>Unlock “${esc(name)}”</h2><p>This disk is encrypted. Enter its password to open it.</p>${withEye(`<input id="disk-password" type="password" aria-label="Password" autocomplete="off" spellcheck="false" required maxlength="512">`)}<div><button type="button" ${on('layer:close')}>Cancel</button><button class="primary">Unlock</button></div></form>`,
     { dim: true },
   );
   $('#disk-password').focus();
@@ -288,9 +289,6 @@ export function initDisks({ changed, leave }) {
     if (event.target.dataset.form !== 'disk-password') return;
     event.preventDefault();
     unlock(event.target);
-  });
-  document.addEventListener('change', ({ target: box }) => {
-    if (box.id === 'disk-show') $('#disk-password').type = box.checked ? 'text' : 'password';
   });
   onSystem('disks', accept);
   load();

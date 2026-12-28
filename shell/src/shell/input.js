@@ -45,6 +45,8 @@ let current = null;
 export const chosenLayouts = () => prefs.layouts ?? ['us'];
 export const currentLayout = () =>
   chosenLayouts().includes(current) ? current : chosenLayouts()[0];
+/** Its place among the chosen ones, which is how the bridge calls it. */
+export const inputNumber = () => chosenLayouts().indexOf(currentLayout());
 export const layoutName = (id) =>
   commonLayouts[id] ?? facts.known.find(([other]) => other === id)?.[1] ?? id;
 

@@ -32,6 +32,7 @@ import { item } from './menu.js';
 import { notify } from './notifications.js';
 import { closeDialog, layerIsOpen } from './overlays.js';
 import { frontApp, onRealWindows, openApps, realWindows, setGate } from './real-windows.js';
+import { withEye } from './secret-fields.js';
 import {
   activeApp,
   getActive,
@@ -44,7 +45,6 @@ import {
 const PREVIEW = 'This is a preview. On Universal OS, the app asks for the password.';
 const isPreview = (id) => !system && (notify(id, appName(id), PREVIEW), true);
 const valueOf = (form, id) => $(`#${id}`, form)?.value ?? '';
-const showField = '<label><input type="checkbox" data-vault-show> Show password</label>';
 
 /* ---------- The question ---------- */
 
@@ -52,7 +52,7 @@ const showField = '<label><input type="checkbox" data-vault-show> Show password<
 export const lockedView = (id) => ({
   className: 'app-locked',
   title: appName(id),
-  body: `<form class="app-door" data-form="app-door" data-app="${esc(id)}">${iconFor(id)}<h2>${esc(appName(id))} is locked</h2><p role="status">Enter the password for locked apps.</p><input id="app-door-password" type="password" placeholder="Password" aria-label="Password" autocomplete="off" spellcheck="false" required maxlength="128"><button class="text-button">Unlock</button><button type="button" class="link-button" ${on('app-lock:recover')}>Forgot the password?</button></form>`,
+  body: `<form class="app-door" data-form="app-door" data-app="${esc(id)}">${iconFor(id)}<h2>${esc(appName(id))} is locked</h2><p role="status">Enter the password for locked apps.</p>${withEye(`<input id="app-door-password" type="password" placeholder="Password" aria-label="Password" autocomplete="off" spellcheck="false" required maxlength="128">`)}<button class="text-button">Unlock</button><button type="button" class="link-button" ${on('app-lock:recover')}>Forgot the password?</button></form>`,
 });
 
 /** A question in the front window takes the keyboard, so nobody has to click into it first. */
@@ -90,7 +90,7 @@ export function askApp(id, then = () => {}) {
   openForm('app-open', {
     title: `${name} is locked`,
     text: 'Enter the password for locked apps.',
-    fields: `${secret('vault-now', 'Password')}${showField}<button type="button" class="link-button" ${on('app-lock:recover')}>Forgot the password?</button>`,
+    fields: `${secret('vault-now', 'Password')}<button type="button" class="link-button" ${on('app-lock:recover')}>Forgot the password?</button>`,
     go: 'Unlock',
     data: `data-app="${esc(id)}"`,
   });
@@ -222,7 +222,7 @@ async function askLock(id) {
     return openForm('app-lock-first', {
       title: `Lock ${name}`,
       text: `${text} Choose the password. It is used for all locked apps.`,
-      fields: `${secret('vault-new', 'Password')}${secret('vault-again', 'Repeat password')}${showField}${encryptField(id)}`,
+      fields: `${secret('vault-new', 'Password')}${secret('vault-again', 'Repeat password')}${encryptField(id)}`,
       go: 'Continue',
       data: `data-app="${esc(id)}"`,
     });
@@ -305,7 +305,7 @@ const askRemove = (id) =>
   openForm('app-lock-remove', {
     title: `Remove the password of ${esc(appName(id))}`,
     text: 'The app opens without a password again, and its data is no longer encrypted.',
-    fields: secret('vault-now', 'Password for locked apps') + showField,
+    fields: secret('vault-now', 'Password for locked apps'),
     go: 'Remove Password',
     data: `data-app="${esc(id)}"`,
   });
@@ -318,7 +318,7 @@ async function submitRemove(form) {
   loadAppLocks();
 }
 
-const newFields = `${secret('vault-new', 'New password')}${secret('vault-again', 'Repeat the new password')}${showField}`;
+const newFields = `${secret('vault-new', 'New password')}${secret('vault-again', 'Repeat the new password')}`;
 const askChange = () =>
   openForm('app-lock-change', {
     title: 'New password for locked apps',

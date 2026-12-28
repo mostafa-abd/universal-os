@@ -4,6 +4,7 @@ import { $, esc } from '../core/dom.js';
 import { call, system } from '../core/system.js';
 import { symbol } from '../art/icons.js';
 import { doorName, knownDoors } from '../data/network.js';
+import { withEye } from '../shell/secret-fields.js';
 import { renderWindow } from '../shell/windows.js';
 import { openForm, send } from './password-dialog.js';
 import { LOOKING, button, group, heading, intro, menuRow, row, value } from './settings-rows.js';
@@ -80,7 +81,7 @@ function openDoor(name = '', port = '', kind = 'tcp') {
   openForm('door', {
     title: name ? `Allow others to reach ${esc(name)}?` : 'Open a port',
     text: 'Every device in your network will be able to connect to it. Devices on the internet still cannot.',
-    fields: `${name ? '' : `<label class="select"><select id="door-known" aria-label="For what"><option value="">For another purpose…</option>${presets}</select>${symbol('select', 2.2)}</label>`}<label class="field">Name<input id="door-name" value="${esc(name)}" autocomplete="off" required maxlength="60"></label><label class="field">Port<input id="door-port" value="${esc(port)}" inputmode="numeric" autocomplete="off" required maxlength="5"></label><label class="select"><select id="door-kind" aria-label="Kind"><option value="tcp">TCP</option><option value="udp" ${kind === 'udp' ? 'selected' : ''}>UDP</option></select>${symbol('select', 2.2)}</label>${computer().password ? '<input id="door-password" type="password" placeholder="Your password" aria-label="Your password" autocomplete="off" required maxlength="128">' : ''}`,
+    fields: `${name ? '' : `<label class="select"><select id="door-known" aria-label="For what"><option value="">For another purpose…</option>${presets}</select>${symbol('select', 2.2)}</label>`}<label class="field">Name<input id="door-name" value="${esc(name)}" autocomplete="off" required maxlength="60"></label><label class="field">Port<input id="door-port" value="${esc(port)}" inputmode="numeric" autocomplete="off" required maxlength="5"></label><label class="select"><select id="door-kind" aria-label="Kind"><option value="tcp">TCP</option><option value="udp" ${kind === 'udp' ? 'selected' : ''}>UDP</option></select>${symbol('select', 2.2)}</label>${computer().password ? withEye('<input id="door-password" type="password" placeholder="Your password" aria-label="Your password" autocomplete="off" required maxlength="128">') : ''}`,
     go: 'Open',
   });
 }

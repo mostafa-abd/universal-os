@@ -25,6 +25,7 @@ import { onScreenLock } from '../shell/lock-screen.js';
 import { item as row, line, submenu } from '../shell/menu.js';
 import { notify } from '../shell/notifications.js';
 import { closeDialog, closeLayer, openLayer } from '../shell/overlays.js';
+import { showSecret } from '../shell/secret-fields.js';
 import { earlierButton, hasEarlier, initEarlier, stillReadable } from './earlier.js';
 import { afterForm, openForm, refuse, secret, send } from './password-dialog.js';
 import { withLock } from './previews.js';
@@ -102,11 +103,10 @@ export const closedView = (path) =>
 const quoted = (path) => `“${esc(nameOf(path))}”`;
 const stayField = (now) =>
   `<label class="vault-stay"><span>Stay open</span><select name="stay">${stays.map(([id, name]) => `<option value="${id}" ${id === now ? 'selected' : ''}>${name}</option>`).join('')}</select></label>`;
-const showField = '<label><input type="checkbox" data-vault-show> Show password</label>';
 const newFields = (label = 'Password') =>
-  `${secret('vault-new', label)}${secret('vault-again', `${label} again`)}<div class="strength" data-level="0"><i></i><small></small><button type="button" ${on('vault:suggest')}>Suggest</button></div>${showField}`;
+  `${secret('vault-new', label)}${secret('vault-again', `${label} again`)}<div class="strength" data-level="0"><i></i><small></small><button type="button" ${on('vault:suggest')}>Suggest</button></div>`;
 const keyField =
-  '<input id="vault-key" type="text" placeholder="Recovery key" aria-label="Recovery key" autocomplete="off" autocapitalize="characters" spellcheck="false" required maxlength="64">';
+  '<input id="vault-key" type="text" data-english placeholder="Recovery key" aria-label="Recovery key" autocomplete="off" autocapitalize="characters" spellcheck="false" required maxlength="64">';
 
 const valueOf = (form, id) => $(`#${id}`, form)?.value ?? '';
 
@@ -118,23 +118,16 @@ function showStrength(form) {
   $('small', meter).textContent = label;
 }
 
-function showPasswords(form, shown) {
-  for (const id of ['vault-now', 'vault-new', 'vault-again']) {
-    const field = $(`#${id}`, form);
-    if (field) field.type = shown ? 'text' : 'password';
-  }
-  form.classList.toggle('shows-passwords', shown);
-  const box = $('[data-vault-show]', form);
-  if (box) box.checked = shown;
-}
-
 /** Fills in a strong password and shows it, because nobody has seen it before. */
 function suggest() {
   const form = $('.password-dialog');
   if (!form) return;
   const password = makePassword();
-  for (const id of ['vault-new', 'vault-again']) $(`#${id}`, form).value = password;
-  showPasswords(form, true);
+  for (const id of ['vault-new', 'vault-again']) {
+    const field = $(`#${id}`, form);
+    field.value = password;
+    showSecret(field, true);
+  }
   showStrength(form);
   $('#vault-new', form).select();
 }
@@ -239,7 +232,7 @@ function askOpen(path, then = null) {
   openForm('vault-open', {
     title: `Unlock ${quoted(path)}`,
     text: 'Enter the password of this folder.',
-    fields: `${secret('vault-now', 'Password')}${showField}${stayField(String(vaultAt(path)?.stay ?? 'lock'))}<button type="button" class="link-button" ${on('vault:recover', path)}>Forgot the password?</button>`,
+    fields: `${secret('vault-now', 'Password')}${stayField(String(vaultAt(path)?.stay ?? 'lock'))}<button type="button" class="link-button" ${on('vault:recover', path)}>Forgot the password?</button>`,
     go: 'Unlock',
     data: `data-path="${esc(path)}"`,
   });
@@ -362,7 +355,7 @@ const askRemove = (path) =>
   openForm('vault-remove', {
     title: `Remove the password of ${quoted(path)}`,
     text: 'Its files will no longer be encrypted, and everyone who uses this computer can open them.',
-    fields: secret('vault-now', 'Password') + showField,
+    fields: secret('vault-now', 'Password'),
     go: 'Remove Password',
     data: `data-path="${esc(path)}"`,
   });
@@ -445,9 +438,6 @@ export function initVaults({ leave: letGo, changed }) {
   document.addEventListener('submit', ({ target }) => forms[target.dataset.form]?.(target));
   document.addEventListener('input', ({ target }) => {
     if (target.id === 'vault-new') showStrength(target.form);
-  });
-  document.addEventListener('change', ({ target }) => {
-    if (target.matches('[data-vault-show]')) showPasswords(target.form, target.checked);
   });
   onVaultsChange(changed);
   if (!system) return;

@@ -5,6 +5,7 @@ import { call, onSystem, system } from '../core/system.js';
 import { symbol } from '../art/icons.js';
 import { notify } from '../shell/notifications.js';
 import { closeLayer } from '../shell/overlays.js';
+import { withEye } from '../shell/secret-fields.js';
 import { renderWindow, windows } from '../shell/windows.js';
 import { chooseFolder } from './file-dialog.js';
 import { choice, openForm, refuse, say, send } from './password-dialog.js';
@@ -91,7 +92,12 @@ const askSecret = (path) =>
     title: 'Password for other computers',
     text: 'They ask for it when they open your shared folders. Do not use the one that you sign in with.',
     fields:
-      '<input id="share-secret" type="password" placeholder="Password" aria-label="Password" autocomplete="new-password" required minlength="8" maxlength="100"><input id="share-again" type="password" placeholder="Repeat" aria-label="Repeat" autocomplete="new-password" required maxlength="100">',
+      withEye(
+        '<input id="share-secret" type="password" placeholder="Password" aria-label="Password" autocomplete="new-password" required minlength="8" maxlength="100">',
+      ) +
+      withEye(
+        '<input id="share-again" type="password" placeholder="Repeat" aria-label="Repeat" autocomplete="new-password" required maxlength="100">',
+      ),
     go: 'Save',
     data: path == null ? '' : `data-path="${esc(path)}"`,
   });
@@ -204,7 +210,7 @@ const askScreen = () =>
   openForm('remote', {
     title: 'Share this screen',
     text: 'Anyone who knows this password can see your screen from your network. Do not use the one that you sign in with.',
-    fields: `<input id="remote-secret" type="password" placeholder="${screen?.secret ? 'New password, or empty to keep the current one' : 'Password'}" aria-label="Password" autocomplete="new-password" ${screen?.secret ? '' : 'required'} minlength="8" maxlength="64">${choice(
+    fields: `${withEye(`<input id="remote-secret" type="password" placeholder="${screen?.secret ? 'New password, or empty to keep the current one' : 'Password'}" aria-label="Password" autocomplete="new-password" ${screen?.secret ? '' : 'required'} minlength="8" maxlength="64">`)}${choice(
       'remote-older',
       'Programs',
       [

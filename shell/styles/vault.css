@@ -44,11 +44,6 @@
 .password-dialog h2 {
   overflow-wrap: anywhere;
 }
-/* A password that is shown needs letters that cannot be mixed up. */
-.password-dialog.shows-passwords > input[type='text']:not(#vault-key) {
-  font-family: ui-monospace, 'DejaVu Sans Mono', monospace;
-  text-transform: none;
-}
 .password-dialog > .strength {
   display: grid;
   grid-template-columns: 1fr auto;

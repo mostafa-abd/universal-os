@@ -27,6 +27,7 @@ import { addContextMenu } from '../shell/context-menu.js';
 import { item as menuItem, line } from '../shell/menu.js';
 import { notify } from '../shell/notifications.js';
 import { closeDialog, closeLayer, openLayer } from '../shell/overlays.js';
+import { eyeFor } from '../shell/secret-fields.js';
 import { showDisk } from './file-disks.js';
 
 let redraw = () => {};
@@ -126,7 +127,7 @@ const hints = {
 };
 
 const field = (id, label, value, more = '') =>
-  `<label for="${id}">${label}</label><input id="${id}" value="${esc(value)}" autocomplete="off" spellcheck="false" autocapitalize="off" ${more}>`;
+  `<label for="${id}">${label}</label>${eyeFor(more, `<input id="${id}" value="${esc(value)}" autocomplete="off" spellcheck="false" autocapitalize="off" ${more}>`)}`;
 
 /** `wish` has the address, and for one that is saved also its id and user. */
 function askFor({ id = '', name = '', address = '', user = '' }, reason = '') {

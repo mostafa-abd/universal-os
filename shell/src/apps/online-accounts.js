@@ -32,6 +32,7 @@ import { loadSynced, syncedCalendars, syncedEvents } from '../data/synced.js';
 import { knownAccount } from '../shell/account.js';
 import { notify } from '../shell/notifications.js';
 import { closeDialog, closeLayer, openLayer } from '../shell/overlays.js';
+import { eyeFor } from '../shell/secret-fields.js';
 
 /** Who the dialog is about: { id, name, address, kind } */
 let person = {};
@@ -46,7 +47,7 @@ const dialog = (form, label, content, buttons, instead) =>
   );
 
 const field = (label, name, value, more = '') =>
-  `<label>${label}<input name="${name}" value="${esc(value)}" autocomplete="off" spellcheck="false" ${more}></label>`;
+  `<label>${label}${eyeFor(more, `<input name="${name}" value="${esc(value)}" autocomplete="off" spellcheck="false" ${more}>`)}</label>`;
 
 const guestNote = () =>
   knownAccount()?.guest

@@ -6,6 +6,7 @@ import { iconFor } from '../data/apps.js';
 import { folderName } from '../data/text-files.js';
 import { symbol } from '../art/icons.js';
 import { closeDialog, openLayer } from '../shell/overlays.js';
+import { withEye } from '../shell/secret-fields.js';
 import { chooseFolder } from './file-dialog.js';
 
 /** What to do with the answer of each dialog. Another one can lie above it, or wait below. */
@@ -46,7 +47,7 @@ export function ask(title, text, buttons, more = '', icon = 'archives', { above 
 /** `wrong` says that the last one was not right. */
 export const askPassword = (name, wrong) =>
   show(
-    `<form class="dialog password-dialog glass thick" data-form="archive-password" role="dialog" aria-label="Password for the archive"><span class="way-icon">${symbol('lock')}</span><h2 dir="auto" data-ours>Password for “${esc(name)}”</h2><p role="status">${wrong ? 'This password is not correct. Try again.' : 'This archive can only be opened with its password.'}</p><input name="password" type="password" aria-label="Password" autocomplete="off" spellcheck="false" required maxlength="120" autofocus><label><input type="checkbox" data-shows="password"> Show password</label><div>${cancel}<button class="primary">Open</button></div></form>`,
+    `<form class="dialog password-dialog glass thick" data-form="archive-password" role="dialog" aria-label="Password for the archive"><span class="way-icon">${symbol('lock')}</span><h2 dir="auto" data-ours>Password for “${esc(name)}”</h2><p role="status">${wrong ? 'This password is not correct. Try again.' : 'This archive can only be opened with its password.'}</p>${withEye(`<input name="password" type="password" aria-label="Password" autocomplete="off" spellcheck="false" required maxlength="120" autofocus>`)}<div>${cancel}<button class="primary">Open</button></div></form>`,
   );
 
 /** The options that wait while a place is chosen. */
@@ -72,7 +73,9 @@ function fitForm(form) {
 function showOptions({ items, to, values }) {
   const field = (label, input) => `<label><span>${label}</span>${input}</label>`;
   const secret = (name) =>
-    `<input name="${name}" type="password" autocomplete="new-password" spellcheck="false" maxlength="120" value="${esc(values[name] ?? '')}">`;
+    withEye(
+      `<input name="${name}" type="password" autocomplete="new-password" spellcheck="false" maxlength="120" value="${esc(values[name] ?? '')}">`,
+    );
   waiting = { items, to, values };
   const answered = show(
     `<form class="dialog archive-options glass thick" data-form="archive-options" role="dialog" aria-label="Compress" novalidate><h2>Compress ${items.length === 1 ? `“${esc(items[0].name)}”` : `${items.length} items`}</h2>${field('Name', `<input name="name" dir="auto" autocomplete="off" spellcheck="false" maxlength="200" value="${esc(values.name)}" autofocus>`)}${field(
@@ -168,11 +171,8 @@ export function initArchiveDialogs() {
   });
   document.addEventListener('input', ({ target }) => {
     const form = target.closest('.archive-options');
-    if (form) {
-      $('.problem', form).textContent = '';
-      fitForm(form);
-    }
-    if (target.dataset.shows)
-      target.form.elements[target.dataset.shows].type = target.checked ? 'text' : 'password';
+    if (!form) return;
+    $('.problem', form).textContent = '';
+    fitForm(form);
   });
 }

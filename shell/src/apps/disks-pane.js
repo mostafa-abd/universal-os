@@ -17,6 +17,7 @@ import {
 } from '../data/storage.js';
 import { notify } from '../shell/notifications.js';
 import { closeDialog, closeLayer, openLayer } from '../shell/overlays.js';
+import { withEye } from '../shell/secret-fields.js';
 import { renderWindow, windows } from '../shell/windows.js';
 import { chooseFile } from './file-dialog.js';
 import { choice, openForm, refuse } from './password-dialog.js';
@@ -144,7 +145,9 @@ async function run(one, text, what, values) {
 const needsPassword = (one) => !isLoose(one.on ?? one) && computer()?.password;
 const passwordField = (one) =>
   needsPassword(one)
-    ? '<input id="disk-owner" type="password" placeholder="Your password" aria-label="Your password" autocomplete="off" required maxlength="128">'
+    ? withEye(
+        '<input id="disk-owner" type="password" placeholder="Your password" aria-label="Your password" autocomplete="off" required maxlength="128">',
+      )
     : '';
 
 /** Sends a form of this file: it closes at once when the work takes long, and says how it ended. */
@@ -193,7 +196,7 @@ function askErase(device) {
             '1',
           )
         : ''
-    }<input id="erase-secret" type="password" placeholder="Password (optional)" aria-label="Password for the disk" autocomplete="new-password" maxlength="128"><small>With a password, only Linux computers can open it.</small>${passwordField(one)}`,
+    }${withEye(`<input id="erase-secret" type="password" placeholder="Password (optional)" aria-label="Password for the disk" autocomplete="new-password" maxlength="128">`)}<small>With a password, only Linux computers can open it.</small>${passwordField(one)}`,
     go: 'Erase',
   });
 }

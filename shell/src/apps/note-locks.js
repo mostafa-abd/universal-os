@@ -19,6 +19,7 @@ import { problemWithNew } from '../data/vaults.js';
 import { onScreenLock } from '../shell/lock-screen.js';
 import { item, line } from '../shell/menu.js';
 import { notify } from '../shell/notifications.js';
+import { withEye } from '../shell/secret-fields.js';
 import { onWindowsChange, renderWindow, windows } from '../shell/windows.js';
 import { earlierButton, hasEarlier, stillReadable } from './earlier.js';
 import { afterForm, openForm, refuse, secret, send } from './password-dialog.js';
@@ -114,7 +115,7 @@ function wait() {
 
 /** In the place of the text while a note is closed. */
 export const closedView = (note) =>
-  `<form class="app-door" data-form="note-door" data-note="${note.id}"><span class="note-lock-sign">${symbol('lock', 1.6)}</span><h2>This note is locked</h2><p role="status">Enter the password for locked notes.</p><input id="note-door-password" type="password" placeholder="Password" aria-label="Password" autocomplete="off" spellcheck="false" required maxlength="128"><button class="text-button">Unlock</button><button type="button" class="link-button" ${on('notes:forgot')}>Forgot the password?</button></form>`;
+  `<form class="app-door" data-form="note-door" data-note="${note.id}"><span class="note-lock-sign">${symbol('lock', 1.6)}</span><h2>This note is locked</h2><p role="status">Enter the password for locked notes.</p>${withEye(`<input id="note-door-password" type="password" placeholder="Password" aria-label="Password" autocomplete="off" spellcheck="false" required maxlength="128">`)}<button class="text-button">Unlock</button><button type="button" class="link-button" ${on('notes:forgot')}>Forgot the password?</button></form>`;
 
 /** One password opens all of them, so the others do not ask again. */
 async function openNotes(ring, way) {
@@ -156,7 +157,6 @@ async function submitDoor(form) {
 
 const WHAT =
   'Its text is encrypted. The first line stays visible in the list, so do not write confidential text there.';
-const showField = '<label><input type="checkbox" data-vault-show> Show password</label>';
 
 /** What was typed, until the recovery key is written down. It is gone when the dialog closes. */
 let plan = null;
@@ -229,7 +229,7 @@ export async function askLock(id) {
     return openForm('note-first', {
       title: 'Lock this note',
       text: `${about} Choose the password. It is used for all locked notes.`,
-      fields: `${secret('vault-new', 'Password')}${secret('vault-again', 'Repeat password')}${showField}`,
+      fields: `${secret('vault-new', 'Password')}${secret('vault-again', 'Repeat password')}`,
       go: 'Continue',
       data: `data-note="${id}"`,
     });
@@ -238,7 +238,7 @@ export async function askLock(id) {
   openForm('note-lock', {
     title: 'Lock this note',
     text: about,
-    fields: secret('vault-now', 'Password for locked notes') + showField,
+    fields: secret('vault-now', 'Password for locked notes'),
     go: 'Lock Note',
     data: `data-note="${id}"`,
   });
@@ -292,7 +292,7 @@ async function unlock(id) {
 
 /* ---------- Another password ---------- */
 
-const newFields = `${secret('vault-new', 'New password')}${secret('vault-again', 'Repeat the new password')}${showField}`;
+const newFields = `${secret('vault-new', 'New password')}${secret('vault-again', 'Repeat the new password')}`;
 const askChange = () =>
   openForm('note-change', {
     title: 'New password for locked notes',

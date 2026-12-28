@@ -3,9 +3,12 @@ import { $, esc, on } from '../core/dom.js';
 import { symbol } from '../art/icons.js';
 import { notify } from '../shell/notifications.js';
 import { closeDialog, openLayer } from '../shell/overlays.js';
+import { withEye } from '../shell/secret-fields.js';
 
 export const secret = (id, label) =>
-  `<input id="${id}" type="password" placeholder="${label}" aria-label="${label}" autocomplete="off" spellcheck="false" required maxlength="128">`;
+  withEye(
+    `<input id="${id}" type="password" placeholder="${label}" aria-label="${label}" autocomplete="off" spellcheck="false" required maxlength="128">`,
+  );
 
 /** A menu among the fields. */
 export const choice = (id, label, options, now = '') =>

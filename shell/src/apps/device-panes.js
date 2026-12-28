@@ -14,6 +14,7 @@ import {
 } from '../shell/device.js';
 import { notify } from '../shell/notifications.js';
 import { closeDialog, openLayer } from '../shell/overlays.js';
+import { withEye } from '../shell/secret-fields.js';
 import { renderWindow } from '../shell/windows.js';
 import { initAccountPane, openAccountPane } from './account-pane.js';
 import { initAppUpdates, openAppUpdates } from './app-updates.js';
@@ -126,7 +127,7 @@ export function wifiPart(isOn, short = false) {
 
 function askPassword(name, reason = '') {
   openLayer(
-    `<form class="dialog password-dialog glass thick" data-form="wifi-password" data-network="${esc(name)}" role="dialog" aria-label="Password for the network"><span class="way-icon">${symbol('wifi')}</span><h2>Join “${esc(name)}”</h2><p>${reason ? esc(reason) : 'This network needs a password.'}</p><input id="wifi-password" type="password" aria-label="Password" autocomplete="off" spellcheck="false" required maxlength="64"><label><input type="checkbox" id="wifi-show"> Show password</label><div><button type="button" ${on('layer:close')}>Cancel</button><button class="primary">Join</button></div></form>`,
+    `<form class="dialog password-dialog glass thick" data-form="wifi-password" data-network="${esc(name)}" role="dialog" aria-label="Password for the network"><span class="way-icon">${symbol('wifi')}</span><h2>Join “${esc(name)}”</h2><p>${reason ? esc(reason) : 'This network needs a password.'}</p>${withEye(`<input id="wifi-password" type="password" aria-label="Password" autocomplete="off" spellcheck="false" required maxlength="64">`)}<div><button type="button" ${on('layer:close')}>Cancel</button><button class="primary">Join</button></div></form>`,
     { dim: true },
   );
   $('#wifi-password').focus();
@@ -383,8 +384,5 @@ export function initDevicePanes(openPane) {
   });
   document.addEventListener('submit', ({ target }) => {
     if (target.dataset.form === 'wifi-password') submitPassword(target);
-  });
-  document.addEventListener('change', ({ target }) => {
-    if (target.id === 'wifi-show') $('#wifi-password').type = target.checked ? 'text' : 'password';
   });
 }

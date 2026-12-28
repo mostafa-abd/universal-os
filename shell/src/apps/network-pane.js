@@ -4,6 +4,7 @@ import { $, esc, on } from '../core/dom.js';
 import { call, status, system } from '../core/system.js';
 import { dnsServers, kinds } from '../data/network.js';
 import { canFly, isFlying } from '../shell/airplane.js';
+import { eyeFor } from '../shell/secret-fields.js';
 import { renderWindow } from '../shell/windows.js';
 import { connections, loadConnections, openConnection } from './connection-pane.js';
 import { openForm, send } from './password-dialog.js';
@@ -147,7 +148,7 @@ export function networkPane() {
 /* ---------- Dialogs ---------- */
 
 const field = (id, label, now = '', more = '') =>
-  `<label class="field">${label}<input id="${id}" value="${esc(now)}" autocomplete="off" spellcheck="false" maxlength="400" ${more}></label>`;
+  `<label class="field">${label}${eyeFor(more, `<input id="${id}" value="${esc(now)}" autocomplete="off" spellcheck="false" maxlength="400" ${more}>`)}</label>`;
 const typed = (id) => $(`#${id}`).value.trim();
 
 const forms = {

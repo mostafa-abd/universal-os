@@ -18,7 +18,7 @@ export const keyView = (key) =>
     .join('')}</div>`;
 
 export const lastGroup = (attributes) =>
-  `<input ${attributes} type="text" placeholder="Last group" aria-label="Last group of the key" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="8">`;
+  `<input ${attributes} type="text" data-english placeholder="Last group" aria-label="Last group of the key" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="8">`;
 
 /** The rows of the pane "Users & Password". */
 export function keyRows({ encrypted, key }) {

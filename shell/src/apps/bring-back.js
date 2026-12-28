@@ -11,6 +11,7 @@ import { listDisks } from '../data/disks.js';
 import { momentOf } from '../data/past.js';
 import { notify } from '../shell/notifications.js';
 import { openLayer } from '../shell/overlays.js';
+import { withEye } from '../shell/secret-fields.js';
 import { openForm, send } from './password-dialog.js';
 import { button, group, heading, row } from './settings-rows.js';
 
@@ -79,7 +80,7 @@ async function askWhich() {
   openForm('bring-open', {
     title: 'Which backup do you want to use?',
     text: 'The password is only required if the backup has one.',
-    fields: `<label class="select"><select name="which" aria-label="Backup">${options.join('')}</select>${symbol('select', 2.2)}</label><input name="password" type="password" placeholder="Password" aria-label="Password" autocomplete="off" spellcheck="false" maxlength="128">`,
+    fields: `<label class="select"><select name="which" aria-label="Backup">${options.join('')}</select>${symbol('select', 2.2)}</label>${withEye(`<input name="password" type="password" placeholder="Password" aria-label="Password" autocomplete="off" spellcheck="false" maxlength="128">`)}`,
     go: 'Open',
   });
 }
