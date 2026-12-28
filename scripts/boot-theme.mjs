@@ -23,8 +23,8 @@ const TEXTS = {
     'password-wrong': 'Wrong password. Try again.',
     'password-link': 'Forgot your password?',
     key: 'Enter your recovery key',
-    'key-mistake': 'There is a mistake in this box. Compare it with your key.',
-    'key-wrong': 'This key does not open this disk.',
+    'key-short': 'Fill in all eight boxes first',
+    'key-wrong': 'The recovery key is incorrect. Try again.',
     'key-link': 'Use your password instead',
     upgrade: 'Upgrading. This can take an hour. Leave the computer on.',
   },
@@ -33,13 +33,13 @@ const TEXTS = {
     'password-wrong': 'كلمة السر غير صحيحة. حاول مجددًا.',
     'password-link': 'هل نسيت كلمة السر؟',
     key: 'اكتب مفتاح الاسترداد',
-    'key-mistake': 'يوجد خطأ في هذه الخانة. قارنها بالمفتاح لديك.',
-    'key-wrong': 'هذا المفتاح لا يفتح هذا القرص.',
+    'key-short': 'املأ الخانات الثماني أولًا',
+    'key-wrong': 'مفتاح الاسترداد غير صحيح. حاول مجددًا.',
     'key-link': 'العودة إلى كلمة السر',
     upgrade: 'جارٍ الترقية. قد يستغرق ذلك ساعة. اترك الحاسوب قيد التشغيل.',
   },
 };
-const COLORS = { '-wrong': '#ff6961', '-mistake': '#ff6961', '-link': '#fff' };
+const COLORS = { '-wrong': '#ff6961', '-link': '#fff' };
 /** The letters of a recovery key, in the order of their numbers: system/src/recovery_key.rs */
 const KEY_LETTERS = 'bcdefhjklnprstux';
 const POINTER =
@@ -160,7 +160,6 @@ async function draw() {
   for (const [name, border] of [
     ['box', '#ffffff38'],
     ['box-now', '#ffffffcc'],
-    ['box-mistake', '#ff6961'],
   ])
     await shape(
       name,
@@ -385,7 +384,6 @@ mouse_y = 0;
 is_turning = 0;
 typed_now = 0;
 letters_now = 0;
-has_mistake = 0;
 # A name that only a function knows is forgotten when it ends.
 is_tab[0] = 0;
 key_typed[0] = 0;
@@ -404,7 +402,6 @@ for (i = 0; i < MOST_DOTS; i++) {
 }
 box_image = Image("box.png");
 box_now_image = Image("box-now.png");
-box_mistake_image = Image("box-mistake.png");
 for (i = 0; i < GROUPS; i++) {
   box_x[i] = Math.Int(middle_x - 251) + (i % 4) * 128;
   box_y[i] = under + FIELD_Y + Math.Int(i / 4) * 46;
@@ -443,7 +440,6 @@ fun place_page(moved) {
     return;
   }
   now = Math.Min(Math.Int(letters_now / GROUP), GROUPS - 1);
-  if (has_mistake) now = Math.Int(letters_now / GROUP) - 1;
   box[now].SetX(box_x[now] + moved);
 }
 
@@ -472,7 +468,6 @@ fun open_page(wanted) {
   global.was_clicked = 0;
   global.is_turning = 0;
   global.letters_now = 0;
-  global.has_mistake = 0;
   if (page) name = "key";
   else name = "password";
   # After an answer, the same question again means that it was wrong.
@@ -552,15 +547,9 @@ fun ask_key(prompt, typed) {
   global.is_on_link = tabs % 2;
   global.letters_now = count;
   group = Math.Int(count / GROUP);
-  global.has_mistake = 0;
-  if (count > 0 && count % GROUP == 0) {
-    if (check_of(group - 1) != key_typed[count - 1]) global.has_mistake = 1;
-  }
-  if (has_mistake) show_title("key-mistake");
-  else if (length > 0) show_title("key");
+  if (length > 0) show_title("key");
   for (place = 0; place < GROUPS; place++) {
-    if (has_mistake && place == group - 1) box[place].SetImage(box_mistake_image);
-    else if (has_mistake == 0 && place == group) box[place].SetImage(box_now_image);
+    if (place == group) box[place].SetImage(box_now_image);
     else box[place].SetImage(box_image);
   }
   for (place = 0; place < GROUPS * GROUP; place++) {
@@ -575,8 +564,16 @@ fun ask_key(prompt, typed) {
 }
 Plymouth.SetDisplayQuestionFunction(ask_key);
 
-# Says whether a key counts. Of a recovery key only its own letters do, without the dashes, and only until
-# there is a mistake. It goes on when all of it is there.
+# One answer for the whole key: which group is wrong is not said.
+fun is_key_right() {
+  for (place = 0; place < GROUPS; place++) {
+    if (check_of(place) != key_typed[place * GROUP + GROUP - 1]) return 0;
+  }
+  return 1;
+}
+
+# Says whether a key counts. Of a recovery key only its own letters do, without the dashes. After a slip in
+# the writing the letters stay where they are, so that nobody has to type all of them again.
 fun validate(typed, more) {
   if (more == TAB) {
     # A click chooses the line, also when Tab has done it already.
@@ -590,7 +587,9 @@ fun validate(typed, more) {
       return 1;
     }
     if (page == 0) return 1;
-    if (letters_now == GROUPS * GROUP && has_mistake == 0) return 1;
+    if (letters_now < GROUPS * GROUP) show_title("key-short");
+    else if (is_key_right()) return 1;
+    else show_title("key-wrong");
     global.shaking = 0.4;
     return 0;
   }
@@ -600,7 +599,7 @@ fun validate(typed, more) {
     return 1;
   }
   if (key_number[more] >= 0) {
-    if (has_mistake == 0 && letters_now < GROUPS * GROUP) return 1;
+    if (letters_now < GROUPS * GROUP) return 1;
     global.shaking = 0.4;
   }
   return 0;
