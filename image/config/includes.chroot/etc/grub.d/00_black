@@ -1,0 +1,12 @@
+#!/bin/sh
+# Paints the text screen of a BIOS black before 00_header turns the graphics on. Some computers show
+# what is left of the text as a coloured strip. 09_universal-os sets the colour back.
+set -e
+
+[ -f /etc/universal-os/installed.json ] || exit 0
+cat << 'END'
+if [ "$grub_platform" = pc ]; then
+  set color_normal=black/black
+  clear
+fi
+END

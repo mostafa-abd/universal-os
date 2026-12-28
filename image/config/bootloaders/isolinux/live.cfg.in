@@ -1,9 +1,0 @@
-label live
-	linux @LINUX@
-	initrd @INITRD@
-	append vga=788 @APPEND_LIVE@
-
-label safe
-	linux @LINUX@
-	initrd @INITRD@
-	append @APPEND_LIVE_FAILSAFE@

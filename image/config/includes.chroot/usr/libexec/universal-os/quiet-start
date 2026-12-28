@@ -1,0 +1,48 @@
+#!/usr/bin/env python3
+"""Takes the greetings out of the programs that start the computer, so that no lines of text are
+seen before the start-up screen: quiet-start [folder of GRUB for the BIOS]
+
+Only the first letter of each greeting becomes the end of the text. The words of errors stay. A file
+that does not look as expected is left as it is: a line of text is better than no start.
+"""
+import os
+import sys
+
+GRUB = '/usr/lib/grub/i386-pc'
+# File, the text, and what stands in front of it. The text has to be there exactly once.
+GREETINGS = (
+    ('boot.img', b'GRUB \0Geom\0'),
+    ('boot_hybrid.img', b'GRUB \0Geom\0'),
+    ('diskboot.img', b'loading\0'),
+    ('diskboot.img', b'.\0\r\n\0Geom\0'),
+    ('diskboot.img', b'\r\n\0Geom\0'),
+    ('kernel.img', b'Welcome to GRUB!\n\n\0'),
+)
+
+
+def silence(path, text):
+    with open(path, 'rb') as file:
+        content = file.read()
+    if content.count(text) != 1:
+        return False
+    place = content.index(text)
+    beside = f'{path}.new'
+    with open(beside, 'wb') as file:
+        file.write(content[:place] + b'\0' + content[place + 1:])
+        file.flush()
+        os.fsync(file.fileno())
+    os.chmod(beside, os.stat(path).st_mode & 0o7777)
+    os.replace(beside, path)
+    return True
+
+
+def main(words):
+    folder = words[0] if words else GRUB
+    for name, text in GREETINGS:
+        if not silence(os.path.join(folder, name), text):
+            print(f'{name}: {text!r} is not there', file=sys.stderr)
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))

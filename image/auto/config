@@ -32,7 +32,7 @@ lb config noauto \
   --debian-installer none \
   --memtest none \
   --binary-image iso-hybrid \
-  --bootloaders 'syslinux,grub-efi' \
+  --bootloaders 'grub-pc,grub-efi' \
   --uefi-secure-boot enable \
   --chroot-squashfs-compression-type zstd \
   --checksums sha256 \

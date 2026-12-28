@@ -55,7 +55,7 @@ In Windows 10 and 11 Pro, `try-in-windows.ps1` makes a virtual computer with Hyp
 
 It needs 2 GB of free memory. If Hyper-V is off, the script says how to turn it on. That needs a restart of Windows. Tried in Windows 10 Pro on a laptop from 2011: the desktop was there less than 26 seconds after turning it on, from the image and with Secure Boot.
 
-- **Safe graphics**: with UEFI, press Esc in the first second for the menu. With a BIOS, hold Shift during the start and type `safe`.
+- **Safe graphics**: press Esc in the first second for the menu.
 - **Text console**: Ctrl Alt F2. Ctrl Alt F1 goes back to the desktop.
 - **Desktop hangs**: Ctrl Alt Backspace starts it again.
 - **Turn off**: press the power button of the computer.
@@ -137,7 +137,7 @@ After installing:
 | `test-updates.sh`         | Tries an update in a small system                                                                                     |
 | `test-drivers.sh`         | Tries to install drivers in a small system, with the parts of written-down computers                                  |
 | `config/includes.chroot/` | Files copied into the system as they are                                                                              |
-| `config/bootloaders/`     | Start menus for BIOS (`isolinux`) and UEFI (`grub-pc`)                                                                |
+| `config/bootloaders/`     | The start menu of the medium                                                                                          |
 
 ## Limits of this image
 

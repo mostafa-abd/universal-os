@@ -21,7 +21,10 @@ entry() {
 
 # The look. GRUB reads it before the disk is open, so it lies beside the kernels. Without it the menu
 # is plain text on black.
+# The first "clear" ends 00_black, which left the graphics of a BIOS with nothing painted.
 cat << 'END'
+set color_normal=light-gray/black
+if [ "$grub_platform" = pc ]; then clear; fi
 set menu_color_normal=light-gray/black
 set menu_color_highlight=white/dark-gray
 END

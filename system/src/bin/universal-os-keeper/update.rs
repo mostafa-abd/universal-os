@@ -604,6 +604,8 @@ pub fn refresh_start_programs(facts: &Facts) -> Answer<()> {
     if Path::new("/boot/grub/i386-pc").exists() {
         let boot = mount_fact("/boot", "SOURCE")?;
         let disk = run("lsblk", &["--noheadings", "--nodeps", "--paths", "--output", "PKNAME", &boot], 20)?;
+        // Its package brings the greetings back. A line of text at the start is no reason to stop.
+        let _ = run("/usr/libexec/universal-os/quiet-start", &[], 20);
         run("grub-install", &["--target=i386-pc", disk.trim()], 300)?;
     }
     Ok(())

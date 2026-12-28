@@ -6,3 +6,6 @@ set -e
 for part in 05_debian_theme 10_linux 30_uefi-firmware; do
   if [ -f "/etc/grub.d/$part" ]; then chmod a-x "/etc/grub.d/$part"; fi
 done
+
+# Also the start of the medium is made from these files.
+/usr/libexec/universal-os/quiet-start
