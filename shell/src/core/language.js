@@ -383,7 +383,7 @@ export function initLanguage(redraw, onProblem) {
     );
   const { id, words } = kept() ?? {};
   if (id && id === prefs.language) use(id, words);
-  // An update of the system can bring a better file.
-  if (id || prefs.language !== 'en') follow();
+  // An update of the system can bring a better file, and the start of the computer learns the language.
+  if (system || id || prefs.language !== 'en') follow();
   onPrefChange((key) => key === 'language' && follow());
 }

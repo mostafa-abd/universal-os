@@ -12,7 +12,11 @@ globalThis.localStorage = {
   removeItem: (key) => kept.delete(key),
 };
 const file = JSON.parse(await readFile('shell/languages/ar.json', 'utf8'));
-answers['region.language'] = (id) => (id === 'en' ? null : file);
+const asked = [];
+answers['region.language'] = (id) => {
+  asked.push(id);
+  return id === 'en' ? null : file;
+};
 Object.assign(globalThis.document, {
   createTreeWalker: () => ({ nextNode: () => null }),
   styleSheets: [],
@@ -26,6 +30,11 @@ const { answerLetter, letterFor } = await import('../shell/src/data/invitations.
 await new Promise((resolve, reject) => {
   initLanguage(resolve, reject);
   setPref('language', 'ar');
+});
+
+test('the system is told the language at every start, also English', () => {
+  // The page before the desktop, which asks for the password, has its language from there.
+  assert.deepEqual(asked, ['en', 'ar']);
 });
 
 const noor = { name: 'Noor', address: 'noor@example.org', answer: '' };
