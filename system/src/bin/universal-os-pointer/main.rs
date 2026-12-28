@@ -2,6 +2,9 @@
 //! draws the screen, but knows no mouse. The file "unlock" starts this in the start image, and it
 //! ends by itself as soon as the disk is open. Without it everything works, only without an arrow.
 //!
+//! A click on "Forgot your password?" types a Tab and an Enter, as a person without a mouse would do it.
+//! So Plymouth and "unlock" need no other way to hear about it.
+//!
 //! The place goes to Plymouth as "status", because its page of text does not show those. Plymouth
 //! remembers every new one, so there are only a few: see `words`. The theme puts them together
 //! again: scripts/boot-theme.mjs.
@@ -25,6 +28,20 @@ const SCREEN: &str = "/sys/class/graphics/fb0/virtual_size";
 const PLYMOUTH: &str = "/org/freedesktop/plymouthd";
 /// The disk under this name is open: `OPENED` of the installer.
 const OPENED: &str = "/dev/mapper/system";
+/// Written by "unlock": "password" or "key".
+const ASKING: &str = "/run/universal-os/asking";
+/// Where the line under the field begins, below the middle of the screen, on each of the two pages. How
+/// far it reaches to both sides, and up and down. The theme has the same numbers.
+const LINK: [i32; 2] = [110, 158];
+const REACH: i32 = 130;
+const ABOVE: i32 = 6;
+const BELOW: i32 = 28;
+/// The second click of a double click must not lead back.
+const REST: Duration = Duration::from_millis(700);
+/// The numbers of the kernel for the keys Tab, Enter and A.
+const TAB: u16 = 15;
+const ENTER: u16 = 28;
+const LETTER_A: u16 = 30;
 /// One is enough, however often the password is asked.
 const MARK: &str = "/run/universal-os/pointer";
 /// The screen is drawn fifty times in a second.
@@ -37,19 +54,27 @@ const LONGEST: Duration = Duration::from_secs(4 * 3600);
 struct Place {
     size: (i32, i32),
     at: (i32, i32),
+    is_down: bool,
 }
 
 impl Place {
     /// The kernel counts from the middle as well.
     fn new(size: (i32, i32)) -> Self {
-        Self { size, at: (size.0 / 2, size.1 / 2) }
+        Self { size, at: (size.0 / 2, size.1 / 2), is_down: false }
     }
 
-    /// Three bytes: buttons and signs, to the right, up.
-    fn moved(&mut self, packet: [u8; 3]) {
+    /// Three bytes: buttons and signs, to the right, up. Says whether the left button went down.
+    fn moved(&mut self, packet: [u8; 3]) -> bool {
         let (right, up) = (i32::from(packet[1] as i8), i32::from(packet[2] as i8));
         self.at.0 = (self.at.0 + right).clamp(0, self.size.0 - 1);
         self.at.1 = (self.at.1 - up).clamp(0, self.size.1 - 1);
+        let was_down = std::mem::replace(&mut self.is_down, packet[0] & 1 == 1);
+        self.is_down && !was_down
+    }
+
+    fn is_on_link(&self, page: usize) -> bool {
+        let down = self.at.1 - self.size.1 / 2 - LINK[page];
+        (self.at.0 - self.size.0 / 2).abs() <= REACH && (-ABOVE..=BELOW).contains(&down)
     }
 
     /// Across and down from 0 to 4095, each as two numbers below 64.
@@ -122,18 +147,62 @@ impl<S: Read + Write> Screen<S> {
     }
 }
 
-/// Everything that the mice have done since the last time.
-fn read_mice(mice: &mut File, place: &mut Place) -> io::Result<()> {
+/// Everything that the mice have done since the last time, up to a click.
+fn read_mice(mice: &mut File, place: &mut Place) -> io::Result<bool> {
     let mut packet = [0; 3];
     loop {
         match mice.read(&mut packet) {
-            Ok(3) => place.moved(packet),
-            Ok(_) => return Ok(()),
-            Err(error) if error.kind() == ErrorKind::WouldBlock => return Ok(()),
+            Ok(3) if place.moved(packet) => return Ok(true),
+            Ok(3) => {}
+            Ok(_) => return Ok(false),
+            Err(error) if error.kind() == ErrorKind::WouldBlock => return Ok(false),
             Err(error) if error.kind() == ErrorKind::Interrupted => {}
             Err(error) => return Err(error),
         }
     }
+}
+
+/// Whether the kernel names all of these keys: words of 64 bits, the lowest at the end.
+fn has_keys(text: &str, keys: &[u16]) -> bool {
+    let words: Vec<u64> = text.split_whitespace().rev().map_while(|word| u64::from_str_radix(word, 16).ok()).collect();
+    keys.iter().all(|key| words.get(usize::from(key / 64)).is_some_and(|word| word >> (key % 64) & 1 == 1))
+}
+
+fn keyboard() -> Option<File> {
+    let mut names: Vec<_> = fs::read_dir("/sys/class/input").ok()?.flatten().map(|entry| entry.file_name()).collect();
+    names.sort();
+    names.iter().filter_map(|name| name.to_str()).filter(|name| name.starts_with("event")).find_map(|name| {
+        let keys = fs::read_to_string(format!("/sys/class/input/{name}/device/capabilities/key")).ok()?;
+        has_keys(&keys, &[TAB, ENTER, LETTER_A]).then(|| OpenOptions::new().write(true).open(format!("/dev/input/{name}")).ok())?
+    })
+}
+
+/// What a keyboard reports: a key goes down or up, and that was all.
+fn events(key: u16, is_down: bool) -> [libc::input_event; 2] {
+    let event = |type_, code, value| libc::input_event { time: libc::timeval { tv_sec: 0, tv_usec: 0 }, type_, code, value };
+    [event(1, key, i32::from(is_down)), event(0, 0, 0)]
+}
+
+/// Types a key on the first keyboard. Where the kernel does not show the keyboards, Plymouth reads the
+/// text console, and the letter goes there.
+fn type_key(key: u16, letter: u8) -> io::Result<()> {
+    if let Some(mut keyboard) = keyboard() {
+        for is_down in [true, false] {
+            let events = events(key, is_down);
+            // SAFETY: plain numbers without gaps, read as the bytes that they are.
+            let bytes = unsafe { std::slice::from_raw_parts(events.as_ptr().cast::<u8>(), std::mem::size_of_val(&events)) };
+            keyboard.write_all(bytes)?;
+            sleep(PAUSE);
+        }
+        return Ok(());
+    }
+    let console = OpenOptions::new().read(true).open("/dev/tty0")?;
+    // SAFETY: the kernel reads one letter.
+    if unsafe { libc::ioctl(console.as_raw_fd(), libc::TIOCSTI, &letter) } != 0 {
+        return Err(io::Error::last_os_error());
+    }
+    sleep(PAUSE);
+    Ok(())
 }
 
 fn wait_for(mice: &File) {
@@ -154,13 +223,21 @@ fn follow() -> io::Result<()> {
     let mut screen = Screen::new(door);
     let mut place = Place::new(size);
     let start = Instant::now();
+    let mut last_click: Option<Instant> = None;
     while !Path::new(OPENED).exists() && start.elapsed() < LONGEST {
         wait_for(&mice);
         let before = place.at;
-        read_mice(&mut mice, &mut place)?;
+        let is_click = read_mice(&mut mice, &mut place)?;
         if place.at != before {
             screen.show(&place)?;
             sleep(PAUSE);
+        }
+        let page = usize::from(fs::read_to_string(ASKING).is_ok_and(|page| page.trim() == "key"));
+        if is_click && place.is_on_link(page) && last_click.is_none_or(|last| last.elapsed() > REST) {
+            last_click = Some(Instant::now());
+            screen.send("mouse-click")?;
+            type_key(TAB, b'\t')?;
+            type_key(ENTER, b'\r')?;
         }
     }
     screen.forget()
@@ -202,10 +279,39 @@ mod tests {
     #[test]
     fn the_theme_knows_every_word() {
         let theme = include_str!("../../../../image/config/includes.chroot/usr/share/plymouth/themes/universal-os/universal-os.script");
-        assert!(theme.contains("for (i = 0; i < 64; i++) {"));
+        assert!(theme.contains("for (i = 0; i < 64; i++) {") && theme.contains("status == \"mouse-click\""));
+        assert!(theme.contains(&format!("LINK_Y[0] = {};\nLINK_Y[1] = {};\nLINK_REACH = {REACH};\n", LINK[0], LINK[1])));
+        assert!(theme.contains(&format!("from_top >= -{ABOVE} && from_top <= {BELOW};")));
+        assert!(theme.contains("\nunder = word_y + WORD_HEIGHT;\n") && theme.contains("word_y = Math.Int(Window.GetHeight() / 2 - WORD_HEIGHT);"));
         for word in ["mouse-a", "mouse-b", "mouse-c", "mouse-d"] {
             assert!(theme.contains(&format!("[\"{word}\" + i] = i;")), "{word}");
         }
+    }
+
+    #[test]
+    fn a_click_counts_once_and_only_on_the_line() {
+        let mut place = Place::new((1024, 768));
+        assert!(place.moved([0x09, 0, 0]) && !place.moved([0x09, 1, 0]) && !place.moved([0x08, 0, 0]));
+        assert!(place.moved([0x09, 0, 0]));
+        let mut on = |x, y| {
+            place.at = (x, y);
+            [place.is_on_link(0), place.is_on_link(1)]
+        };
+        assert_eq!(on(512, 384), [false, false]);
+        assert_eq!(on(512, 384 + 120), [true, false]);
+        assert_eq!(on(400, 384 + 170), [false, true]);
+        assert_eq!(on(300, 384 + 120), [false, false]);
+    }
+
+    #[test]
+    fn a_keyboard_is_known_by_its_keys() {
+        let keys = [TAB, ENTER, LETTER_A];
+        assert!(has_keys("402000000 3803078f800d001 feffffdfffefffff fffffffffffffffe\n", &keys));
+        for other in ["", "0", "1f0000 0 0 0 0", "10000000000000 0", "nonsense"] {
+            assert!(!has_keys(other, &keys), "{other}");
+        }
+        assert_eq!(std::mem::size_of_val(&events(TAB, true)), 48);
+        assert_eq!(events(TAB, true).map(|event| (event.type_, event.code, event.value)), [(1, 15, 1), (0, 0, 0)]);
     }
 
     #[test]

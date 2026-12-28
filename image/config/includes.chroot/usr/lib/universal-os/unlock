@@ -13,19 +13,37 @@ if [ -x "$pointer" ]; then
   "$pointer" < /dev/null > /dev/null 2>&1 &
 fi
 
-typed="$(/lib/cryptsetup/askpass "Password or recovery key: ")" || exit 1
-key="$(printf %s "$typed" | tr -cd A-Za-z | tr A-Z a-z)"
-
-# The desktop then offers to set a new password. Only the last answer counts.
+# The desktop then offers to set a new password. Only the last answer counts. Whoever typed a key that does
+# not open the disk is asked for the key again.
 mark=/run/universal-os/started-with-key
+page=password
+[ ! -e "$mark" ] || page=key
 rm -f "$mark"
+mkdir -p "${mark%/*}"
+
+# The start-up screen has a page for the password and one for the key. A Tab in the answer means that the
+# line under the field was chosen, which leads to the other page. The program for the mouse has to know
+# which page is there. Without the start-up screen there is only the question in words.
+while :; do
+  echo "$page" > /run/universal-os/asking
+  if [ "$page" = key ] && plymouth --ping > /dev/null 2>&1; then
+    typed="$(plymouth ask-question --prompt="Recovery key: ")" || exit 1
+  else
+    typed="$(/lib/cryptsetup/askpass "Password or recovery key: ")" || exit 1
+  fi
+  tabs="$(printf %s "$typed" | tr -cd '\t')"
+  typed="$(printf %s "$typed" | tr -d '\t')"
+  [ $((${#tabs} % 2)) = 1 ] || break
+  if [ "$page" = key ]; then page=password; else page=key; fi
+done
+key="$(printf %s "$typed" | tr -cd A-Za-z | tr A-Z a-z)"
 
 case "$key" in
   *[!bcdefhjklnprstux]*) ;;
   *)
     if [ "${#key}" -eq 40 ]; then
       typed="$key"
-      mkdir -p "${mark%/*}" && : > "$mark"
+      : > "$mark"
     fi
     ;;
 esac

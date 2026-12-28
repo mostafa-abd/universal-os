@@ -195,6 +195,7 @@ mod tests {
         let script = script
             .replace("/lib/cryptsetup/askpass", "cat; :")
             .replace("/run/universal-os/started-with-key", mark.to_str().unwrap())
+            .replace("/run/universal-os/asking", folder.join("run/asking").to_str().unwrap())
             .replace("/usr/libexec/universal-os/pointer", arrow.to_str().unwrap());
         let ask = |typed: &str| {
             let mut child =
@@ -214,6 +215,31 @@ mod tests {
             assert_eq!(ask(password), (password.to_owned(), false), "a password goes on as it was typed");
             assert!(!looks_like_one(password));
         }
+
+        // The line under the field sends a Tab, and leads to the other page.
+        let pages = folder.join("pages");
+        let turns = script.replace("cat; :", "next word; :").replacen(
+            "page=password\n",
+            &format!(
+                "next() {{ echo \"$1 $(cat {}/run/asking)\" >> {}; IFS= read -r line; printf %s \"$line\"; }}\n\
+                 plymouth() {{ [ \"$1\" = --ping ] || next key; }}\npage=password\n",
+                folder.display(),
+                pages.display()
+            ),
+            1,
+        );
+        let go = |typed: &str| {
+            let _ = std::fs::remove_file(&pages);
+            let mut child =
+                Command::new("sh").args(["-c", &turns]).stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().unwrap();
+            child.stdin.take().unwrap().write_all(typed.as_bytes()).unwrap();
+            let answer = String::from_utf8(child.wait_with_output().unwrap().stdout).unwrap();
+            (answer, std::fs::read_to_string(&pages).unwrap().replace('\n', ","))
+        };
+        assert_eq!(go(&format!("half\t\n{shown}\n")), (key.0.clone(), "word password,key key,".into()));
+        // That key was wrong, so the key is asked first. The way back goes to the password.
+        assert_eq!(go("\t\nsecret\n"), ("secret".into(), "key key,word password,".into()));
+        assert_eq!(go("two\t\t words\n"), ("two words".into(), "word password,".into()), "Tab went there and back");
         assert!(began.elapsed().as_secs() < 15 && came.exists());
         std::fs::remove_dir_all(folder).unwrap();
     }

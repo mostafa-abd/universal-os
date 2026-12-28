@@ -76,7 +76,7 @@ Minimizing pours a picture of the window into the dock in 460 ms. Dock icons gro
 
 Without a graphics card the processor draws every frame, and its time goes into pixels that lie on top of each other. So in Mission Control the wide shadows, the live glass of the dock and the widgets rest until the windows have arrived, and the thumbnails get their windows after that. On a 2011 laptop without graphics acceleration this gives 60 frames per second with two windows, and about 50 with three large ones.
 
-The start-up screen is black with a U that draws itself, moves aside and becomes "Universal OS" above a thin bar. The words never hold up the start: when the desktop is ready first, they stop. The password of an encrypted disk takes the place of the bar, in the language of the desktop. Plymouth knows no mouse, so `universal-os-pointer` tells it where to draw the white arrow.
+The start-up screen is black with a U that draws itself, moves aside and becomes "Universal OS" above a thin bar. The words never hold up the start: when the desktop is ready first, they stop. The password of an encrypted disk takes the place of the bar, in the language of the desktop. A line below the field opens a second page with a numbered box for each group of the recovery key. A box turns red as soon as its letters cannot be right. Plymouth knows no mouse, so `universal-os-pointer` tells it where to draw the white arrow and types what a click means. Tab and Enter do the same without a mouse.
 
 **Reduce motion**, in the shell or in the system, turns all of it off.
 

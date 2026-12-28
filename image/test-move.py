@@ -129,6 +129,35 @@ def arrow_of_start(machine, name):
         check(f'the arrow is at {spot}', white(spot) > 60 and white(other) == 0, (white(spot), white(other)))
 
 
+def pages_of_start(machine, name):
+    """The line under the field leads to the boxes for the recovery key, and back. By mouse and by keyboard."""
+    from PIL import Image
+
+    middle = (keep.screens.WIDTH // 2, keep.screens.HEIGHT // 2)
+
+    def boxes(what):
+        machine.shot(f'{name}-{what}')
+        picture = Image.open(f'{machine.folder}/{name}-{what}.png').convert('L')
+        # In the first and in the last box, where the page of the password is black.
+        return [picture.getpixel((middle[0] + x, middle[1] + y)) > 20 for x, y in ((-160, 80), (240, 126))]
+
+    check('the password has one field', boxes('password') == [False, False])
+    machine.click(middle[0], middle[1] + 121)
+    time.sleep(3)
+    check('a click on the line opens the boxes of the key', boxes('key') == [True, True])
+    machine.step('type:bcdfh')
+    time.sleep(1)
+    machine.shot(f'{name}-key-mistake')
+    machine.click(middle[0], middle[1] + 169)
+    time.sleep(3)
+    check('and back to the password', boxes('back') == [False, False])
+    for expected in (True, False):
+        machine.step('key:tab')
+        machine.step('key:ret')
+        time.sleep(3)
+        check('Tab and Enter do the same', boxes('tab') == [expected] * 2)
+
+
 def start(machine, encrypted, name):
     """The start of the installed system, with the question for the password of the disk."""
     if encrypted:
@@ -139,6 +168,7 @@ def start(machine, encrypted, name):
             if not moved:
                 moved = True
                 arrow_of_start(machine, f'{name}-disk-mouse')
+                pages_of_start(machine, f'{name}-disk')
             if name == 'last' and not tried:
                 tried = True
                 machine.step('type:wrong one')

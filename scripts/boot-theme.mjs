@@ -19,16 +19,29 @@ const LARGE = 1.7;
 /** What the start-up screen says. The language comes with the start: see the script below. */
 const TEXTS = {
   en: {
-    hint: 'Password or recovery key',
-    wrong: 'Wrong password. Try again.',
+    password: 'Enter your password',
+    'password-wrong': 'Wrong password. Try again.',
+    'password-link': 'Forgot your password?',
+    key: 'Enter your recovery key',
+    'key-mistake': 'There is a mistake in this box. Compare it with your key.',
+    'key-wrong': 'This key does not open this disk.',
+    'key-link': 'Use your password instead',
     upgrade: 'Upgrading. This can take an hour. Leave the computer on.',
   },
   ar: {
-    hint: 'كلمة السر أو مفتاح الاسترداد',
-    wrong: 'كلمة السر غير صحيحة. حاول مجددًا.',
+    password: 'اكتب كلمة السر',
+    'password-wrong': 'كلمة السر غير صحيحة. حاول مجددًا.',
+    'password-link': 'هل نسيت كلمة السر؟',
+    key: 'اكتب مفتاح الاسترداد',
+    'key-mistake': 'يوجد خطأ في هذه الخانة. قارنها بالمفتاح لديك.',
+    'key-wrong': 'هذا المفتاح لا يفتح هذا القرص.',
+    'key-link': 'العودة إلى كلمة السر',
     upgrade: 'جارٍ الترقية. قد يستغرق ذلك ساعة. اترك الحاسوب قيد التشغيل.',
   },
 };
+const COLORS = { '-wrong': '#ff6961', '-mistake': '#ff6961', '-link': '#fff' };
+/** The letters of a recovery key, in the order of their numbers: system/src/recovery_key.rs */
+const KEY_LETTERS = 'bcdefhjklnprstux';
 const POINTER =
   '<svg width="20" height="26" viewBox="0 0 20 26"><path d="M2 2v18.500l4.700-4.400 3 7 3.300-1.400-3-6.900h6.500z" fill="#fff" stroke="#000" stroke-width="1.500" stroke-linejoin="round"/></svg>';
 
@@ -137,19 +150,41 @@ async function draw() {
       document.querySelector('#shape')?.remove();
       const shape = document.createElement('div');
       shape.id = 'shape';
-      shape.style.cssText = 'position:fixed;left:20px;top:20px;${css}';
+      shape.style.cssText = ${JSON.stringify(`position:fixed;left:20px;top:20px;${css}`)};
       shape.innerHTML = ${JSON.stringify(html)};
       document.body.append(shape);`);
     await picture(name, await run(`return box(document.querySelector('#shape'))`), 0);
   };
   await part('pointer', POINTER, 'line-height:0');
+  // One box for each group of a recovery key, with its number, as the key stands on paper.
+  for (const [name, border] of [
+    ['box', '#ffffff38'],
+    ['box-now', '#ffffffcc'],
+    ['box-mistake', '#ff6961'],
+  ])
+    await shape(
+      name,
+      `border-radius:10px;background:#ffffff1f;border:1px solid ${border}`,
+      118,
+      36,
+    );
+  const glyph = (name, text, css) =>
+    part(name, text, `width:16px;text-align:center;line-height:24px;${css}`);
+  for (const letter of KEY_LETTERS)
+    await glyph(
+      `key-${letter}`,
+      letter.toUpperCase(),
+      "color:#fff;font-family:ui-monospace,'DejaVu Sans Mono',monospace;font-size:17px;font-weight:600",
+    );
+  for (let i = 0; i < 8; i++)
+    await glyph(`number-${i}`, String(i + 1), 'color:#ffffff80;font-size:11px');
   // Pictures of text, so the start image needs no fonts. Each language has its own.
   for (const [language, texts] of Object.entries(TEXTS))
     for (const [name, text] of Object.entries(texts))
       await part(
         `${name}-${language}`,
         `<div dir="auto">${text}</div>`,
-        `white-space:nowrap;text-align:center;font:400 13px/22px var(--font, Inter), Inter, sans-serif;color:${name === 'wrong' ? '#ff6961' : '#ffffff99'}`,
+        `white-space:nowrap;text-align:center;font:400 14px/22px var(--font, Inter), Inter, sans-serif;color:${COLORS[name.match(/-\w+$/)?.[0]] ?? '#ffffffb3'}`,
       );
   return {
     word: { width: Math.round(word.width), height: Math.round(word.height) },
@@ -292,7 +327,7 @@ fun refresh() {
   global.time = time + 0.02;
   if (shaking > 0) {
     global.shaking = Math.Max(0, shaking - 0.02);
-    field.SetX(field_x + Math.Int(Math.Sin(shaking * 42) * shaking * 28));
+    place_page(Math.Int(Math.Sin(shaking * 42) * shaking * 28));
   }
 }
 Plymouth.SetRefreshFunction(refresh);
@@ -309,10 +344,57 @@ fun upgrade_progress(percent) {
 if (upgrading) Plymouth.SetSystemUpdateFunction(upgrade_progress);
 else Plymouth.SetBootProgressFunction(progress);
 
-# The password of an encrypted disk takes the place of the bar.
+# ---------- The password of an encrypted disk ----------
+#
+# It takes the place of the bar. Under its field, "Forgot your password?" opens a second page with a box
+# for each group of the recovery key. /usr/lib/universal-os/unlock asks for one or the other. Tab chooses
+# the line under the field and Enter opens it, so there is always a way without a mouse. The answer then
+# has a Tab in it, and that is how the other side knows.
+
+# A Tab, because the language of this file has no sign for it.
+TAB = "\t";
+TITLE_Y = 30;
+FIELD_Y = 62;
+# In the program for the mouse too: system/src/bin/universal-os-pointer
+LINK_Y[0] = 110;
+LINK_Y[1] = 158;
+LINK_REACH = 130;
+under = word_y + WORD_HEIGHT;
+
+GROUPS = 8;
+GROUP = 5;
+KEY = "${KEY_LETTERS}";
+KEY_CAPITALS = "${KEY_LETTERS.toUpperCase()}";
+for (i = 0; i < 16; i++) {
+  key_number[KEY.CharAt(i)] = i;
+  key_number[KEY_CAPITALS.CharAt(i)] = i;
+  key_image[i] = Image("key-" + KEY.CharAt(i) + ".png");
+}
+
+asking = 0;
+answers = 0;
+# 0: the password. 1: the recovery key.
+page = 0;
+# Whether Tab has chosen the line under the field.
+is_on_link = 0;
+was_clicked = 0;
+has_mouse = 0;
+mouse_x = 0;
+mouse_y = 0;
+# From one page to the other: nothing in between.
+is_turning = 0;
+typed_now = 0;
+letters_now = 0;
+has_mistake = 0;
+# A name that only a function knows is forgotten when it ends.
+is_tab[0] = 0;
+key_typed[0] = 0;
+
+title = Sprite();
+link = Sprite();
 field = Sprite(Image("field.png"));
 field_x = Math.Int(middle_x - 120);
-field.SetPosition(field_x, bar_y - 15, 20);
+field.SetPosition(field_x, under + FIELD_Y, 20);
 field.SetOpacity(0);
 dot_image = Image("dot.png");
 MOST_DOTS = 14;
@@ -320,23 +402,223 @@ for (i = 0; i < MOST_DOTS; i++) {
   dot[i] = Sprite(dot_image);
   dot[i].SetOpacity(0);
 }
-
-# The line under the field. After an answer, the same question again means that it was wrong.
-hint_image = picture_of("hint");
-wrong_image = picture_of("wrong");
-line = Sprite();
-asking = 0;
-answers = 0;
-fun show_line(image) {
-  line.SetImage(image);
-  line.SetPosition(Math.Int(middle_x - image.GetWidth() / 2), bar_y + 30, 20);
+box_image = Image("box.png");
+box_now_image = Image("box-now.png");
+box_mistake_image = Image("box-mistake.png");
+for (i = 0; i < GROUPS; i++) {
+  box_x[i] = Math.Int(middle_x - 251) + (i % 4) * 128;
+  box_y[i] = under + FIELD_Y + Math.Int(i / 4) * 46;
+  box[i] = Sprite(box_image);
+  box[i].SetPosition(box_x[i], box_y[i], 20);
+  box[i].SetOpacity(0);
+  number[i] = Sprite(Image("number-" + i + ".png"));
+  number[i].SetPosition(box_x[i] + 5, box_y[i] + 6, 21);
+  number[i].SetOpacity(0);
+}
+for (i = 0; i < GROUPS * GROUP; i++) {
+  key_letter[i] = Sprite();
+  key_letter[i].SetOpacity(0);
 }
 
-# Plymouth knows no mouse. A small program (system/src/bin/universal-os-pointer) tells where it is, as
-# four numbers from 0 to 63: across and its rest, down and its rest. The last one is always sent.
+# Loops of functions have names of their own, because every name of the top is the same one in them.
+
+fun show_title(name) {
+  image = picture_of(name);
+  title.SetImage(image);
+  title.SetPosition(Math.Int(middle_x - image.GetWidth() / 2), under + TITLE_Y, 20);
+}
+
+fun show_link() {
+  far = Math.Max(mouse_x - middle_x, middle_x - mouse_x);
+  from_top = mouse_y - (under + LINK_Y[page]);
+  is_over = has_mouse && far <= LINK_REACH && from_top >= -6 && from_top <= 28;
+  if (asking == 0) link.SetOpacity(0);
+  else if (is_on_link || is_over) link.SetOpacity(1);
+  else link.SetOpacity(0.6);
+}
+
+fun place_page(moved) {
+  if (page == 0) {
+    field.SetX(field_x + moved);
+    return;
+  }
+  now = Math.Min(Math.Int(letters_now / GROUP), GROUPS - 1);
+  if (has_mistake) now = Math.Int(letters_now / GROUP) - 1;
+  box[now].SetX(box_x[now] + moved);
+}
+
+fun show_page() {
+  track.SetOpacity(1 - asking);
+  fill.SetOpacity(1 - asking);
+  if (upgrading) upgrade_line.SetOpacity(1 - asking);
+  title.SetOpacity(asking);
+  field.SetOpacity(asking * (1 - page));
+  pointer.SetOpacity(asking * has_mouse);
+  for (place = 0; place < GROUPS; place++) {
+    box[place].SetX(box_x[place]);
+    box[place].SetOpacity(asking * page);
+    number[place].SetOpacity(asking * page);
+  }
+  if (asking == 0 || page == 1) for (place = 0; place < MOST_DOTS; place++) dot[place].SetOpacity(0);
+  if (asking == 0 || page == 0)
+    for (place = 0; place < GROUPS * GROUP; place++) key_letter[place].SetOpacity(0);
+  show_link();
+}
+
+fun open_page(wanted) {
+  global.asking = 1;
+  global.page = wanted;
+  global.is_on_link = 0;
+  global.was_clicked = 0;
+  global.is_turning = 0;
+  global.letters_now = 0;
+  global.has_mistake = 0;
+  if (page) name = "key";
+  else name = "password";
+  # After an answer, the same question again means that it was wrong.
+  if (answers > 0) {
+    show_title(name + "-wrong");
+    global.shaking = 0.4;
+  } else show_title(name);
+  image = picture_of(name + "-link");
+  link.SetImage(image);
+  link.SetPosition(Math.Int(middle_x - image.GetWidth() / 2), under + LINK_Y[page], 20);
+  show_page();
+}
+
+fun ask_password(prompt, typed) {
+  if (asking == 0 || page == 1) open_page(0);
+  else if (typed > 0) show_title("password");
+  global.typed_now = typed;
+  tabs = 0;
+  for (place = 0; place < typed; place++) if (is_tab[place]) tabs = tabs + 1;
+  global.is_on_link = tabs % 2;
+  show_link();
+  count = Math.Min(typed - tabs, MOST_DOTS);
+  for (place = 0; place < MOST_DOTS; place++) {
+    dot[place].SetPosition(Math.Int(middle_x - count * 7 + 3 + place * 14), under + FIELD_Y + 13, 21);
+    if (place < count) dot[place].SetOpacity(1);
+    else dot[place].SetOpacity(0);
+  }
+}
+Plymouth.SetDisplayPasswordFunction(ask_password);
+
+# The last letter of each group checks the others: see system/src/recovery_key.rs. These two count as it
+# does, in the field with 16 elements.
+fun without_carry(one, other) {
+  rest_one = one + 0;
+  rest_other = other + 0;
+  sum = 0;
+  for (bit = 8; bit >= 1; bit = bit / 2) {
+    if (rest_one >= bit) {
+      rest_one = rest_one - bit;
+      if (rest_other >= bit) rest_other = rest_other - bit;
+      else sum = sum + bit;
+    } else if (rest_other >= bit) {
+      rest_other = rest_other - bit;
+      sum = sum + bit;
+    }
+  }
+  return sum;
+}
+fun twice(one) {
+  if (one < 8) return one * 2;
+  return without_carry(one * 2 - 16, 3);
+}
+fun check_of(group) {
+  first = key_typed[group * GROUP];
+  second = key_typed[group * GROUP + 1];
+  third = key_typed[group * GROUP + 2];
+  fourth = key_typed[group * GROUP + 3];
+  result = without_carry(group, twice(first));
+  result = without_carry(result, without_carry(twice(second), second));
+  result = without_carry(result, twice(twice(third)));
+  return without_carry(result, without_carry(twice(twice(fourth)), fourth));
+}
+
+fun ask_key(prompt, typed) {
+  if (asking == 0 || page == 0) open_page(1);
+  length = typed.Length();
+  tabs = 0;
+  count = 0;
+  for (at = 0; at < length; at++) {
+    letter_typed = typed.CharAt(at);
+    if (letter_typed == TAB) tabs = tabs + 1;
+    else if (key_number[letter_typed] >= 0 && count < GROUPS * GROUP) {
+      key_typed[count] = key_number[letter_typed] + 0;
+      count = count + 1;
+    }
+  }
+  global.is_on_link = tabs % 2;
+  global.letters_now = count;
+  group = Math.Int(count / GROUP);
+  global.has_mistake = 0;
+  if (count > 0 && count % GROUP == 0) {
+    if (check_of(group - 1) != key_typed[count - 1]) global.has_mistake = 1;
+  }
+  if (has_mistake) show_title("key-mistake");
+  else if (length > 0) show_title("key");
+  for (place = 0; place < GROUPS; place++) {
+    if (has_mistake && place == group - 1) box[place].SetImage(box_mistake_image);
+    else if (has_mistake == 0 && place == group) box[place].SetImage(box_now_image);
+    else box[place].SetImage(box_image);
+  }
+  for (place = 0; place < GROUPS * GROUP; place++) {
+    if (place < count) {
+      in_box = Math.Int(place / GROUP);
+      key_letter[place].SetImage(key_image[key_typed[place]]);
+      key_letter[place].SetPosition(box_x[in_box] + 23 + (place % GROUP) * 17, box_y[in_box] + 6, 21);
+      key_letter[place].SetOpacity(1);
+    } else key_letter[place].SetOpacity(0);
+  }
+  show_link();
+}
+Plymouth.SetDisplayQuestionFunction(ask_key);
+
+# Says whether a key counts. Of a recovery key only its own letters do, without the dashes, and only until
+# there is a mistake. It goes on when all of it is there.
+fun validate(typed, more) {
+  if (more == TAB) {
+    # A click chooses the line, also when Tab has done it already.
+    if (was_clicked && is_on_link) return 0;
+    is_tab[typed_now] = 1;
+    return 1;
+  }
+  if (more == "\\n") {
+    if (is_on_link) {
+      global.is_turning = 1;
+      return 1;
+    }
+    if (page == 0) return 1;
+    if (letters_now == GROUPS * GROUP && has_mistake == 0) return 1;
+    global.shaking = 0.4;
+    return 0;
+  }
+  if (is_on_link) return 0;
+  if (page == 0) {
+    is_tab[typed_now] = 0;
+    return 1;
+  }
+  if (key_number[more] >= 0) {
+    if (has_mistake == 0 && letters_now < GROUPS * GROUP) return 1;
+    global.shaking = 0.4;
+  }
+  return 0;
+}
+Plymouth.SetValidateInputFunction(validate);
+
+fun back_to_normal() {
+  if (is_turning) global.answers = 0;
+  else global.answers = answers + asking;
+  global.asking = 0;
+  if (is_turning == 0) show_page();
+}
+Plymouth.SetDisplayNormalFunction(back_to_normal);
+
+# Plymouth knows no mouse. A small program tells where it is, as four numbers from 0 to 63: across and its
+# rest, down and its rest. The last one is always sent. It also types the Tab and the Enter of a click.
 pointer = Sprite(Image("pointer.png"));
 pointer.SetOpacity(0);
-has_mouse = 0;
 for (i = 0; i < 64; i++) {
   across["mouse-a" + i] = i;
   across_rest["mouse-b" + i] = i;
@@ -347,55 +629,21 @@ mouse_a = 32;
 mouse_b = 0;
 mouse_c = 32;
 fun hear(status) {
+  if (status == "mouse-click") global.was_clicked = 1;
   if (across[status] >= 0) global.mouse_a = across[status];
   if (across_rest[status] >= 0) global.mouse_b = across_rest[status];
   if (down[status] >= 0) global.mouse_c = down[status];
   if (down_rest[status] >= 0) {
     global.has_mouse = 1;
+    global.mouse_x = Math.Int((mouse_a * 64 + mouse_b) / 4095 * (Window.GetWidth() - 1));
+    global.mouse_y = Math.Int((mouse_c * 64 + down_rest[status]) / 4095 * (Window.GetHeight() - 1));
     # The tip of the arrow is a little inside of its picture.
-    pointer.SetPosition(
-      Math.Int((mouse_a * 64 + mouse_b) / 4095 * (Window.GetWidth() - 1)) - 1,
-      Math.Int((mouse_c * 64 + down_rest[status]) / 4095 * (Window.GetHeight() - 1)) - 1,
-      30
-    );
+    pointer.SetPosition(mouse_x - 1, mouse_y - 1, 30);
     pointer.SetOpacity(asking);
+    show_link();
   }
 }
 Plymouth.SetUpdateStatusFunction(hear);
-
-fun show_bar(visible) {
-  track.SetOpacity(visible);
-  fill.SetOpacity(visible);
-  field.SetOpacity(1 - visible);
-  line.SetOpacity(1 - visible);
-  pointer.SetOpacity(has_mouse * (1 - visible));
-}
-
-fun ask_password(prompt, typed) {
-  show_bar(0);
-  if (asking == 0) {
-    global.asking = 1;
-    if (answers > 0) {
-      show_line(wrong_image);
-      global.shaking = 0.4;
-    } else show_line(hint_image);
-  } else if (typed > 0) show_line(hint_image);
-  count = Math.Min(typed, MOST_DOTS);
-  for (i = 0; i < MOST_DOTS; i++) {
-    dot[i].SetPosition(Math.Int(middle_x - count * 7 + 3 + i * 14), bar_y - 2, 21);
-    if (i < count) dot[i].SetOpacity(1);
-    else dot[i].SetOpacity(0);
-  }
-}
-Plymouth.SetDisplayPasswordFunction(ask_password);
-
-fun back_to_normal() {
-  show_bar(1);
-  global.answers = answers + asking;
-  global.asking = 0;
-  for (i = 0; i < MOST_DOTS; i++) dot[i].SetOpacity(0);
-}
-Plymouth.SetDisplayNormalFunction(back_to_normal);
 `;
 }
 
