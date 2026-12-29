@@ -345,7 +345,7 @@ export const movePages = {
   }),
 
   programs: () => {
-    const { programs, bare: isBare } = list();
+    const { programs, bare: isBare, nobody: isNobody } = list();
     const prepared = hasPackage(move.looked, move.windows);
     return {
       title: 'Programs That You Keep',
@@ -357,7 +357,9 @@ export const movePages = {
             '<p class="setting-note">Windows has locked the sign-ins of some programs, such as Google Chrome. There you sign in once. If you want to keep these sign-ins too, run “Move to Universal OS” in Windows first. This is optional.</p>') +
         (isBare
           ? '<p class="setting-problem" role="alert">The list of programs in Windows could not be read, so only their names are known, and their data is not transferred. Start Windows, shut it down completely, and then start this installer again.</p>'
-          : '') +
+          : isNobody && !prepared
+            ? '<p class="setting-problem" role="alert">The settings of your account in Windows could not be read. Programs that only you use, and the data of all programs, may be missing in this list. Start Windows, shut it down completely, and then start this installer again.</p>'
+            : '') +
         (programs.length > 1
           ? `<div class="setting-end">${button('move:all', 'no', 'Keep None')}${button('move:all', 'yes', 'Keep All')}</div>`
           : '') +

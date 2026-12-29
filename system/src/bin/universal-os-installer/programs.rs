@@ -601,6 +601,13 @@ pub fn list(root: &Path, drive: &str) -> Option<Vec<Value>> {
     Some(all.iter().map(Item::entry).collect())
 }
 
+/// Whether the settings of the person can be read. Without them, the programs that only this person
+/// installed and all data of programs are missing in the list.
+pub fn knows_person(root: &Path, drive: &str) -> bool {
+    let old = Old::new(root, drive);
+    old.own.is_some_and(|own| own.key("Software").is_some())
+}
+
 /// "C:\Users\Mona", whose programs these are.
 pub fn user(root: &Path, drive: &str) -> String {
     main_person(root).map(|name| format!("{drive}:\\Users\\{name}")).unwrap_or_default()
@@ -772,6 +779,18 @@ mod tests {
         assert!(all.iter().any(|(letter, place)| *letter == 'E' && place_on_disk(&sector, 1_048_576, "04030201-02").contains(place)));
         let new = place_on_disk(&[], 0, "00112233-4455-6677-8899-aabbccddeeff");
         assert_eq!(new, [[&b"DMIO:ID:"[..], &[0x33, 0x22, 0x11, 0, 0x55, 0x44, 0x77, 0x66, 0x88, 0x99, 0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0xff]].concat()]);
+    }
+
+    #[test]
+    fn a_moved_desktop_hides_no_program_and_no_data() {
+        let sample = windows("programs-moved-desktop");
+        let before = list(&sample.0, "C").unwrap();
+        std::fs::remove_dir_all(sample.0.join("Users/Mona/Desktop")).unwrap();
+        assert_eq!(user(&sample.0, "C"), "C:\\Users\\Mona");
+        assert_eq!(list(&sample.0, "C").unwrap(), before);
+        assert!(knows_person(&sample.0, "C"));
+        std::fs::remove_file(sample.0.join("Users/Mona/NTUSER.DAT")).unwrap();
+        assert!(!knows_person(&sample.0, "C"), "the page says that something is missing");
     }
 
     #[test]

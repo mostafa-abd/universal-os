@@ -10119,7 +10119,6 @@
     "Some of its data is missing: {}. {t}": "بعض بياناته مفقودة: {}. {}",
     "Some of its data is missing: {}, and {} more. {t}": "بعض بياناته مفقودة: {}، و{} غيرها. {}",
     "Please open it and sign in once, and install these tools from the Store as well: {}": "يُرجى فتحه وتسجيل الدخول مرة واحدة، وتثبيت هذه الأدوات أيضًا من المتجر: {}",
-    "It opens in the browser. Please sign in there once": "يُفتح في المتصفح. يُرجى تسجيل الدخول هناك مرة واحدة",
     "It is part of the system. You can use it in Terminal": "هو جزء من النظام. يمكنك استخدامه في الطرفية",
     "The games of Epic open here in Heroic. Please open it and sign in to Epic once": "تُفتح ألعاب Epic هنا في Heroic. يُرجى فتحه وتسجيل الدخول إلى Epic مرة واحدة",
     "Please open it and sign in once. This computer has a new TeamViewer ID, and remote access must be set up again": "يُرجى فتحه وتسجيل الدخول مرة واحدة. لهذا الحاسوب معرّف TeamViewer جديد، ويجب إعداد الوصول عن بُعد مجددًا",
@@ -10130,7 +10129,6 @@
     "It is only available for Windows": "لا يتوفر إلا لنظام Windows",
     "It is only available for Windows. You can use this instead: {}": "لا يتوفر إلا لنظام Windows. يمكنك استخدام هذا بدلًا منه: {}",
     "The Store does not offer it yet. Its maker has a version for Linux. The data that came with it is in your home folder": "لا يتوفر في المتجر بعد. لدى الشركة المنتجة إصدار للينكس. البيانات المنقولة معه موجودة في مجلد منزلك",
-    "Please open its Windows installer on this computer to install it again": "يُرجى فتح برنامج التثبيت الخاص به لنظام Windows على هذا الحاسوب لتثبيته مجددًا",
     "It cannot run on Universal OS yet": "لا يمكن تشغيله على Universal OS بعد",
     "This is the Windows version. Please open it and check that it works": "هذا إصدار Windows. يُرجى فتحه والتحقق من أنه يعمل",
     "This is the Windows version. Please open it and check that it works. You can also use this instead: {}": "هذا إصدار Windows. يُرجى فتحه والتحقق من أنه يعمل. يمكنك أيضًا استخدام هذا بدلًا منه: {}",
@@ -10410,6 +10408,11 @@
     "{} may be coming.": "قد يحضر {}.",
     "{} is not coming.": "لن يحضر {}.",
     "Your message to {} may not have been sent": "ربما لم تُرسل رسالتك إلى {}",
-    "It is in the text field again. Check the conversation before you send it again.": "عاد نصها إلى خانة الكتابة. راجع المحادثة قبل أن ترسلها مرة أخرى."
+    "It is in the text field again. Check the conversation before you send it again.": "عاد نصها إلى خانة الكتابة. راجع المحادثة قبل أن ترسلها مرة أخرى.",
+    "Its files were not found on the Windows drive. Please choose its installer to install it again": "لم يُعثر على ملفاته في قرص Windows. يُرجى اختيار ملف التثبيت لتثبيته من جديد",
+    "It is an app of its own here. Please open it and sign in once": "هو تطبيق مستقل هنا. يُرجى فتحه وتسجيل الدخول مرة واحدة",
+    "Choose Installer…": "اختيار ملف التثبيت…",
+    "Choose the installer": "اختيار ملف التثبيت",
+    "The settings of your account in Windows could not be read. Programs that only you use, and the data of all programs, may be missing in this list. Start Windows, shut it down completely, and then start this installer again.": "تعذّرت قراءة إعدادات حسابك في Windows. قد تغيب عن هذه القائمة البرامج التي تستخدمها وحدك وبيانات جميع البرامج. ابدأ Windows، وأوقف تشغيله بالكامل، ثم شغّل أداة التثبيت هذه من جديد."
   }
 }

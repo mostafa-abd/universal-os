@@ -87,10 +87,10 @@ const DESKTOP: &str = ".local/share/universal-os/desktop";
 const SETTINGS: &str = "settings.json";
 /// What somebody made and the page keeps between the settings. It is the list CONTENT in
 /// shell/src/core/prefs.js, and tests/prefs.test.js compares the two.
-const CONTENT: [&str; 22] = [
+const CONTENT: [&str; 23] = [
     "mailLetters", "textDrafts", "photoEdit", "mapPlaces", "weatherPlaces", "appLooks", "diskLooks", "favoritePhotos", "photoAlbums",
     "savedSearches", "alarms", "timers", "worldClocks", "stopwatch", "calcHistory", "signature", "contacts", "replacements",
-    "ownWords", "drawingColors", "fontFavourites", "userFace",
+    "ownWords", "drawingColors", "fontFavourites", "broughtPages", "userFace",
 ];
 const OF_THE_COMPUTER: [&str; 10] = [
     "/etc/NetworkManager/system-connections",

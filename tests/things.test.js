@@ -13,6 +13,7 @@ import {
   mayRemoveWindows,
   newPlace,
   opens,
+  pagesToAdd,
   passwordWay,
   resultOf,
   sampleBrowsers,
@@ -41,11 +42,28 @@ test('each program shows its true state, and what was not begun waits', () => {
     notepadpp: 'waiting',
     photoshop: 'no',
     game: 'waiting',
+    editor: 'ask',
   });
   const odd = { package: { programs: [{ id: 'a' }] }, state: { items: { a: { state: 'fine' } } } };
   assert.equal(thingsOf(odd)[0].state, 'waiting');
   assert.equal(wordOf('no'), 'Not possible');
   assert.deepEqual(thingsOf({ package: null }), []);
+});
+
+test('a program that is a web app gets its icon once, when its turn came', () => {
+  const programs = [
+    { id: 'chatgpt', page: 'https://chatgpt.com/' },
+    { id: 'figma', page: 'https://www.figma.com/' },
+    { id: 'vlc', page: null },
+  ];
+  const items = { chatgpt: { state: 'ask' }, figma: { state: 'waiting' }, vlc: { state: 'ready' } };
+  const ids = (known) => pagesToAdd({ package: { programs }, state: { items } }, known);
+  assert.deepEqual(
+    ids([]).map(({ id }) => id),
+    ['chatgpt'],
+  );
+  assert.deepEqual(ids(['chatgpt']), []);
+  assert.deepEqual(pagesToAdd({ package: null }, []), []);
 });
 
 test('everything is here only when nothing is open and nothing is left', () => {

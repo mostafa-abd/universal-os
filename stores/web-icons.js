@@ -173,6 +173,8 @@ export const webPictures = {
     'full',
   ],
   'web-canva': ['https://static.canva.com/static/images/apple-touch-152x152-1.png', 'full'],
+  'web-figma': ['https://static.figma.com/app/icon/2/touch-180.png', 'full'],
+  'web-autocad-web': ['https://web.autocad.com/Subscript.png', 'loose'],
   'web-photopea': ['https://www.photopea.com/promo/maskable512.png', 'full'],
   'web-notion': ['https://www.notion.so/front-static/logo-ios-v2.png', 'full'],
   'web-trello': ['https://www.trello.com/favicon.ico', 'loose'],
@@ -229,6 +231,11 @@ export const webPictures = {
     'https://www.gstatic.com/images/branding/product/2x/forms_2020q4_96dp.png',
     'loose',
   ],
+  'web-microsoft-365': [
+    'https://res.cdn.office.net/officehub/images/content/images/unauth-copilotcom/favicon-copilot-brand-refresh-23392c1f66.ico',
+    'loose',
+  ],
+  'web-pikpak': ['https://mypikpak.com/apple-touch-icon.png', 'full'],
   'web-onedrive': [
     'https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/21/df/a2/21dfa21d-b76d-2f90-f606-47f44f4da1a7/AppIcon-0-0-1x_U007epad-0-1-85-220.png/512x512bb.jpg',
     'full',

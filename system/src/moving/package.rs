@@ -734,6 +734,7 @@ impl Package {
             json!({
                 "id": program.id, "name": program.name, "data": program.data, "way": program.way, "target": program.target,
                 "signin": !program.sign_ins.is_empty(), "offer": program.offer, "expect": program.expect, "why": program.why,
+                "installer": super::work::needs_installer(program), "page": super::work::page(&program.id).filter(|_| program.way == "web"),
                 "bytes": program.parts.iter().filter_map(|part| part.inside.as_deref()).map(size).sum::<u64>(),
             })
         });

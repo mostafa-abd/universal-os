@@ -384,12 +384,18 @@ const OF_WINDOWS: [&str; 24] = [
 const KNOWN: [&str; 6] = ["Desktop", "Documents", "Downloads", "Music", "Pictures", "Videos"];
 const NO_PEOPLE: [&str; 4] = ["all users", "default", "default user", "defaultuser0"];
 
-/// Whose Windows this is: whoever has a desktop there and was signed in last. The folders of others stay
-/// together, and the programs are those of this person.
+/// A folder in "Users" belongs to a person when Windows keeps settings for them in it. A desktop alone is
+/// no sign: it can be moved to OneDrive or to another drive, and then this folder has none.
+fn is_of_person(users: &Path, name: &str) -> bool {
+    find(users, &[name, "NTUSER.DAT"]).is_some() || find(users, &[name, "Desktop"]).is_some()
+}
+
+/// Whose Windows this is: whoever was signed in last. The folders of others stay together, and the
+/// programs are those of this person.
 pub fn main_person(root: &Path) -> Option<String> {
     let users = find(root, &["Users"])?;
     let people = items(&users, &mut Unclear::default()).into_iter().filter(|(name, is_folder)| *is_folder && !is_one_of(name, &NO_PEOPLE) && !name.eq_ignore_ascii_case("public"));
-    let mut people: Vec<_> = people.filter(|(name, _)| find(&users, &[name, "Desktop"]).is_some()).map(|(name, _)| {
+    let mut people: Vec<_> = people.filter(|(name, _)| is_of_person(&users, name)).map(|(name, _)| {
         let last = find(&users, &[&name, "NTUSER.DAT"]).and_then(|file| about(&file).ok()).map_or(0, |about| about.mtime());
         (std::cmp::Reverse(last), name)
     }).collect();
@@ -438,7 +444,7 @@ pub fn files(root: &Path, drive: &str, unclear: &mut Unclear) -> Vec<Value> {
             add(&[called, name], format!("~/From Windows/{on_drive}/{called}/{name}"), "drive", "");
         }
         // Only in the folder where the person is, if there are two with nearly the same name.
-        let first = people.iter().find(|name| main.as_ref() == Some(name) && find(users, &[name, "Desktop"]).is_some());
+        let first = people.iter().find(|name| main.as_ref() == Some(name) && is_of_person(users, name));
         for person in &people {
             let home = users.join(person);
             // What lies on the drive itself has a folder beside those of the people.
@@ -1250,6 +1256,16 @@ pub mod tests {
         let sample = Sample::new("order", &[("Users/Public/Documents/x", 1), ("Users/Adam/Notes/x", 1), ("Users/sam/Desktop/x", 1)]);
         let all = files(&sample.0, "C", &mut Unclear::default());
         assert_eq!(all.iter().map(|file| file["of"].as_str().unwrap()).collect::<Vec<_>>(), ["sam", "Adam", "Public"]);
+    }
+
+    #[test]
+    fn a_person_without_a_desktop_in_the_folder_is_known_too() {
+        let sample = Sample::new("moved-desktop", &[("Users/Mona/NTUSER.DAT", 1), ("Users/Mona/Documents/x", 1), ("Users/Public/Desktop/x", 1), ("Users/Tools/x", 1), ("Users/Default/NTUSER.DAT", 1)]);
+        assert_eq!(main_person(&sample.0).as_deref(), Some("Mona"));
+        let all = files(&sample.0, "C", &mut Unclear::default());
+        assert!(all.iter().any(|file| file["from"] == r"C:\Users\Mona\Documents" && file["to"] == "~/Documents"));
+        let nobody = Sample::new("no-person", &[("Users/Tools/x", 1)]);
+        assert_eq!(main_person(&nobody.0), None);
     }
 
     #[test]

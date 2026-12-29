@@ -157,6 +157,11 @@ pub fn page(id: &str) -> Option<&'static str> {
     PAGES.iter().find(|(own, _)| *own == id).map(|(_, page)| *page)
 }
 
+/// The files of a Windows program did not come along, so only its installer can bring it.
+pub fn needs_installer(program: &Program) -> bool {
+    way(program) == Way::Nothing && ["wine", "unknown"].contains(&program.way.as_str()) && program.expect == "ask"
+}
+
 /// Data that no program here opens by itself is in a folder that the person can see.
 fn with_place(program: &Program, words: String) -> String {
     let is_beside = |part: &Part| part.kind == "data" && part.to.as_ref().is_some_and(|to| to.starts_with("From Windows"));
@@ -179,7 +184,7 @@ fn outcome(program: &Program, way: &Way, missing: &[(String, String)]) -> (&'sta
     let other = if program.offer.is_empty() && program.way == "alternative" { &program.target } else { &program.offer };
     match way {
         _ if !missing.is_empty() => ("ask", lacking(missing), false),
-        Way::Web => ("ask", with_place(program, "It opens in the browser. Please sign in there once".into()), false),
+        Way::Web => ("ask", with_place(program, "It is an app of its own here. Please open it and sign in once".into()), false),
         Way::Here if SYSTEM.contains(&program.id.as_str()) => ("ready", "It is part of the system. You can use it in Terminal".into(), false),
         Way::Store("com.heroicgameslauncher.hgl") => ("ask", with_place(program, "The games of Epic open here in Heroic. Please open it and sign in to Epic once".into()), true),
         Way::Tool(_) if program.id == "teamviewer" => ("ask", "Please open it and sign in once. This computer has a new TeamViewer ID, and remote access must be set up again".into(), true),
@@ -195,7 +200,7 @@ fn outcome(program: &Program, way: &Way, missing: &[(String, String)]) -> (&'sta
         Way::Instead => ("no", with_place(program, format!("It is only available for Windows. You can use this instead: {other}")), false),
         Way::Nothing if program.way == "linux" => ("no", "The Store does not offer it yet. Its maker has a version for Linux. The data that came with it is in your home folder".into(), false),
         // Its files did not come along, so its installer has to do it.
-        Way::Nothing if program.expect == "ask" => ("ask", with_place(program, "Please open its Windows installer on this computer to install it again".into()), false),
+        Way::Nothing if program.expect == "ask" => ("ask", with_place(program, "Its files were not found on the Windows drive. Please choose its installer to install it again".into()), false),
         Way::Nothing => ("no", with_place(program, why("It cannot run on Universal OS yet")), false),
         Way::Wine if other.is_empty() => ("ask", "This is the Windows version. Please open it and check that it works".into(), true),
         Way::Wine => ("ask", format!("This is the Windows version. Please open it and check that it works. You can also use this instead: {other}"), true),

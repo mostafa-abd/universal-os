@@ -297,6 +297,8 @@ export const defaults = {
   mode: 'essential',
   memory: 2,
   installed: [],
+  /** Programs of Windows that are web apps here, and were added once: see apps/things.js. */
+  broughtPages: [],
   /** Installed apps that came from a search in a real store. */
   liveApps: {},
   /** Names and icons that the user gave to apps, see data/app-looks.js. */
@@ -573,6 +575,7 @@ export const CONTENT = [
   'ownWords',
   'drawingColors',
   'fontFavourites',
+  'broughtPages',
   'userFace',
 ];
 const isContent = (key) => partOf(key) !== 'settings' || CONTENT.includes(key);

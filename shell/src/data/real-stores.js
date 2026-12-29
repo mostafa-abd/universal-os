@@ -125,5 +125,8 @@ export const webCatalog = webApps
 
 const pages = new Map(webApps.map(([name, , page]) => [webId(name), page]));
 
+/** The web app that opens an address, or undefined. */
+export const webAppAt = (page) => webCatalog.find((app) => app.page === page);
+
 /** The address of a web app. Only addresses from our own list are ever opened. */
 export const webPage = (id) => pages.get(storeId(id)) ?? uosPage(id);

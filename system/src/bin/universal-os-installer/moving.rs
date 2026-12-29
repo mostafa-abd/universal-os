@@ -444,7 +444,7 @@ pub fn found(root: &Path, drive: &str, serial: &str, drives: &[(char, &Part)], u
     let programs = programs::list(root, drive);
     json!({
         "version": 1, "trial": false, "from": { "drive": drive, "serial": serial, "user": programs::user(root, drive), "drives": drives },
-        "files": files(root, drive, unclear), "bare": programs.is_none(), "programs": programs.unwrap_or_else(|| programs_in_menu(root)),
+        "files": files(root, drive, unclear), "bare": programs.is_none(), "nobody": !programs::knows_person(root, drive), "programs": programs.unwrap_or_else(|| programs_in_menu(root)),
     })
 }
 

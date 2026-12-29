@@ -74,6 +74,16 @@ export const wantsPassword = ({ package: found, state, unlocked }) =>
 const tools = ['git', 'github-cli', 'nodejs', 'claude-code', 'docker', 'python', 'ffmpeg'];
 export const opens = (id) => !tools.includes(id);
 
+/**
+ * Programs that are web apps here and have no icon yet. Each is added once, so that one which the
+ * person removes stays away. `known` holds the ones that were added.
+ */
+export const pagesToAdd = ({ package: found, state }, known) =>
+  (found?.programs ?? []).filter(
+    ({ id, page }) =>
+      page && !known.includes(id) && ['ready', 'ask'].includes(state?.items?.[id]?.state),
+  );
+
 /** Browsers whose sign-ins, passwords and data of sites are opened together. */
 const browserIds = ['brave', 'chrome', 'edge', 'chromium'];
 export const hasSignIns = ({ id, signin }, isLocked) =>
@@ -258,6 +268,14 @@ export const sampleThings = {
       { id: 'notepadpp', name: 'Notepad++', data: true, signin: false, bytes: 14_000_000 },
       { id: 'photoshop', name: 'Photoshop', data: false, signin: false, bytes: 0 },
       { id: 'game', name: 'Sample Game', data: true, signin: false, bytes: 0 },
+      {
+        id: 'editor',
+        name: 'Sample Editor',
+        data: false,
+        signin: false,
+        bytes: 0,
+        installer: true,
+      },
     ],
     files: [
       {
@@ -282,6 +300,11 @@ export const sampleThings = {
         state: 'ask',
         why: 'Please open it and check that everything is there',
         look: true,
+      },
+      editor: {
+        state: 'ask',
+        why: 'Its files were not found on the Windows drive. Please choose its installer to install it again',
+        look: false,
       },
       photoshop: {
         state: 'no',

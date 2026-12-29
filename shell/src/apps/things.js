@@ -4,12 +4,14 @@
  * called ready when that was checked, or when the person has looked at it.
  */
 import { symbol } from '../art/icons.js';
-import { registerActions } from '../core/actions.js';
+import { registerActions, runAction } from '../core/actions.js';
 import { $, esc, on } from '../core/dom.js';
 import { joined } from '../core/language.js';
-import { prefs } from '../core/prefs.js';
+import { prefs, setPref } from '../core/prefs.js';
 import { call, onSystem, system } from '../core/system.js';
 import { formatBytes } from '../data/home-files.js';
+import { realStores } from '../data/live-apps.js';
+import { installApp } from '../data/real-apps.js';
 import {
   byHand,
   foldersOf,
@@ -21,6 +23,7 @@ import {
   mayRemoveWindows,
   newPlace,
   opens,
+  pagesToAdd,
   passwordWay,
   progressOf,
   resultOf,
@@ -70,12 +73,26 @@ let isOpen = false;
 
 const draw = () => windows.has(APP) && renderWindow(APP);
 
+/** ChatGPT and others are web apps here. They get an icon like every other program. */
+async function addPages(found) {
+  const wanted = pagesToAdd(found, prefs.broughtPages);
+  if (!wanted.length) return;
+  const { webAppAt } = await realStores;
+  // Another look can have added them meanwhile.
+  const fresh = wanted.filter(({ id }) => !prefs.broughtPages.includes(id));
+  if (!fresh.length) return;
+  setPref('broughtPages', [...prefs.broughtPages, ...fresh.map(({ id }) => id)]);
+  for (const app of fresh.map(({ page }) => webAppAt(page)).filter(Boolean))
+    await installApp(app.id);
+}
+
 async function look() {
   try {
     const [found, browsers] = system
       ? await Promise.all([call('move.look'), call('move.browsers')])
       : [sampleThings, sampleBrowsers];
     Object.assign(state, { look: found, browsers });
+    if (system) addPages(found).catch(() => {});
   } catch ({ message }) {
     state.problem = message;
   }
@@ -131,7 +148,8 @@ function detailOf({ id, state: now, reason, bytes }) {
   return reason ? esc(reason) : bytes ? formatBytes(bytes) : '';
 }
 
-function buttonsOf({ id, state: now, look: asks, signin, reason, name, isLater }) {
+function buttonsOf(one) {
+  const { id, state: now, look: asks, signin, reason, name, isLater } = one;
   const own = [];
   // Many rows have the same words, so a screen reader hears the name too.
   const act = (action, target, label) =>
@@ -141,7 +159,8 @@ function buttonsOf({ id, state: now, look: asks, signin, reason, name, isLater }
   if (now === 'working') return '';
   if (hasSignIns({ id, signin }, state.look?.package?.locked))
     own.push(act('things:signins', id, 'Sign-Ins…'));
-  if (opens(id)) own.push(act('things:open', id, 'Open'));
+  if (one.installer) own.push(act('things:installer', id, 'Choose Installer…'));
+  else if (opens(id)) own.push(act('things:open', id, 'Open'));
   if (asks) {
     own.push(act('things:good', id, 'Everything Is Correct'));
     own.push(act('things:bad', id, 'Something Is Missing'));
@@ -553,6 +572,12 @@ function showPasswords() {
   );
 }
 
+/** The files of a program did not come along. Its installer opens like every other Windows program. */
+async function chooseInstaller() {
+  const path = await chooseFile('Downloads', 'Choose the installer', /\.(exe|msi)$/i);
+  if (path) runAction('windows:open', path);
+}
+
 /** The file with passwords goes away at once, and not to the trash. */
 async function deletePasswords() {
   const path = await chooseFile('Downloads', 'The file with passwords', /\.csv$/i, 'Choose');
@@ -622,6 +647,7 @@ export const things = {
         draw();
       },
       'things:open': (id) => act('move.open', id),
+      'things:installer': chooseInstaller,
       'things:good': (id) => act('move.say', id, true),
       'things:bad': (id) => act('move.say', id, false),
       'things:signins': (id) => askSignIns(id, id),
