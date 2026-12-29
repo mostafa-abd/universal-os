@@ -1028,6 +1028,8 @@ fn main() {
         exit(2);
     };
     crash::watch("desktop");
+    // First of all, because everything below takes time, and until then the screen is empty.
+    curtain::close();
     region::prepare();
     files::prepare();
     backup::settle();
@@ -1057,7 +1059,6 @@ fn main() {
         }
     };
 
-    curtain::close();
     run::catch_apps(rest::scopes::catch);
     let options: Vec<_> = args.collect();
     profile::prepare(&options);
