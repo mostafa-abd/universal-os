@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-29
+
 ### Added
 
 - A start-up screen that begins with a U and becomes "Universal OS".
@@ -128,11 +130,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Sign-ins between browsers.** An extension takes the sign-ins of a browser profile into an encrypted file, and another browser reads it, in both directions.
 - **Reports of problems.** When the desktop had a problem, you can make a report. It is shown whole before you send it, and nothing is sent by itself.
 - Software Update has a page of its own: what is new, the history, a pause, and the way back to the version before. Every release has to pass a test that fills a virtual computer like a person would, updates it, cuts its power in the middle, and looks for everything again.
+- **Picture themes** for videos, for the browser or for the whole system, and a brightness up to 200%. The refresh rate of each display can be chosen.
+- **Every mouse button** can press any keys that you record, or do something in the system.
+- **Chrome, Edge, Claude** and other programs of their makers are apps like all others, with the same round window buttons.
+- **Installing** has the whole screen, step by step and in your language, and the start asks for the password of an encrypted disk with an eye that shows it.
+- **Wi-Fi.** The list of networks is one press away in the menu bar and in Control Center, also for hidden networks. While you enter a network, you see the address of the computer for routers that admit only known devices.
+- Choose whether the menu bar, the dock, both or neither stay on the screen.
 
 ### Changed
 
 - Brave is the browser, and the engine of the desktop and of web apps. It blocks ads and trackers. Data of the browser before it moves along.
 - Apps from Linux, Windows and Android have the same round window buttons, except those that draw their own bar.
+- The green button fills the space between the menu bar and the dock. Full screen has its own keys and stands in the View menu.
+- A click on the desktop puts all windows into the dock.
 - Apps shows every app once, in one panel, and marks what can still be installed. All icons share one style, and web apps show their real one.
 
 ### Fixed
