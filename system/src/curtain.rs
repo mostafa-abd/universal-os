@@ -19,6 +19,7 @@ const PATIENCE: Duration = Duration::from_secs(30);
 /// Above all windows and panels. Only the locked screen is in front of it.
 const OVERLAY: u32 = 3;
 const ALL_EDGES: u32 = 1 | 2 | 4 | 8;
+const HAS_MOUSE: u32 = 1;
 /// Four bytes for each dot, and the last one says how much of what is behind can be seen: here nothing.
 /// It must be this kind. Behind a picture that has no such byte the compositor asks nobody for new
 /// pictures, so the browser would never draw, and the curtain would wait for it until its patience ends.
@@ -84,6 +85,7 @@ fn hold(wayland: &Wayland) {
     let mut offers: Vec<(u32, String)> = Vec::new();
     let mut cloths: Vec<Cloth> = Vec::new();
     let mut memory = 0;
+    let (mut seat, mut mouse) = (0, 0);
     // Answers when everything that the registry offers was told.
     let done = wayland.send(1, 0, &[New]);
     wayland.listen(|object, opcode, args| {
@@ -97,6 +99,7 @@ fn hold(wayland: &Wayland) {
             let compositor = wayland.bind(compositor, "wl_compositor", 4);
             let layers = wayland.bind(layers, "zwlr_layer_shell_v1", 1);
             memory = wayland.bind(shared, "wl_shm", 1);
+            seat = find("wl_seat").map_or(0, |found| wayland.bind(found, "wl_seat", 1));
             for (output, _) in offers.iter().filter(|(_, offer)| offer == "wl_output") {
                 let output = wayland.bind(*output, "wl_output", 1);
                 let surface = wayland.send(compositor, 0, &[New]);
@@ -107,6 +110,14 @@ fn hold(wayland: &Wayland) {
                 wayland.send(surface, 6, &[]);
                 cloths.push(Cloth { surface, layer, paper: None, shown: 0 });
             }
+        } else if seat != 0 && (object, opcode) == (seat, 0) {
+            // Asking for a mouse that is not there would end the connection.
+            if mouse == 0 && number(args, 0) & HAS_MOUSE != 0 {
+                mouse = wayland.send(seat, 0, &[New]);
+            }
+        } else if mouse != 0 && (object, opcode) == (mouse, 0) {
+            // The start screen has no arrow, so it gets the picture "none" as soon as it comes here.
+            wayland.send(mouse, 0, &[Number(number(args, 0)), Number(0), Number(0), Number(0)]);
         } else if let Some(cloth) = cloths.iter_mut().find(|cloth| cloth.layer == object && opcode == 0) {
             wayland.send(cloth.layer, 6, &[Number(number(args, 0))]);
             let size = [number(args, 4).max(1), number(args, 8).max(1)];
