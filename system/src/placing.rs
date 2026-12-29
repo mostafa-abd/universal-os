@@ -77,7 +77,10 @@ fn number_of(name: &str) -> Option<u32> {
 }
 
 fn keybind(number: u32, actions: &str) -> String {
-    format!("    <keybind key=\"{}\">{actions}</keybind>\n", sign(number))
+    // The helpers go behind everything at the start of the desktop, when the locked screen is often
+    // there already. A key that does nothing would go on to its field for the password.
+    let locked = if number == TINTS[1].1 { r#" allowWhenLocked="yes""# } else { "" };
+    format!("    <keybind key=\"{}\"{locked}>{actions}</keybind>\n", sign(number))
 }
 
 /// Tells a zone with one more key for the bridge.
@@ -260,6 +263,9 @@ mod tests {
         assert_eq!((sign(1).as_str(), sign(6).as_str(), sign(255).as_str()), ("braille_dots_1", "braille_dots_23", "braille_dots_12345678"));
         assert_eq!(number_of("where"), Some(1));
         assert!(number_of("left; reboot").is_none());
+        // On a locked screen, nothing but the helpers moves.
+        assert_eq!(text.matches("allowWhenLocked").count(), 1);
+        assert!(text.contains(r#"key="braille_dots_1245678" allowWhenLocked="yes"><action name="ForEach"><query identifier="universal-os-tint-above"#));
     }
 
     #[test]

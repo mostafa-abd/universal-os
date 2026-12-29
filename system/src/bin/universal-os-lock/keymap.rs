@@ -118,8 +118,10 @@ const DEAD: [(&str, u8); 7] = [
     ("grave", b'`'), ("acute", b'\''), ("circumflex", b'^'), ("tilde", b'~'), ("perispomeni", b'~'), ("diaeresis", b'"'),
     ("apostrophe", b'\''),
 ];
-/// Keys that write nothing. Where a name ends with "_", all that begin with it are meant.
-const SILENT: [&str; 64] = [
+/// Keys that write nothing. Where a name ends with "_", all that begin with it are meant. Those of
+/// braille are pressed by the desktop itself, see placing.rs, and no keyboard has them.
+const SILENT: [&str; 65] = [
+    "braille_",
     "NoSymbol", "VoidSymbol", "Shift_", "Control_", "Alt_", "Meta_", "Super_", "Hyper_", "Caps_Lock", "Shift_Lock", "Num_Lock",
     "Scroll_Lock", "Mode_switch", "Multi_key", "ISO_", "KP_", "Pointer_", "Tab", "Linefeed", "Clear", "Pause", "Sys_Req",
     "Delete", "Home", "Left", "Up", "Right", "Down", "Prior", "Page_Up", "Next", "Page_Down", "End", "Begin", "Select", "Print",
@@ -175,6 +177,9 @@ fn sign_of(name: &str) -> Sign {
         return Sign::Letter(letter);
     }
     if let Some(letter) = unicode(name) {
+        if ('\u{2800}'..='\u{28ff}').contains(&letter) {
+            return Sign::Nothing;
+        }
         return if (' '..='~').contains(&letter) { Sign::Letter(letter as u8) } else { Sign::Foreign };
     }
     if let Some(accent) = name.strip_prefix("dead_") {
@@ -503,6 +508,7 @@ mod tests {
             ("dead_caron", Sign::Dead(None)), ("Left", Sign::Nothing), ("0x1008ff30", Sign::Nothing),
             ("0x41", Sign::Letter(b'A')), ("0xff0d", Sign::Enter), ("0xffb7", Sign::Letter(b'7')), ("0x5d4", Sign::Foreign),
             ("0xfe52", Sign::Dead(Some(b'^'))), ("0x100017f", Sign::Foreign), ("0x0", Sign::Nothing),
+            ("braille_dots_124", Sign::Nothing), ("0x10028fb", Sign::Nothing), ("U28FB", Sign::Nothing),
         ] {
             assert_eq!(sign_of(&name_of(name)), sign, "{name}");
         }

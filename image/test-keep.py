@@ -360,8 +360,11 @@ def wait_for_desktop(machine, name, password=PASSWORD):
         machine.step(f'type:{password}')
         machine.step('key:ret')
         time.sleep(5)
-        # After a pause the first letter only wakes the display.
         if machine.run('[ -e /run/universal-os/locked ] && echo yes || true').strip():
+            # The first version had a letter in the field already, which nobody had typed.
+            is_first = machine.run('dpkg --compare-versions "$(cat /usr/share/universal-os/version)" lt 0.2.0 && echo yes || true').strip()
+            machine.shot(f'{name}-not-yet')
+            check('the password opens the screen at once', is_first, f'see {name}-not-yet.png')
             machine.step(f'type:{password}')
             machine.step('key:ret')
             time.sleep(5)
