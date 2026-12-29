@@ -381,7 +381,8 @@ pub struct Written {
 fn written(input: &Input, waiting: Waiting, environment: String) -> Written {
     let find = || BUTTONS.iter().chain(&TILTS).map(|button| mousebind(button, &format!("found-{button}"))).collect::<String>();
     Written {
-        keybinds: if waiting == Waiting::Keys { String::new() } else { input.keybinds() },
+        // A button of the mouse can send keys as well, and Settings has to see them.
+        keybinds: if waiting == Waiting::Nothing { input.keybinds() } else { String::new() },
         mousebinds: if waiting == Waiting::Button { find() } else { input.mousebinds() },
         delay: input.delay,
         rate: input.rate,

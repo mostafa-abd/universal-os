@@ -356,7 +356,7 @@ export const shortcutGroups = [
       menu('mail-attach', 'Attach a file', '⇧⌘A', 'mail:attach'),
       menu('mail-reply', 'Reply', '⌘R', 'mail:reply'),
       menu('mail-reply-all', 'Reply to all', '⇧⌘R', 'mail:reply-all'),
-      menu('mail-forward', 'Forward', '⇧⌘F', 'mail:forward'),
+      menu('mail-forward', 'Forward Message', '⇧⌘F', 'mail:forward'),
       menu('mail-flag', 'Flag', '⇧⌘L', 'mail:flag'),
       menu('mail-unread', 'Mark as read or unread', '⇧⌘U', 'mail:unread'),
       menu('mail-archive', 'Archive', '⌃⌘A', 'mail:move-one'),

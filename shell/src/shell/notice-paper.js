@@ -69,7 +69,8 @@ export async function drawNotice(notice, settings = prefs) {
     ? t('now')
     : shorten(notice.appName || 'now', room * 0.4, measureWith(11));
   const sideWidth = size === sizes.small ? 0 : Math.ceil(measureWith(11)(side)) + 8;
-  const lines = toLines(notice.text ?? '', room, size.lines, texts);
+  const content = notice.isSample ? t(notice.text) : (notice.text ?? '');
+  const lines = toLines(content, room, size.lines, texts);
   const buttons = notice.actions.filter(([name]) => name !== 'default').slice(0, MOST_BUTTONS);
 
   const words = size.line * (1 + lines.length);
@@ -80,7 +81,8 @@ export async function drawNotice(notice, settings = prefs) {
 
   await drawIcon(ink, notice, size.pad, size.pad + (inner - size.icon) / 2, size.icon);
   let y = size.pad + (inner - words) / 2 + size.line / 2;
-  const title = shorten(notice.title || notice.appName || 'Message', room - sideWidth, titles);
+  const heading = notice.isSample ? t(notice.title) : notice.title;
+  const title = shorten(heading || notice.appName || 'Message', room - sideWidth, titles);
   // An Arabic word at the end of the row stands at its left.
   const from = isRightToLeft(side) ? left + sideWidth : left;
   write(ink, title, [from, y, room - sideWidth], { size: size.title, weight: 600, color: text });

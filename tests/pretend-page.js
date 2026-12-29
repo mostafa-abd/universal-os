@@ -49,7 +49,7 @@ Object.assign(globalThis, {
   ...{ ResizeObserver: Watcher, MutationObserver: Watcher, IntersectionObserver: Watcher },
   ...{ CSS: { supports: () => false, escape: String }, innerWidth: 1200, innerHeight: 800 },
   matchMedia: () => ({ matches: false, addEventListener() {} }),
-  addEventListener() {},
+  addEventListener: (event, listener) => (heard[event] ??= []).push(listener),
   getComputedStyle: () => ({ height: '0', transform: 'none', getPropertyValue: () => '' }),
   requestAnimationFrame: () => 0,
   cancelAnimationFrame() {},

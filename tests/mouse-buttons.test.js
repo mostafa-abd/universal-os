@@ -21,7 +21,7 @@ const press = (button) => tell('pointerdown', { button, preventDefault() {} });
 const choose = (id, value) => tell('change', { target: { value, dataset: { mouseButton: id } } });
 const find = (button) => (runAction('mouse:find'), press(button));
 
-beforeEach(() => Object.assign(prefs, { mouseButtons: {}, foundButtons: [] }));
+beforeEach(() => Object.assign(prefs, { mouseButtons: {}, foundButtons: [], mouseKeys: {} }));
 
 test('a button that was found stays in the list, also without any work', () => {
   find(1);
@@ -60,6 +60,38 @@ test('a search that ends without a button says why that can be', () => {
     /No button arrived/,
     'Cancel is no search without a result',
   );
+});
+
+test('a button that was just found asks for its work, and the others keep theirs', () => {
+  find(1);
+  assert.match(mouseButtonsPart(), /What should this button do\?/);
+  runAction('mouse:give', 'copy middle');
+  assert.doesNotMatch(mouseButtonsPart(), /What should this button do\?/);
+  find(3);
+  runAction('mouse:give', 'paste side');
+  assert.deepEqual(requestFor().buttons, { middle: 'copy', side: 'paste' });
+});
+
+test('buttons that send keys stay as well, each with its own work', () => {
+  const type = (event) =>
+    tell('keydown', { preventDefault() {}, stopImmediatePropagation() {}, ...event });
+  const send = (code) => {
+    runAction('mouse:find');
+    type({ code: 'ControlLeft', key: 'Control', ctrlKey: true });
+    type({ code, key: code.at(-1).toLowerCase(), ctrlKey: true, altKey: true });
+  };
+  send('KeyK');
+  send('KeyJ');
+  assert.deepEqual(Object.keys(prefs.mouseKeys), ['⌃⌥K', '⌃⌥J']);
+  runAction('mouse:give', 'copy keys ⌃⌥K');
+  choose('keys ⌃⌥J', 'app');
+  const { shortcuts } = requestFor();
+  assert.deepEqual(shortcuts.slice(0, 2), [
+    { on: '⌃⌥K', do: 'copy' },
+    { on: '⌃⌥J', do: 'mouse-keys-1' },
+  ]);
+  runAction('mouse:forget', 'keys ⌃⌥K');
+  assert.deepEqual(prefs.mouseKeys, { '⌃⌥J': 'app:files' });
 });
 
 test('a mouse can have any number of buttons', () => {

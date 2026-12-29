@@ -81,6 +81,10 @@ export const defaults = {
   cornerBottomLeft: 'none',
   cornerBottomRight: 'none',
   widgets: ['calendar', 'weather', 'reminders'],
+  /** What stands in Notification Center beside the messages. */
+  centerMonth: true,
+  centerWeather: true,
+  centerReminders: true,
   menuBattery: true,
   menuWifi: true,
   menuSound: false,
@@ -288,6 +292,8 @@ export const defaults = {
   mouseButtons: {},
   /** The ones that were found by pressing them. They stay in the list, also without any work. */
   foundButtons: [],
+  /** The same for buttons that send keys of a keyboard: keys → what they do, or ''. */
+  mouseKeys: {},
   /** Keys with another meaning: code → code, "off", "switch" or "do:<action>". */
   keyRemap: {},
   /** "windows", "mac", or "apple" for a keyboard of Apple in Mac style. */

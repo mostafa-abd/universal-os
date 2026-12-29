@@ -240,11 +240,12 @@ function clearApp(key) {
 }
 
 function render() {
-  const html = `${monthCard()}${
+  const widgets = `${prefs.centerWeather ? weatherWidget(true) : ''}${prefs.centerReminders ? remindersWidget() : ''}`;
+  const html = `${prefs.centerMonth ? monthCard() : ''}${
     history.length
       ? `<header data-key="head"><h2>Notification Center</h2><button ${on('notification:clear')} aria-label="Clear all">${symbol('close', 2.4)}</button></header>${byApp(history).map(group).join('')}`
       : '<header data-key="head"><h2>No Notifications</h2></header>'
-  }<div class="widgets" data-key="widgets">${weatherWidget(true)}${remindersWidget()}</div>`;
+  }${widgets && `<div class="widgets" data-key="widgets">${widgets}</div>`}`;
   patch($('#notification-center'), html);
   turnNow();
 }

@@ -725,7 +725,7 @@ function letterTools() {
     toolGroup([
       { action: 'mail:reply', label: 'Reply', icon: 'reply' },
       { action: 'mail:reply-all', label: 'Reply all', icon: 'replyAll' },
-      { action: 'mail:forward', label: 'Forward', icon: 'passOn' },
+      { action: 'mail:forward', label: 'Forward Message', icon: 'passOn' },
     ])
   );
 }
@@ -849,7 +849,7 @@ function menus() {
         line +
         item('Reply', 'mail:reply', '', { keys: '⌘R', icon: 'reply', disabled }) +
         item('Reply All', 'mail:reply-all', '', { keys: '⇧⌘R', icon: 'replyAll', disabled }) +
-        item('Forward', 'mail:forward', '', { keys: '⇧⌘F', icon: 'passOn', disabled }) +
+        item('Forward Message', 'mail:forward', '', { keys: '⇧⌘F', icon: 'passOn', disabled }) +
         line +
         messageItems(writes ? undefined : rowOf(state.uid)),
     },

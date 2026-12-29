@@ -114,6 +114,19 @@
   background: color-mix(in srgb, var(--accent), transparent 80%);
 }
 
+.mouse-ask {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 0 13px 11px;
+}
+.mouse-ask > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
 /* The drawn keyboard. A key as wide as a letter is 1. */
 .keyboard {
   display: grid;

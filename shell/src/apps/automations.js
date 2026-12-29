@@ -125,7 +125,7 @@ const controls = {
     ) + (mode === 'off' ? '' : choice(at, 'minutes', 'For how long', lengths, minutes)),
   volume: (at, { value }) => range(at, 'Volume', value),
   brightness: (at, { value }) => range(at, 'Brightness', value),
-  look: (at, { theme }) => choice(at, 'theme', 'Look', names(themeNames), theme),
+  look: (at, { theme }) => choice(at, 'theme', 'Appearance', names(themeNames), theme),
   wifi: (at, step) => choice(at, 'on', 'Wi-Fi', onOff, step.on),
   bluetooth: (at, step) => choice(at, 'on', 'Bluetooth', onOff, step.on),
   power: (at, { mode }) => choice(at, 'mode', 'Energy', names(energyNames), mode),
@@ -331,7 +331,7 @@ const editor = (now) =>
   whenPart(now) +
   heading('Start it from') +
   places(now) +
-  heading('Look') +
+  heading('Appearance') +
   swatches(now) +
   '</div>';
 

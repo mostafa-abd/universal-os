@@ -28,6 +28,7 @@ const sample = {
   app: 'messages',
   key: 'messages',
   isKnown: true,
+  isSample: true,
   title: 'Sample',
   text: 'This is how a message looks. رسالة بالعربية 👋',
   actions: [],
@@ -74,7 +75,18 @@ export function notificationsPane() {
       toggle('notices', 'Show banners', 'Without them, messages only wait in Notification Center'),
       row('Focus', button('settings:open', 'focus', 'Focus…'), 'Keeps banners away for a time'),
     ) +
-    heading('Look') +
+    heading('In Notification Center') +
+    group(
+      toggle('centerMonth', 'Calendar'),
+      toggle('centerWeather', 'Weather'),
+      toggle('centerReminders', 'Reminders'),
+      row(
+        'On the desktop',
+        button('widgets:edit', '', 'Edit Widgets…'),
+        'The same can also stand on the desktop',
+      ),
+    ) +
+    heading('Appearance') +
     group(
       select('noticePlace', 'Position', [
         ['center', 'Top, in the middle'],

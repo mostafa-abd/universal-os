@@ -102,9 +102,15 @@ const inputMenu = () =>
 /** What a button or a key does, in the words of the bridge. Opening an app is work of the shell. */
 const actFor = (act, place) => (act.startsWith('app:') ? place : act);
 
+/** Keys that a button of the mouse sends. They come first, because they were chosen for this. */
+const fromMouse = () =>
+  Object.entries(prefs.mouseKeys)
+    .map(([on, act], at) => ({ on, do: actFor(act, `mouse-keys-${at}`) }))
+    .filter((pair) => pair.do);
+
 /** `keys` can hold a `keyStyle` and a `keyRemap` that are only tried out. */
 export const requestFor = (keys = prefs) => ({
-  shortcuts: systemKeys(),
+  shortcuts: [...fromMouse(), ...systemKeys().filter(({ on }) => !prefs.mouseKeys[on])],
   switch: mainKeys('input-next'),
   layouts: chosenLayouts(),
   buttons: Object.fromEntries(
@@ -242,12 +248,17 @@ function onKey(name) {
   if (screenIsLocked() || document.body.classList.contains('locked') || isAlone()) return;
   if (name.startsWith('own-')) return runOwn(name);
   const [, kind, place] = name.match(/^(mouse|key)-(.+)$/) ?? [];
-  const act = kind === 'mouse' ? prefs.mouseButtons[place] : prefs.keyRemap[place]?.slice(3);
+  const [, at] = place?.match(/^keys-(\d+)$/) ?? [];
+  const act = at
+    ? Object.values(prefs.mouseKeys)[at]
+    : kind === 'mouse'
+      ? prefs.mouseButtons[place]
+      : prefs.keyRemap[place]?.slice(3);
   if (act?.startsWith('app:')) runAction('launch', act.slice(4));
 }
 
 const OURS =
-  /^(shortcuts|ownShortcuts|layouts|mouseButtons|keyDelay|keyRate|keyStyle|keyRemap|controlMenu)$/;
+  /^(shortcuts|ownShortcuts|layouts|mouseButtons|mouseKeys|keyDelay|keyRate|keyStyle|keyRemap|controlMenu)$/;
 
 export function initInput() {
   registerActions({
