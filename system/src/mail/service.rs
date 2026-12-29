@@ -20,6 +20,10 @@ use std::time::{Duration, Instant, SystemTime};
 
 /// Letters in one part of the list.
 const PAGE: usize = 40;
+/// So many letters can be moved with one request.
+const MOST_AT_ONCE: usize = 1000;
+/// So much of a letter is shown as it came.
+const LONGEST_SOURCE: u32 = 1 << 20;
 /// Servers take about 25 MB, and in a letter a file grows by a third.
 const LARGEST_FILES: u64 = 25 << 20;
 const LARGEST_SAVED: u32 = 68 << 20;
@@ -82,6 +86,13 @@ fn uid_of(about: &Value) -> Answer<u32> {
     about["uid"].as_u64().and_then(|uid| u32::try_from(uid).ok()).filter(|uid| *uid > 0).ok_or("Unknown message".into())
 }
 
+/// The letters that something is done with: { uid } or { uids }, as the server wants to read them.
+fn uids_of(about: &Value) -> Answer<String> {
+    let Some(list) = about["uids"].as_array() else { return uid_of(about).map(|uid| uid.to_string()) };
+    let uids = list.iter().map(|uid| uid_of(&json!({ "uid": uid })).map(|uid| uid.to_string())).collect::<Answer<Vec<_>>>()?;
+    if uids.is_empty() || uids.len() > MOST_AT_ONCE { Err("Choose fewer messages".into()) } else { Ok(uids.join(",")) }
+}
+
 impl Service {
     pub fn start(accounts: Vec<Account>, out: Out) -> Arc<Service> {
         let service = Arc::new(Service { posts: Mutex::default(), out });
@@ -134,28 +145,66 @@ impl Service {
                     Some("flagged") => "\\Flagged",
                     _ => return Err("Unknown mark".into()),
                 };
-                let uid = uid_of(about)?;
+                let all = about["all"] == true;
+                let uids = if all { "1:*".into() } else { uids_of(about)? };
                 post.with(|line| {
-                    enter(line, place, about)?;
-                    line.mark(uid, mark, about["on"].as_bool().unwrap_or(false))
+                    let selected = enter(line, place, about)?;
+                    if all && line.select(&selected.name)?.count == 0 {
+                        return Ok(());
+                    }
+                    line.mark(uids, mark, about["on"].as_bool().unwrap_or(false))
                 })?;
                 Ok(Value::Null)
             }
             "mail.move" => {
-                let uid = uid_of(about)?;
-                let role = about["to"].as_str().unwrap_or_default();
+                let uids = uids_of(about)?;
                 post.with(|line| {
-                    let target = line.place_for(role)?;
+                    // One with a meaning, or one of the person by its name.
+                    let target = match about["into"].as_str() {
+                        Some(name) => name.to_owned(),
+                        None => line.place_for(about["to"].as_str().unwrap_or_default())?,
+                    };
                     enter(line, place, about)?;
-                    if target == place { Ok(()) } else { line.move_to(uid, &target) }
+                    if target == place { Ok(()) } else { line.move_to(uids, &target) }
                 })?;
                 Ok(Value::Null)
             }
-            "mail.erase" => {
-                let uid = uid_of(about)?;
+            "mail.label" => {
+                let uids = uids_of(about)?;
                 post.with(|line| {
                     enter(line, place, about)?;
-                    line.erase(uid)
+                    line.label(&uids, about["label"].as_str().unwrap_or_default(), about["on"] == true)
+                })?;
+                Ok(Value::Null)
+            }
+            "mail.folder" => {
+                let title = line_of(&about["title"], 200)?;
+                post.with(|line| match about["do"].as_str() {
+                    Some("make") => line.make(&title).map(Value::from),
+                    Some("rename") => line.rename(place, &title).map(Value::from),
+                    Some("remove") => line.remove(place).map(|()| Value::Null),
+                    _ => Err("Unknown request".into()),
+                })
+            }
+            // Only where letters are thrown away.
+            "mail.empty" => {
+                post.with(|line| {
+                    if !line.boxes()?.iter().any(|own| own.name == place && matches!(own.role, Some("trash" | "junk"))) {
+                        return Err("Only Trash and Junk can be emptied".into());
+                    }
+                    line.select(place)?;
+                    line.empty()
+                })?;
+                Ok(Value::Null)
+            }
+            "mail.source" => source(&post, place, about),
+            "mail.thread" => thread(&post, about),
+            "mail.back" => back(&post, about),
+            "mail.erase" => {
+                let uids = uids_of(about)?;
+                post.with(|line| {
+                    enter(line, place, about)?;
+                    line.erase(uids)
                 })?;
                 Ok(Value::Null)
             }
@@ -181,7 +230,7 @@ impl Service {
                     drop_old_draft(line, about);
                     // Where it is now, so that the next one can take its place.
                     let selected = line.enter(&place)?;
-                    let found = line.search(&format!("UID SEARCH HEADER Message-ID \"{}\"", written.id), None)?;
+                    let found = line.search(&format!("UID SEARCH HEADER Message-ID \"{}\"", written.id), &[])?;
                     Ok(json!({ "box": place, "uid": found.last(), "validity": selected.validity }))
                 })
             }
@@ -224,11 +273,14 @@ fn boxes(line: &mut Imap) -> Answer<Value> {
         // Counting all of them would take a request each. These are the ones people look at.
         let unread = if place.role == Some("inbox") { line.unread(&place.name).unwrap_or(0) } else { 0 };
         list.push(json!({ "name": place.name, "title": place.title, "role": place.role, "unread": unread }));
+        if line.has_labels() {
+            list.last_mut().unwrap()["labels"] = true.into();
+        }
     }
     Ok(list.into())
 }
 
-const HEADERS: &str = "BODY[HEADER.FIELDS (DATE FROM TO CC SUBJECT)]";
+const HEADERS: &str = "BODY[HEADER.FIELDS (DATE FROM TO CC REPLY-TO SUBJECT MESSAGE-ID REFERENCES IN-REPLY-TO LIST-ID LIST-UNSUBSCRIBE PRECEDENCE AUTO-SUBMITTED)]";
 
 /// The text that the user reads in a letter, and not a file that happens to be a text.
 fn is_shown(part: &Part) -> bool {
@@ -241,7 +293,8 @@ fn is_shown(part: &Part) -> bool {
 fn rows(line: &mut Imap, read: impl FnOnce(&mut Imap, &str, &mut dyn FnMut(&Message)) -> Answer<()>) -> Answer<Vec<Value>> {
     let mut rows = Vec::new();
     let mut texts: HashMap<(String, String), HashMap<u32, Part>> = HashMap::new();
-    let what = format!("UID FLAGS BODYSTRUCTURE {}<0.16384>", HEADERS.replacen("BODY", "BODY.PEEK", 1));
+    let own = if line.has_labels() { "X-GM-THRID X-GM-LABELS " } else { "" };
+    let what = format!("UID FLAGS {own}BODYSTRUCTURE {}<0.16384>", HEADERS.replacen("BODY", "BODY.PEEK", 1));
     read(line, &what, &mut |message| {
         // Erased letters can still be there.
         let Some(uid) = message.uid().filter(|_| !message.has("\\Deleted") && rows.len() < PAGE) else { return };
@@ -251,6 +304,10 @@ fn rows(line: &mut Imap, read: impl FnOnce(&mut Imap, &str, &mut dyn FnMut(&Mess
         row["read"] = message.has("\\Seen").into();
         row["flagged"] = message.has("\\Flagged").into();
         row["answered"] = message.has("\\Answered").into();
+        if let Some(thread) = message.field("X-GM-THRID") {
+            row["thread"] = thread.text().into();
+            row["labels"] = message.labels().into();
+        }
         row["files"] = parts.iter().any(|part| !is_shown(part) && (part.attached || part.id.is_empty())).into();
         rows.push(row);
         let mut shown = parts.into_iter().filter(is_shown).collect::<Vec<_>>();
@@ -275,12 +332,63 @@ fn rows(line: &mut Imap, read: impl FnOnce(&mut Imap, &str, &mut dyn FnMut(&Mess
     Ok(rows)
 }
 
+/// What a person looks for: how the server is asked, and the texts that go with it. `about.search` is
+/// { from, to, subject, text, since, before, unread, flagged, files, larger }.
+fn wanted(line: &Imap, about: &Value) -> Answer<(String, Vec<(&'static str, String)>)> {
+    let (mut marks, mut texts) = (String::new(), Vec::new());
+    let find = line_of(&about["find"], 200)?;
+    let search = &about["search"];
+    if about["flagged"] == true || search["flagged"] == true {
+        marks += " FLAGGED";
+    }
+    if about["unread"] == true || search["unread"] == true {
+        marks += " UNSEEN";
+    }
+    // Gmail looks for all of this by itself, and faster.
+    if line.has_labels() && !find.is_empty() {
+        texts.push(("X-GM-RAW", find));
+        return Ok((marks, texts));
+    }
+    if !search.is_object() && !find.is_empty() {
+        texts.push(("TEXT", find));
+        return Ok((marks, texts));
+    }
+    for (key, word) in [("since", "SINCE"), ("before", "BEFORE")] {
+        if let Some(day) = search[key].as_str() {
+            marks += &format!(" {word} {}", day_of(day).ok_or("This date is not valid")?);
+        }
+    }
+    if let Some(size) = search["larger"].as_u64() {
+        marks += &format!(" LARGER {}", size.min(u64::from(u32::MAX)));
+    }
+    if search["files"] == true {
+        // The usual way to build a letter with files. A server knows no better question.
+        marks += " HEADER Content-Type multipart/mixed";
+    }
+    for (key, word) in [("from", "FROM"), ("to", "TO"), ("subject", "SUBJECT"), ("text", "TEXT")] {
+        for text in search[key].as_array().into_iter().flatten().take(10) {
+            let text = line_of(text, 200)?;
+            if !text.is_empty() {
+                texts.push((word, text));
+            }
+        }
+    }
+    Ok((marks, texts))
+}
+
+/// "2026-12-05" as servers write it: 5-Dec-2026.
+fn day_of(day: &str) -> Option<String> {
+    const MONTHS: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    let mut parts = day.split('-').map(|part| part.parse::<usize>().ok());
+    let (year, month, day) = (parts.next()??, parts.next()??, parts.next()??);
+    let fits = parts.next().is_none() && (1970..=9999).contains(&year) && (1..=31).contains(&day);
+    MONTHS.get(month.checked_sub(1)?).filter(|_| fits).map(|month| format!("{day}-{month}-{year}"))
+}
+
 /// A part of a mailbox, newest first: the newest letters, or those `before` a uid. With `find` or
 /// `flagged` only the letters that the server finds.
 fn list(post: &Post, place: &str, about: &Value) -> Answer<Value> {
     let before = about["before"].as_u64().and_then(|uid| u32::try_from(uid).ok());
-    let find = line_of(&about["find"], 200)?;
-    let flagged = about["flagged"].as_bool().unwrap_or(false);
     post.with(|line| {
         let selected = line.select(place)?;
         if before.is_some() && !is_valid(&selected, about) {
@@ -288,7 +396,8 @@ fn list(post: &Post, place: &str, about: &Value) -> Answer<Value> {
         }
         let more;
         let items;
-        if find.is_empty() && !flagged {
+        let (marks, texts) = wanted(line, about)?;
+        if marks.is_empty() && texts.is_empty() {
             let end = match before {
                 Some(uid) => line.place_of(uid)?.map_or(selected.count, |place| place - 1),
                 None => selected.count,
@@ -298,8 +407,9 @@ fn list(post: &Post, place: &str, about: &Value) -> Answer<Value> {
             more = start > 1 && end > 0;
         } else {
             let older = before.map_or(String::new(), |uid| format!(" UID 1:{}", uid.saturating_sub(1).max(1)));
-            let marks = if flagged { " FLAGGED" } else { "" };
-            let mut found = line.search(&format!("UID SEARCH{older}{marks}{}", if older.is_empty() && !flagged { " ALL" } else { "" }), Some(find.as_str()).filter(|text| !text.is_empty()))?;
+            let all = if older.is_empty() && marks.is_empty() { " ALL" } else { "" };
+            let texts: Vec<(&str, &str)> = texts.iter().map(|(place, text)| (*place, text.as_str())).collect();
+            let mut found = line.search(&format!("UID SEARCH{older}{marks}{all}"), &texts)?;
             found.retain(|uid| before.is_none_or(|before| *uid < before));
             found.sort_unstable_by(|a, b| b.cmp(a));
             more = found.len() > PAGE;
@@ -311,6 +421,103 @@ fn list(post: &Post, place: &str, about: &Value) -> Answer<Value> {
     })
 }
 
+/// The name that a letter has everywhere, as it stands in a search.
+fn quoted_id(id: &Value) -> Answer<String> {
+    let id = id.as_str().unwrap_or_default();
+    let good = !id.is_empty() && id.len() < 300 && id.bytes().all(|letter| letter.is_ascii_graphic() && !b"\"\\<>".contains(&letter));
+    if good { Ok(format!("\"{id}\"")) } else { Err("This message has no name of its own".into()) }
+}
+
+/// All letters of one conversation, oldest first, from every mailbox where such letters lie. `about` is
+/// { root, thread, box }: the name of the first letter, or the number that Gmail gave to all of them.
+fn thread(post: &Post, about: &Value) -> Answer<Value> {
+    post.with(|line| {
+        let boxes = line.boxes()?;
+        let named = |role: &str| boxes.iter().find(|place| place.role == Some(role)).map(|place| place.name.clone());
+        let number = about["thread"].as_str().filter(|number| !number.is_empty() && number.bytes().all(|letter| letter.is_ascii_digit()));
+        let (places, question) = match (number, named("archive").filter(|_| line.has_labels())) {
+            (Some(number), Some(all)) => (vec![all], format!("UID SEARCH X-GM-THRID {number}")),
+            _ => {
+                let root = quoted_id(&about["root"])?;
+                let mut places: Vec<String> = [about["box"].as_str().map(str::to_owned), named("inbox"), named("sent"), named("archive")].into_iter().flatten().collect();
+                let mut seen = std::collections::HashSet::new();
+                places.retain(|place| seen.insert(place.clone()));
+                (places, format!("UID SEARCH OR OR HEADER Message-ID {root} HEADER References {root} HEADER In-Reply-To {root}"))
+            }
+        };
+        let mut all: Vec<Value> = Vec::new();
+        for place in places {
+            let selected = line.select(&place)?;
+            if selected.count == 0 {
+                continue;
+            }
+            let mut found = line.search(&question, &[])?;
+            found.sort_unstable_by(|a, b| b.cmp(a));
+            found.truncate(PAGE);
+            if found.is_empty() {
+                continue;
+            }
+            let uids: Vec<String> = found.iter().map(u32::to_string).collect();
+            for mut row in rows(line, |line, what, add| line.read(&uids.join(","), what, add))? {
+                // The same letter can lie in two of them.
+                if row["id"] != "" && all.iter().any(|own| own["id"] == row["id"]) {
+                    continue;
+                }
+                row["box"] = place.clone().into();
+                row["validity"] = selected.validity.into();
+                all.push(row);
+            }
+        }
+        all.sort_by_key(|row| row["time"].as_i64());
+        Ok(all.into())
+    })
+}
+
+/// Brings letters back from where they were put, by their names in `ids`: from the mailbox `from` into
+/// `into`. Without these from "Later" into the inbox, as new ones.
+fn back(post: &Post, about: &Value) -> Answer<Value> {
+    let ids = about["ids"].as_array().into_iter().flatten().take(200).map(quoted_id).collect::<Answer<Vec<_>>>()?;
+    post.with(|line| {
+        let boxes = line.boxes()?;
+        let named = |role: &str| boxes.iter().find(|place| place.role == Some(role)).map(|place| place.name.clone());
+        // `from` can be the meaning of a mailbox or its name.
+        let from = about["from"].as_str().unwrap_or("later");
+        let there = named(from).or_else(|| boxes.iter().find(|place| place.name == from).map(|place| place.name.clone()));
+        let into = about["into"].as_str().map(str::to_owned).or_else(|| named("inbox"));
+        let (Some(there), Some(into)) = (there, into) else { return Ok(0.into()) };
+        line.select(&there)?;
+        let mut found = Vec::new();
+        for id in ids {
+            found.extend(line.search(&format!("UID SEARCH HEADER Message-ID {id}"), &[])?);
+        }
+        if !found.is_empty() {
+            let uids = found.iter().map(u32::to_string).collect::<Vec<_>>().join(",");
+            if about["into"].is_null() {
+                line.mark(&uids, "\\Seen", false)?;
+            }
+            if there != into {
+                line.move_to(uids, &into)?;
+            }
+        }
+        Ok(found.len().into())
+    })
+}
+
+/// A letter as it came, for people who want to know where it is from.
+fn source(post: &Post, place: &str, about: &Value) -> Answer<Value> {
+    let uid = uid_of(about)?;
+    post.with(|line| {
+        enter(line, place, about)?;
+        let mut found = None;
+        line.read(&uid.to_string(), &format!("UID BODY.PEEK[]<0.{LONGEST_SOURCE}>"), &mut |message| {
+            if message.uid() == Some(uid) {
+                found = Some(letter::clean_text(&String::from_utf8_lossy(message.bytes("BODY[]"))));
+            }
+        })?;
+        found.map(Value::from).ok_or("This message no longer exists".into())
+    })
+}
+
 fn read(post: &Post, place: &str, about: &Value) -> Answer<Value> {
     let uid = uid_of(about)?;
     post.with(|line| {
@@ -318,7 +525,9 @@ fn read(post: &Post, place: &str, about: &Value) -> Answer<Value> {
         let mut found = None;
         line.read(&uid.to_string(), "UID FLAGS BODYSTRUCTURE BODY.PEEK[HEADER]<0.65536>", &mut |message| {
             if message.uid() == Some(uid) {
-                found = Some((letter::head(message.bytes("BODY[HEADER]")), message.parts()));
+                let mut head = letter::head(message.bytes("BODY[HEADER]"));
+                head["answered"] = message.has("\\Answered").into();
+                found = Some((head, message.parts()));
             }
         })?;
         let (mut head, parts) = found.ok_or("This message no longer exists")?;
@@ -496,7 +705,7 @@ fn stay(post: &Post, seen: &mut Seen, tell: &impl Fn(Value)) -> Answer<()> {
                 _ => Vec::new(),
             };
             *seen = Some((selected.validity, newest));
-            tell(json!({ "unread": line.unread(INBOX)?, "news": news, "problem": null }));
+            tell(json!({ "unread": line.unread(INBOX)?, "news": news, "box": INBOX, "validity": selected.validity, "problem": null }));
         }
         let (clock, start) = (SystemTime::now(), Instant::now());
         // The clock goes on while the computer sleeps, and the connection is dead after that.

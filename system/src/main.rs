@@ -666,7 +666,8 @@ impl System {
             "icons.read" => icons::read(text(0)),
 
             "mail.accounts" | "mail.boxes" | "mail.list" | "mail.read" | "mail.picture"
-            | "mail.save" | "mail.mark" | "mail.move" | "mail.erase" | "mail.draft" | "mail.send" => {
+            | "mail.save" | "mail.mark" | "mail.move" | "mail.erase" | "mail.draft" | "mail.send" | "mail.label" | "mail.folder"
+            | "mail.empty" | "mail.source" | "mail.thread" | "mail.back" => {
                 mail::call(name, args.first().unwrap_or(&Value::Null))
             }
             _ if name.starts_with("online.") => online::call(name, args.first().unwrap_or(&Value::Null)),

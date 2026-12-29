@@ -29,7 +29,7 @@ pub fn clean(text: &str, longest: usize) -> String {
     words.join(" ").chars().take(longest).collect::<String>().trim().to_owned()
 }
 
-fn clean_text(text: &str) -> String {
+pub fn clean_text(text: &str) -> String {
     let keep = |letter: &char| *letter == '\n' || *letter == '\t' || !letter.is_control();
     text.chars().filter(keep).take(LONGEST_TEXT).collect::<String>().trim_end().to_owned()
 }
@@ -57,6 +57,16 @@ fn about(letter: &Message) -> Value {
     })
 }
 
+/// How somebody leaves a list, from "<mailto:out@example.org>, <https://example.org/out>".
+fn ways_out(text: &str) -> Value {
+    let ways: Vec<&str> = text.split('<').skip(1).filter_map(|way| way.split_once('>')).map(|(way, _)| way.trim()).collect();
+    let first = |start: &str| ways.iter().find(|way| way.get(..start.len()).is_some_and(|own| own.eq_ignore_ascii_case(start))).map(|way| (*way).to_owned());
+    match (first("mailto:"), first("https://")) {
+        (None, None) => Value::Null,
+        (mail, page) => json!({ "mail": mail, "page": page }),
+    }
+}
+
 /// The top of a letter, for the list and for the open letter.
 pub fn head(headers: &[u8]) -> Value {
     let Some(letter) = MessageParser::default().parse_headers(headers) else {
@@ -65,6 +75,17 @@ pub fn head(headers: &[u8]) -> Value {
     let mut head = about(&letter);
     head["id"] = clean(letter.message_id().unwrap_or_default(), 300).into();
     head["references"] = ids(letter.references());
+    if head["references"].as_array().is_none_or(Vec::is_empty) {
+        head["references"] = ids(letter.in_reply_to());
+    }
+    let raw = |name: &str| letter.header_raw(name).map(|text| clean(text, 2000)).filter(|text| !text.is_empty());
+    if let Some(ways) = raw("List-Unsubscribe") {
+        head["unsubscribe"] = ways_out(&ways);
+    }
+    // Nobody waits for an answer to these, and a program that answers them by itself does harm.
+    let kind = raw("Precedence").unwrap_or_default().to_ascii_lowercase();
+    let made = raw("Auto-Submitted").unwrap_or_default().to_ascii_lowercase();
+    head["automatic"] = (raw("List-Id").is_some() || head["unsubscribe"].is_object() || ["bulk", "list", "junk"].contains(&kind.as_str()) || !matches!(made.as_str(), "" | "no")).into();
     if let Some(look) = letter.header_raw(look::HEADER).and_then(|word| look::unpack(word).ok()) {
         head["look"] = look;
     }
@@ -248,8 +269,16 @@ pub fn write(name: &str, address: &str, draft: &Value, files: Vec<File>, is_draf
     }
     let id = random.iter().map(|byte| format!("{byte:02x}")).collect::<String>() + "@" + host;
 
-    let me = [(name.to_owned(), address.to_owned())];
+    // Another address of the same person, when their server knows it.
+    let me = match addresses(&draft["from"])?.into_iter().next() {
+        Some((own, address)) => [(if own.is_empty() { name.to_owned() } else { own }, address)],
+        None => [(name.to_owned(), address.to_owned())],
+    };
     let mut letter = MessageBuilder::new().from(header_of(&me)).subject(subject).message_id(id.clone()).text_body(text);
+    if draft["automatic"] == true {
+        // So that two programs do not answer each other for ever.
+        letter = letter.header("Auto-Submitted", Raw::new("auto-replied")).header("Precedence", Raw::new("bulk"));
+    }
     for (name, list) in [("To", &to), ("Cc", &cc), ("Bcc", &bcc)] {
         if !list.is_empty() && (name != "Bcc" || is_draft) {
             letter = letter.header(name, header_of(list));
@@ -303,6 +332,16 @@ mod tests {
         assert_eq!(text_of(&part("text/plain", "none\r\nX: y", &[("charset", "\"\r\n\r\nx")]), b"a\x1b[2Jb\tc\nd"), "a[2Jb\tc\nd");
         assert_eq!(decode(&part("application/pdf", "7bit", &[]), b"a\r\nb\r\n"), b"a\r\nb\r\n");
         assert_eq!(preview(&part("text/html", "7bit", &[]), b"<style>p{}</style><p>One<br>two <a hre"), "One two");
+    }
+
+    #[test]
+    fn lists_say_how_to_leave_them() {
+        let head = head(b"From: a@x.org\r\nList-Unsubscribe: <mailto:out@x.org?subject=out>,\r\n <HTTPS://x.org/out>\r\nIn-Reply-To: <1@x>\r\n\r\n");
+        assert_eq!(head["unsubscribe"], json!({ "mail": "mailto:out@x.org?subject=out", "page": "HTTPS://x.org/out" }));
+        assert_eq!((&head["automatic"], &head["references"]), (&json!(true), &json!(["1@x"])));
+        assert_eq!(super::head(b"From: a@x.org\r\nAuto-Submitted: no\r\n\r\n")["automatic"], false);
+        assert_eq!(super::head(b"From: a@x.org\r\nAuto-Submitted: auto-generated\r\n\r\n")["automatic"], true);
+        assert_eq!(ways_out("<javascript:x>, <http://x.org>"), Value::Null);
     }
 
     #[test]

@@ -6,6 +6,7 @@ use super::net::Wire;
 use crate::online::oauth;
 use crate::run::Answer;
 use std::borrow::Cow;
+use std::fmt::Display;
 use std::time::Duration;
 
 const LONGEST_LINE: usize = 4 << 20;
@@ -188,9 +189,9 @@ impl Imap {
         line.ask_abilities()?;
         let result = if let Some(website) = &account.website {
             let token = oauth::token(website).map_err(|reason| if reason == oauth::ENDED { format!("{REFUSED}: {reason}") } else { reason })?;
-            line.run_with("AUTHENTICATE XOAUTH2", Some(oauth::for_mail(user, &token).as_bytes())).inspect_err(|_| oauth::forget(website))
+            line.run_with("AUTHENTICATE XOAUTH2", &[oauth::for_mail(user, &token).as_bytes()]).inspect_err(|_| oauth::forget(website))
         } else if line.can("AUTH=PLAIN") {
-            line.run_with("AUTHENTICATE PLAIN", Some(plain_login(user, &account.password).as_bytes()))
+            line.run_with("AUTHENTICATE PLAIN", &[plain_login(user, &account.password).as_bytes()])
         } else if user.is_ascii() && account.password.is_ascii() {
             line.run(&format!("LOGIN {} {}", quote(user)?, quote(&account.password)?))
         } else {
@@ -232,13 +233,14 @@ impl Imap {
     }
 
     pub fn run(&mut self, command: &str) -> Answer<Vec<Vec<u8>>> {
-        self.run_with(command, None)
+        self.run_with(command, &[])
     }
 
-    /// Runs a command to its end and returns what came before that. `data` follows when the server
-    /// asks for it.
-    fn run_with(&mut self, command: &str, mut data: Option<&[u8]>) -> Answer<Vec<Vec<u8>>> {
+    /// Runs a command to its end and returns what came before that. Each piece of `data` follows when
+    /// the server asks for it.
+    fn run_with(&mut self, command: &str, data: &[&[u8]]) -> Answer<Vec<Vec<u8>>> {
         self.last += 1;
+        let mut data = data.iter();
         let tag = format!("u{} ", self.last);
         self.wire.send(format!("{tag}{command}\r\n").as_bytes())?;
         let (mut answers, mut size) = (Vec::new(), 0);
@@ -252,7 +254,7 @@ impl Imap {
                 return Err(if reason.is_empty() { "The mail server refused this".into() } else { reason });
             }
             if answer.starts_with(b"+") {
-                self.wire.send(data.take().unwrap_or_default())?;
+                self.wire.send(data.next().copied().unwrap_or_default())?;
                 self.wire.send(b"\r\n")?;
                 continue;
             }
@@ -297,8 +299,69 @@ impl Imap {
 
     /// Makes a mailbox at the top, or below the inbox where everything is there.
     pub fn make(&mut self, title: &str) -> Answer<String> {
-        let name = name_for(&self.boxes()?, title);
+        let name = path_for(&self.boxes()?, title)?;
         self.create(name)
+    }
+
+    /// A mailbox without a meaning of its own, which people may rename or delete.
+    fn own_place(&mut self, name: &str) -> Answer<Vec<Mailbox>> {
+        let boxes = self.boxes()?;
+        match boxes.iter().find(|place| place.name == name) {
+            Some(place) if place.role.is_none() => Ok(boxes),
+            Some(_) => Err("This mailbox is needed for Mail and cannot be changed".into()),
+            None => Err("This mailbox no longer exists".into()),
+        }
+    }
+
+    pub fn rename(&mut self, name: &str, title: &str) -> Answer<String> {
+        let new = path_for(&self.own_place(name)?, title)?;
+        self.selected = None;
+        self.run(&format!("RENAME {} {}", quote(name)?, quote(&new)?))?;
+        let _ = self.run(&format!("UNSUBSCRIBE {}", quote(name)?));
+        let _ = self.run(&format!("SUBSCRIBE {}", quote(&new)?));
+        Ok(new)
+    }
+
+    /// Its messages go to the Trash before that, so that nothing is lost with it.
+    pub fn remove(&mut self, name: &str) -> Answer<()> {
+        self.own_place(name)?;
+        // With Gmail a mailbox is a label, and its messages stay in All Mail.
+        if !self.has_labels() && self.select(name)?.count > 0 {
+            let trash = self.place_for("trash")?;
+            self.move_to("1:*", &trash)?;
+            if self.select(name)?.count > 0 && !self.can("UIDPLUS") && !self.can("MOVE") {
+                return Err("Move the messages out of this mailbox first".into());
+            }
+        }
+        if self.selected.take().is_some() {
+            // The mailbox that is open cannot be deleted on every server.
+            let _ = self.run("SELECT INBOX");
+        }
+        let _ = self.run(&format!("UNSUBSCRIBE {}", quote(name)?));
+        self.run(&format!("DELETE {}", quote(name)?)).map(drop)
+    }
+
+    /// Gmail: a message can be in several mailboxes at once.
+    pub fn has_labels(&self) -> bool {
+        self.can("X-GM-EXT-1")
+    }
+
+    pub fn label(&mut self, uids: &str, label: &str, on: bool) -> Answer<()> {
+        if !self.has_labels() {
+            return Err("This provider has no labels".into());
+        }
+        let sign = if on { '+' } else { '-' };
+        self.run(&format!("UID STORE {uids} {sign}X-GM-LABELS.SILENT ({})", quote(label)?)).map(drop)
+    }
+
+    /// Erases every message of the mailbox that is open.
+    pub fn empty(&mut self) -> Answer<()> {
+        if self.selected.as_ref().is_some_and(|selected| selected.count > 0) {
+            self.mark("1:*", "\\Deleted", true)?;
+            self.run("EXPUNGE")?;
+        }
+        self.selected = None;
+        Ok(())
     }
 
     pub fn select(&mut self, name: &str) -> Answer<Selected> {
@@ -357,7 +420,7 @@ impl Imap {
 
     /// The place of the oldest message with this uid or a higher one.
     pub fn place_of(&mut self, uid: u32) -> Answer<Option<u32>> {
-        Ok(self.search(&format!("SEARCH UID {uid}:*"), None)?.into_iter().min())
+        Ok(self.search(&format!("SEARCH UID {uid}:*"), &[])?.into_iter().min())
     }
 
     /// The highest uid in the mailbox that is open, or 0.
@@ -369,15 +432,17 @@ impl Imap {
         Ok(newest)
     }
 
-    pub fn search(&mut self, command: &str, text: Option<&str>) -> Answer<Vec<u32>> {
-        let answers = match text {
-            Some(text) => {
-                let set = if text.is_ascii() { "" } else { "CHARSET UTF-8 " };
-                let command = command.replacen("SEARCH ", &format!("SEARCH {set}"), 1);
-                self.run_with(&format!("{command} TEXT {{{}}}", text.len()), Some(text.as_bytes()))?
-            }
-            None => self.run(command)?,
-        };
+    /// `texts` are what a person wrote, each with what the server has to look for it in, such as FROM.
+    pub fn search(&mut self, command: &str, texts: &[(&str, &str)]) -> Answer<Vec<u32>> {
+        let set = if texts.iter().all(|(_, text)| text.is_ascii()) { "" } else { "CHARSET UTF-8 " };
+        let mut lines = vec![command.replacen("SEARCH ", &format!("SEARCH {set}"), 1)];
+        for (place, text) in texts {
+            // The server gets the text itself after it has read how long it is.
+            *lines.last_mut().unwrap() += &format!(" {place} {{{}}}", text.len());
+            lines.push((*text).to_owned());
+        }
+        let data: Vec<&[u8]> = lines[1..].iter().map(String::as_bytes).collect();
+        let answers = self.run_with(&lines[0], &data)?;
         let found = answers.iter().flat_map(|answer| {
             let items = parse(answer);
             let ours = items.get(1).is_some_and(|item| item.is("SEARCH"));
@@ -387,32 +452,32 @@ impl Imap {
     }
 
     /// Adds or removes a mark such as \Seen.
-    pub fn mark(&mut self, uid: u32, mark: &str, on: bool) -> Answer<()> {
+    pub fn mark(&mut self, uids: impl Display, mark: &str, on: bool) -> Answer<()> {
         let sign = if on { '+' } else { '-' };
-        self.run(&format!("UID STORE {uid} {sign}FLAGS.SILENT ({mark})")).map(drop)
+        self.run(&format!("UID STORE {uids} {sign}FLAGS.SILENT ({mark})")).map(drop)
     }
 
-    pub fn move_to(&mut self, uid: u32, place: &str) -> Answer<()> {
+    pub fn move_to(&mut self, uids: impl Display, place: &str) -> Answer<()> {
         let place = quote(place)?;
         if self.can("MOVE") {
-            return self.run(&format!("UID MOVE {uid} {place}")).map(drop);
+            return self.run(&format!("UID MOVE {uids} {place}")).map(drop);
         }
-        self.run(&format!("UID COPY {uid} {place}"))?;
-        self.erase(uid)
+        self.run(&format!("UID COPY {uids} {place}"))?;
+        self.erase(uids)
     }
 
     /// Without UIDPLUS a server can only erase all marked messages at once. Then this one keeps
     /// its mark, and Mail does not show it any more.
-    pub fn erase(&mut self, uid: u32) -> Answer<()> {
-        self.mark(uid, "\\Deleted", true)?;
+    pub fn erase(&mut self, uids: impl Display) -> Answer<()> {
+        self.mark(&uids, "\\Deleted", true)?;
         if self.can("UIDPLUS") {
-            self.run(&format!("UID EXPUNGE {uid}"))?;
+            self.run(&format!("UID EXPUNGE {uids}"))?;
         }
         Ok(())
     }
 
     pub fn add(&mut self, place: &str, marks: &str, message: &[u8]) -> Answer<()> {
-        self.run_with(&format!("APPEND {} ({marks}) {{{}}}", quote(place)?, message.len()), Some(message)).map(drop)
+        self.run_with(&format!("APPEND {} ({marks}) {{{}}}", quote(place)?, message.len()), &[message]).map(drop)
     }
 
     /// Waits until the server tells about a change in the open mailbox. False when there was none
@@ -500,6 +565,12 @@ impl Message<'_> {
     }
 
     /// The parts of the message that hold something, in order.
+    /// Names that a person gave to the message with Gmail. Those with a meaning come as marks.
+    pub fn labels(&self) -> Vec<String> {
+        let list = self.field("X-GM-LABELS").map(Item::list).unwrap_or_default();
+        list.iter().map(Item::text).filter(|name| !name.starts_with('\\')).take(50).map(|name| decode_name(&name)).collect()
+    }
+
     pub fn parts(&self) -> Vec<Part> {
         let mut parts = Vec::new();
         if let Some(body) = self.field("BODYSTRUCTURE") {
@@ -564,6 +635,8 @@ pub struct Mailbox {
     pub name: String,
     pub title: String,
     pub role: Option<&'static str>,
+    /// What stands between the name of a mailbox and the one it is in.
+    pub mark: String,
 }
 
 /// The mailboxes with a meaning: how the shell calls it, the name of a new one, the mark of the
@@ -574,6 +647,9 @@ const ROLES: &[(&str, &str, &str, &[&str])] = &[
     ("sent", "Sent", "\\Sent", &["sent", "sent items", "sent messages", "sent mail", "gesendet", "gesendete objekte", "envoyés", "enviados"]),
     ("archive", "Archive", "\\Archive", &["archive", "archives", "archiv"]),
     ("junk", "Junk", "\\Junk", &["junk", "spam", "junk e-mail", "junk email", "bulk mail", "bulk"]),
+    ("later", "Later", "\\Snoozed", &["later"]),
+    ("starred", "Starred", "\\Flagged", &[]),
+    ("important", "Important", "\\Important", &[]),
     ("trash", "Trash", "\\Trash", &["trash", "deleted items", "deleted messages", "deleted", "papierkorb", "corbeille", "papelera"]),
 ];
 
@@ -602,7 +678,7 @@ impl Mailbox {
             names.remove(0);
         }
         let title = names.join(" / ").chars().filter(|letter| !letter.is_control()).take(100).collect();
-        Some(Mailbox { name, title, role })
+        Some(Mailbox { name, title, role, mark })
     }
 }
 
@@ -614,6 +690,20 @@ fn name_for(boxes: &[Mailbox], title: &str) -> String {
         Some(mark) if only_below => format!("INBOX{mark}{title}"),
         _ => title.to_owned(),
     }
+}
+
+/// The name on the server for a title that a person typed. "Work / Bills" lies in "Work".
+fn path_for(boxes: &[Mailbox], title: &str) -> Answer<String> {
+    let mark = boxes.iter().map(|place| place.mark.as_str()).find(|mark| !mark.is_empty()).unwrap_or("/");
+    let words: Vec<&str> = title.split('/').map(str::trim).filter(|word| !word.is_empty()).collect();
+    if words.is_empty() || title.len() > 200 || title.chars().any(char::is_control) {
+        return Err("This name cannot be used".into());
+    }
+    if words.iter().any(|word| word.contains(mark) || word.contains(['*', '%'])) {
+        return Err(format!("The name cannot contain {mark}, * or %"));
+    }
+    let name = name_for(boxes, &words.iter().map(|word| encode_name(word)).collect::<Vec<_>>().join(mark));
+    if boxes.iter().any(|place| place.name.eq_ignore_ascii_case(&name)) { Err("A mailbox with this name already exists".into()) } else { Ok(name) }
 }
 
 /// Only one mailbox has each role. A mark of the server counts more than a name.
@@ -631,8 +721,34 @@ fn name_roles(boxes: &mut [Mailbox]) {
     }
 }
 
+/// The other way round of `decode_name`.
+fn encode_name(name: &str) -> String {
+    let mut made = String::new();
+    let mut foreign: Vec<u8> = Vec::new();
+    let close = |foreign: &mut Vec<u8>, made: &mut String| {
+        if !foreign.is_empty() {
+            *made += &format!("&{}-", base64(foreign).trim_end_matches('=').replace('/', ","));
+            foreign.clear();
+        }
+    };
+    for letter in name.chars() {
+        if (' '..='~').contains(&letter) {
+            close(&mut foreign, &mut made);
+            made.push(letter);
+            if letter == '&' {
+                made.push('-');
+            }
+        } else {
+            let mut units = [0; 2];
+            foreign.extend(letter.encode_utf16(&mut units).iter().flat_map(|unit| unit.to_be_bytes()));
+        }
+    }
+    close(&mut foreign, &mut made);
+    made
+}
+
 /// Old servers write "Entwürfe" as "Entw&APw-rfe": UTF-16 in a Base64 of its own.
-fn decode_name(name: &str) -> String {
+pub fn decode_name(name: &str) -> String {
     let mut text = String::new();
     let mut rest = name;
     while let Some((before, after)) = rest.split_once('&') {
@@ -737,6 +853,20 @@ mod tests {
             ("Entwürfe & mehr / A \"b\"", Some("sent")),
             ("Papierkorb", Some("trash")),
         ]);
+    }
+
+    #[test]
+    fn names_of_new_mailboxes_are_understood() {
+        for name in ["Bills", "Entwürfe & mehr", "فواتير", "😀 a"] {
+            assert!(encode_name(name).is_ascii());
+            assert_eq!(decode_name(&encode_name(name)), name);
+        }
+        assert_eq!(encode_name("Entwürfe"), "Entw&APw-rfe");
+        let read = |line: &str| Mailbox::read(&parse(line.as_bytes())).unwrap();
+        let below = [read(r#"* LIST () "." INBOX"#), read(r#"* LIST () "." INBOX.Work"#)];
+        assert_eq!(path_for(&below, "Work / Bills").unwrap(), "INBOX.Work.Bills");
+        assert!(path_for(&below, "work").is_err() && path_for(&below, "a.b").is_err() && path_for(&below, " / ").is_err() && path_for(&below, "a\r\nb").is_err());
+        assert_eq!(path_for(&[read(r#"* LIST () "/" INBOX"#)], "New").unwrap(), "New");
     }
 
     #[test]
