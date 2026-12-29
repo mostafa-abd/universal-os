@@ -476,6 +476,8 @@ def is_kept(key, before, now):
     # Programs from elsewhere are listed as long as they are there. Older versions did not list them.
     if key == 'installed' and isinstance(now, list):
         before, now = ([app for app in apps if not app.startswith('entry-')] for apps in (before, now))
+    if key == 'liveApps' and isinstance(now, dict):
+        before = {app: about for app, about in before.items() if not app.startswith('entry-')}
     if isinstance(before, list) and isinstance(now, list):
         return len(before) == len(now) and all(is_kept('', one, other) for one, other in zip(before, now))
     if isinstance(before, dict) and isinstance(now, dict):
