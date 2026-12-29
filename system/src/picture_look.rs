@@ -44,7 +44,10 @@ impl Colors {
     }
 
     fn filter(self) -> String {
-        let mut text = format!("contrast({}) saturate({})", self.contrast as f64 / 100.0, self.saturation as f64 / 100.0);
+        // More contrast alone makes every light gray white. With this before it, light gray stays gray.
+        let contrast = self.contrast as f64;
+        let mut text = if contrast > 100.0 { format!("brightness({:.3}) ", (100.0 + contrast) / (2.0 * contrast)) } else { String::new() };
+        text += &format!("contrast({}) saturate({})", contrast / 100.0, self.saturation as f64 / 100.0);
         if self.warm > 0 {
             text += &format!(" sepia({})", self.warm as f64 / 200.0);
         }
@@ -166,7 +169,9 @@ mod tests {
     #[test]
     fn only_numbers_are_taken() {
         let good = json!({ "contrast": 108, "saturation": 125, "warm": 20 });
-        assert_eq!(Colors::read(&good).unwrap().filter(), "contrast(1.08) saturate(1.25) sepia(0.1)");
+        assert_eq!(Colors::read(&good).unwrap().filter(), "brightness(0.963) contrast(1.08) saturate(1.25) sepia(0.1)");
+        let gentle = json!({ "contrast": 94, "saturation": 94, "warm": 0 });
+        assert_eq!(Colors::read(&gentle).unwrap().filter(), "contrast(0.94) saturate(0.94)");
         for (key, bad) in [("contrast", json!("1); } body {")), ("contrast", json!(151)), ("saturation", json!(-1)), ("warm", Value::Null)] {
             let mut colors = good.clone();
             colors[key] = bad;
@@ -197,7 +202,7 @@ mod tests {
         assert!(!folder.exists());
         use_look(Value::Null, colors.clone(), 90);
         assert_eq!(names(), "edges.js manifest.json video.css");
-        assert!(read("video.css").starts_with("video { filter: contrast(1.08) saturate(1.25) url(#universal-os-edges) !important; }"));
+        assert!(read("video.css").starts_with("video { filter: brightness(0.963) contrast(1.08) saturate(1.25) url(#universal-os-edges) !important; }"));
         assert!(read("edges.js").contains("'0 -0.300 0 -0.300 2.200 -0.300 0 -0.300 0'"));
 
         use_look(colors, Value::Null, 0);

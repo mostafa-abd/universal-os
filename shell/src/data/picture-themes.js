@@ -56,10 +56,17 @@ export function tableOfTheme({ pictureTheme, pictureWhere }) {
   return { contrast: contrast - 100, tint: warm };
 }
 
+/**
+ * More contrast alone makes every light gray white, and then the groups of a window have no edges.
+ * With this before it, white stays white and light gray stays gray.
+ */
+const beforeContrast = (contrast) => (contrast > 100 ? (100 + contrast) / (2 * contrast) : 1);
+
 /** The filter for something that the desktop draws itself, or ''. `bright` is beyond 100%. */
 export function filterOf({ contrast, saturation, warm = 0, bright = 0 }) {
+  const light = Number((beforeContrast(contrast) * (1 + bright / 100)).toFixed(3));
   const parts = [
-    bright > 0 && `brightness(${1 + bright / 100})`,
+    light !== 1 && `brightness(${light})`,
     contrast !== 100 && `contrast(${contrast / 100})`,
     saturation !== 100 && `saturate(${saturation / 100})`,
     warm > 0 && `sepia(${warm / 200})`,

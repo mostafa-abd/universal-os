@@ -49,6 +49,17 @@ test('a theme reaches only the place that was chosen', () => {
   assert.equal(all.player.saturation, 128);
 });
 
+test('white stays white and light gray stays gray with more contrast', () => {
+  for (const [id] of pictureThemes) {
+    const [, light = 1] = filterOf(themeOf(id)).match(/brightness\((.+?)\)/) ?? [];
+    const { contrast } = themeOf(id);
+    const seen = (value) => ((value / 255) * light - 0.5) * (contrast / 100) + 0.5;
+    if (contrast < 100) continue;
+    assert.ok(Math.abs(seen(255) - 1) < 0.002, id);
+    assert.ok(seen(255) - seen(245) >= 10 / 256, `${id}: groups in windows keep their edges`);
+  }
+});
+
 test('what the graphics do for the whole display is not done twice', () => {
   const all = { ...prefs, pictureTheme: 'game', pictureWhere: 'all' };
   const tone = toneOf(all, { warmth: 0, hasLamp: true });
@@ -56,7 +67,10 @@ test('what the graphics do for the whole display is not done twice', () => {
   assert.equal(look(all).page.contrast, 100);
   assert.equal(desktopLook(all, { hasTable: true }), 'saturate(1.2)');
   assert.equal(look(all, false).page.contrast, 114);
-  assert.equal(desktopLook(all, { hasTable: false }), 'contrast(1.14) saturate(1.2)');
+  assert.equal(
+    desktopLook(all, { hasTable: false }),
+    'brightness(0.939) contrast(1.14) saturate(1.2)',
+  );
   const videos = toneOf({ ...all, pictureWhere: 'videos' }, { warmth: 0, hasLamp: true });
   assert.deepEqual([videos.contrast, videos.tint], [100, 0]);
   const most = toneOf({ ...all, screenContrast: 150 }, { warmth: 0, hasLamp: true });
