@@ -88,7 +88,7 @@
   font-weight: 700;
 }
 .automation-name:is(:hover, :focus) {
-  background: var(--fill);
+  background: var(--control);
 }
 .step > i {
   flex: none;
@@ -123,7 +123,7 @@
   min-width: 0;
   padding: 5px 9px;
   border-radius: 7px;
-  background: var(--fill);
+  background: var(--control);
 }
 .step-values .select select {
   max-width: 210px;
@@ -190,7 +190,7 @@
   border-radius: 9px;
 }
 .step-looks button:hover {
-  background: var(--fill);
+  background: var(--control);
 }
 .step-looks [aria-pressed='true'] {
   background: var(--accent);
