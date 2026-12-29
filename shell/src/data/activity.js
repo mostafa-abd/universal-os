@@ -21,6 +21,7 @@ export const isFixed = (group) => group === 'desktop' || group === 'system';
 export function appOf(group) {
   const [kind, name] = [group.split(':')[0], group.slice(group.indexOf(':') + 1)];
   if (kind === 'flatpak') return shellId(`linux-${name}`);
+  if (kind === 'entry') return `entry-${name}`;
   if (kind === 'wine') return name === 'wine' ? 'wine' : `win-${name}`;
   if (kind === 'android') return ANDROID_WINDOW;
   return ['browser', 'terminal', 'player'].includes(kind) || isOfficeApp(kind) ? kind : null;

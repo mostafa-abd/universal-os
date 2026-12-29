@@ -25,6 +25,7 @@ export function idOfWindow({ app }) {
     return (
       flathubId(id)?.toLowerCase() === name ||
       about?.window?.toLowerCase() === name ||
+      about?.windows?.some((own) => own.toLowerCase() === name) ||
       (site && name.startsWith(`brave-${site}_`))
     );
   });

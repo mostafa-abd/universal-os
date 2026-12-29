@@ -15,6 +15,7 @@ import { sampleWeight } from './cleaner.js';
 import { beforeOpening, isOfficeApp, officeApps } from './office.js';
 import {
   androidId,
+  entryId,
   flathubId,
   isWebApp,
   isWindowsProgram,
@@ -60,7 +61,7 @@ export async function openApp(id, address = '') {
     throw Object.assign(new Error('It is still running without a window'), { running: true });
   }
   if (androidId(id)) return call('android.launch', androidId(id));
-  const name = flathubId(id);
+  const name = entryId(id) ?? flathubId(id);
   if (!name) throw new Error('Apps from this system cannot start in this version yet');
   return call('apps.launch', name);
 }
@@ -172,7 +173,7 @@ export async function weighApp(id) {
   if (!system) return sampleWeight;
   if (isWindowsProgram(id)) return call('wine.weigh', id);
   if (isWebApp(id)) return call('web.weigh', storeId(id));
-  if (!androidId(id)) return call('apps.weigh', flathubId(id));
+  if (!androidId(id)) return call('apps.weigh', entryId(id) ?? flathubId(id));
   // Android does not tell what one app takes.
   if (prefs.installed.some((other) => androidId(other) && ![id, 'play'].includes(other)))
     return { app: null, data: null, parts: 0 };
@@ -205,7 +206,7 @@ async function removeReally(id, keep, support) {
   if (!isWebApp(id)) {
     const answer = isWindowsProgram(id)
       ? await call('wine.remove', id, keep, support)
-      : await call('apps.remove', flathubId(id), keep);
+      : await call('apps.remove', entryId(id) ?? flathubId(id), keep);
     await syncApps();
     return answer;
   }

@@ -11,7 +11,7 @@
 //! browsers.rs  the browsers here, and what they let in and out
 //! pipe.rs      speaks to a browser that this program started
 
-mod browsers;
+pub mod browsers;
 mod hand;
 mod kept;
 mod locked;

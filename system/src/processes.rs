@@ -141,7 +141,7 @@ impl Place {
             _ if apps::is_of("terminal", &program, &self.read(one.number, "cmdline")) => return Some("terminal".into()),
             _ => {}
         }
-        is_service(&place).then(|| DESKTOP.into())
+        is_service(&place).then(|| DESKTOP.into()).or_else(|| crate::other_apps::group_of(&program))
     }
 
     /// Gives every process its group. `known` holds what earlier looks found out.

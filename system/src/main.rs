@@ -110,6 +110,7 @@ mod notices;
 mod office;
 mod office_place;
 mod online;
+mod other_apps;
 mod overlay;
 mod owner;
 mod past;

@@ -32,6 +32,7 @@
 //! { "ask": "start-over", "what", "password" }  "settings", "everything", "undo" or "forget" at the next start, see reset.rs
 //! { "ask": "browsers" }                     whether a browser is being added, see browsers.rs
 //! { "ask": "add-browser", "browser" }       brings a browser or a tool, see browsers.rs
+//! { "ask": "remove-browser", "browser" }    removes one with a window again
 //! { "ask": "windows" }                      the Windows from before that still waits, see windows.rs
 //! { "ask": "windows-open", "on" }           shows its files, only for reading
 //! { "ask": "windows-compare", "on" }        compares every file that is kept, "off" stops it. "asleep": also
@@ -183,9 +184,9 @@ fn parse_facts(text: &str) -> Option<Facts> {
 }
 
 /// Changes the computer for everybody.
-const FOR_ADMINS: [&str; 24] = [
+const FOR_ADMINS: [&str; 25] = [
     "base-load", "base-start", "base-cancel", "key", "use-key", "back", "fix-drivers", "drivers-automatic", "driver-code", "firmware", "family", "family-set", "family-more",
-    "updates-set", "files-set", "files-forget", "trouble", "trouble-log", "add-browser",
+    "updates-set", "files-set", "files-forget", "trouble", "trouble-log", "add-browser", "remove-browser",
     "windows", "windows-open", "windows-compare", "windows-erase", "windows-back",
 ];
 
@@ -336,6 +337,7 @@ fn answer(facts: &Facts, uid: u32, request: &Value) -> Answer<Value> {
             reset::ask(&asker, text("password"), text("what")).map(done)
         }
         "add-browser" => browsers::add(text("browser")).map(done),
+        "remove-browser" => browsers::remove(text("browser")).map(done),
         // The files went to the home folder of the first account.
         "windows" | "windows-open" | "windows-compare" | "windows-erase" | "windows-back" if uid != FIRST => Err(format!("Only {} can do that", facts.name)),
         "windows" => windows::state(&asker),

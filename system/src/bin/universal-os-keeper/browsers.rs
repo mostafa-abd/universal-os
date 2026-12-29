@@ -134,14 +134,22 @@ pub fn state() -> Value {
 }
 
 pub fn add(id: &str) -> Answer<()> {
-    let id = known(id)?;
+    begin(known(id)?, false)
+}
+
+/// Takes a program with a window away again. The tools stay, as other programs may need them.
+pub fn remove(id: &str) -> Answer<()> {
+    begin(maker(id)?.id, true)
+}
+
+fn begin(id: &str, leaves: bool) -> Answer<()> {
     if update::is_unit_running(UNIT) {
-        return Err("Another program is being added. Please try again when this is complete".into());
+        return Err("Another program is being added or removed. Please try again when this is complete".into());
     }
     if update::on_old_version() {
         return Err("An older version of the system is running. Please restart the computer, or make this version permanent".into());
     }
-    note(json!({ "browser": id, "error": null, "step": "wait" }));
+    note(json!({ "browser": id, "leaves": leaves, "error": null, "step": "wait" }));
     run("systemctl", &["start", "--no-block", UNIT], 20).map(drop)
 }
 
@@ -268,6 +276,22 @@ fn install(maker: &Maker) -> Answer<()> {
     install_packages(maker.name, &[maker.package], &update::options(&[Server::Debian, maker.server])?)
 }
 
+fn uninstall(maker: &Maker) -> Answer<()> {
+    if !Path::new(maker.program).exists() {
+        return Ok(());
+    }
+    note(json!({ "step": "remove" }));
+    // From here on, turning off the computer waits until this is done.
+    unsafe { libc::signal(libc::SIGTERM, libc::SIG_IGN) };
+    // Without its key, nothing asks the server of its maker for updates any more.
+    update::apt(&[], &["--purge", "remove", "--", maker.package], HOUR).map_err(|reason| format!("{} could not be removed ({reason})", maker.name))?;
+    let is_shared = MAKERS.iter().any(|other| other.key == maker.key && other.id != maker.id && Path::new(other.program).exists());
+    if !is_shared {
+        let _ = fs::remove_file(maker.key);
+    }
+    Ok(())
+}
+
 fn install_tool(name: &str, packages: &[&str]) -> Answer<()> {
     note(json!({ "step": "check" }));
     if !update::look(Server::Debian) {
@@ -303,6 +327,7 @@ pub fn run_browser() -> bool {
     // The updates and the drivers change the same system.
     let _one = update::alone();
     let result = match TOOLS.iter().find(|(own, ..)| *own == id) {
+        _ if state["leaves"] == true => maker(id).and_then(uninstall),
         Some((_, name, packages)) => install_tool(name, packages),
         None => maker(id).and_then(install),
     };

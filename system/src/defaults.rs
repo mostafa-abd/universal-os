@@ -519,6 +519,7 @@ fn start_with(entry: &Entry, target: &str) -> Answer<Value> {
     }
     crate::app_lock::may_start(&entry.app().unwrap_or_default())?;
     crate::family::may_start(&entry.app().unwrap_or_default())?;
+    crate::other_apps::before(entry)?;
     // It fills in the line of the entry, also for apps that are started through D-Bus.
     start("gio", &["launch", &entry.file.to_string_lossy(), target])?;
     Ok(Value::Null)

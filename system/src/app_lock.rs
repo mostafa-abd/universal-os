@@ -177,6 +177,7 @@ pub fn may_start(id: &str) -> Answer<()> {
 pub fn check(name: &str, args: &[Value]) -> Answer<()> {
     let text = |at: usize| args.get(at).and_then(Value::as_str).unwrap_or_default();
     match name {
+        "apps.launch" | "apps.remove" if text(0).starts_with(crate::other_apps::START) => may_start(text(0)),
         // Names at Flathub have dots, and those of our own apps do not.
         "apps.launch" | "apps.remove" if text(0).contains('.') => may_start(&format!("linux-{}", text(0))),
         "apps.launch" | "apps.act" | "office.open" | "wine.launch" | "wine.open" | "wine.remove" | "web.remove" => may_start(text(0)),

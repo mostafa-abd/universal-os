@@ -70,10 +70,34 @@ fn fill(all: &mut Value, more: &Value) {
 /// Writes the first settings into a profile, which may have settings already.
 fn begin(profile: &Path, first: &Value) -> io::Result<()> {
     let file = profile.join("Preferences");
-    let mut all = read(&fs::read_to_string(&file).unwrap_or_default());
-    fill(&mut all, first);
-    fs::create_dir_all(profile)?;
-    replace(&file, &all.to_string())
+    add_to(&file, first)
+}
+
+/// Adds what is missing in a file with settings. When nothing is, the file stays as it is.
+fn add_to(file: &Path, more: &Value) -> io::Result<()> {
+    let old = read(&fs::read_to_string(file).unwrap_or_default());
+    let mut all = old.clone();
+    fill(&mut all, more);
+    if all == old && file.exists() {
+        return Ok(());
+    }
+    if let Some(folder) = file.parent() {
+        fs::create_dir_all(folder)?;
+    }
+    replace(file, &all.to_string())
+}
+
+/// What Chrome and Edge begin with, in each profile and for all of them. Edge calls its long welcome
+/// "fre", and shows it in place of the first window.
+pub fn begin_other(data: &Path) -> io::Result<()> {
+    let first = json!({ "browser": { "custom_chrome_frame": false, "has_seen_welcome_page": true, "check_default_browser": false } });
+    let seen = json!({ "fre": { "has_user_seen_fre": true, "has_user_completed_fre": true, "has_first_visible_browser_session_completed": true } });
+    let profiles = fs::read_dir(data).into_iter().flatten().flatten().map(|entry| entry.path()).filter(|folder| folder.join("Preferences").is_file());
+    let all: std::collections::BTreeSet<PathBuf> = profiles.chain([data.join("Default")]).collect();
+    all.iter().try_for_each(|profile| begin(profile, &first))?;
+    add_to(&data.join("Local State"), &seen)?;
+    let mark = data.join("First Run");
+    if mark.exists() { Ok(()) } else { fs::write(mark, "") }
 }
 
 fn first_settings() -> Value {
@@ -211,6 +235,23 @@ mod tests {
         assert!(!is_it(brave, "brave\0--type=gpu-process\0"));
         assert!(!is_it(brave, "brave --type=renderer --user-data-dir=/home/a/x\0\0\0"));
         assert!(!is_it(Path::new("/usr/bin/foot"), "foot\0"));
+    }
+
+    #[test]
+    fn other_browsers_get_the_title_bar_of_the_system_once() {
+        let data = std::env::temp_dir().join(format!("uos-other-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&data);
+        fs::create_dir_all(data.join("Profile 2")).unwrap();
+        fs::create_dir_all(data.join("Safe Browsing")).unwrap();
+        fs::write(data.join("Profile 2/Preferences"), r#"{"browser":{"custom_chrome_frame":true},"x":1}"#).unwrap();
+        begin_other(&data).unwrap();
+        let settings = |name: &str| read(&fs::read_to_string(data.join(name)).unwrap());
+        assert_eq!(settings("Default/Preferences")["browser"]["custom_chrome_frame"], false);
+        // The person chose another one there.
+        assert_eq!(settings("Profile 2/Preferences")["browser"]["custom_chrome_frame"], true);
+        assert_eq!((settings("Profile 2/Preferences")["x"].clone(), settings("Local State")["fre"]["has_user_seen_fre"].clone()), (json!(1), json!(true)));
+        assert!(data.join("First Run").exists() && !data.join("Safe Browsing/Preferences").exists());
+        fs::remove_dir_all(data).unwrap();
     }
 
     #[test]

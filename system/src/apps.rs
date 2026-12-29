@@ -7,6 +7,7 @@ use crate::files::{full_path, home};
 use crate::frames;
 use crate::icons;
 use crate::office;
+use crate::other_apps;
 use crate::run::{run, start, Answer};
 use crate::terminal;
 use crate::traces;
@@ -19,7 +20,7 @@ use std::os::fd::{AsRawFd, FromRawFd};
 use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::sync::{Mutex, RwLock};
+use std::sync::{Arc, Mutex, RwLock};
 use std::time::Duration;
 
 /// Address and key of Flathub. It is part of the image, so the key does not come from the network.
@@ -71,16 +72,22 @@ pub fn list() -> Answer<Value> {
     apps.sort_by_key(|app| app["name"].as_str().unwrap_or_default().to_lowercase());
     // Some programs bring more than one entry. The first one starts them.
     apps.retain(|app| seen.insert(app["id"].to_string()));
+    apps.extend(other_apps::list());
     Ok(apps.into())
 }
 
 /// Calls `changed` when apps come or go, also when that happened in a terminal and not in the Store.
-pub fn listen(changed: impl Fn() + Send + 'static) {
-    std::thread::spawn(move || {
-        if let Err(error) = listen_in(&exports().join("applications"), changed) {
-            eprintln!("Apps from a terminal are only seen after the next start: {error}");
-        }
-    });
+pub fn listen(changed: impl Fn() + Send + Sync + 'static) {
+    let changed = Arc::new(changed);
+    // Packages bring their entry into the third folder, and downloaded programs into the second.
+    for folder in [exports().join("applications"), home().join(".local/share/applications"), "/usr/share/applications".into()] {
+        let changed = Arc::clone(&changed);
+        std::thread::spawn(move || {
+            if let Err(error) = listen_in(&folder, || changed()) {
+                eprintln!("New apps in {} are only seen after the next start: {error}", folder.display());
+            }
+        });
+    }
 }
 
 fn listen_in(folder: &Path, changed: impl Fn()) -> io::Result<()> {
@@ -299,6 +306,9 @@ fn entries_of(id: &str) -> Vec<String> {
 
 /// What an app takes, in bytes: itself, what it saved, and the parts that only it needs.
 pub fn weigh(id: &str) -> Answer<Value> {
+    if id.starts_with(other_apps::START) {
+        return other_apps::weigh(id);
+    }
     let id = good_id(id)?;
     let app = traces::size(&traces::flatpaks().join("app").join(id));
     let own_data = code_editor::own_data(id).map_or(0, |folder| traces::size(&folder));
@@ -319,6 +329,10 @@ pub fn unused() -> u64 {
 /// Removes an app with all that belongs to it. With `keep`, what it saved stays and is there
 /// again when the app comes back.
 pub fn remove(id: &str, keep: bool) -> Answer<Value> {
+    if id.starts_with(other_apps::START) {
+        let _work = Work::begin(id)?;
+        return other_apps::remove(id, keep);
+    }
     let id = good_id(id)?;
     let _work = Work::begin(id)?;
     let before = room();
@@ -387,6 +401,9 @@ pub fn launch(id: &str) -> Answer<Value> {
     if let Some(reason) = crate::moving::work::held(id) {
         return Err(reason);
     }
+    if id.starts_with(other_apps::START) {
+        return other_apps::launch(id);
+    }
     code_editor::prepare(id);
     match id {
         "browser" => start(engine::START, &[])?,
@@ -419,6 +436,9 @@ pub fn is_of(id: &str, program: &Path, line: &str) -> bool {
 
 /// Ends an app at once, for one that hangs. What was not saved is lost.
 pub fn end(id: &str) -> Answer<Value> {
+    if id.starts_with(other_apps::START) {
+        return other_apps::end(id);
+    }
     if !["browser", "terminal", "player"].contains(&id) && office::program(id).is_none() {
         return flatpak(&["kill", good_id(id)?], 20).map(|_| Value::Null);
     }

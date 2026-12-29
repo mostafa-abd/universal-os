@@ -10019,7 +10019,6 @@
     "Available": "المتاح",
     "At most {}": "{} على الأكثر",
     "Programs on other drives ({}) are transferred when there is enough space. Their files remain on those drives.": "تُنقل البرامج الموجودة على محركات أقراص أخرى ({}) عند توفر مساحة كافية، ويُحتفظ بملفاتها على تلك المحركات.",
-    "Another program is being added. Please try again when this is complete": "تجري إضافة برنامج آخر. يُرجى المحاولة مجددًا بعد الانتهاء",
     "An older version of the system is running. Please restart the computer, or make this version permanent": "يعمل الآن إصدار أقدم من النظام. يُرجى إعادة تشغيل الحاسوب، أو اعتماد هذا الإصدار بشكل دائم",
     "This kind of key is not known": "نوع هذا المفتاح غير معروف",
     "The key cannot be read": "تتعذّر قراءة المفتاح",
@@ -10429,6 +10428,12 @@
     "Another button": "زر آخر",
     "Add a Button": "إضافة زر",
     "Click “Add a Button”, press the button on the mouse, and choose what it does. Repeat this for each button.": "انقر على «إضافة زر»، ثم اضغط الزر في الفأرة، واختر ما يفعله. كرّر ذلك مع كل زر.",
-    "Forward Message": "إعادة توجيه الرسالة"
+    "Forward Message": "إعادة توجيه الرسالة",
+    "Its developer, or Debian": "مطوّره، أو Debian",
+    "Universal OS did not install this program. Delete its file in Files, and it will disappear from here": "لم يثبّت Universal OS هذا البرنامج. احذف ملفه من تطبيق الملفات، وسيختفي من هنا",
+    "This program was installed in the terminal. Please remove it there": "ثُبّت هذا البرنامج من الطرفية. يُرجى إزالته من هناك",
+    "The program was not removed": "لم يُزل البرنامج",
+    "Another program is being added or removed. Please try again when this is complete": "تجري الآن إضافة برنامج آخر أو إزالته. يُرجى المحاولة مرة أخرى عند اكتمال ذلك",
+    "{} could not be removed ({})": "تعذّرت إزالة {} ({})"
   }
 }

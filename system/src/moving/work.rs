@@ -11,7 +11,7 @@ use super::{browsers, kept, registry};
 use crate::files::{home, why};
 use crate::hive::Hive;
 use crate::run::Answer;
-use crate::{apps, engine, long_name, owner, safe, socket, traces, wine};
+use crate::{apps, engine, long_name, owner, safe, traces, wine};
 use serde_json::{json, Value};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -693,20 +693,8 @@ fn add_by_keeper(id: &str, is_here: &dyn Fn() -> bool) -> Answer<()> {
     if is_here() {
         return Ok(());
     }
-    socket::ask(owner::KEEPER, &json!({ "ask": "add-browser", "browser": id }), |_| ())?;
-    loop {
-        std::thread::sleep(Duration::from_secs(2));
-        let state = socket::ask(owner::KEEPER, &json!({ "ask": "browsers" }), |_| ())?;
-        if state["running"] == true {
-            tell(json!({ "id": id, "step": state["step"] }));
-            continue;
-        }
-        return match state["error"].as_str() {
-            Some(reason) => Err(reason.to_owned()),
-            None if is_here() => Ok(()),
-            None => Err("The program was not installed".into()),
-        };
-    }
+    crate::other_apps::ask_keeper("add-browser", id, |step| tell(json!({ "id": id, "step": step })))?;
+    if is_here() { Ok(()) } else { Err("The program was not installed".into()) }
 }
 
 /// What came of the parts of a program.

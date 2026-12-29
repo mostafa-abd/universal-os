@@ -8,7 +8,7 @@ import { describeRights, rightsOf, rightsOfWords } from '../data/app-rights.js';
 import { arriving } from '../data/arrivals.js';
 import { canStart, findApp, rate, sources, versionName, wayOf, ways } from '../data/catalog.js';
 import { formatBytes } from '../data/home-files.js';
-import { flathubId, windowsId } from '../data/store-ids.js';
+import { entryId, flathubId, windowsId } from '../data/store-ids.js';
 import { otherVersions, storeDetails } from '../data/live-apps.js';
 import { planApp, showWindowsProgram } from '../data/real-apps.js';
 import { systemApps } from '../data/system-apps.js';
@@ -46,7 +46,7 @@ function ask(id) {
   if (!system || !app || systemApps[id]) return {};
   const winget = windowsId(id);
   const page = arriving(`page ${id}`, () =>
-    wayOf(app) === 'web' ? Promise.resolve(null) : storeDetails(id),
+    wayOf(app) === 'web' || entryId(id) ? Promise.resolve(null) : storeDetails(id),
   );
   const program = winget ? arriving(`program ${id}`, () => showWindowsProgram(winget)) : {};
   const plan =
@@ -138,13 +138,14 @@ function information(id, app, { page, program }, entry) {
   const maker = entry?.developer || app.maker;
   const website = about?.site || entry?.website || program?.value?.page;
   const from = {
+    entry: 'Its developer, or Debian',
     linux: 'Flathub',
     microsoft: 'Microsoft Store',
     winget: 'winget, the list of Microsoft with open entries',
     apple: 'App Store',
     android: 'Google Play',
     web: 'The website of its developer',
-  }[app.store];
+  }[entryId(id) ? 'entry' : app.store];
   const link = (url) =>
     /^https:\/\//.test(url ?? '')
       ? `<button class="link" ${on('store:site', url)}>${esc(new URL(url).hostname.replace(/^www\./, ''))}</button>`

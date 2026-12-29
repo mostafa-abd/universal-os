@@ -84,6 +84,16 @@ impl Browser {
         home().join(self.data)
     }
 
+    /// Chrome and Edge begin without a page of welcome and with the title bar of the system. What the
+    /// person chose there stays. They write their settings when they close, so not while they are open.
+    pub fn settle(&self) {
+        if ["chrome", "edge"].contains(&self.id) && self.is_installed() && !self.runs() {
+            if let Err(error) = engine::begin_other(&self.folder()) {
+                eprintln!("{} begins with its own title bar: {error}", self.name);
+            }
+        }
+    }
+
     /// Opens a window for the person, with a page if there is one.
     pub fn show(&self, url: Option<&str>) -> Answer<()> {
         self.show_in("", url)
@@ -91,6 +101,7 @@ impl Browser {
 
     /// The same in one of its profiles.
     pub fn show_in(&self, profile: &str, url: Option<&str>) -> Answer<()> {
+        self.settle();
         let page = url.filter(|url| url.starts_with("https://") || url.starts_with("http://"));
         let is_there = is_profile(profile) && self.folder().join(profile).is_dir();
         let profile = Some(format!("--profile-directory={profile}")).filter(|_| is_there && self.id != "firefox");

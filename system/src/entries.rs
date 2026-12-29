@@ -2,6 +2,7 @@
 //! "MimeType" and so on in files that end in ".desktop".
 
 use crate::files::home;
+use crate::other_apps;
 use std::collections::HashSet;
 use std::fs;
 use std::io::Read;
@@ -13,6 +14,9 @@ const OWN: &str = "universal-os-";
 pub const APP: &str = "X-Universal-OS-App";
 /// Says in an alias that is a file where its original is. See alias.rs.
 pub const ORIGINAL: &str = "X-Universal-OS-Original";
+/// Parts of the image that have an entry and are no app of their own in the shell.
+const OF_IMAGE: [&str; 9] =
+    ["brave-", "com.brave.", "foot", "mpv", "Waydroid", "waydroid.", "labwc", "xdg-desktop-portal", "universal-os-"];
 const LARGEST: u64 = 64 * 1024;
 
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -22,6 +26,10 @@ pub struct Entry {
     pub file: PathBuf,
     pub name: String,
     pub icon: String,
+    /// What it does, in one line.
+    pub about: String,
+    /// What its windows call themselves, if it says so.
+    pub window: String,
     /// The name at Flathub, for an app that came from there.
     pub flatpak: Option<String>,
     /// The app of the shell that it stands for.
@@ -65,6 +73,8 @@ pub fn read(text: &str) -> Option<Entry> {
     Some(Entry {
         name: value("Name")?.to_owned(),
         icon: value("Icon").unwrap_or_default().to_owned(),
+        about: value("Comment").unwrap_or_default().to_owned(),
+        window: value("StartupWMClass").unwrap_or_default().to_owned(),
         flatpak: value("X-Flatpak").map(str::to_owned),
         own: value(APP).filter(|id| good_app(id)).map(str::to_owned),
         types: list("MimeType"),
@@ -141,7 +151,13 @@ impl Entry {
 
     /// What the shell calls this app, if it knows it at all.
     pub fn app(&self) -> Option<String> {
-        self.own.clone().or_else(|| self.flatpak.as_ref().map(|id| format!("linux-{id}")))
+        let other = || self.is_foreign().then(|| format!("{}{}", other_apps::START, self.id.trim_end_matches(".desktop"))).filter(|id| good_app(id));
+        self.own.clone().or_else(|| self.flatpak.as_ref().map(|id| format!("linux-{id}"))).or_else(other)
+    }
+
+    /// Whether it is a program with a window that is neither from Flathub nor from the image.
+    pub fn is_foreign(&self) -> bool {
+        self.flatpak.is_none() && self.own.is_none() && !self.by_bridge && !self.is_quiet && !OF_IMAGE.iter().any(|start| self.id.starts_with(start))
     }
 
     /// The picture of its icon. Our own apps have none, because the shell draws them.

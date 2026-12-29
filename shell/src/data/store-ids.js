@@ -29,6 +29,9 @@ export const shellId = (id) => shellIds[id] ?? id;
 /** The name of a Linux app at Flathub, or null for every other app. */
 export const flathubId = (id) => /^linux-(.+)$/.exec(storeId(id))?.[1] ?? null;
 
+/** A program of another maker or of Debian, such as Chrome, by the name of its entry, or null. */
+export const entryId = (id) => (String(id).startsWith('entry-') ? id : null);
+
 /** The package of an Android app, or null for every other app. */
 export const androidId = (id) => /^android-(.+)$/.exec(storeId(id))?.[1] ?? null;
 

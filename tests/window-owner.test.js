@@ -27,3 +27,20 @@ test('an unknown window still gets a name of its own', () => {
 test('a window of an unknown Windows program is known as one', () => {
   assert.equal(idOfWindow({ app: 'Setup.exe' }), idOfWindow({ app: 'msiexec.exe' }));
 });
+
+test('a program of another maker is known by each name of its windows', async () => {
+  const { fromComputer } = await import('../shell/src/data/live-apps.js');
+  const app = fromComputer({
+    entry: 'entry-microsoft-edge',
+    name: 'Microsoft Edge',
+    about: '',
+    icon: null,
+    windows: ['microsoft-edge', 'com.microsoft.Edge'],
+  });
+  assert.equal(app.id, 'entry-microsoft-edge');
+  prefs.liveApps = { [app.id]: app };
+  prefs.installed = [app.id];
+  assert.equal(idOfWindow({ app: 'Microsoft-edge' }), app.id);
+  assert.equal(idOfWindow({ app: 'com.microsoft.edge' }), app.id);
+  assert.equal(idOfWindow({ app: 'something' }), 'something');
+});

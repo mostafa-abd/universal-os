@@ -100,14 +100,16 @@ export async function storeDetails(id) {
 export const fileUrl = (path) => `file://${path.split('/').map(encodeURIComponent).join('/')}`;
 
 /** An app that is installed on this computer, with the name and icon it brought along. */
-export const fromComputer = ({ id, name, about, icon, window }) => ({
+export const fromComputer = ({ id, entry, name, about, icon, window, windows }) => ({
   ...looks.linux,
-  id: shellId(`linux-${id}`),
+  id: entry ?? shellId(`linux-${id}`),
   store: 'linux',
   name: text(name),
   about: text(about),
   image: icon ? fileUrl(icon) : null,
   window: window ?? null,
+  // The names of its windows, when it has more than one.
+  ...(windows && { windows }),
   memory: 2,
   live: true,
 });

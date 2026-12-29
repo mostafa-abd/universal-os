@@ -26,8 +26,6 @@ const BRIDGE: &str = "/usr/libexec/universal-os/bridge";
 const MARK: &str = "X-Universal-OS-Limited";
 const MARK_OF_COPY: &str = "# Written by Universal OS, because this program has a limit in System Settings.";
 /// Programs that came with the image and bring an entry. They belong to the system.
-const OF_IMAGE: [&str; 9] =
-    ["brave-", "com.brave.", "foot", "mpv", "Waydroid", "waydroid.", "labwc", "xdg-desktop-portal", "universal-os-"];
 /// They run programs of all kinds, so their own name must not lead to one of them.
 const FOR_ALL: [&str; 12] = ["sh", "bash", "dash", "env", "java", "flatpak", "gio", "xterm", "foot", "node", "sudo", "pkexec"];
 const FOR_ALL_KINDS: [&str; 4] = ["python", "perl", "ruby", "bwrap"];
@@ -103,10 +101,7 @@ fn source(entry: &Entry) -> Option<String> {
 }
 
 fn programs() -> Vec<Program> {
-    let is_foreign = |entry: &Entry| {
-        entry.flatpak.is_none() && entry.own.is_none() && !entry.by_bridge && !entry.is_quiet && !OF_IMAGE.iter().any(|start| entry.id.starts_with(start))
-    };
-    let all = entries::all().into_iter().filter(is_foreign);
+    let all = entries::all().into_iter().filter(Entry::is_foreign);
     all.filter_map(|entry| {
         let text = source(&entry)?;
         let words = line::words(value(&text, "Exec").unwrap_or_default()).unwrap_or_default();
@@ -152,6 +147,12 @@ pub fn limited_entry(program: &Path) -> Option<PathBuf> {
     }
     let is_it = |known: &Program| all.contains_key(&known.entry.id) && known.path().and_then(|path| path.canonicalize().ok()).as_deref() == Some(program);
     programs().into_iter().find(is_it).map(|known| known.entry.file)
+}
+
+/// The program behind an entry, also when a copy of ours stands before it.
+pub fn program_of(entry: &Entry) -> Option<PathBuf> {
+    let words = line::words(value(&source(entry)?, "Exec")?)?;
+    find_program(line::program(&words)?)
 }
 
 /// Where a program is, without the commands that we put before it.
