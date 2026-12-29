@@ -345,8 +345,28 @@ def leave(machine):
     machine.process.wait(120)
 
 
+# As soon as the medium is gone, the computer forgets everything that it could read again. That can happen
+# at any time when little memory is left, and then the usual end stands still.
+FORGET = """
+import ctypes, fcntl, os, time
+ctypes.CDLL(None).mlockall(3)
+drive = os.open('/dev/sr0', os.O_RDONLY | os.O_NONBLOCK)
+caches = os.open('/proc/sys/vm/drop_caches', os.O_WRONLY)
+fcntl.ioctl(drive, 0x5326, 0)
+os.write(caches, b'1')
+while fcntl.ioctl(drive, 0x5326, 0) == 4:
+    time.sleep(0.05)
+while True:
+    os.write(caches, b'3')
+    time.sleep(0.05)
+"""
+
+
 def leave_by_hand(machine):
     """Presses the button, and takes the medium away as soon as the screen is black, as the page says."""
+    machine.run(f"cat > /run/forget.py <<'END'\n{FORGET}\nEND\nsystemd-run --unit=trial-forget -p DefaultDependencies=no -p SurviveFinalKillSignal=yes -p LimitMEMLOCK=infinity python3 -I /run/forget.py")
+    time.sleep(2)
+    print('  forgetting:', machine.run('systemctl is-active trial-forget; systemctl list-unit-files "universal-os-leave*" --no-legend', may_fail=True))
     # A restart ends the virtual computer.
     machine.ask('set-action', reboot='shutdown')
     # The page answers first, and is gone after that.

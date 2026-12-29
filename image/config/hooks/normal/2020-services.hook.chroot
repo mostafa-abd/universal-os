@@ -10,6 +10,8 @@ systemctl enable \
   systemd-resolved.service \
   systemd-timesyncd.service \
   universal-os-installer.socket \
+  universal-os-leave-off.service \
+  universal-os-leave-restart.service \
   universal-os-measure.timer
 
 # Only an installed system asks for a password on a text screen. The installer turns these on.

@@ -1,0 +1,18 @@
+# Begins together with the end of the live system and stays until the very last moment. When the
+# medium is taken away too early, the rest of the system can no longer be read, and this finishes it.
+[Unit]
+Description=End of the live system without its medium
+ConditionKernelCommandLine=boot=live
+# Nothing ends it on the way, and the last steps wait until it is in memory.
+DefaultDependencies=no
+Before=shutdown.target
+
+[Service]
+Type=notify
+ExecStart=/usr/libexec/universal-os/installer leave restart
+SurviveFinalKillSignal=yes
+TimeoutStartSec=10
+LimitMEMLOCK=infinity
+
+[Install]
+WantedBy=reboot.target

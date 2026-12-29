@@ -123,7 +123,7 @@ pub fn files(request: &Request, ids: &Ids, efi: Option<&Efi>, windows: bool, mac
 }
 
 /// Parts of the live system that an installed one must not have.
-pub const UNWANTED: [&str; 11] = [
+pub const UNWANTED: [&str; 15] = [
     "etc/systemd/journald.conf.d/zz-universal-os-live.conf",
     "etc/systemd/system.conf.d/zz-universal-os-live.conf",
     // Opens the text console without a password.
@@ -134,6 +134,10 @@ pub const UNWANTED: [&str; 11] = [
     "etc/systemd/system/universal-os-installer.service",
     "etc/systemd/system/universal-os-installer.socket",
     "etc/systemd/system/sockets.target.wants/universal-os-installer.socket",
+    "etc/systemd/system/universal-os-leave-off.service",
+    "etc/systemd/system/universal-os-leave-restart.service",
+    "etc/systemd/system/poweroff.target.wants/universal-os-leave-off.service",
+    "etc/systemd/system/reboot.target.wants/universal-os-leave-restart.service",
     "usr/libexec/universal-os/installer",
     "var/lib/systemd/random-seed",
 ];

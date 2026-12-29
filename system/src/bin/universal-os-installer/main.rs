@@ -11,12 +11,15 @@
 //! { "ask": "size", "windows", "path" }    how large it is, or one file
 //! { "ask": "back" }   puts Windows back as it was, on the disk that is named as for "look"
 //! { "ask": "skip" }   ends the download of updates. They come after the first start instead.
+//!
+//! With the words "leave restart" or "leave off" it finishes the end of the live system: leave.rs.
 
 #[path = "../../asleep.rs"]
 mod asleep;
 mod careful;
 mod disks;
 mod install;
+mod leave;
 #[allow(dead_code)]
 #[path = "../../has_windows.rs"]
 mod has_windows;
@@ -207,6 +210,15 @@ fn main() {
     if unsafe { libc::geteuid() } != 0 || !is_live() {
         eprintln!("The installer runs only in the live system, started by systemd.");
         exit(1);
+    }
+    if let [_, ask, what] = &std::env::args().collect::<Vec<_>>()[..] {
+        if ask == "leave" {
+            if let Err(error) = leave::run(what) {
+                eprintln!("{error}");
+                exit(1);
+            }
+            return;
+        }
     }
     let job = Arc::new(Job::default());
     let resting = Arc::clone(&job);

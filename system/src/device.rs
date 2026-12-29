@@ -61,7 +61,7 @@ fn is_live() -> bool {
 }
 
 /// What still runs after the desktop has ended.
-const AT_THE_END: [&str; 9] = [
+const AT_THE_END: [&str; 10] = [
     "/usr/lib/systemd/systemd-shutdown",
     "/usr/lib/systemd/systemd-executor",
     "/usr/bin/systemctl",
@@ -71,6 +71,8 @@ const AT_THE_END: [&str; 9] = [
     "/usr/bin/plymouth",
     "/usr/sbin/plymouthd",
     "/usr/sbin/swapoff",
+    // Finishes what the others cannot: universal-os-leave-restart.service.
+    "/usr/libexec/universal-os/installer",
 ];
 const SCREEN_AT_THE_END: [&str; 3] = [
     "/usr/lib/x86_64-linux-gnu/plymouth",
