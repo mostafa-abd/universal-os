@@ -262,6 +262,8 @@
 }
 .letter-text blockquote {
   margin: 4px 0;
+  /* The letter itself has a gray for white paper, which is too dark in a dark window. */
+  color: var(--text-soft) !important;
 }
 .letter-text img {
   max-width: min(100%, 560px);

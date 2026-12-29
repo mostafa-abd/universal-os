@@ -19,6 +19,8 @@ import {
   nameOf,
   newDraft,
   openedDraft,
+  openingOfAnswer,
+  openingOfForward,
   picturesIn,
   roles,
   shortTime,
@@ -34,7 +36,7 @@ import { inThreads, mayHaveThread } from '../data/mail-threads.js';
 import { onAccounts } from '../data/online.js';
 import { placeName, placeOfKind } from '../data/places.js';
 import { pageOf } from '../data/mail-page.js';
-import { pageOfDraft } from './mail-sheet.js';
+import { pageOfDraft, pageWithOriginal } from './mail-sheet.js';
 import { addContextMenu, showContextMenu } from '../shell/context-menu.js';
 import { setBadge } from '../shell/dock.js';
 import { item, line, submenu } from '../shell/menu.js';
@@ -475,12 +477,12 @@ function rest(tab) {
 }
 
 const nameOfPlace = (place) => {
-  if (!place) return 'Mail';
+  if (!place) return 'umails';
   if (place.waiting) return 'Scheduled';
   if (place.category) return categories[place.category];
   if (isUnified(place)) return place.flagged ? 'All Flagged' : 'All Inboxes';
   const box = boxOf(place);
-  return place.flagged ? 'Flagged' : box ? boxName(box) : 'Mail';
+  return place.flagged ? 'Flagged' : box ? boxName(box) : 'umails';
 };
 
 const titleOf = ({ writing, uid, letter, row, place, settings }) => {
@@ -696,11 +698,35 @@ async function erase(about) {
 }
 
 /** Writes to the people of the open letter. */
-function answer(all) {
+/** The draft with the letter as it looks, and not only its words. */
+async function withOriginal(draft, letter, spot, isAnswer) {
+  if (!letter.html) return draft;
+  const pictures = await picturesOf(letter, spot, picturesIn(letter).slice(0, MOST_PICTURES));
+  const opening = (isAnswer ? openingOfAnswer : openingOfForward)(letter);
+  const html = pageWithOriginal(opening, letter.html, pictures, { isAnswer });
+  if (!html) return draft;
+  // Those that stand in the text do not come along as files once more.
+  const inside = letter.files.filter(({ id }) => pictures[id]).map(({ part }) => part);
+  return { ...draft, html, files: draft.files.filter(({ part }) => !inside.includes(part)) };
+}
+
+async function answer(all) {
   const { letter } = state;
   if (!letter) return;
-  const { account, ...spot } = here();
-  compose(account, answerTo(letter, account, all), spotOf(spot));
+  const place = here();
+  const { account, ...spot } = place;
+  const mine = thisTab(APP);
+  const draft = await withOriginal(answerTo(letter, account, all), letter, place, true);
+  compose(account, draft, spotOf(spot), mine);
+}
+
+async function forward() {
+  const { letter } = state;
+  if (!letter) return;
+  const place = here();
+  const mine = thisTab(APP);
+  const draft = await withOriginal(forwardOf(letter, spotOf(place)), letter, place, false);
+  compose(place.account, draft, null, mine);
 }
 
 /** A link of another program. Without an account, the window asks for one first. */
@@ -846,7 +872,7 @@ function tell(news) {
   // Nobody has to read on a locked screen who wrote.
   const locked = screenIsLocked() || document.body.classList.contains('locked');
   if (locked || news.length > 3)
-    return notify('mail', 'Mail', `${news.length} new message${news.length > 1 ? 's' : ''}`);
+    return notify('mail', 'umails', `${news.length} new message${news.length > 1 ? 's' : ''}`);
   for (const { from, subject } of [...news].reverse())
     notify('mail', nameOf(from), subject || t('No subject'), { theirs: ['title', 'text'] });
 }
@@ -1585,9 +1611,7 @@ export const mail = {
       'mail:write-text': (text) => composeTo(`mailto:?body=${encodeURIComponent(text)}`),
       'mail:reply': () => answer(false),
       'mail:reply-all': () => answer(true),
-      'mail:forward': () => {
-        if (state.letter) compose(here().account, forwardOf(state.letter, spotOf(here())));
-      },
+      'mail:forward': forward,
       'mail:move': (role) => moveTo(role, targets()),
       'mail:move-one': (value) => {
         const [role, uid] = value.split(' ');

@@ -55,7 +55,10 @@ const boxes = {
       at(9, 30),
       'Welcome to the prototype',
       'Thank you for trying the shell.\n\nEverything you see here is a demo. Mail accounts are not connected, and nothing you type leaves this page.',
-      { read: true },
+      {
+        read: true,
+        html: '<h2>Thank you for trying the shell.</h2><p>Everything you see here is a <b>demo</b>:</p><ul><li>Mail accounts are not connected.</li><li>Nothing you type leaves this page.</li></ul>',
+      },
     ),
     letter(
       2,
@@ -169,7 +172,7 @@ const answers = {
     );
     return { items: items.map(shortOf), count: boxes[box].length, more: false, validity: 1 };
   },
-  read: (about) => ({ ...find(about), html: '' }),
+  read: (about) => ({ html: '', ...find(about) }),
   mark(about) {
     for (const uid of those(about)) find({ ...about, uid })[about.mark] = about.on;
   },

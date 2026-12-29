@@ -172,6 +172,10 @@ const empty = { to: '', cc: '', bcc: '', subject: '', text: '', files: [], refer
 
 export const newDraft = (more = {}) => ({ ...empty, ...more });
 
+/** What stands above the letter that is answered. */
+export const openingOfAnswer = (letter) =>
+  `\n\n${t(`On ${t(longTime(letter.time))}, ${nameOf(letter.from)} wrote:`)}\n`;
+
 /** An answer to one person, or with `all` to everybody but the user. */
 export function answerTo(letter, own, all = false) {
   const same = (address) => address.toLowerCase() === own.toLowerCase();
@@ -188,7 +192,7 @@ export function answerTo(letter, own, all = false) {
     to: listOf(to),
     cc: all ? listOf(others) : '',
     subject: withMark('Re', letter.subject),
-    text: `\n\n${t(`On ${t(longTime(letter.time))}, ${nameOf(letter.from)} wrote:`)}\n${quoted(letter.text)}`,
+    text: openingOfAnswer(letter) + quoted(letter.text),
     answers: letter.id,
     references: [...(letter.references ?? []), letter.id].filter(Boolean),
   });
@@ -203,11 +207,15 @@ const head = (letter) =>
     `${t('To:')} ${listOf(letter.to)}`,
   ].join('\n');
 
+/** What stands above a letter that is passed on. */
+export const openingOfForward = (letter) =>
+  `\n\n${t('Begin forwarded message:')}\n\n${head(letter)}\n\n`;
+
 /** The files of the letter go along. `place` says where the letter is: { box, uid }. */
 export const forwardOf = (letter, place) =>
   newDraft({
     subject: withMark('Fwd', letter.subject),
-    text: `\n\n${t('Begin forwarded message:')}\n\n${head(letter)}\n\n${letter.text}`,
+    text: openingOfForward(letter) + letter.text,
     files: letter.files.map(({ part, name, size }) => ({ ...place, part, name, size })),
   });
 

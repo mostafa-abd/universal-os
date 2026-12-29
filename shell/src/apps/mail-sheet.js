@@ -68,6 +68,18 @@ export function pageOfDraft(html, pictures) {
   return isRich(page) ? page : undefined;
 }
 
+/**
+ * What another person wrote, below `opening`, with its bold words, lists, links and pictures, or
+ * undefined when it is only text or too long. Its colors stay out: they were chosen for its own
+ * paper, and here they could hide words.
+ */
+export function pageWithOriginal(opening, html, pictures, { isAnswer }) {
+  const page = cleanPage(bodyOf(html), { outside: true, pictures, colors: false });
+  if (!isRich(page) || page.length > MOST_LETTERS) return undefined;
+  const original = isAnswer ? cleanPage(bodyOf(`<blockquote>${page}</blockquote>`)) : page;
+  return pageOfText(opening.replace(/\n$/, '')) + original;
+}
+
 /** A draft with the signature `now` in the place of the one of `before`. */
 export function withSignature(draft, now, before) {
   const text = signed(draft.text, now, before);
@@ -77,8 +89,10 @@ export function withSignature(draft, now, before) {
     return block && canonical(block.replace(/^\n/, ''));
   };
   const [old, next] = [part(before), part(now)];
-  const html =
-    old && draft.html.includes(old) ? draft.html.replace(old, () => next) : draft.html + next;
+  const has = old && draft.html.includes(old);
+  // An answer begins with two empty lines, and what the other person wrote comes after them.
+  const first = draft.html.startsWith(pageOfText('\n')) ? next + draft.html : draft.html + next;
+  const html = has ? draft.html.replace(old, () => next) : first;
   return { ...draft, text, html };
 }
 

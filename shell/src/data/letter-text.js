@@ -18,6 +18,15 @@ const BLOCKS = {
 const DROPPED =
   /^(SCRIPT|STYLE|HEAD|TITLE|TEMPLATE|IFRAME|OBJECT|SVG|MATH|SELECT|TEXTAREA|BUTTON)$/i;
 
+/**
+ * Words that a page does not show, such as the lines that a list only shows before a letter is
+ * opened. Without the style they would stand there.
+ */
+const HIDDEN =
+  /(?:^|;)\s*(?:display:\s*none|visibility:\s*hidden|opacity:\s*0(?:\.0+)?|font-size:\s*0(?:\.0+)?(?:px|pt|em|%)?|max-height:\s*0(?:px)?)\s*(?:!important\s*)?(?:;|$)/i;
+const isHidden = (node) =>
+  HIDDEN.test(node.getAttribute?.('style') ?? '') || node.getAttribute?.('hidden') != null;
+
 const COLOR = /^(#[0-9a-f]{3,8}|rgba?\([\d\s.,%/]+\)|[a-z]{3,20})$/i;
 const STYLES = {
   color: COLOR,
@@ -102,6 +111,7 @@ export function cleanPage(root, { outside = false, pictures = {}, colors = true 
     if (node.nodeType === 3) return textIn(node, about);
     if (node.nodeType !== 1 || DROPPED.test(nodeName)) return '';
     if (nodeName === 'BR') return '<br>';
+    if (outside && isHidden(node)) return '';
     if (nodeName === 'IMG') return picture(node);
     const block = BLOCKS[nodeName];
     if (nodeName === 'A') return link(node, about);

@@ -114,6 +114,16 @@ test('a copied page becomes lines', () => {
   );
 });
 
+test('what a page hides does not appear', () => {
+  assert.equal(
+    outside(
+      '<div style="display:none;max-height:0">Preview</div><p style="opacity: 0.9">Hello</p>',
+    ),
+    '<div>Hello</div>',
+  );
+  assert.equal(outside('<span style="color:red; font-size:0px">x</span>a'), '<div>a</div>');
+});
+
 test('lists and quotes are read as text too', () => {
   const html =
     '<div>Dear</div><ul><li>one</li><li>two<ul><li>in</li></ul></li><ul><li>deep</li></ul></ul><ol><li>a</li><li><div>b</div></li></ol><blockquote><div>said</div><div><br></div><div>more</div></blockquote><div>End</div>';
