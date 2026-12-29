@@ -47,12 +47,14 @@ Red, yellow and green, round, on the left, in every window. Each kind of app get
 | Brave, web apps, Qt, SDL, Java, most of Electron, Wine | labwc             | `usr/share/themes/Universal-OS*/labwc` in the image      |
 | GTK 3 and 4, also from Flathub                         | The app           | `usr/share/universal-os/gtk`, copied by `frames.rs`      |
 | Android                                                | Android           | `image/android-frames`, an overlay over its own drawings |
+| Electron that places its own, such as Claude           | The app           | `usr/share/universal-os/signs`, given by `frames.rs`     |
 
 All of them have circles of 14 points with 23 points from one to the next, the same three colors, and gray circles in a window that is not in front. `windows.css` is the original: after a change there, change the others too.
 
 - labwc shows the sign only on the button under the pointer. In our own windows and in GTK 4 all three appear together.
 - The style for GTK goes to `~/.config/gtk-3.0/gtk.css` and `gtk-4.0`. A file of the user in its place is never touched. Apps from Flathub are allowed to read these two folders for it.
 - The overlay for Android is a small app without code, `frames.apk`. After a change in `image/android-frames`, run `build.sh` there and commit both. It counts only for Android 13, the version that Waydroid brings. With another one, Android keeps its own buttons until the overlay was tried there and has the new number in `AndroidManifest.xml`.
+- Electron takes the buttons it places itself from the icon theme. Only programs made with Electron get ours, because elsewhere the same sign closes a tab or a search. They have 37 points from one to the next and a gray ring, and they keep their colors in the back. The dots are lines with round ends, as GTK gives a color of its own to everything that is filled.
 - Some apps paint a whole bar of their own. VS Code and Obsidian have a setting for the bar of the system, and `frames.rs` turns it on when they are installed. Telegram and Firefox have one too, but keep it where only they can change it: "Use system window frame" and "Title Bar". Discord has none.
 
 ## Color

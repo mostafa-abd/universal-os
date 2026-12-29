@@ -1743,7 +1743,7 @@ MAKERS = {
 }
 
 
-def our_buttons(path):
+def our_buttons(path, apart=23):
     """Where red, yellow and green stand side by side, as the title bars of the system have them."""
     colors = [(255, 95, 87), (254, 188, 46), (40, 200, 64)]
     near = lambda dot, color: all(abs(one - other) < 26 for one, other in zip(dot, color))
@@ -1751,10 +1751,15 @@ def our_buttons(path):
         image = image.convert('RGB')
         found = []
         for y in range(30, image.height - 90, 2):
-            for x in range(0, image.width - 60, 2):
-                if near(image.getpixel((x, y)), colors[0]) and all(any(near(image.getpixel((x + step + more, y)), color) for more in range(-6, 7, 2)) for step, color in ((23, colors[1]), (46, colors[2]))):
+            for x in range(0, image.width - 2 * apart - 14, 2):
+                if near(image.getpixel((x, y)), colors[0]) and all(any(near(image.getpixel((x + step + more, y)), color) for more in range(-6, 7, 2)) for step, color in ((apart, colors[1]), (2 * apart, colors[2]))):
                     found.append((x, y))
     return [place for i, place in enumerate(found) if all(abs(place[0] - x) + abs(place[1] - y) > 30 for x, y in found[:i])]
+
+
+# How far the buttons are from each other where the program places them itself. Antigravity draws
+# signs of its own as a part of its page, and nothing outside can change them.
+PLACED_BY_THEM = {'com.anthropic.Claude': 37, 'antigravity-app': None}
 
 
 def makers(machine):
@@ -1777,6 +1782,10 @@ def makers(machine):
     print(json.dumps(apps, indent=1))
     names = [app['name'] for app in apps]
     check('every program is there, and only once', len(names) == len(set(names)) == len(MAKERS), names)
+    # A sign-in in the browser comes back through such a link. Nobody has started the program yet.
+    for ask in ('xdg-mime query default x-scheme-handler/claude', 'gio mime x-scheme-handler/claude'):
+        said = machine.user(f'{ask} 2>&1 || true')
+        check(f'a link finds its program: {ask.split()[0]}', 'com.anthropic.Claude.desktop' in said, said)
     for app in apps:
         name = app['entry'].removeprefix('entry-')
         said = machine.page(f"return call('apps.launch', '{app['entry']}').then(() => 'started', ({{ message }}) => message)", 60)
@@ -1785,7 +1794,12 @@ def makers(machine):
         print(f'  {name}: {said}; {shown}')
         machine.shot(f'maker-{name}')
         time.sleep(1)
-        check(f'{app["name"]} has our three buttons, once', len(our_buttons(f'{machine.folder}/maker-{name}.png')) == 1, our_buttons(f'{machine.folder}/maker-{name}.png'))
+        apart = PLACED_BY_THEM.get(name, 23)
+        if apart:
+            found = our_buttons(f'{machine.folder}/maker-{name}.png', apart)
+            check(f'{app["name"]} has our three buttons, once', len(found) == 1, found)
+        else:
+            check(f'{app["name"]} opens its window', len(shown) == 1, shown)
         machine.page("for (const { id } of await call('windows.list')) await call('windows.act', id, 'close').catch(() => {}); await wait(3000)")
         machine.page(f"await call('apps.end', '{app['entry']}').catch(() => {{}}); await wait(2000)")
         machine.shot(f'maker-{name}-closed')

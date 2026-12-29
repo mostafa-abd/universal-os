@@ -153,7 +153,7 @@ pub fn act(id: &str, action: &str) -> Answer<Value> {
             crate::other_apps::before(entry)?;
             let one = all.into_iter().find(|one| one.id == action).ok_or("The app no longer offers this")?;
             let args: Vec<&str> = one.line[1..].iter().map(String::as_str).collect();
-            start(&one.line[0], &args)?;
+            crate::run::start_with(&one.line[0], &args, &crate::other_apps::words_of(entry))?;
         }
     }
     Ok(Value::Null)

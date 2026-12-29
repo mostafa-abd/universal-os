@@ -5,9 +5,10 @@
 use crate::app_files;
 use crate::entries::{self, Entry};
 use crate::files::home;
+use crate::frames;
 use crate::moving::browsers;
 use crate::owner;
-use crate::run::{run, start, Answer};
+use crate::run::{run, start_with, Answer};
 use crate::socket;
 use crate::traces;
 use serde_json::{json, Value};
@@ -117,8 +118,20 @@ pub fn before(entry: &Entry) -> Answer<()> {
 
 pub fn launch(app: &str) -> Answer<Value> {
     let entry = find(app)?;
-    before(&entry)?;
-    start("gio", &["launch", &entry.file.to_string_lossy()]).map(|()| Value::Null)
+    open(&entry, &[]).map(|()| Value::Null)
+}
+
+/// Starts it with these files or addresses.
+pub fn open(entry: &Entry, targets: &[&str]) -> Answer<()> {
+    before(entry)?;
+    let file = entry.file.to_string_lossy();
+    // It fills in the line of the entry, also for apps that are started through D-Bus.
+    start_with("gio", &[&["launch", &file], targets].concat(), &words_of(entry))
+}
+
+/// What its environment says besides the usual.
+pub fn words_of(entry: &Entry) -> Vec<(&'static str, String)> {
+    if entry.is_foreign() { frames::words_for(path_of(entry).as_deref()) } else { Vec::new() }
 }
 
 /// Ends it at once with all its helpers. What was not saved is lost.
