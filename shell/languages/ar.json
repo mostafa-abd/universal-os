@@ -4361,8 +4361,6 @@
     "Open KDE Connect on the other device": "افتح KDE Connect على الجهاز الآخر",
     "Open LocalSend on the other device. It is free, for iPhone, Android, Windows, Mac and Linux, and linking is not required. Another Universal OS appears here while its page “Nearby” is open.": "افتح LocalSend على الجهاز الآخر. إنه مجاني على iPhone وأندرويد وWindows وMac وLinux، ولا حاجة لربط أي شيء. يظهر جهاز Universal OS آخر هنا ما دامت صفحته “بالقرب” مفتوحة.",
     "Open Location…": "فتح موقع…",
-    "Open Mail": "فتح البريد",
-    "Open Mail and add your account.": "افتح «البريد» وأضف حسابك.",
     "Open Maps": "فتح الخرائط",
     "Open Maps, search for the place and choose Directions.": "افتح «الخرائط»، وابحث عن المكان واختر «الاتجاهات».",
     "Open Music": "فتح الموسيقى",
@@ -6882,7 +6880,6 @@
     "The two PINs do not match.": "رمزا PIN غير متطابقين.",
     "The two PINs do not match. Try again": "رمزا PIN غير متطابقين. حاول مجددًا",
     "The two passwords are not the same.": "كلمتا السر غير متطابقتين.",
-    "The uos Store no longer has this app": "لم يعد هذا التطبيق في متجر uos",
     "The update could not be downloaded ({t})": "تعذّر تنزيل التحديث ({})",
     "The update could not be finished ({}). After a restart, the previous version runs again": "تعذّر إكمال التحديث ({}). بعد إعادة التشغيل يعمل الإصدار السابق مجددًا",
     "The update could not be installed ({}). Nothing was changed": "تعذّر تثبيت التحديث ({}). لم يتغير شيء",
@@ -8105,7 +8102,6 @@
     "What apps report, at the top of the screen and in Notification Center.": "ما تخبرك به التطبيقات، في أعلى الشاشة وفي مركز الإشعارات.",
     "The downloaded file is not signed by Flathub, so it was not installed": "ما وصل لا يحمل توقيع Flathub، لذا لم يُثبّت",
     "The downloaded file is not the verified F-Droid, so it was not installed": "ما وصل ليس نسخة F-Droid التي فُحصت، لذا لم تُثبّت",
-    "The downloaded file is not the file that the uos Store lists, so it was not installed": "ما وصل ليس الملف المذكور في متجر uos، لذا لم يُثبّت",
     "The downloaded file is not as expected": "ما وصل ليس كما هو متوقع",
     "What did you do, and what happened?": "ماذا فعلت، وماذا رأيت؟",
     "What do you want to do?": "ماذا تريد أن تفعل؟",
@@ -10634,6 +10630,12 @@
     "No Highlight": "بلا تمييز",
     "This is no address of a page or for mail.": "هذا ليس عنوان صفحة ولا عنوان بريد.",
     "The pictures in this message are too large. Attach this one as a file.": "صور هذه الرسالة كبيرة جدًا. أرفق هذه الصورة بوصفها ملفًا.",
-    "The pictures in this message are too large": "صور هذه الرسالة كبيرة جدًا"
+    "The pictures in this message are too large": "صور هذه الرسالة كبيرة جدًا",
+    "u store no longer has this app": "لم يعد هذا التطبيق في u store",
+    "The downloaded file is not the file that u store lists, so it was not installed": "الملف الذي وصل ليس الملف المذكور في u store، لذا لم يُثبّت",
+    "Open umails and add your account.": "افتح umails وأضف حسابك.",
+    "Open umails": "فتح umails",
+    "umails": "umails",
+    "u store": "u store"
   }
 }

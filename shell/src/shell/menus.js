@@ -35,7 +35,7 @@ const system = () =>
   item('About This Computer', 'window:open', 'about', { icon: 'laptop' }) +
   line +
   item('System Settings…', 'window:open', 'settings', { icon: 'cog' }) +
-  item('Store', 'window:open', 'store', { icon: 'bag' }) +
+  item('u store', 'window:open', 'store', { icon: 'bag' }) +
   line +
   submenu('Recent Items', recentItems(), { disabled: !recent.length }) +
   line +

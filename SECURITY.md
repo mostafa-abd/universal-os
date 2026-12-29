@@ -18,7 +18,7 @@ Known limits of Windows programs, which run in a space of their own and do not s
 - They can always use the network.
 - A program from the Microsoft Store or winget runs only when its file has the checksum of the list. The list of winget comes over HTTPS from Microsoft. Its own signature is not checked.
 
-The uos Store is a list in this repository, which every computer reads over HTTPS once a day. It can only name apps of Flathub, websites, and files of releases on GitHub with size and SHA-256, and the bridge checks each entry again. The list itself is not signed yet. Until it is, whoever can write to the main branch can also offer another file to everybody, but nothing is installed before the user presses Get.
+u store is a list in this repository, which every computer reads over HTTPS once a day. It can only name apps of Flathub, websites, and files of releases on GitHub with size and SHA-256, and the bridge checks each entry again. The list itself is not signed yet. Until it is, whoever can write to the main branch can also offer another file to everybody, but nothing is installed before the user presses Get.
 
 Known limits of Android apps. Until the user sets up Android, nothing of it runs:
 

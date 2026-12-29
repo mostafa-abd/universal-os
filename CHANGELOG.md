@@ -34,7 +34,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Any picture of yours as the wallpaper, from Photos or Files.
 - Several files at once in Files and on the desktop: choose them with Ctrl, Shift, a box or Select All, then copy, move, duplicate, tag, delete or put them back together.
 - Files can be dragged to folders, the sidebar, the desktop and the Trash. With Ctrl they are copied.
-- Mail with real accounts (IMAP and SMTP), for every provider that offers them and for addresses of your own domain:
+- **umails**, a program for mail with real accounts (IMAP and SMTP), for every provider that offers them and for addresses of your own domain:
   - One inbox for all accounts, conversations, folders and labels, Flagged, Junk and Trash, and Snooze for messages that come back later.
   - Several messages at once, and Undo after moving, deleting and sending.
   - Search by sender, subject, date and files, filters that sort by themselves, blocked senders and automatic replies.
@@ -58,7 +58,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - New versions of Universal OS itself can reach installed systems as a signed package, in the same update as Debian. If one of the two servers fails, the other part still arrives, and System Settings says what is missing. The first signed release is not out yet, and systems installed from earlier images have to be installed again.
 - Settings and About show the version that is installed.
 - Less glass from the start on computers with two processor cores and no usable graphics card.
-- **Stores.** One Store with a place for each system: the uos Store, Linux apps, Google Play, the Microsoft Store, the App Store and web apps. Search in one or in all, see size, rights and pictures of an app, and find what is installed, what has an update and your favourites.
+- **u store.** One store with a place for each system: chosen apps and our own, Linux apps, Google Play, the Microsoft Store, the App Store and web apps. Search in one or in all, see size, rights and pictures of an app, and find what is installed, what has an update and your favourites.
 - Programs from winget and the Microsoft Store install without questions, after their checksum is compared. Google Play is set up in three guided steps. Not tried with a real Google account yet.
 - The Store looks at the free space before it loads an app, and explains errors in plain words. Apps are opened in a test every week, and the Store shows the result.
 - **Keys and mouse.** Every shortcut can be changed or turned off, and keys of your own open an app, a file, a folder or a website. All keyboard layouts of Linux, with the current one in the menu bar. Single keys and the extra buttons of a mouse can do something else. New keys go back after 15 seconds unless you keep them.

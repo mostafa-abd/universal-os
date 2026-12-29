@@ -12,7 +12,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 /// The programs of the desktop, which leave notes, see crash.rs.
 const PROGRAMS: [(&str, &str); 6] = [
     ("desktop", "The desktop"), ("lock", "The screen lock"), ("overlay", "The notifications on the screen"),
-    ("mail", "Mail"), ("phone", "Phone"), ("player", "Player"),
+    ("mail", "umails"), ("phone", "Phone"), ("player", "Player"),
 ];
 const DAYS: u32 = 14;
 const LINES: usize = 40;
@@ -190,7 +190,7 @@ mod tests {
         let note = json!({ "program": "mail", "time": 1_798_239_375, "what": "src/mail/x.rs:5:1: no letter of mona", "version": "0.1.0" });
         let log = "[12:12:1226/010203.1:ERROR:x.cc(1)] https://example.com\nReading /home/mona/a.txt\n\nWaiting\nWaiting\nWaiting\nDone\n";
         let text = write("mail", Some(&note), &about(), log, &known);
-        let expected = "Stopped unexpectedly: Mail\nWhen: 2026-12-25 22:56 UTC\nReason: src/mail/x.rs:5:1: no letter of [user]\nVersion at that time: 0.1.0\nVersion: 0.2.0\n\
+        let expected = "Stopped unexpectedly: umails\nWhen: 2026-12-25 22:56 UTC\nReason: src/mail/x.rs:5:1: no letter of [user]\nVersion at that time: 0.1.0\nVersion: 0.2.0\n\
             Base: Debian GNU/Linux 13 (trixie), Linux 6.12.57+deb13-amd64\nComputer: LENOVO 20XW004QUS\nProcessor: Intel(R) Core(TM) i5, 4 cores\nMemory: 3.7 GB\n\
             Graphics: hardware\nSystem: installed on the disk\n\nLast messages:\n```\nReading [path]\nWaiting (3 times)\nDone\n```";
         assert_eq!(text, expected);

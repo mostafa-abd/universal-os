@@ -4,8 +4,8 @@ The Store says "Works" only about apps that were really installed and started. T
 
 ## What is tested
 
-- The Linux apps of the uos Store, and the 60 most popular apps of Flathub.
-- The web apps of the uos Store and of [`stores/web-apps.js`](../stores/web-apps.js), in a window of the Browser.
+- The Linux apps of u store, and the 60 most popular apps of Flathub.
+- The web apps of u store and of [`stores/web-apps.js`](../stores/web-apps.js), in a window of the Browser.
 - Known Windows programs from [`stores/windows-apps.js`](../stores/windows-apps.js). The bridge loads and installs them through Wine, with the same code as on Universal OS.
 
 ## How

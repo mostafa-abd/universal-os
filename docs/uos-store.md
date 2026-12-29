@@ -1,6 +1,6 @@
-# Publish your app in the uos Store
+# Publish your app in u store
 
-The uos Store is the shop window of this project: our own apps, and good free apps that somebody tried and chose. It is one file in this repository, [`stores/uos/index.json`](../stores/uos/index.json). Every computer with Universal OS reads the newest version of it from here once a day, so an app appears without an update of the system.
+u store is the shop window of this project: our own apps, and good free apps that somebody tried and chose. It is one file in this repository, [`stores/uos/index.json`](../stores/uos/index.json). Every computer with Universal OS reads the newest version of it from here once a day, so an app appears without an update of the system.
 
 Everybody can propose an app, also one that somebody else makes.
 
@@ -99,4 +99,4 @@ An app leaves when it stops working, changes for the worse, or its maker asks fo
 - A bundle is a file of a release at GitHub. The bridge loads at most as much as `size` says, compares the SHA-256, and only then gives it to Flatpak. Without a matching checksum nothing is unpacked and nothing runs.
 - Apps run in the sandbox of Flatpak, as the user, never as root.
 
-**Not there yet: a signature of the index.** Whoever can write to the branch `main` of this repository can change what the uos Store offers. The keys for updates do not exist yet ([releasing](releasing.md)). When they do, the index gets a signature of that key as `index.json.asc`, and a computer that knows the key refuses an index without it. Until then the protection is the account on GitHub, HTTPS, and the review of every pull request.
+**Not there yet: a signature of the index.** Whoever can write to the branch `main` of this repository can change what u store offers. The keys for updates do not exist yet ([releasing](releasing.md)). When they do, the index gets a signature of that key as `index.json.asc`, and a computer that knows the key refuses an index without it. Until then the protection is the account on GitHub, HTTPS, and the review of every pull request.

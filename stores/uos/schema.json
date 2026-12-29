@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "The catalogue of the uos Store",
+  "title": "The catalogue of the u store",
   "description": "stores/uos/index.json. It is made by `npm run store` from one file for each app, so change those: stores/uos/apps/<id>.json, or store-entry.json in the folder of an app that is made here. docs/uos-store.md explains every line.",
   "type": "object",
   "required": ["version", "apps"],
@@ -27,7 +27,7 @@
       "properties": {
         "$schema": { "type": "string" },
         "id": {
-          "description": "Its name in the uos Store, the same as the name of its file in stores/uos/apps.",
+          "description": "Its name in the u store, the same as the name of its file in stores/uos/apps.",
           "type": "string",
           "pattern": "^[a-z0-9][a-z0-9-]{1,39}$"
         },
@@ -198,7 +198,7 @@
             }
           }
         },
-        "featured": { "description": "Shown big at the top of the uos Store.", "type": "boolean" }
+        "featured": { "description": "Shown big at the top of the u store.", "type": "boolean" }
       }
     },
     "flatpak": {
