@@ -782,18 +782,29 @@ async function lookForEarlier() {
   goTo('already');
 }
 
+const startsAlone = Boolean(system) && !installed;
+let tellOpen = () => {};
+/** When the first picture is complete: at once, or as soon as the installation is in front. */
+export const whenSetupIsOpen = startsAlone
+  ? new Promise((resolve) => (tellOpen = resolve))
+  : Promise.resolve();
+
 /**
  * The start from the medium leads straight to the installation, without the desktop. Whoever wants to
  * try the system first is not asked again. An installation that goes on already is shown as it is:
  * its news come one after the other, and the answer to `follow` only at its end.
  */
-export async function welcome() {
-  if (prefs.wasWelcomed) return follow();
+export async function welcome(onOpen = () => {}) {
+  if (prefs.wasWelcomed) {
+    onOpen();
+    return follow();
+  }
   state.isAlone = true;
   setAlone(true);
   const end = follow();
   await Promise.race([end, wait(1200)]);
   runAction('window:open', 'setup');
+  onOpen();
   lookForEarlier();
   return end;
 }
@@ -881,7 +892,7 @@ export const setup = {
     });
     initMove(draw, chosenDisk, loadDisks);
     document.addEventListener('input', onInput);
-    if (!system || installed) return;
+    if (!startsAlone) return;
     onSystem('install', onWork);
     onLayout(() => state.isAlone && draw());
     onStatus(() => {
@@ -890,6 +901,6 @@ export const setup = {
       draw();
       lookAtCost();
     });
-    welcome();
+    welcome(tellOpen);
   },
 };

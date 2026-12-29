@@ -44,6 +44,7 @@ etc/systemd/system usr/lib/systemd/system
 etc/systemd/user usr/lib/systemd/user
 etc/systemd/journald.conf.d usr/lib/systemd/journald.conf.d
 etc/systemd/logind.conf.d usr/lib/systemd/logind.conf.d
+etc/systemd/system.conf.d usr/lib/systemd/system.conf.d
 etc/systemd/resolved.conf.d usr/lib/systemd/resolved.conf.d
 etc/systemd/oomd.conf.d usr/lib/systemd/oomd.conf.d
 etc/systemd/zram-generator.conf.d usr/lib/systemd/zram-generator.conf.d

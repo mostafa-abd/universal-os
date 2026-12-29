@@ -6,6 +6,7 @@ import { prefs, reducedMotion } from '../core/prefs.js';
 import { snapshot } from '../core/snapshot.js';
 import { appName } from '../data/apps.js';
 import { appOf, systemApps } from '../data/system-apps.js';
+import { isAlone } from './alone.js';
 import { playGenie } from './genie.js';
 import { drawScene, stride } from './scene.js';
 import {
@@ -453,7 +454,8 @@ function openOwnWindow(id) {
   $('#windows').append(element);
   renderWindow(id);
   focusWindow(id);
-  if (!reducedMotion()) {
+  // The installation after the start from a medium is all there is, so it does not come from anywhere.
+  if (!reducedMotion() && !isAlone()) {
     // Two animations: while opacity runs, the browser cannot blur behind the sidebar.
     element.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 110 });
     element.animate([{ scale: 0.86 }, { scale: 1 }], timings.window);

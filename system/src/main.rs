@@ -49,6 +49,7 @@ mod code_editor;
 mod contacts;
 mod correct;
 mod crash;
+mod curtain;
 mod ddc;
 mod defaults;
 mod device;
@@ -265,6 +266,10 @@ impl System {
             "power.sleep" => sleep(),
             "paste" => {
                 self.browser.paste();
+                Ok(Value::Null)
+            }
+            "page.shown" => {
+                curtain::open();
                 Ok(Value::Null)
             }
             "page.again" => {
@@ -1052,6 +1057,7 @@ fn main() {
         }
     };
 
+    curtain::close();
     run::catch_apps(rest::scopes::catch);
     let options: Vec<_> = args.collect();
     profile::prepare(&options);

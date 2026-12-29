@@ -202,7 +202,7 @@ pub fn gate(name: &str) -> Gate {
         // Nothing waits: a power cut can come on a locked screen too.
         _ if name.starts_with("saved.") => Gate::Open,
         // The page that comes knows whether the screen is locked.
-        "page.again" => Gate::Open,
+        "page.again" | "page.shown" => Gate::Open,
         // The words of a language, also for the lock.
         "region.language" => Gate::Open,
         // Apps go on telling something, and the page keeps it for later.

@@ -2,10 +2,12 @@ import { listenForActions } from './core/actions.js';
 import { holdUntil, initLanguage } from './core/language.js';
 import { publishTimings } from './core/motion.js';
 import { onPrefChange, prefs, setPref } from './core/prefs.js';
+import { call, system } from './core/system.js';
 import { ownPrefs } from './data/own-prefs.js';
 import { resetSnapshots } from './core/snapshot.js';
 import { $ } from './core/dom.js';
 import { initApps, renderApp } from './apps/index.js';
+import { whenSetupIsOpen } from './apps/setup.js';
 import { initFilesForApps } from './apps/files-for-apps.js';
 import { announceEvents } from './apps/calendar.js';
 import { dropKind } from './apps/file-drag.js';
@@ -340,4 +342,17 @@ startOwnWallpaper();
 updateClock();
 (globalThis.requestIdleCallback ?? setTimeout)(prepareThumbnails, { timeout: 4000 });
 document.body.classList.add('ready');
+/** Until the next picture is on the screen. */
+const drawn = () =>
+  new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+
+/** The system holds a black curtain in front of the desktop until all of it is there, also its letters. */
+async function openCurtain() {
+  await whenSetupIsOpen;
+  await drawn();
+  await Promise.race([document.fonts.ready, new Promise((resolve) => setTimeout(resolve, 3000))]);
+  await drawn();
+  await call('page.shown');
+}
+if (system) openCurtain().catch(() => {});
 initPower(lock);
