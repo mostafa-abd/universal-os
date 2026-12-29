@@ -1734,7 +1734,64 @@ def mouse_buttons(machine):
     machine.close_all()
 
 
-PARTS = [try_or_install, every_page, every_app, show_desktop, small_pictures, files, comes_back, tags, share, disk_image, notes, tabs, terminal, drawing, music, automations, words, spelling, sound_check, emoji, right_click, mouse_buttons, services, airplane, activity, reach, chats, files_of_apps, unknown_programs, arabic, locked, reports, robot, robot_arabic, long_running, little_memory, full_memory, pdf, office_print]
+PARTS = [try_or_install, every_page, every_app, show_desktop, small_pictures, files, comes_back, tags, share, disk_image, notes, tabs, terminal, drawing, music, automations, words, spelling, sound_check, emoji, right_click, mouse_buttons, makers, services, airplane, activity, reach, chats, files_of_apps, unknown_programs, arabic, locked, reports, robot, robot_arabic, long_running, little_memory, full_memory, pdf, office_print]
+
+
+# The packages of their makers, with the place of the key, and the words in the title of the first window.
+MAKERS = {
+    'chrome': ('google-chrome-stable', 'https://dl.google.com/linux/linux_signing_key.pub'),
+    'edge': ('microsoft-edge-stable', 'https://packages.microsoft.com/keys/microsoft.asc'),
+    'claude': ('claude-desktop', 'https://downloads.claude.ai/claude-desktop/key.asc'),
+    'antigravity': ('antigravity-app', 'https://us-central1-apt.pkg.dev/doc/repo-signing-key.gpg'),
+}
+
+
+def our_buttons(path):
+    """Where red, yellow and green stand side by side, as the title bars of the system have them."""
+    colors = [(255, 95, 87), (254, 188, 46), (40, 200, 64)]
+    near = lambda dot, color: all(abs(one - other) < 26 for one, other in zip(dot, color))
+    with Image.open(path) as image:
+        image = image.convert('RGB')
+        found = []
+        for y in range(30, image.height - 90, 2):
+            for x in range(0, image.width - 60, 2):
+                if near(image.getpixel((x, y)), colors[0]) and all(any(near(image.getpixel((x + step + more, y)), color) for more in range(-6, 7, 2)) for step, color in ((23, colors[1]), (46, colors[2]))):
+                    found.append((x, y))
+    return [place for i, place in enumerate(found) if all(abs(place[0] - x) + abs(place[1] - y) > 30 for x, y in found[:i])]
+
+
+def makers(machine):
+    """Programs from their own makers: they are apps like all others, with our three buttons, and only once."""
+    # The live system lies in memory, and these programs are large.
+    machine.run('''modprobe overlay; mkfs.ext4 -q /dev/disk/by-id/virtio-trial; mkdir -p /mnt/large; mount /dev/disk/by-id/virtio-trial /mnt/large
+        for place in opt usr var/cache/apt var/lib/apt; do
+          mkdir -p /$place /mnt/large/new/$place /mnt/large/work/$place
+          mount -t overlay -o lowerdir=/$place,upperdir=/mnt/large/new/$place,workdir=/mnt/large/work/$place overlay /$place
+        done''')
+    for name, (package, key) in MAKERS.items():
+        machine.run(f'''set -e
+          mkdir -p /etc/universal-os /mnt/large/lists; curl -fsSL '{key}' | gpg --dearmor --yes -o /etc/universal-os/{name}.gpg
+          cat /usr/share/universal-os/{name}.sources > /mnt/large/lists/{name}.sources''', 90)
+    machine.run('cp /mnt/large/lists/*.sources /etc/apt/sources.list.d/; apt-get update -q', 240)
+    for name, (package, _) in MAKERS.items():
+        machine.run(f'DEBIAN_FRONTEND=noninteractive apt-get install -qy --no-install-recommends {package} && apt-get clean', 600)
+        print(machine.run(f"dpkg -L {package} | grep -E '/applications/|bin/' || true"))
+    apps = machine.page("await wait(3000); return (await call('apps.list')).filter(({ entry }) => entry?.startsWith('entry-')).map(({ entry, name, windows }) => ({ entry, name, windows }))", 60)
+    print(json.dumps(apps, indent=1))
+    names = [app['name'] for app in apps]
+    check('every program is there, and only once', len(names) == len(set(names)) == len(MAKERS), names)
+    for app in apps:
+        name = app['entry'].removeprefix('entry-')
+        said = machine.page(f"return call('apps.launch', '{app['entry']}').then(() => 'started', ({{ message }}) => message)", 60)
+        time.sleep(25)
+        shown = machine.page("return call('windows.list')")
+        print(f'  {name}: {said}; {shown}')
+        machine.shot(f'maker-{name}')
+        time.sleep(1)
+        check(f'{app["name"]} has our three buttons, once', len(our_buttons(f'{machine.folder}/maker-{name}.png')) == 1, our_buttons(f'{machine.folder}/maker-{name}.png'))
+        machine.page("for (const { id } of await call('windows.list')) await call('windows.act', id, 'close').catch(() => {}); await wait(3000)")
+        machine.page(f"await call('apps.end', '{app['entry']}').catch(() => {{}}); await wait(2000)")
+        machine.shot(f'maker-{name}-closed')
 
 
 def why(machine):
@@ -1758,7 +1815,7 @@ def main():
         os.makedirs(folder, exist_ok=True)
     shutil.copy('/usr/share/OVMF/OVMF_VARS_4M.ms.fd', f'{work}/vars.fd')
     with open(f'{work}/disk.raw', 'wb') as disk:
-        disk.truncate(1 << 30)
+        disk.truncate((12 if 'makers' in wanted else 1) << 30)
     with Machine(work, results, iso) as machine:
         machine.wait_for_agent()
         saver.wait_for_desktop(machine)
