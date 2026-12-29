@@ -1,6 +1,6 @@
 //! The computer itself: power, battery, brightness, networks, Bluetooth and time.
 
-use crate::{ddc, pairing};
+use crate::{ddc, owner, pairing};
 use crate::files::home;
 use crate::run::{run, Answer};
 use crate::sound;
@@ -100,6 +100,18 @@ fn read_the_end() {
     }
 }
 
+/// Whoever finishes the end without the medium is in memory before the screen turns black.
+pub fn prepare_end(what: &str) -> Answer<Value> {
+    if !matches!(what, "off" | "restart") {
+        return Err("Unknown request".into());
+    }
+    if is_live() {
+        read_the_end();
+        owner::ask_installer("leave", Some(&json!({ "what": what })))?;
+    }
+    Ok(Value::Null)
+}
+
 pub fn power(what: &str) -> Answer<Value> {
     let command = match what {
         "off" => "poweroff",
@@ -107,10 +119,18 @@ pub fn power(what: &str) -> Answer<Value> {
         "sleep" => "suspend",
         _ => return Err("Unknown request".into()),
     };
-    if what != "sleep" && is_live() {
-        read_the_end();
+    let ends = what != "sleep" && is_live();
+    if ends {
+        // The usual end works without it, as long as the medium is there.
+        if let Err(error) = prepare_end(what) {
+            eprintln!("The end is not prepared: {error}");
+        }
     }
-    run("systemctl", &[command], 20).map(|_| Value::Null)
+    let done = run("systemctl", &[command], 20).map(|_| Value::Null);
+    if ends && done.is_err() {
+        let _ = owner::ask_installer("leave", None);
+    }
+    done
 }
 
 pub fn battery() -> Value {

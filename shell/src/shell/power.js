@@ -79,8 +79,18 @@ async function paintBlack(black) {
   await fade(screen, 0, 1, 600);
 }
 
+/**
+ * People take the medium of the live system away as soon as the screen is black. Until then the
+ * system has everything in memory that it needs to finish without it.
+ */
+const prepareEnd = (what) =>
+  knownFacts()?.live && what !== 'sleep'
+    ? Promise.race([call('power.prepare', what).catch(() => {}), wait(15_000)])
+    : null;
+
 /** Asks the computer itself. When it refuses, the desktop comes back and says why. */
 async function ask(what, title) {
+  await prepareEnd(what);
   await goDark();
   try {
     await saveAll();

@@ -6,11 +6,11 @@ ConditionKernelCommandLine=boot=live
 # Nothing ends it on the way, and the last steps wait until it is in memory.
 DefaultDependencies=no
 Before=shutdown.target
+SurviveFinalKillSignal=yes
 
 [Service]
 Type=notify
 ExecStart=/usr/libexec/universal-os/installer leave off
-SurviveFinalKillSignal=yes
 TimeoutStartSec=10
 LimitMEMLOCK=infinity
 

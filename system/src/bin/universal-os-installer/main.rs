@@ -12,6 +12,8 @@
 //! { "ask": "back" }   puts Windows back as it was, on the disk that is named as for "look"
 //! { "ask": "skip" }   ends the download of updates. They come after the first start instead.
 //!
+//! { "ask": "leave", "what": "restart" or "off" }   before the end of the live system. Without "what" it goes on.
+//!
 //! With the words "leave restart" or "leave off" it finishes the end of the live system: leave.rs.
 
 #[path = "../../asleep.rs"]
@@ -191,6 +193,7 @@ fn answer(job: &Arc<Job>, request: &Value, caller: &mut Caller) -> Answer<Value>
             swap::answer(ask, request)
         }
         Some("watch") => job.follow(caller),
+        Some("leave") => leave::prepare(request["what"].as_str()).map(|()| Value::Null),
         Some("skip") => {
             let step = job.progress.lock().unwrap().step;
             if step == "updates" {

@@ -97,6 +97,10 @@ const heard = {};
 globalThis.host.on = (event, listener) => (heard[event] ??= []).push(listener);
 const tell = (event, news) => heard[event].forEach((listener) => listener(news));
 const layer = Object.assign(new Element('layer'), { hidden: true });
+const black = Object.assign(new Element('power'), {
+  hidden: true,
+  animate: () => ({ finished: Promise.resolve() }),
+});
 class Watcher {
   observe() {}
 }
@@ -117,6 +121,7 @@ globalThis.document = {
   addEventListener: (type, listener) => (listeners[type] ??= []).push(listener),
   querySelector(selector) {
     if (selector === '#layer') return layer;
+    if (selector === '#power') return black;
     if (selector === '#layer .pair-dialog') return layer.childNodes[0];
     if (selector.startsWith('#layer > '))
       return (
@@ -205,6 +210,30 @@ test('whoever turns the computer off hears that something typed is not saved', a
   assert.doesNotMatch(ask(), /lost/);
   closeLayer();
   closeLayer();
+});
+
+test('the live system is ready to end without its medium before the screen is black', async () => {
+  const { runAction } = await import('../shell/src/core/actions.js');
+  const { loadFacts } = await import('../shell/src/shell/device.js');
+  const seen = [];
+  const refuse = (name) => () => {
+    seen.push([name, black.hidden]);
+    throw new Error('Not now');
+  };
+  for (const live of [true, false]) {
+    answers.about = () => ({ live });
+    await loadFacts();
+    answers['power.prepare'] = refuse('prepare');
+    answers['power.restart'] = refuse('restart');
+    black.hidden = true;
+    await runAction('power:restart');
+  }
+  // One that cannot be prepared ends all the same.
+  assert.deepEqual(seen, [
+    ['prepare', true],
+    ['restart', false],
+    ['restart', false],
+  ]);
 });
 
 test('only the next step of a form takes its place', () => {

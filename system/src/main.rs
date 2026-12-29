@@ -263,6 +263,7 @@ impl System {
                 device::power("off")
             }
             "power.restart" => device::power("restart"),
+            "power.prepare" => device::prepare_end(text(0)),
             "power.sleep" => sleep(),
             "paste" => {
                 self.browser.paste();
