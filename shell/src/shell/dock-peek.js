@@ -21,6 +21,7 @@ import {
   renewPicture,
   showRealWindow,
 } from './real-windows.js';
+import { currentSpace } from './spaces.js';
 import { fillPictures, pictureFrame, picturesOf } from './window-pictures.js';
 import { onWindowsChange } from './windows.js';
 
@@ -143,7 +144,14 @@ export function initDockPeek() {
   panel().addEventListener('pointerleave', onLeave);
   panel().addEventListener('keydown', onKey);
   const drawAgain = () => peekIsOpen() && draw();
-  onWindowsChange(drawAgain);
+  let space = currentSpace();
+  onWindowsChange(() => {
+    // In another space the pointer may not even be on the dock any more.
+    const moved = space !== currentSpace();
+    space = currentSpace();
+    if (moved) hide();
+    else drawAgain();
+  });
   onRealWindows(drawAgain);
   registerActions({
     'peek:show'(id) {

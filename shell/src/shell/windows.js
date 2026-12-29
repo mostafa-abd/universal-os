@@ -101,7 +101,7 @@ export function desktopArea() {
 export const trafficLights = (id, whose = 'window') => `<div class="lights">
   <button class="close" ${on(`${whose}:close`, id)} aria-label="Close"><svg viewBox="0 0 12 12"><path d="m3.300 3.300 5.400 5.400m0-5.400-5.400 5.400"/></svg></button>
   <button class="minimize" ${on(`${whose}:minimize`, id)} aria-label="Minimize"><svg viewBox="0 0 12 12"><path d="M2.600 6h6.800"/></svg></button>
-  <button class="zoom" ${on(`${whose}:zoom`, id)} aria-label="Full screen"><svg viewBox="0 0 12 12"><path class="solid" d="M3.200 7.200V3.200h4zM8.800 4.800v4h-4z"/></svg></button>
+  <button class="zoom" ${on(whose === 'real' ? 'real:zoom' : 'window:fill', id)} aria-label="${whose === 'real' ? 'Exit Full Screen' : 'Fill'}"><svg viewBox="0 0 12 12"><path class="solid" d="M3.200 7.200V3.200h4zM8.800 4.800v4h-4z"/></svg></button>
 </div>`;
 
 /** The empty frame of a window. The parts are filled in by `renderWindow`. */
@@ -727,6 +727,20 @@ function toggleFull(id) {
   });
 }
 
+/**
+ * The green button, and two clicks on the title bar: the window fills the space between the menu bar
+ * and the dock, and comes back to where it was. Out of the full screen it leads to the desktop.
+ */
+function toggleFill(id) {
+  const win = windows.get(id);
+  if (!win || win.leaving || isSmallScreen()) return;
+  if (win.full) return toggleFull(id);
+  resize(win, () => {
+    win.tile = win.tile === 'fill' ? null : 'fill';
+    focusWindow(id);
+  });
+}
+
 export function tileWindow(id, zone) {
   const win = windows.get(id);
   // A menu can still be open after its window was closed.
@@ -936,12 +950,7 @@ export function initWindows() {
   document.addEventListener('dblclick', (event) => {
     const bar = event.target.closest('.window .bar');
     if (!bar || event.target.closest('button, input')) return;
-    const id = bar.closest('.window').dataset.window;
-    const win = windows.get(id);
-    resize(win, () => {
-      win.tile = win.tile ? null : 'fill';
-      focusWindow(id);
-    });
+    toggleFill(bar.closest('.window').dataset.window);
   });
   document.addEventListener('pointerover', (event) => {
     if (event.pointerType === 'touch' || isSmallScreen()) return;
@@ -974,6 +983,7 @@ export function initWindows() {
       const [id, zone] = pair.split('=');
       tileWindow(id, zone || null);
     },
+    'window:fill': (id) => (hideTileMenu(), clearTimeout(tileTimer), toggleFill(id)),
     'window:zoom': (id) => (hideTileMenu(), clearTimeout(tileTimer), toggleFull(id)),
     'space:step': (step) => stepSpace(Number(step)),
     tile: (zone) => (hideTileMenu(), tileWindow(tileTarget, zone)),

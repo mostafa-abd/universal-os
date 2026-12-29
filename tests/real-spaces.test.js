@@ -19,17 +19,25 @@ const nearestDesktop = () => {
 
 /** The windows as they were last, and what the user sees after the next list. */
 let list = [];
+let more = {};
 const tell = (...next) => {
   const before = list;
   list = next.map((win) => ({ key: win.app, ...win }));
   const goal = assignSpaces(list, before, {
     desktop: nearestDesktop,
     stays: (win) => win.key === ownerOf(list)?.key || win.key === 'dialog',
+    ...more,
   });
   enterSpace(goal);
   return goal;
 };
 const win = (id, app, more) => ({ id, app, ...more });
+const withMore = (now, work) => {
+  more = now;
+  const goal = work();
+  more = {};
+  return goal;
+};
 const seen = () => list.filter((one) => isIn(one)).map((one) => one.id);
 
 beforeEach(() => {
@@ -110,6 +118,40 @@ test('an app that comes to the front takes the user along, old news does not', (
     full,
     'a link opened in it, for example',
   );
+});
+
+test('the window in front takes the user along to the full screen, also while the shell has the keys', () => {
+  tell(win(1, 'terminal'), win(2, 'writer'));
+  const desktop = currentSpace();
+  const goFull = () => tell(win(1, 'terminal'), win(2, 'writer', { full: true }));
+  const full = withMore({ front: 2 }, goFull);
+  assert.notEqual(full, desktop);
+  assert.deepEqual(seen(), [2]);
+  // It stays there only when it is wanted: a press on the desktop leads back, and no news follows.
+  enterSpace(desktop);
+  assert.equal(withMore({ front: 2 }, goFull), desktop);
+  // An app behind another one does not call for anybody.
+  assert.equal(
+    withMore({ front: 2 }, () =>
+      tell(win(1, 'terminal', { full: true }), win(2, 'writer', { full: true })),
+    ),
+    desktop,
+  );
+});
+
+test('when a window goes, nobody is taken to the space of the next one', () => {
+  tell(win(1, 'writer', { active: true, full: true }));
+  const full = currentSpace();
+  const desktop = tell(win(1, 'writer', { full: true }), win(2, 'terminal', { active: true }));
+  assert.notEqual(desktop, full);
+  const minimized = win(2, 'terminal', { minimized: true });
+  const next = win(1, 'writer', { full: true, active: true });
+  assert.equal(
+    withMore({ isLeft: true }, () => tell(next, minimized)),
+    desktop,
+  );
+  tell(win(1, 'writer', { full: true }), minimized);
+  assert.equal(tell(next, minimized), full, 'later it is asked for');
 });
 
 test('a window that comes back from the dock comes to the desktop on the screen', () => {

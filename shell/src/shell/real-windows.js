@@ -72,6 +72,12 @@ let pair = null;
 let leads = false;
 /** Ends when everything that Show Desktop put away is back. Nothing may be ordered before. */
 let returned = Promise.resolve();
+/** Ends when the compositor has done everything that was ordered. */
+let ordered = Promise.resolve();
+/** Ends when the screen shows what is meant to be there. A picture taken before shows the past. */
+let steady = Promise.resolve();
+/** When a window that had the keys was closed or put away. */
+let leftAt = -Infinity;
 /** Until this time a window that has the keys only got them on its way back. */
 let quiet = 0;
 const listeners = [];
@@ -156,7 +162,8 @@ export const isMinimized = (key) => isOpen(key) && windowsOf(key).every((win) =>
 
 const fail = (key) => (error) =>
   error.running ? runAction('app:running', key) : notify(key, 'The action failed', error.message);
-const inOrder = (name, ...args) => returned.then(() => call(name, ...args)).catch(() => {});
+const inOrder = (name, ...args) =>
+  (ordered = returned.then(() => call(name, ...args)).catch(() => {}));
 const act = (win, what) => inOrder('windows.act', win.id, what);
 
 /** An app with a password asks first, and then does what it was asked for. See app-lock.js. */
@@ -253,7 +260,7 @@ const soonRenewed = () => Promise.race([renewed, pause(200)]);
 
 /** With what is behind the cards that are above everything, or they would stay on the picture. */
 function takePicture() {
-  const path = call('screen.picture').catch(() => null);
+  const path = steady.then(() => call('screen.picture')).catch(() => null);
   const app = owner();
   if (app) path.then((path) => path && keepPicture(app.id, path)).catch(() => {});
   return { path, behind: behindCards() };
@@ -289,6 +296,7 @@ function leaveShell() {
   covered = false;
   // The apps need a moment to be drawn above the page.
   setTimeout(() => covered || hidePicture(), 120);
+  steady = Promise.all([steady, ordered.then(() => pause(TO_SCREEN))]);
   announce();
 }
 
@@ -451,7 +459,11 @@ async function slide() {
   stopArriving();
   const goal = currentSpace();
   const timer = (arriving = setTimeout(
-    () => {
+    async () => {
+      // What an app covers is not drawn any more, and would be seen halfway when the app is gone.
+      finishSpaceSlide();
+      await pageDrawn();
+      if (arriving !== timer) return;
       arriving = null;
       if (needsShell()) covered = true;
       else toBack();
@@ -475,15 +487,15 @@ function arrive(id) {
 }
 
 /** Until the page is drawn with what changed, or a moment if an app hides all of it. */
-const drawn = () =>
+const drawn = (longest = 150) =>
   Promise.race([
     new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
-    new Promise((done) => setTimeout(done, 150)),
+    new Promise((done) => setTimeout(done, longest)),
   ]);
 
 /** From the last script of a picture until it is shown, on a computer without a graphics card. */
 const TO_SCREEN = 80;
-const pageDrawn = () => drawn().then(() => pause(TO_SCREEN));
+const pageDrawn = (longest) => drawn(longest).then(() => pause(TO_SCREEN));
 
 const raiseShell = () => inOrder('windows.front');
 
@@ -550,8 +562,13 @@ let following = false;
 /** A window over an app in full screen belongs there if the app opened it, such as a dialog. */
 const stays = (win) => win.program === owner()?.program || !isReal(win.program);
 
-function followSpace(before) {
-  const goal = assignSpaces(list, before, { desktop: nearestDesktop, stays });
+function followSpace(before, front) {
+  const isThere = (old) => list.some((win) => win.id === old.id && !win.minimized);
+  if (before.some((win) => win.active && !win.minimized && !isThere(win)))
+    leftAt = performance.now();
+  const isLeft = performance.now() - leftAt < 400 && wanted === null;
+  const goal = assignSpaces(list, before, { desktop: nearestDesktop, stays, front, isLeft });
+  const last = shownSpace;
   drawStandIns(list);
   const row = spaces.map(({ id }) => id).join();
   const isOther = row !== shownRow;
@@ -559,13 +576,25 @@ function followSpace(before) {
   if (goal === shownSpace) {
     // An app behind another one can also come into full screen, or leave it.
     if (isOther && arriving === null) finishSpaceSlide();
+    if (isLeft) keepHere();
     return;
   }
   following = true;
   switchSpace(goal, list.some((win) => isIn(win, goal)) ? null : undefined);
   // Nothing slides when an app fills the screen, or gives it back.
-  if (owner() || before.some((win) => win.own && win.space === shownSpace)) finishSpaceSlide();
+  if (owner() || before.some((win) => win.own && win.space === last)) finishSpaceSlide();
   following = false;
+  // The page was covered, so it still looks as it did before.
+  steady = pageDrawn(600);
+}
+
+/** The keys went to a window of another space. They belong to what can be seen here. */
+function keepHere() {
+  const stray = list.find((win) => win.active && !win.minimized && !isIn(win));
+  if (!stray) return;
+  const next = visible().at(-1);
+  if (next && above) act(next, 'show');
+  else raiseShell();
 }
 
 function withApp(win) {
@@ -575,11 +604,12 @@ function withApp(win) {
 
 function onList(next) {
   const before = list;
+  const front = (above || covered) && !desktopIsShown() ? visible().at(-1)?.id : undefined;
   const had = list.length;
   const known = new Set(list.map((win) => win.id));
   const seen = new Set(list.filter((win) => !win.minimized).map((win) => win.id));
   list = next.map(withApp);
-  followSpace(before);
+  followSpace(before, front);
   for (const win of list)
     if (!win.minimized && !seen.has(win.id)) arrivals.forEach((listener) => listener(win));
   const active = visible().find((win) => win.active);

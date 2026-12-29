@@ -32,10 +32,12 @@ function leave(win, desktop) {
 /**
  * Gives the windows of a new list their `space`. Those with `own` have it for themselves, and
  * `home` is the desktop they came from. `desktop()` names the desktop for new windows, and
- * `stays(win)` tells whether one belongs to the full screen app it opened over.
+ * `stays(win)` tells whether one belongs to the full screen app it opened over. `front` is the id
+ * of the window that the user looks at while the shell has the keys, for example over the dock.
+ * `isLeft` is true right after the window with the keys was closed or put away.
  * Returns the space to show now.
  */
-export function assignSpaces(list, before, { desktop, stays }) {
+export function assignSpaces(list, before, { desktop, stays, front, isLeft = false }) {
   const last = new Map(before.map((win) => [win.id, win]));
   const now = new Set(list.map((win) => win.id));
   const wantsOwn = (win) => win.full && !win.minimized && !win.elsewhere;
@@ -60,8 +62,14 @@ export function assignSpaces(list, before, { desktop, stays }) {
 
   // A window that comes to the front by itself takes the user along. An old piece of news, from
   // before the user went to another space, does not.
-  const active = list.find((win) => win.active && !win.minimized);
+  const isNew = (win) => win.own && last.has(win.id) && !last.get(win.id).own;
+  const active =
+    list.find((win) => win.active && !win.minimized) ??
+    list.find((win) => win.id === front && isNew(win));
   const old = last.get(active?.id);
-  const isNews = active && (!old?.active || (active.own && !old.own));
+  // The compositor gives the keys to any other window when one goes. Nobody asked for that one, so
+  // nobody is taken to where it is.
+  const isStray = isLeft && old && !isNew(active);
+  const isNews = active && !isStray && (!old?.active || isNew(active));
   return isNews && isThere(active.space) ? active.space : currentSpace();
 }

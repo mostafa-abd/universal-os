@@ -217,9 +217,10 @@
       <mousebind direction="W-Up" action="Scroll"><action name="ZoomIn" /></mousebind>
       <mousebind direction="W-Down" action="Scroll"><action name="ZoomOut" /></mousebind>
     </context>
-    <!-- The green button fills the screen, as in the windows of the shell. -->
+    <!-- The green button fills the space between the menu bar and the dock, as in the windows of
+         the shell, and gives the old place back. -->
     <context name="Maximize">
-      <mousebind button="Left" action="Click"><action name="ToggleFullscreen" /></mousebind>
+      <mousebind button="Left" action="Click"><action name="ToggleMaximize" /></mousebind>
     </context>
     <!-- A click on the desktop, the menu bar or the dock must not cover the open apps. -->
     <context name="Client">
