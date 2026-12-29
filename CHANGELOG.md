@@ -34,7 +34,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Any picture of yours as the wallpaper, from Photos or Files.
 - Several files at once in Files and on the desktop: choose them with Ctrl, Shift, a box or Select All, then copy, move, duplicate, tag, delete or put them back together.
 - Files can be dragged to folders, the sidebar, the desktop and the Trash. With Ctrl they are copied.
-- Mail with real accounts (IMAP and SMTP): reading, searching, moving, writing, drafts, files and messages about new letters. Formatted letters are shown in a frame that may do nothing. Not tried with a real provider yet, and Outlook.com does not work.
+- Mail with real accounts (IMAP and SMTP), for every provider that offers them and for addresses of your own domain:
+  - One inbox for all accounts, conversations, folders and labels, Flagged, Junk and Trash, and Snooze for messages that come back later.
+  - Several messages at once, and Undo after moving, deleting and sending.
+  - Search by sender, subject, date and files, filters that sort by themselves, blocked senders and automatic replies.
+  - Writing with bold words, colors, lists, links and pictures, with signatures, templates and Send Later.
+  - Formatted messages are shown in a frame that may do nothing. Not tried with a real provider yet, and Outlook.com does not work.
 - A Calendar that keeps your own events, repeats them and announces them.
 - Drivers for common Wi-Fi, Bluetooth and sound chips in the image.
 - Settings for displays: resolution, refresh rate, size of text, which one is the main one, a second one beside it, with the same picture or off, and Night Light. A change goes back by itself after 15 seconds unless you keep it.

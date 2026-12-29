@@ -606,7 +606,7 @@ Everything else comes from services on the internet that need no account, throug
 
 The panel for fonts (`shell/font-panel.js`) knows nothing about the text it changes. An app registers how to read and write its look (`useFontPanel`), and `data/font-look.js` checks every value before it becomes a style. What a font can do is read from its tables GSUB and GPOS. The Terminal offers only fonts whose letters are all equally wide, and its choice goes through `terminal-settings.js` into the file of the Terminal.
 
-A letter with a look of its own (`mail/look.rs`) is sent twice in one: as plain text, and as HTML with the font, similar fonts for whoever does not have it, and nothing that has to be loaded. A letter without one stays plain text.
+A letter with a look of its own (`mail/look.rs`) is sent twice in one: as plain text, and as HTML with the font, similar fonts for whoever does not have it, and nothing that has to be loaded. The same goes for a letter with bold words, lists, links or pictures: `data/letter-text.js` turns the sheet of `apps/mail-sheet.js` into a few elements and into plain text, and `look.rs` makes a part of its own out of each picture. A letter without any of this stays plain text.
 
 ### Maps
 
