@@ -31,7 +31,9 @@ const rules = (pictures) =>
   `default-src 'none'; style-src 'unsafe-inline'; img-src data:${pictures ? ' https:' : ''}; base-uri 'none'; form-action 'none'`;
 
 const LOOK =
-  ':root{color-scheme:light;background:#fff;color:#1d1d1f}body{margin:18px 24px;font:14px/1.5 system-ui,sans-serif;overflow-wrap:anywhere}img{max-width:100%}a{color:#0a63d6}';
+  ':root{color-scheme:light;background:#fff;color:#1d1d1f}body{margin:18px 24px;font:14px/1.5 system-ui,sans-serif;overflow-wrap:anywhere}img{max-width:100%}a{color:#0a63d6}' +
+  // The scroll bar of the shell, see base.css.
+  '::-webkit-scrollbar{width:11px;height:11px}::-webkit-scrollbar-button{display:none}::-webkit-scrollbar-track,::-webkit-scrollbar-corner{background:transparent}::-webkit-scrollbar-thumb{min-width:34px;min-height:34px;border:3px solid transparent;border-radius:99px;background:#0004 padding-box}::-webkit-scrollbar-thumb:hover{background-color:#0007}';
 
 /**
  * @param {string} html the letter
