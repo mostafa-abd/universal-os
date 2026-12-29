@@ -278,7 +278,15 @@ impl System {
                 Ok(Value::Null)
             }
 
-            "session.margins" => session::set_margins(number(0), number(1)),
+            "session.margins" => {
+                let answer = session::set_margins(number(0), number(1))?;
+                std::thread::spawn(|| {
+                    // The compositor reads the file first.
+                    std::thread::sleep(Duration::from_millis(150));
+                    let _ = overlay::send(&json!({ "do": "arrange" }), &[]);
+                });
+                Ok(answer)
+            }
             "session.dark" => {
                 screen_keyboard::set_dark(flag(0));
                 session::set_dark(flag(0))

@@ -695,6 +695,7 @@ impl App {
             }
             "picture" => self.keep_picture(request),
             "edges" => self.watch_edges(request),
+            "arrange" => self.arrange(),
             _ => eprintln!("Unknown request: {request}"),
         }
     }
@@ -776,6 +777,17 @@ impl App {
         match Edges::new(&self.link, output, &sides, wait) {
             Ok(edges) => self.edges = Some(edges),
             Err(error) => eprintln!("The edges are not watched: {error}"),
+        }
+    }
+
+    /// The compositor reads new margins at once, but gives the windows their new room only when
+    /// something comes to an edge. So a line comes and goes that nobody sees.
+    fn arrange(&mut self) {
+        let Some(output) = self.link.output("") else { return };
+        if let Ok(line) = Edges::new(&self.link, output, &["top".into()], Duration::ZERO) {
+            self.sync();
+            line.end(&self.link);
+            self.sync();
         }
     }
 
