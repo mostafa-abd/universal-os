@@ -136,11 +136,16 @@ pub fn hear(stream: &mut BufReader<Box<dyn Talk>>) -> Option<String> {
 
 /// Reads the text that a command announces with {size}.
 fn literal(stream: &mut BufReader<Box<dyn Talk>>, line: &str) -> Vec<u8> {
+    let bytes = piece(stream, line);
+    hear(stream);
+    bytes
+}
+
+fn piece(stream: &mut BufReader<Box<dyn Talk>>, line: &str) -> Vec<u8> {
     let size = line.rsplit_once('{').unwrap().1.trim_end_matches('}').parse().unwrap();
     say(stream, "+ go on\r\n");
     let mut bytes = vec![0; size];
     stream.read_exact(&mut bytes).unwrap();
-    hear(stream);
     bytes
 }
 
@@ -197,14 +202,19 @@ fn imap(state: Shared, stream: TcpStream) {
                 hear(&mut stream);
             }
             "SEARCH" | "UID" if command.contains("SEARCH") => {
-                let text = command.contains('{').then(|| String::from_utf8(literal(&mut stream, command)).unwrap());
+                let (mut texts, mut rest) = (Vec::new(), command.to_owned());
+                while rest.ends_with('}') {
+                    texts.push(String::from_utf8(piece(&mut stream, &rest)).unwrap());
+                    rest = hear(&mut stream).unwrap();
+                }
                 let mut state = state.lock().unwrap();
                 let from = command.split(" UID ").nth(1).and_then(|range| range.split(':').next()?.parse::<u32>().ok()).unwrap_or(0);
                 answer = "* SEARCH".into();
                 for (at, kept) in state.place(&open).iter().enumerate() {
-                    let id = command.split_once("Message-ID \"").map(|(_, id)| id.trim_end_matches('"').to_owned());
-                    let found = text.as_ref().or(id.as_ref()).is_none_or(|text| kept.parts.iter().any(|(_, part)| String::from_utf8_lossy(part).contains(text)));
-                    if found && kept.uid >= from && (!command.contains("FLAGGED") || kept.marks.contains(&"\\Flagged".into())) {
+                    let id = command.split_once("Message-ID \"").map(|(_, id)| id.split('"').next().unwrap().to_owned());
+                    let found = texts.iter().chain(id.as_ref()).all(|text| kept.parts.iter().any(|(_, part)| String::from_utf8_lossy(part).contains(text)));
+                    let unread = !command.contains("UNSEEN") || !kept.marks.contains(&"\\Seen".into());
+                    if found && unread && kept.uid >= from && (!command.contains("FLAGGED") || kept.marks.contains(&"\\Flagged".into())) {
                         answer += &format!(" {}", if words[0] == "UID" { kept.uid } else { at as u32 + 1 });
                     }
                 }
@@ -213,12 +223,16 @@ fn imap(state: Shared, stream: TcpStream) {
             "FETCH" => answer = fetch(&mut state.lock().unwrap(), &open, words[1], command, false),
             "UID" => {
                 let mut state = state.lock().unwrap();
-                let uid = words[2].parse().unwrap_or(0);
+                let last = state.place(&open).last().map_or(0, |kept| kept.uid);
+                let inside = |uid: u32| words[2].split(',').any(|range| match range.split_once(':') {
+                    Some((from, _)) => (from.parse().unwrap()..=last).contains(&uid),
+                    None => range.parse() == Ok(uid),
+                });
                 match words[1] {
                     "FETCH" => answer = fetch(&mut state, &open, words[2], command, true),
                     "STORE" => {
                         let mark = words[4].trim_matches(['(', ')']).to_owned();
-                        for kept in state.place(&open).iter_mut().filter(|kept| kept.uid == uid) {
+                        for kept in state.place(&open).iter_mut().filter(|kept| inside(kept.uid)) {
                             kept.marks.retain(|own| *own != mark);
                             if words[3].starts_with('+') {
                                 kept.marks.push(mark.clone());
@@ -226,18 +240,27 @@ fn imap(state: Shared, stream: TcpStream) {
                         }
                     }
                     "COPY" | "MOVE" => {
-                        let mut copy = state.place(&open).iter().find(|kept| kept.uid == uid).unwrap().clone();
-                        copy.uid = state.place(words[3]).last().map_or(1, |kept| kept.uid + 1);
-                        state.place(words[3]).push(copy);
+                        let copies: Vec<Kept> = state.place(&open).iter().filter(|kept| inside(kept.uid)).cloned().collect();
+                        for mut copy in copies {
+                            copy.uid = state.place(words[3]).last().map_or(1, |kept| kept.uid + 1);
+                            state.place(words[3]).push(copy);
+                        }
                         if words[1] == "MOVE" {
-                            state.place(&open).retain(|kept| kept.uid != uid);
+                            state.place(&open).retain(|kept| !inside(kept.uid));
                         }
                     }
-                    "EXPUNGE" => state.place(&open).retain(|kept| kept.uid != uid || !kept.marks.contains(&"\\Deleted".into())),
+                    "EXPUNGE" => state.place(&open).retain(|kept| !inside(kept.uid) || !kept.marks.contains(&"\\Deleted".into())),
                     _ => result = "BAD what".into(),
                 }
             }
-            "NOOP" | "SUBSCRIBE" => {}
+            "EXPUNGE" => state.lock().unwrap().place(&open).retain(|kept| !kept.marks.contains(&"\\Deleted".into())),
+            "DELETE" => state.lock().unwrap().boxes.retain(|(name, _)| name != words[1].trim_matches('"')),
+            "RENAME" => {
+                let mut state = state.lock().unwrap();
+                let place = state.boxes.iter_mut().find(|(name, _)| name == words[1].trim_matches('"')).unwrap();
+                place.0 = words[2].trim_matches('"').to_owned();
+            }
+            "NOOP" | "SUBSCRIBE" | "UNSUBSCRIBE" => {}
             _ => result = "BAD what".into(),
         }
         if !say(&mut stream, &format!("{answer}{tag} {result}\r\n")) {
@@ -484,6 +507,97 @@ fn an_old_number_never_means_another_letter() {
 }
 
 #[test]
+fn many_letters_are_moved_marked_and_brought_back() {
+    let lab = lab("MOVE UIDPLUS");
+    lab.service.answer("mail.add", &lab.account(PASSWORD)).unwrap();
+    let count = |name: &str| lab.state.lock().unwrap().place(name).len();
+    let named = "From: a@example.org\r\nMessage-ID: <later@example.org>\r\nSubject: Later\r\n\r\nSee you";
+    lab.state.lock().unwrap().place("INBOX").push(simple(302, named));
+
+    lab.ask("mail.mark", json!({ "box": "INBOX", "uids": [2, 4, 6], "mark": "read", "on": true })).unwrap();
+    assert_eq!(lab.ask("mail.boxes", json!({})).unwrap()[0]["unread"], 99);
+    lab.ask("mail.move", json!({ "box": "INBOX", "uids": [2, 4], "to": "trash" })).unwrap();
+    assert_eq!((count("INBOX"), count("Bin")), (100, 2));
+    for wrong in [json!([]), json!([0]), json!(["1:*"]), json!([1, -1])] {
+        assert!(lab.ask("mail.erase", json!({ "box": "INBOX", "uids": wrong })).is_err());
+    }
+
+    // Away until a time comes, and then back as a new one.
+    lab.ask("mail.move", json!({ "box": "INBOX", "uid": 302, "to": "later" })).unwrap();
+    assert_eq!(count("Later"), 1);
+    assert_eq!(lab.ask("mail.back", json!({ "ids": ["later@example.org"] })).unwrap(), 1);
+    assert_eq!((count("Later"), count("INBOX")), (0, 100));
+    assert!(lab.ask("mail.back", json!({ "ids": ["x\" ALL"] })).is_err());
+    // An undo: from where it was moved to, into where it lay.
+    let uid = lab.state.lock().unwrap().place("INBOX").last().unwrap().uid;
+    lab.ask("mail.move", json!({ "box": "INBOX", "uid": uid, "to": "trash" })).unwrap();
+    assert_eq!(lab.ask("mail.back", json!({ "ids": ["later@example.org"], "from": "trash", "into": "INBOX" })).unwrap(), 1);
+    assert_eq!((count("Bin"), count("INBOX")), (2, 100));
+
+    lab.ask("mail.mark", json!({ "box": "INBOX", "all": true, "mark": "read", "on": true })).unwrap();
+    assert_eq!(lab.ask("mail.boxes", json!({})).unwrap()[0]["unread"], 0);
+    assert!(lab.ask("mail.empty", json!({ "box": "INBOX" })).is_err());
+    lab.ask("mail.empty", json!({ "box": "Bin" })).unwrap();
+    assert_eq!((count("Bin"), count("INBOX")), (0, 100));
+}
+
+#[test]
+fn people_have_mailboxes_of_their_own() {
+    let lab = lab("MOVE UIDPLUS");
+    lab.service.answer("mail.add", &lab.account(PASSWORD)).unwrap();
+    let folder = |about: Value| lab.ask("mail.folder", about);
+    assert_eq!(folder(json!({ "do": "make", "title": "فواتير" })).unwrap(), "&BkEGSAYnBioGSgYx-");
+    assert!(folder(json!({ "do": "make", "title": "فواتير" })).is_err());
+    let made = |boxes: Value| boxes.as_array().unwrap().iter().map(|place| place["title"].as_str().unwrap().to_owned()).collect::<Vec<_>>();
+    assert!(made(lab.ask("mail.boxes", json!({})).unwrap()).contains(&"فواتير".to_owned()));
+    lab.ask("mail.move", json!({ "box": "INBOX", "uid": 2, "into": "&BkEGSAYnBioGSgYx-" })).unwrap();
+    assert_eq!(folder(json!({ "do": "rename", "box": "&BkEGSAYnBioGSgYx-", "title": "Work/Bills" })).unwrap(), "Work/Bills");
+    for place in ["INBOX", "Bin", "Nowhere"] {
+        assert!(folder(json!({ "do": "remove", "box": place })).is_err(), "{place}");
+    }
+    folder(json!({ "do": "remove", "box": "Work/Bills" })).unwrap();
+    let mut state = lab.state.lock().unwrap();
+    assert!(!state.boxes.iter().any(|(name, _)| name == "Work/Bills"));
+    assert_eq!(state.place("Bin").len(), 1);
+}
+
+#[test]
+fn a_search_has_several_parts() {
+    let lab = lab("MOVE UIDPLUS");
+    lab.service.answer("mail.add", &lab.account(PASSWORD)).unwrap();
+    let uids = |search: Value| {
+        let list = lab.ask("mail.list", json!({ "box": "INBOX", "find": "typed", "search": search })).unwrap();
+        list["items"].as_array().unwrap().iter().map(|row| row["uid"].as_u64().unwrap()).collect::<Vec<_>>()
+    };
+    assert_eq!(uids(json!({ "from": ["noor"], "subject": ["Letter 77"], "text": ["Text"] })), [154]);
+    assert_eq!(uids(json!({ "from": ["nobody"], "subject": ["Letter 77"] })), [0_u64; 0]);
+    lab.ask("mail.mark", json!({ "box": "INBOX", "uid": 154, "mark": "read", "on": true })).unwrap();
+    assert_eq!(uids(json!({ "subject": ["Letter 77"], "unread": true })), [0_u64; 0]);
+    assert!(lab.ask("mail.list", json!({ "box": "INBOX", "search": { "since": "1 ALL" } })).is_err());
+
+    let source = lab.ask("mail.source", json!({ "box": "INBOX", "uid": 154 }));
+    assert!(source.is_ok());
+}
+
+#[test]
+fn a_conversation_is_found_in_all_its_mailboxes() {
+    let lab = lab("MOVE UIDPLUS");
+    lab.service.answer("mail.add", &lab.account(PASSWORD)).unwrap();
+    {
+        let mut state = lab.state.lock().unwrap();
+        let answer = |id: u32, day: u32| format!("From: me@example.com\r\nDate: Thu, {day} Dec 2026 10:00:00 +0200\r\nMessage-ID: <s{id}@x>\r\nReferences: <root@x>\r\nSubject: Re: Plan\r\n\r\nYes");
+        state.place("INBOX").push(simple(400, "From: a@x\r\nDate: Tue, 1 Dec 2026 10:00:00 +0200\r\nMessage-ID: <root@x>\r\nSubject: Plan\r\n\r\nHow?"));
+        state.leave("Sent", &answer(1, 3));
+        state.place("INBOX").push(simple(402, &answer(2, 5)));
+        state.place("Archive").push(simple(9, &answer(2, 5)));
+    }
+    let all = lab.ask("mail.thread", json!({ "box": "INBOX", "root": "root@x" })).unwrap();
+    let short: Vec<_> = all.as_array().unwrap().iter().map(|row| (row["id"].as_str().unwrap(), row["box"].as_str().unwrap())).collect();
+    assert_eq!(short, [("root@x", "INBOX"), ("s1@x", "Sent"), ("s2@x", "INBOX")]);
+    assert!(lab.ask("mail.thread", json!({ "box": "INBOX", "root": "a\"b" })).is_err());
+}
+
+#[test]
 fn a_letter_is_sent_and_kept() {
     let lab = lab("MOVE UIDPLUS");
     lab.service.answer("mail.add", &lab.account(PASSWORD)).unwrap();
@@ -530,7 +644,7 @@ fn new_letters_are_told() {
     let lab = lab("IDLE");
     lab.service.answer("mail.add", &lab.account(PASSWORD)).unwrap();
     let next = || lab.news.recv_timeout(Duration::from_secs(10)).unwrap();
-    assert_eq!(next(), json!({ "account": "sam@example.com", "unread": 101, "news": [], "problem": null }));
+    assert_eq!(next(), json!({ "account": "sam@example.com", "unread": 101, "news": [], "box": "INBOX", "validity": 7, "problem": null }));
     std::thread::sleep(Duration::from_millis(300));
     lab.state.lock().unwrap().place("INBOX").push(simple(301, "From: Noor <noor@example.org>\r\nSubject: New\r\n\r\nHi"));
     let news = next();

@@ -2,7 +2,7 @@
 
 [RSCode](https://github.com/rokartur/rscode) is VS Code written anew in Rust, by people who are not connected with Microsoft. **ucode** is our changed build of it. It puts right what kept RSCode from taking the place of VS Code here: lines that begin with Arabic, the work without a graphics card, and what was missing for JavaScript and TypeScript.
 
-The uos Store offers ucode as the lighter choice for whoever looks for VS Code ([`store-entry.json`](../apps/code/store-entry.json)). VS Code and VSCodium stay in the Store too.
+u store offers ucode as the lighter choice for whoever looks for VS Code ([`store-entry.json`](../apps/code/store-entry.json)). VS Code and VSCodium stay in the Store too.
 
 ## What we change
 

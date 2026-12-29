@@ -6,6 +6,7 @@ import { runAction } from '../core/actions.js';
 import { esc } from '../core/dom.js';
 import { plainLines, readPage, textOf, toHtml } from '../core/note-text.js';
 import { call, system } from '../core/system.js';
+import { formatsOf } from '../core/write-format.js';
 import { lookStyle, readLook } from '../data/font-look.js';
 import { fileOf, packed, readPicture } from '../data/picture-files.js';
 import { fileUrl } from '../data/home-files.js';
@@ -154,91 +155,18 @@ export function focusSheet(atEnd = false) {
   }
 }
 
-const elementAt = () => {
-  const node = getSelection().anchorNode;
-  return node && sheet.contains(node) ? (node.nodeType === 1 ? node : node.parentElement) : null;
-};
-const lineAt = () => elementAt()?.closest('li, h2, h3, div');
-const listAt = () => elementAt()?.closest('ul, ol');
-
-const listKind = (list) =>
-  !list ? null : list.nodeName === 'OL' ? 'number' : list.matches('.checks') ? 'check' : 'bullet';
-
-function setList(kind) {
-  const now = listKind(listAt());
-  const run = (command) => document.execCommand(command);
-  if (now === kind) return run(now === 'number' ? 'insertOrderedList' : 'insertUnorderedList');
-  if (/^H/.test(lineAt()?.nodeName)) document.execCommand('formatBlock', false, 'div');
-  if (kind === 'number') return run('insertOrderedList');
-  if (!now || now === 'number') run('insertUnorderedList');
-  listAt()?.classList.toggle('checks', kind === 'check');
-}
-
-function setBlock(tag) {
-  const kind = listKind(listAt());
-  if (kind) setList(kind);
-  document.execCommand('formatBlock', false, tag);
-}
-
-const styles = {
-  bold: () => document.execCommand('bold'),
-  italic: () => document.execCommand('italic'),
-  underline: () => document.execCommand('underline'),
-  strike: () => document.execCommand('strikeThrough'),
-  head: () => setBlock('h2'),
-  subhead: () => setBlock('h3'),
-  body: () => setBlock('div'),
-  bullet: () => setList('bullet'),
-  number: () => setList('number'),
-  check: () => setList('check'),
-  indent: () => listAt() && document.execCommand('indent'),
-  outdent: () => listAt()?.parentElement.closest('ul, ol') && document.execCommand('outdent'),
-};
+const formats = formatsOf(sheet);
+const { elementAt, listAt } = formats;
 
 export function format(style) {
   if (sheet.contentEditable !== 'true') return;
   focusSheet();
-  document.execCommand('styleWithCSS', false, false);
-  styles[style]?.();
+  formats.set(style);
   changed();
 }
 
 /** What is chosen where the caret is, for the menu. */
-export function formatNow() {
-  const line = lineAt();
-  if (!line) return {};
-  const on = (command) => document.queryCommandState(command);
-  return {
-    ...{ bold: on('bold'), italic: on('italic') },
-    ...{ underline: on('underline'), strike: on('strikeThrough') },
-    [listKind(listAt()) ?? { H2: 'head', H3: 'subhead' }[line.nodeName] ?? 'body']: true,
-  };
-}
-
-/** "- " and "1. " at the start of a line begin a list, as in other programs. */
-const STARTS = [
-  [/^[-*•]$/, 'bullet'],
-  [/^1[.)]$/, 'number'],
-  [/^(- ?)?\[ ?\]$/, 'check'],
-  [/^##$/, 'head'],
-  [/^###$/, 'subhead'],
-];
-
-function startsList(event) {
-  const line = lineAt();
-  const range = getSelection();
-  if (!line || line.nodeName === 'LI' || !range.isCollapsed) return;
-  const before = document.createRange();
-  before.setStart(line === sheet ? range.anchorNode : line, 0);
-  before.setEnd(range.anchorNode, range.anchorOffset);
-  const style = STARTS.find(([start]) => start.test(before.toString()))?.[1];
-  if (!style) return;
-  event.preventDefault();
-  range.removeAllRanges();
-  range.addRange(before);
-  document.execCommand('delete');
-  format(style);
-}
+export const formatNow = () => formats.now();
 
 /** The box of a line is left of its words, or right of them where people write that way. */
 function boxAt({ target, clientX }) {
@@ -254,7 +182,8 @@ export function startSheet(onSave, onLate) {
   addLate = onLate;
   document.execCommand('defaultParagraphSeparator', false, 'div');
   sheet.addEventListener('beforeinput', (event) => {
-    if (event.inputType === 'insertText' && event.data === ' ') startsList(event);
+    if (event.inputType === 'insertText' && event.data === ' ' && formats.startsList(event))
+      changed();
   });
   sheet.addEventListener('input', (event) => {
     const item = elementAt()?.closest('li.done');

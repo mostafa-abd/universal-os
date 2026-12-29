@@ -237,7 +237,7 @@ export const sources = {
  * search.
  */
 export const storeOf = {
-  uos: { name: 'uos Store', real: 'store-uos' },
+  uos: { name: 'Universal OS', real: 'store-uos' },
   linux: { name: 'Linux apps', real: 'store-linux', search: 'linux' },
   android: { name: 'Google Play', real: 'play', search: 'android' },
   windows: { name: 'Microsoft Store', real: 'msstore', search: 'microsoft' },
@@ -255,7 +255,7 @@ const mark = (id, name, about, source, color) => ({
   memory: 2,
 });
 const marks = [
-  mark('uos', 'uos Store', 'Recommended apps, and our own', 'linux', '#5b57e6'),
+  mark('uos', 'Universal OS', 'Recommended apps, and our own', 'linux', '#5b57e6'),
   mark('linux', 'Linux apps', 'All of Flathub', 'linux', '#e98a1c'),
   mark('web', 'Web apps', 'Websites in a window of their own', 'web', '#9446e0'),
 ];

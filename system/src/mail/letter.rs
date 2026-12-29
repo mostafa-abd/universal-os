@@ -29,7 +29,7 @@ pub fn clean(text: &str, longest: usize) -> String {
     words.join(" ").chars().take(longest).collect::<String>().trim().to_owned()
 }
 
-fn clean_text(text: &str) -> String {
+pub fn clean_text(text: &str) -> String {
     let keep = |letter: &char| *letter == '\n' || *letter == '\t' || !letter.is_control();
     text.chars().filter(keep).take(LONGEST_TEXT).collect::<String>().trim_end().to_owned()
 }
@@ -57,6 +57,16 @@ fn about(letter: &Message) -> Value {
     })
 }
 
+/// How somebody leaves a list, from "<mailto:out@example.org>, <https://example.org/out>".
+fn ways_out(text: &str) -> Value {
+    let ways: Vec<&str> = text.split('<').skip(1).filter_map(|way| way.split_once('>')).map(|(way, _)| way.trim()).collect();
+    let first = |start: &str| ways.iter().find(|way| way.get(..start.len()).is_some_and(|own| own.eq_ignore_ascii_case(start))).map(|way| (*way).to_owned());
+    match (first("mailto:"), first("https://")) {
+        (None, None) => Value::Null,
+        (mail, page) => json!({ "mail": mail, "page": page }),
+    }
+}
+
 /// The top of a letter, for the list and for the open letter.
 pub fn head(headers: &[u8]) -> Value {
     let Some(letter) = MessageParser::default().parse_headers(headers) else {
@@ -65,6 +75,17 @@ pub fn head(headers: &[u8]) -> Value {
     let mut head = about(&letter);
     head["id"] = clean(letter.message_id().unwrap_or_default(), 300).into();
     head["references"] = ids(letter.references());
+    if head["references"].as_array().is_none_or(Vec::is_empty) {
+        head["references"] = ids(letter.in_reply_to());
+    }
+    let raw = |name: &str| letter.header_raw(name).map(|text| clean(text, 2000)).filter(|text| !text.is_empty());
+    if let Some(ways) = raw("List-Unsubscribe") {
+        head["unsubscribe"] = ways_out(&ways);
+    }
+    // Nobody waits for an answer to these, and a program that answers them by itself does harm.
+    let kind = raw("Precedence").unwrap_or_default().to_ascii_lowercase();
+    let made = raw("Auto-Submitted").unwrap_or_default().to_ascii_lowercase();
+    head["automatic"] = (raw("List-Id").is_some() || head["unsubscribe"].is_object() || ["bulk", "list", "junk"].contains(&kind.as_str()) || !matches!(made.as_str(), "" | "no")).into();
     if let Some(look) = letter.header_raw(look::HEADER).and_then(|word| look::unpack(word).ok()) {
         head["look"] = look;
     }
@@ -232,6 +253,9 @@ fn invitation(draft: &Value) -> Answer<Option<(&'static str, &str)>> {
     Ok(Some((method, text)))
 }
 
+/// A written page with its pictures, which are a third larger as text.
+const LONGEST_WRITTEN: usize = 12 << 20;
+
 /// Makes a letter out of a draft. Only a draft keeps the line with the hidden copies.
 pub fn write(name: &str, address: &str, draft: &Value, files: Vec<File>, is_draft: bool) -> Answer<Letter> {
     let [to, cc, bcc] = [addresses(&draft["to"])?, addresses(&draft["cc"])?, addresses(&draft["bcc"])?];
@@ -248,8 +272,16 @@ pub fn write(name: &str, address: &str, draft: &Value, files: Vec<File>, is_draf
     }
     let id = random.iter().map(|byte| format!("{byte:02x}")).collect::<String>() + "@" + host;
 
-    let me = [(name.to_owned(), address.to_owned())];
+    // Another address of the same person, when their server knows it.
+    let me = match addresses(&draft["from"])?.into_iter().next() {
+        Some((own, address)) => [(if own.is_empty() { name.to_owned() } else { own }, address)],
+        None => [(name.to_owned(), address.to_owned())],
+    };
     let mut letter = MessageBuilder::new().from(header_of(&me)).subject(subject).message_id(id.clone()).text_body(text);
+    if draft["automatic"] == true {
+        // So that two programs do not answer each other for ever.
+        letter = letter.header("Auto-Submitted", Raw::new("auto-replied")).header("Precedence", Raw::new("bulk"));
+    }
     for (name, list) in [("To", &to), ("Cc", &cc), ("Bcc", &bcc)] {
         if !list.is_empty() && (name != "Bcc" || is_draft) {
             letter = letter.header(name, header_of(list));
@@ -268,8 +300,22 @@ pub fn write(name: &str, address: &str, draft: &Value, files: Vec<File>, is_draf
     for file in files {
         letter = letter.attachment(kind_of(&file.name), file.name, file.bytes);
     }
-    if let Some(page) = look::page(text, &draft["look"]) {
+    let written = draft["html"].as_str().filter(|page| !page.is_empty());
+    if written.is_some_and(|page| page.len() > LONGEST_WRITTEN) {
+        return Err("The pictures in this message are too large".into());
+    }
+    let mut count = 0;
+    let (written, pictures) = written.map(|page| {
+        look::pictures(page, host, || {
+            count += 1;
+            format!("picture{count}.{}", &id[..32])
+        })
+    }).unzip();
+    if let Some(page) = look::page(text, written.as_deref(), &draft["look"]) {
         letter = letter.html_body(page);
+    }
+    for look::Picture { kind, id, bytes } in pictures.unwrap_or_default() {
+        letter = letter.inline(kind, id, bytes);
     }
     if let Some(word) = look::pack(&draft["look"]).filter(|_| is_draft) {
         letter = letter.header(look::HEADER, Raw::new(word));
@@ -306,6 +352,16 @@ mod tests {
     }
 
     #[test]
+    fn lists_say_how_to_leave_them() {
+        let head = head(b"From: a@x.org\r\nList-Unsubscribe: <mailto:out@x.org?subject=out>,\r\n <HTTPS://x.org/out>\r\nIn-Reply-To: <1@x>\r\n\r\n");
+        assert_eq!(head["unsubscribe"], json!({ "mail": "mailto:out@x.org?subject=out", "page": "HTTPS://x.org/out" }));
+        assert_eq!((&head["automatic"], &head["references"]), (&json!(true), &json!(["1@x"])));
+        assert_eq!(super::head(b"From: a@x.org\r\nAuto-Submitted: no\r\n\r\n")["automatic"], false);
+        assert_eq!(super::head(b"From: a@x.org\r\nAuto-Submitted: auto-generated\r\n\r\n")["automatic"], true);
+        assert_eq!(ways_out("<javascript:x>, <http://x.org>"), Value::Null);
+    }
+
+    #[test]
     fn names_of_files_are_harmless() {
         let name = |details: &[(&str, &str)]| name_of(&part("application/pdf", "", details));
         assert_eq!(name(&[("filename", "a b.pdf")]), "a b.pdf");
@@ -339,6 +395,23 @@ mod tests {
         }
         let plain = write("Sam", "sam@example.com", &json!({ "to": "noor@example.org", "text": "Hello" }), Vec::new(), true).unwrap();
         assert!(!String::from_utf8_lossy(&plain.bytes).contains("html"));
+    }
+
+    #[test]
+    fn a_letter_with_bold_words_and_a_picture_can_be_read_everywhere() {
+        let page = "<div dir=\"auto\">A <b>word</b><img src=\"data:image/png;base64,aGVsbG8=\" alt=\"Sea\"></div>";
+        let draft = json!({ "to": "noor@example.org", "subject": "Hi", "text": "A word[Sea]", "html": page });
+        let letter = write("Sam", "sam@example.com", &draft, vec![File { name: "a.pdf".into(), bytes: b"x".to_vec() }], false).unwrap();
+        let read = MessageParser::default().parse(&letter.bytes).unwrap();
+        assert_eq!(read.body_text(0).unwrap().trim_end(), "A word[Sea]");
+        let html = read.body_html(0).unwrap();
+        let id = html.split_once("cid:").unwrap().1.split_once('"').unwrap().0.to_owned();
+        assert!(html.contains("A <b>word</b>") && id.ends_with("@example.com"), "{html}");
+        let picture = read.parts.iter().find(|part| part.content_id() == Some(&id)).expect("the picture is a part of its own");
+        assert_eq!(picture.contents(), b"hello");
+        assert_eq!(read.attachment_count(), 2);
+        let huge = json!({ "to": "noor@example.org", "text": "", "html": "x".repeat(LONGEST_WRITTEN + 1) });
+        assert!(write("Sam", "sam@example.com", &huge, Vec::new(), false).is_err());
     }
 
     #[test]

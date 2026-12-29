@@ -363,6 +363,11 @@ export const shortcutGroups = [
       menu('mail-junk', 'Move to Junk', '⇧⌘J', 'mail:move-one'),
       menu('mail-trash', 'Move to Trash', '⌘⌫', 'mail:move-one'),
       menu('mail-find', 'Find', '⌥⌘F', 'mail:find'),
+      menu('mail-bold', 'Bold', '⌘B', 'mail:write', 'bold'),
+      menu('mail-italic', 'Italic', '⌘I', 'mail:write', 'italic'),
+      menu('mail-underline', 'Underline', '⌘U', 'mail:write', 'underline'),
+      menu('mail-strike', 'Strikethrough', '⇧⌘X', 'mail:write', 'strike'),
+      menu('mail-link', 'Add a Link', '⌘K', 'mail:link-ask'),
     ],
   },
   {

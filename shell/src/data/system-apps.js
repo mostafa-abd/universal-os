@@ -30,7 +30,12 @@ export const systemApps = {
     size: [980, 640],
     words: 'android iphone calls sms bluetooth nearby share airdrop quick hotspot link continuity',
   },
-  mail: { name: 'Mail', colors: ['#3fb2ff', '#0a6ff5'], size: [1040, 600] },
+  mail: {
+    name: 'umails',
+    colors: ['#3fb2ff', '#0a6ff5'],
+    size: [1040, 600],
+    words: 'mail email e-mail inbox gmail hotmail outlook yahoo letters',
+  },
   photos: { name: 'Photos', colors: ['#8ad4ff', '#4f78f2'], size: [960, 600] },
   drawing: {
     name: 'Drawing',
@@ -146,7 +151,12 @@ export const systemApps = {
     size: [860, 520],
     words: 'video movie film music media vlc mp4',
   },
-  store: { name: 'Store', colors: ['#3fb8ff', '#0a6cf0'], size: [1000, 640] },
+  store: {
+    name: 'u store',
+    colors: ['#3fb8ff', '#0a6cf0'],
+    size: [1000, 640],
+    words: 'store app shop market install download microsoft google play',
+  },
   calculator: { name: 'Calculator', colors: ['#6a6d75', '#2c2e33'], size: [248, 420] },
   terminal: {
     name: 'Terminal',

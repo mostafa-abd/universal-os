@@ -458,8 +458,8 @@ export const allTips = [
     'AirDrop',
     ['Open Phone', 'window:open', 'phone'],
   ),
-  tip(...['web', 'mail', 'Read my mail'], 'Open Mail and add your account.', 'Outlook', 'Mail', [
-    'Open Mail',
+  tip(...['web', 'mail', 'Read my mail'], 'Open umails and add your account.', 'Outlook', 'Mail', [
+    'Open umails',
     'window:open',
     'mail',
   ]),

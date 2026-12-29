@@ -96,15 +96,50 @@ fn line(text: &str) -> String {
     made
 }
 
-/// The page, or None for a letter that looks as usual.
-pub fn page(text: &str, look: &Value) -> Option<String> {
-    let look = good(look)?;
-    let lines = text.replace("\r\n", "\n").split('\n').map(|text| match text.trim() {
+/// The page, or None for a letter that looks as usual. `written` is the text with bold words, lists
+/// and links, when it has any. The page of Mail wrote it from a short list of elements.
+pub fn page(text: &str, written: Option<&str>, look: &Value) -> Option<String> {
+    let look = match written {
+        Some(_) => good(look).unwrap_or(Value::Null),
+        None => good(look)?,
+    };
+    let lines = written.map(str::to_owned).unwrap_or_else(|| text.replace("\r\n", "\n").split('\n').map(|text| match text.trim() {
         "" => "<div><br></div>\n".to_owned(),
         // Each line finds its own direction, as in the field where it was written.
         _ => format!("<div dir=\"auto\">{}</div>\n", line(text)),
-    }).collect::<String>();
+    }).collect::<String>());
     Some(format!("<!DOCTYPE html>\n<html><head><meta charset=\"utf-8\"></head><body>\n<div style=\"{}\">\n{lines}</div>\n</body></html>\n", style(&look)))
+}
+
+/// Takes the pictures out of a written page. Many programs show no picture that stands in the page
+/// itself, so each becomes a part of the letter, and the page says its name.
+pub fn pictures(page: &str, host: &str, mut name: impl FnMut() -> String) -> (String, Vec<Picture>) {
+    const START: &str = "<img src=\"data:image/";
+    let (mut made, mut found) = (String::with_capacity(page.len().min(1 << 20)), Vec::new());
+    let mut rest = page;
+    while let Some(at) = rest.find(START) {
+        let (before, picture) = rest.split_at(at);
+        made.push_str(before);
+        let Some((address, after)) = picture[START.len()..].split_once('"') else { break };
+        rest = after;
+        let kind = address.split_once(";base64,").filter(|(kind, _)| ["png", "jpeg", "gif", "webp"].contains(kind));
+        let Some((kind, bytes)) = kind.and_then(|(kind, data)| Some((kind, base64_decode(data.as_bytes())?))) else {
+            // Without its address nothing is asked for anywhere.
+            made.push_str("<img");
+            continue;
+        };
+        let id = format!("{}@{host}", name());
+        made.push_str(&format!("<img src=\"cid:{id}\""));
+        found.push(Picture { kind: format!("image/{kind}"), id, bytes });
+    }
+    made.push_str(rest);
+    (made, found)
+}
+
+pub struct Picture {
+    pub kind: String,
+    pub id: String,
+    pub bytes: Vec<u8>,
 }
 
 /// The choice as one word of plain letters.
@@ -123,8 +158,24 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_written_page_keeps_its_words_and_gives_its_pictures_away() {
+        let written = "<div dir=\"auto\">A <b>word</b><img src=\"data:image/png;base64,aGVsbG8=\" alt=\"Sea\"><img src=\"data:image/svg;base64,aGVsbG8=\" alt=\"\"></div>";
+        let mut count = 0;
+        let (page_, found) = pictures(written, "example.org", || {
+            count += 1;
+            count.to_string()
+        });
+        assert_eq!(page_, "<div dir=\"auto\">A <b>word</b><img src=\"cid:1@example.org\" alt=\"Sea\"><img alt=\"\"></div>");
+        assert_eq!(found.len(), 1);
+        assert_eq!((found[0].kind.as_str(), found[0].id.as_str(), found[0].bytes.as_slice()), ("image/png", "1@example.org", b"hello".as_slice()));
+        let whole = page("A word", Some(&page_), &Value::Null).unwrap();
+        assert!(whole.contains("A <b>word</b>") && whole.contains("font-size: 14px"), "{whole}");
+        assert!(page("A word", None, &Value::Null).is_none());
+    }
+
+    #[test]
     fn a_page_names_similar_fonts() {
-        let page = page("Hello <b>\n\n  two  words https://example.org/?a=1&b=2.\nمرحبا", &json!({ "family": "Amiri", "size": 18, "color": "#ff9500", "underline": true })).unwrap();
+        let page = page("Hello <b>\n\n  two  words https://example.org/?a=1&b=2.\nمرحبا", None, &json!({ "family": "Amiri", "size": 18, "color": "#ff9500", "underline": true })).unwrap();
         assert!(page.contains("font-family: 'Amiri', Georgia, 'Times New Roman', serif; font-size: 18px"), "{page}");
         assert!(page.contains("color: #ff9500; text-decoration: underline\">"), "{page}");
         assert!(page.contains("<div dir=\"auto\">Hello &lt;b&gt;</div>\n<div><br></div>\n"), "{page}");
@@ -135,8 +186,8 @@ mod tests {
 
     #[test]
     fn a_look_cannot_leave_its_place() {
-        assert_eq!(page("x", &Value::Null), None);
-        assert_eq!(page("x", &json!({ "family": "A\"><script>", "size": 900, "color": "red;x:y", "italic": "yes", "spacing": 0 })), None);
+        assert_eq!(page("x", None, &Value::Null), None);
+        assert_eq!(page("x", None, &json!({ "family": "A\"><script>", "size": 900, "color": "red;x:y", "italic": "yes", "spacing": 0 })), None);
         assert_eq!(good(&json!({ "family": "A'; x: y", "weight": 700 })), Some(json!({ "weight": 700.0 })));
         assert_eq!(good(&json!({ "color": "#ü0000" })), None);
     }

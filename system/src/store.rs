@@ -323,7 +323,7 @@ impl Bundle {
     fn find(id: &str) -> Answer<Self> {
         let index = read_list(LISTS[0]);
         let app = index["apps"].as_array().and_then(|apps| apps.iter().find(|app| app["id"] == id));
-        app.and_then(|app| Bundle::read(&app["from"])).ok_or_else(|| "The uos Store no longer has this app".into())
+        app.and_then(|app| Bundle::read(&app["from"])).ok_or_else(|| "u store no longer has this app".into())
     }
 
     /// Loads the file, and fails when it is not exactly the one in the catalogue.
@@ -356,7 +356,7 @@ impl Bundle {
         let sum = run("sha256sum", &["--", to], 120)?;
         let is_same = file.metadata().is_ok_and(|about| about.len() == self.size);
         if !is_same || sum.split_whitespace().next() != Some(&self.sha256) {
-            return Err("The downloaded file is not the file that the uos Store lists, so it was not installed".into());
+            return Err("The downloaded file is not the file that u store lists, so it was not installed".into());
         }
         Ok(())
     }

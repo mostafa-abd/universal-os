@@ -132,6 +132,9 @@ export function makeDictionary(id, words) {
   }
   function search(text) {
     if (whole.has(text)) return whole.get(text);
+    // A whole text with a full stop behind it, before a pattern takes its end for a name.
+    const bare = /[^.]\.$/.test(text) && whole.get(text.slice(0, -1));
+    if (typeof bare === 'string') return `${bare}.`;
     let swallowed;
     for (const list of [byFirst.get(text.split(' ', 1)[0]) ?? [], others])
       for (const pattern of list) {

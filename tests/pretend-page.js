@@ -51,11 +51,13 @@ Object.assign(globalThis, {
   matchMedia: () => ({ matches: false, addEventListener() {} }),
   addEventListener: (event, listener) => (heard[event] ??= []).push(listener),
   getComputedStyle: () => ({ height: '0', transform: 'none', getPropertyValue: () => '' }),
+  getSelection: () => ({ rangeCount: 0, anchorNode: null, collapse() {} }),
   requestAnimationFrame: () => 0,
   cancelAnimationFrame() {},
 });
 globalThis.document = {
   ...{ ...node(), body: node(), documentElement: node(), createElement: () => node() },
+  execCommand: () => false,
   // Nothing is being closed or typed in.
   querySelector: (selector) =>
     selector in found ? found[selector] : /:active|:focus/.test(selector) ? null : node(),

@@ -6,13 +6,22 @@ import { dateText, shortDate, timeText } from '../core/region.js';
 /** Mailboxes that every account can have, in the order of the sidebar, with their symbols. */
 export const roles = {
   inbox: 'inbox',
+  starred: 'flag',
+  important: 'warn',
+  later: 'clock',
   drafts: 'pen',
   sent: 'send',
   archive: 'archive',
   junk: 'close',
   trash: 'trash',
 };
-const roleNames = { junk: 'Junk', trash: 'Trash', archive: 'Archive', inbox: 'Inbox' };
+const roleNames = {
+  junk: 'Junk',
+  trash: 'Trash',
+  archive: 'Archive',
+  inbox: 'Inbox',
+  later: 'Snoozed',
+};
 export const boxName = ({ role, title }) =>
   roleNames[role] ?? (role ? role[0].toUpperCase() + role.slice(1) : title);
 
@@ -163,6 +172,10 @@ const empty = { to: '', cc: '', bcc: '', subject: '', text: '', files: [], refer
 
 export const newDraft = (more = {}) => ({ ...empty, ...more });
 
+/** What stands above the letter that is answered. */
+export const openingOfAnswer = (letter) =>
+  `\n\n${t(`On ${t(longTime(letter.time))}, ${nameOf(letter.from)} wrote:`)}\n`;
+
 /** An answer to one person, or with `all` to everybody but the user. */
 export function answerTo(letter, own, all = false) {
   const same = (address) => address.toLowerCase() === own.toLowerCase();
@@ -179,7 +192,7 @@ export function answerTo(letter, own, all = false) {
     to: listOf(to),
     cc: all ? listOf(others) : '',
     subject: withMark('Re', letter.subject),
-    text: `\n\n${t(`On ${t(longTime(letter.time))}, ${nameOf(letter.from)} wrote:`)}\n${quoted(letter.text)}`,
+    text: openingOfAnswer(letter) + quoted(letter.text),
     answers: letter.id,
     references: [...(letter.references ?? []), letter.id].filter(Boolean),
   });
@@ -194,11 +207,15 @@ const head = (letter) =>
     `${t('To:')} ${listOf(letter.to)}`,
   ].join('\n');
 
+/** What stands above a letter that is passed on. */
+export const openingOfForward = (letter) =>
+  `\n\n${t('Begin forwarded message:')}\n\n${head(letter)}\n\n`;
+
 /** The files of the letter go along. `place` says where the letter is: { box, uid }. */
 export const forwardOf = (letter, place) =>
   newDraft({
     subject: withMark('Fwd', letter.subject),
-    text: `\n\n${t('Begin forwarded message:')}\n\n${head(letter)}\n\n${letter.text}`,
+    text: openingOfForward(letter) + letter.text,
     files: letter.files.map(({ part, name, size }) => ({ ...place, part, name, size })),
   });
 
@@ -206,8 +223,15 @@ export const forwardOf = (letter, place) =>
 export const printed = (letter) =>
   `${letter.subject}\n\n${t('From:')} ${written(letter.from)}\n${t('Date:')} ${t(longTime(letter.time))}\n${t('To:')} ${listOf(letter.to)}\n\n\n${letter.text}`;
 
-/** Goes on with a letter from Drafts, which is replaced by the next one. */
-export const openedDraft = (letter, place) =>
+/** The ids of the pictures that stand in the text of a letter. */
+export const picturesIn = ({ html = '', files }) =>
+  files.map(({ id }) => id).filter((id) => id && html.includes(`cid:${id}`));
+
+/**
+ * Goes on with a letter from Drafts, which is replaced by the next one. `html` is its text with bold
+ * words and pictures, and `inside` are the ids of the files that stand in it.
+ */
+export const openedDraft = (letter, place, { html, inside = [] } = {}) =>
   newDraft({
     to: listOf(letter.to),
     cc: listOf(letter.cc),
@@ -217,7 +241,10 @@ export const openedDraft = (letter, place) =>
     answers: letter.references?.at(-1),
     references: letter.references ?? [],
     look: isPlain(letter.look) ? undefined : readLook(letter.look),
-    files: letter.files.map(({ part, name, size }) => ({ ...place, part, name, size })),
+    ...(html && { html }),
+    files: letter.files
+      .filter(({ id }) => !inside.includes(id))
+      .map(({ part, name, size }) => ({ ...place, part, name, size })),
     draft: place,
   });
 
@@ -253,8 +280,8 @@ export const spotOf = ({ box, uid, validity }) => ({
   ...(validity !== undefined && { validity }),
 });
 
-const contents = ({ to, cc, bcc, subject, text, files, look }) =>
-  JSON.stringify([to, cc, bcc, subject, text, files, look]);
+const contents = ({ to, cc, bcc, subject, text, html, files, look }) =>
+  JSON.stringify([to, cc, bcc, subject, text, html, files, look]);
 export const isChanged = (draft, saved) => contents(draft) !== contents(saved);
 
 /**

@@ -105,7 +105,7 @@ function askToSend(messages, list) {
       'calendar',
       'No one was notified',
       'Invitations are sent with Mail. Add your mail account there first.',
-      { actions: [['add', 'Open Mail']], act: () => openWindow('mail') },
+      { actions: [['add', 'Open umails']], act: () => openWindow('mail') },
     );
   const main = messages.find(({ method }) => method === 'REQUEST') ?? messages[0];
   const [title, text] = questionFor(main);

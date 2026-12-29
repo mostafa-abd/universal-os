@@ -253,6 +253,19 @@ test('two sentences that are known are not taken for one with a long name', () =
   assert.equal(look('This is Dr. Sam'), 'هذا هو Dr. Sam');
 });
 
+test('two whole sentences with a full stop at the end are not taken for a pattern', () => {
+  const look = makeDictionary('ar', {
+    'It has {}.': 'فيه {}.',
+    'It has what a website has. The Browser asks you first':
+      'يستطيع ما يستطيعه الموقع. يسألك المتصفح أولًا',
+  });
+  assert.equal(
+    look('It has what a website has. The Browser asks you first.'),
+    'يستطيع ما يستطيعه الموقع. يسألك المتصفح أولًا.',
+  );
+  assert.equal(look('It has Mail.'), 'فيه Mail.');
+});
+
 test('a very long text is nobody’s sentence and costs nothing', () => {
   const look = makeDictionary('ar', {
     '{} is ready': '{} جاهز',

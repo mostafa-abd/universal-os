@@ -23,6 +23,7 @@ Object.assign(globalThis, {
     addEventListener: (name, listener) => name === 'input' && listeners.push(listener),
     querySelector: (name) => ({ '#layer': layer, '#layer > .dialog': dialog })[name] ?? null,
     querySelectorAll: () => [],
+    createElement: () => ({ dataset: {}, setAttribute() {}, addEventListener() {} }),
     documentElement: { dataset: {}, style: { setProperty() {} } },
   },
   host: {

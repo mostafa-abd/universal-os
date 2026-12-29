@@ -97,7 +97,7 @@ Every system has its own store here, with its own icon and from the start. A sea
 
 | Store           | What you see                                                                                      | Where apps come from                                                              |
 | --------------- | ------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| uos Store       | Chosen apps and our own, from [one file](uos-store.md) in this repository                         | Flathub, or a file of a release with its checksum                                 |
+| u store         | Chosen apps and our own, from [one file](uos-store.md) in this repository                         | Flathub, or a file of a release with its checksum                                 |
 | Linux apps      | All of [Flathub](https://flathub.org), with its lists and categories                              | Flathub                                                                           |
 | Google Play     | Its public pages in our window, and the real Google Play in the Android space                     | Google, with your own account                                                     |
 | Microsoft Store | Its catalog and the list of [winget](https://github.com/microsoft/winget-pkgs), in our own window | The maker's own installer, checked against the checksum in the list, through Wine |
