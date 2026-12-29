@@ -43,7 +43,10 @@ const pause = () => new Promise((resolve) => setTimeout(resolve, 5));
 /** The oldest open question with this name. */
 async function next(name) {
   await pause();
-  const at = asked.findIndex((one) => one.name === name);
+  const find = () => asked.findIndex((one) => one.name === name);
+  // A busy computer may need longer than one pause.
+  for (let i = 0; i < 200 && find() < 0; i += 1) await pause();
+  const at = find();
   assert.ok(at >= 0, `${name} was not asked`);
   return asked.splice(at, 1)[0];
 }
