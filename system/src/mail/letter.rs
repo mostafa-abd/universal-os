@@ -253,6 +253,9 @@ fn invitation(draft: &Value) -> Answer<Option<(&'static str, &str)>> {
     Ok(Some((method, text)))
 }
 
+/// A written page with its pictures, which are a third larger as text.
+const LONGEST_WRITTEN: usize = 12 << 20;
+
 /// Makes a letter out of a draft. Only a draft keeps the line with the hidden copies.
 pub fn write(name: &str, address: &str, draft: &Value, files: Vec<File>, is_draft: bool) -> Answer<Letter> {
     let [to, cc, bcc] = [addresses(&draft["to"])?, addresses(&draft["cc"])?, addresses(&draft["bcc"])?];
@@ -297,8 +300,22 @@ pub fn write(name: &str, address: &str, draft: &Value, files: Vec<File>, is_draf
     for file in files {
         letter = letter.attachment(kind_of(&file.name), file.name, file.bytes);
     }
-    if let Some(page) = look::page(text, &draft["look"]) {
+    let written = draft["html"].as_str().filter(|page| !page.is_empty());
+    if written.is_some_and(|page| page.len() > LONGEST_WRITTEN) {
+        return Err("The pictures in this message are too large".into());
+    }
+    let mut count = 0;
+    let (written, pictures) = written.map(|page| {
+        look::pictures(page, host, || {
+            count += 1;
+            format!("picture{count}.{}", &id[..32])
+        })
+    }).unzip();
+    if let Some(page) = look::page(text, written.as_deref(), &draft["look"]) {
         letter = letter.html_body(page);
+    }
+    for look::Picture { kind, id, bytes } in pictures.unwrap_or_default() {
+        letter = letter.inline(kind, id, bytes);
     }
     if let Some(word) = look::pack(&draft["look"]).filter(|_| is_draft) {
         letter = letter.header(look::HEADER, Raw::new(word));
@@ -378,6 +395,23 @@ mod tests {
         }
         let plain = write("Sam", "sam@example.com", &json!({ "to": "noor@example.org", "text": "Hello" }), Vec::new(), true).unwrap();
         assert!(!String::from_utf8_lossy(&plain.bytes).contains("html"));
+    }
+
+    #[test]
+    fn a_letter_with_bold_words_and_a_picture_can_be_read_everywhere() {
+        let page = "<div dir=\"auto\">A <b>word</b><img src=\"data:image/png;base64,aGVsbG8=\" alt=\"Sea\"></div>";
+        let draft = json!({ "to": "noor@example.org", "subject": "Hi", "text": "A word[Sea]", "html": page });
+        let letter = write("Sam", "sam@example.com", &draft, vec![File { name: "a.pdf".into(), bytes: b"x".to_vec() }], false).unwrap();
+        let read = MessageParser::default().parse(&letter.bytes).unwrap();
+        assert_eq!(read.body_text(0).unwrap().trim_end(), "A word[Sea]");
+        let html = read.body_html(0).unwrap();
+        let id = html.split_once("cid:").unwrap().1.split_once('"').unwrap().0.to_owned();
+        assert!(html.contains("A <b>word</b>") && id.ends_with("@example.com"), "{html}");
+        let picture = read.parts.iter().find(|part| part.content_id() == Some(&id)).expect("the picture is a part of its own");
+        assert_eq!(picture.contents(), b"hello");
+        assert_eq!(read.attachment_count(), 2);
+        let huge = json!({ "to": "noor@example.org", "text": "", "html": "x".repeat(LONGEST_WRITTEN + 1) });
+        assert!(write("Sam", "sam@example.com", &huge, Vec::new(), false).is_err());
     }
 
     #[test]

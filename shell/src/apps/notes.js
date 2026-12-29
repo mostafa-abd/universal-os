@@ -23,6 +23,7 @@ import {
   wordsOf,
 } from '../data/notes.js';
 import { isPlain } from '../data/font-look.js';
+import { PICTURES } from '../data/picture-files.js';
 import { isNoteText } from '../data/sharing.js';
 import { openFile } from '../data/text-files.js';
 import { addContextMenu, showContextMenu } from '../shell/context-menu.js';
@@ -63,7 +64,6 @@ import { printText } from './print-dialog.js';
 import { navGroup, sidebarNav, toolGroup } from './ui.js';
 
 const APP = 'notes';
-const PICTURES = /\.(jpe?g|png|webp|gif|avif|bmp|svg)$/i;
 /** What a tab shows. `held` is the note that somebody wrote in since the last search. */
 const fresh = (values) => ({ place: 'all', selected: null, query: '', held: null, ...values });
 const state = fresh();

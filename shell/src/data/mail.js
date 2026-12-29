@@ -215,8 +215,15 @@ export const forwardOf = (letter, place) =>
 export const printed = (letter) =>
   `${letter.subject}\n\n${t('From:')} ${written(letter.from)}\n${t('Date:')} ${t(longTime(letter.time))}\n${t('To:')} ${listOf(letter.to)}\n\n\n${letter.text}`;
 
-/** Goes on with a letter from Drafts, which is replaced by the next one. */
-export const openedDraft = (letter, place) =>
+/** The ids of the pictures that stand in the text of a letter. */
+export const picturesIn = ({ html = '', files }) =>
+  files.map(({ id }) => id).filter((id) => id && html.includes(`cid:${id}`));
+
+/**
+ * Goes on with a letter from Drafts, which is replaced by the next one. `html` is its text with bold
+ * words and pictures, and `inside` are the ids of the files that stand in it.
+ */
+export const openedDraft = (letter, place, { html, inside = [] } = {}) =>
   newDraft({
     to: listOf(letter.to),
     cc: listOf(letter.cc),
@@ -226,7 +233,10 @@ export const openedDraft = (letter, place) =>
     answers: letter.references?.at(-1),
     references: letter.references ?? [],
     look: isPlain(letter.look) ? undefined : readLook(letter.look),
-    files: letter.files.map(({ part, name, size }) => ({ ...place, part, name, size })),
+    ...(html && { html }),
+    files: letter.files
+      .filter(({ id }) => !inside.includes(id))
+      .map(({ part, name, size }) => ({ ...place, part, name, size })),
     draft: place,
   });
 
@@ -262,8 +272,8 @@ export const spotOf = ({ box, uid, validity }) => ({
   ...(validity !== undefined && { validity }),
 });
 
-const contents = ({ to, cc, bcc, subject, text, files, look }) =>
-  JSON.stringify([to, cc, bcc, subject, text, files, look]);
+const contents = ({ to, cc, bcc, subject, text, html, files, look }) =>
+  JSON.stringify([to, cc, bcc, subject, text, html, files, look]);
 export const isChanged = (draft, saved) => contents(draft) !== contents(saved);
 
 /**

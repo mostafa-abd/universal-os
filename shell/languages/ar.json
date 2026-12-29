@@ -10617,6 +10617,23 @@
     "30 seconds": "30 ثانية",
     "Conversations": "المحادثات",
     "To": "إلى",
-    "Applies when": "ينطبق عندما"
+    "Applies when": "ينطبق عندما",
+    "Quote": "اقتباس",
+    "Text Color": "لون النص",
+    "Text Style": "نمط النص",
+    "Add a Link": "إضافة رابط",
+    "Add a Picture": "إضافة صورة",
+    "Very Large": "كبير جدًا",
+    "At the Start": "محاذاة إلى البداية",
+    "In the Middle": "توسيط",
+    "At the End": "محاذاة إلى النهاية",
+    "Even Edges": "ضبط الحافتين",
+    "Remove Format": "إزالة التنسيق",
+    "Remove Link": "إزالة الرابط",
+    "Highlight": "تمييز النص",
+    "No Highlight": "بلا تمييز",
+    "This is no address of a page or for mail.": "هذا ليس عنوان صفحة ولا عنوان بريد.",
+    "The pictures in this message are too large. Attach this one as a file.": "صور هذه الرسالة كبيرة جدًا. أرفق هذه الصورة بوصفها ملفًا.",
+    "The pictures in this message are too large": "صور هذه الرسالة كبيرة جدًا"
   }
 }

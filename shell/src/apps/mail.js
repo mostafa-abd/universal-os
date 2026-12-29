@@ -19,6 +19,7 @@ import {
   nameOf,
   newDraft,
   openedDraft,
+  picturesIn,
   roles,
   shortTime,
   sortBoxes,
@@ -33,6 +34,7 @@ import { inThreads, mayHaveThread } from '../data/mail-threads.js';
 import { onAccounts } from '../data/online.js';
 import { placeName, placeOfKind } from '../data/places.js';
 import { pageOf } from '../data/mail-page.js';
+import { pageOfDraft } from './mail-sheet.js';
 import { addContextMenu, showContextMenu } from '../shell/context-menu.js';
 import { setBadge } from '../shell/dock.js';
 import { item, line, submenu } from '../shell/menu.js';
@@ -62,6 +64,7 @@ import {
   holdLetters,
   leaveCompose,
   MOST_BYTES,
+  placeSheet,
   renderCompose,
   restoreLetters,
 } from './mail-compose.js';
@@ -385,11 +388,14 @@ async function read(mine = thisTab(APP)) {
     now().letterProblem = message;
     return draw();
   }
-  const tab = now();
+  let tab = now();
   if (!tab) return;
   if (roleHere(tab, uid) === 'drafts') {
+    const page = await pageOfOwn(letter, spot);
+    tab = now();
+    if (!tab) return;
     Object.assign(tab, closed());
-    return compose(spot.account, openedDraft(letter, spotOf(spot)), null, mine);
+    return compose(spot.account, openedDraft(letter, spotOf(spot), page), null, mine);
   }
   tab.letter = letter;
   // After a restart the list may not reach back to it.
@@ -406,6 +412,14 @@ async function read(mine = thisTab(APP)) {
   draw();
   // The whole conversation is read together, as its row says it.
   mark('read', true, groupOf(uid, tab), tab);
+}
+
+/** The text of a draft with its bold words and pictures, or nothing when it is a plain one. */
+async function pageOfOwn(letter, spot) {
+  if (!letter.html) return {};
+  const pictures = await picturesOf(letter, spot, picturesIn(letter));
+  const html = pageOfDraft(letter.html, pictures);
+  return html ? { html, inside: Object.keys(pictures) } : {};
 }
 
 /** The other letters of the conversation, also those that the user wrote. */
@@ -745,18 +759,23 @@ function makePage() {
   if (!view.inside) loadInside(letter);
 }
 
+/** Pictures of a letter as data addresses by their ids. */
+async function picturesOf(letter, spot, wanted, goesOn = () => true) {
+  const pictures = {};
+  for (const { id, part } of letter.files.filter(({ id }) => id && wanted.includes(id))) {
+    if (!goesOn()) break;
+    const data = await ask('picture', { ...spot, part }).catch(() => null);
+    if (data) pictures[id] = data;
+  }
+  return pictures;
+}
+
 /** Pictures that came with the letter. They are fetched from the server of the user. */
 async function loadInside(letter) {
   const wanted = state.view.made.wanted.slice(0, MOST_PICTURES);
-  const files = letter.files.filter(({ id }) => id && wanted.includes(id));
-  if (!files.length) return;
-  const place = here();
-  const inside = {};
-  for (const { id, part } of files) {
-    const data = await ask('picture', { ...place, part }).catch(() => null);
-    if (state.letter !== letter) return;
-    if (data) inside[id] = data;
-  }
+  if (!letter.files.some(({ id }) => id && wanted.includes(id))) return;
+  const inside = await picturesOf(letter, here(), wanted, () => state.letter === letter);
+  if (state.letter !== letter) return;
   Object.assign(state.view, { inside, made: null });
   makePage();
   draw();
@@ -1128,6 +1147,7 @@ function render() {
     tools: writing ? composeTools(writing) : letterTools(),
     body: writing ? renderCompose(writing) : letterBody(),
     still: writing ? undefined : () => letterBody({}),
+    ready: (element) => writing && placeSheet(element, writing),
   };
 }
 

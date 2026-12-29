@@ -5,9 +5,17 @@ import { beforeEnd, prefs, setPref } from '../core/prefs.js';
 import { system } from '../core/system.js';
 import { formatBytes } from '../data/home-files.js';
 import { isPlain, lookStyle } from '../data/font-look.js';
-import { filesAfterSave, isChanged, lettersAgain, markFor, openedDraft } from '../data/mail.js';
+import {
+  filesAfterSave,
+  isChanged,
+  lettersAgain,
+  markFor,
+  openedDraft,
+  picturesIn,
+} from '../data/mail.js';
 import { ask } from '../data/mail-ask.js';
 import { signed } from '../data/mail-rules.js';
+import { PICTURES } from '../data/picture-files.js';
 import { symbol } from '../art/icons.js';
 import { useFontPanel } from '../shell/font-panel.js';
 import { notify } from '../shell/notifications.js';
@@ -15,9 +23,23 @@ import { item, line } from '../shell/menu.js';
 import { showContextMenu } from '../shell/context-menu.js';
 import { closeTab, newTab, tabStates, thisTab } from '../shell/tabs.js';
 import { closeWindow, openWindow, renderWindow } from '../shell/windows.js';
-import { chooseFiles } from './file-dialog.js';
+import { chooseFile, chooseFiles } from './file-dialog.js';
 import { askWhen, schedule } from './mail-later.js';
 import { askTemplate } from './mail-settings.js';
+import {
+  addPicture,
+  askLink,
+  colorMenu,
+  focusSheet,
+  format,
+  formatBar,
+  insertText,
+  removeLink,
+  showSheet,
+  startSheet,
+  styleMenu,
+  withSignature,
+} from './mail-sheet.js';
 import { toolGroup } from './ui.js';
 
 /** What a server usually takes. The bridge checks it again. */
@@ -53,7 +75,7 @@ export async function compose(account, draft, answered = null, mine = thisTab(AP
   if (!account || !tab || tab.writing) return;
   // A letter that was begun before has its signature already.
   if (!draft.draft && !draft.isBegun)
-    draft = { ...draft, isBegun: true, text: signed(draft.text, prefs.mailSignatures[account]) };
+    draft = { ...withSignature(draft, prefs.mailSignatures[account], ''), isBegun: true };
   tab.settings = false;
   tab.writing = begun({
     ...{ account, draft, saved: structuredClone(draft) },
@@ -62,7 +84,8 @@ export async function compose(account, draft, answered = null, mine = thisTab(AP
   openWindow(APP);
   redraw();
   if (tab !== state) return;
-  const field = $(draft.to ? '.compose textarea' : '.compose [name="to"]');
+  if (draft.to) return focusSheet(true);
+  const field = $('.compose [name="to"]');
   field?.focus();
   field?.setSelectionRange?.(0, 0);
 }
@@ -171,7 +194,9 @@ function save(letter) {
       draft.draft &&
       sent.files.some(({ box, uid }) => box === old.box && uid === old.uid)
     ) {
-      const now = openedDraft(await ask('read', { account, ...place }), place).files;
+      const read = await ask('read', { account, ...place });
+      const inside = sent.html ? picturesIn(read) : [];
+      const now = openedDraft(read, place, { inside }).files;
       draft.files = filesAfterSave(draft.files, files, now);
       letter.saved.files = structuredClone(now);
     }
@@ -324,14 +349,10 @@ function useTemplate(id) {
   const found = prefs.mailTemplates.find((one) => one.id === id);
   if (!letter || !found) return;
   const { draft } = letter;
-  const at = Math.min(caret, draft.text.length);
-  draft.text = `${draft.text.slice(0, at)}${found.text}${draft.text.slice(at)}`;
   draft.subject ||= found.subject;
   redraw();
+  insertText(found.text);
 }
-
-/** Where somebody wrote last in the text of a letter. A menu takes the focus away. */
-let caret = 0;
 
 /* ---------- Files ---------- */
 
@@ -387,7 +408,16 @@ export function renderCompose({ id, account, draft, problem, busy }) {
     ({ name, size }, i) =>
       `<span class="mail-file">${symbol('attach')}<span>${esc(name)}</span><small>${formatBytes(size ?? 0)}</small><button type="button" ${on('mail:detach', i)} aria-label="Remove ${esc(name)}">${symbol('close', 2.4)}</button></span>`,
   );
-  return `<form class="compose" data-key="${id}" data-form="mail-compose" ${busy ? 'inert' : ''}>${problem ? `<p class="mail-note problem" role="alert">${esc(problem)}</p>` : ''}${line('To:', 'to')}${line('Cc:', 'cc')}${line('Bcc:', 'bcc')}${sender}${line('Subject:', 'subject')}${files.length ? `<div class="mail-files">${files.join('')}</div>` : ''}<textarea name="text" aria-label="Text" dir="auto" style="${esc(letterStyle(draft.look))}">\n${esc(draft.text)}</textarea></form>`;
+  return `<form class="compose" data-key="${id}" data-form="mail-compose" ${busy ? 'inert' : ''}>${problem ? `<p class="mail-note problem" role="alert">${esc(problem)}</p>` : ''}${line('To:', 'to')}${line('Cc:', 'cc')}${line('Bcc:', 'bcc')}${sender}${line('Subject:', 'subject')}${files.length ? `<div class="mail-files">${files.join('')}</div>` : ''}${formatBar(busy)}<div class="letter-page"></div></form>`;
+}
+
+/** The sheet is no part of the markup, so it is put into its place after every drawing. */
+export const placeSheet = (element, letter) =>
+  showSheet($('.letter-page', element), letter, letterStyle(letter.draft.look));
+
+function openMenu(button, html) {
+  const { left, bottom } = button.getBoundingClientRect();
+  showContextMenu(left, bottom + 6, html);
 }
 
 /** What gets lost on the way in most programs for mail is not offered. */
@@ -411,6 +441,10 @@ export const composeTitle = ({ busy }) => (busy ? 'Sending…' : 'New Message');
 /** `tab` is what the tab in front shows. */
 export function initMailCompose(tab, allAccounts, changed, undoing) {
   undo = undoing;
+  startSheet((id, html, text) => {
+    const letter = [...underway].find((one) => one.id === id);
+    if (letter && !letter.busy) Object.assign(letter.draft, { html, text });
+  });
   state = tab;
   accounts = allAccounts;
   onChange = changed;
@@ -419,6 +453,15 @@ export function initMailCompose(tab, allAccounts, changed, undoing) {
     'mail:send': send,
     'mail:send-later': sendLater,
     'mail:templates': templates,
+    'mail:write': format,
+    'mail:colors': (_value, button) => openMenu(button, colorMenu()),
+    'mail:styles': (_value, button) => openMenu(button, styleMenu()),
+    'mail:link-ask': askLink,
+    'mail:unlink': removeLink,
+    async 'mail:picture'() {
+      const path = system && (await chooseFile('Pictures', 'Choose a Picture', PICTURES, 'Add'));
+      if (path) addPicture(path);
+    },
     'mail:template-use': useTemplate,
     'mail:template-save': () => {
       const { subject = '', text = '' } = state.writing?.draft ?? {};
@@ -463,21 +506,16 @@ export function initMailCompose(tab, allAccounts, changed, undoing) {
     if (!writing || !target.closest('.compose')) return;
     if (target.name === 'account') {
       const [before, now] = [writing.account, target.value].map((id) => prefs.mailSignatures[id]);
-      Object.assign(writing, { account: target.value });
-      writing.draft.text = signed(writing.draft.text, now, before);
+      writing.account = target.value;
+      writing.draft = withSignature(writing.draft, now, before);
       return redraw();
     }
-    if (target.name === 'text') caret = target.selectionStart ?? 0;
     if (target.name) writing.draft[target.name] = target.value;
-  });
-  // A computer that loses its power loses at most a minute of writing.
-  document.addEventListener('selectionchange', () => {
-    const field = document.activeElement;
-    if (field?.matches?.('.compose textarea')) caret = field.selectionStart;
   });
   older = prefs.mailLetters;
   beforeEnd(keepAll);
   addEventListener('pagehide', keepLetters);
+  // A computer that loses its power loses at most a minute of writing.
   setInterval(() => {
     for (const { writing } of allTabs())
       if (writing && !writing.busy) save(writing).catch(() => {});

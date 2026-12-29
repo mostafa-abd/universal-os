@@ -10,6 +10,9 @@ export const formats = {
   pdf: ['PDF', 'application/pdf'],
 };
 
+/** The names of files that `readPicture` can read. */
+export const PICTURES = /\.(jpe?g|png|webp|gif|avif|bmp|svg)$/i;
+
 export const nameOf = (path) => path.slice(path.lastIndexOf('/') + 1);
 export const baseOf = (path) => nameOf(path).replace(/(.)\.[^.]*$/, '$1');
 /** The format in which a picture can be saved again, or null. */

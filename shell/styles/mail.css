@@ -188,17 +188,110 @@
 .compose .mail-files {
   margin: 12px 0 0;
 }
-.compose textarea {
+.compose-bar {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  margin: 8px -8px 0;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--surface-group);
+}
+.compose-bar button {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 26px;
+  border-radius: 7px;
+  color: var(--text);
+  font-size: 14px;
+}
+.compose-bar button:hover {
+  background: var(--control-strong);
+}
+.compose-bar button[aria-pressed='true'] {
+  background: var(--accent);
+  color: #fff;
+}
+.compose-bar svg {
+  width: 16px;
+  height: 16px;
+}
+.compose-bar hr {
+  width: 1px;
+  height: 16px;
+  margin: 0 4px;
+  border: 0;
+  background: var(--line);
+}
+.letter-page {
+  display: grid;
   flex: 1;
   min-height: 200px;
-  margin-top: 14px;
-  padding: 0;
-  border: 0;
+  margin-top: 12px;
+}
+.letter-text {
   outline: 0;
-  background: none;
   color: var(--text);
   font: 14px/1.55 var(--font);
-  resize: none;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  user-select: text;
+}
+.letter-text :is(div, li, h2, h3) {
+  unicode-bidi: plaintext;
+}
+.letter-text :is(h2, h3) {
+  margin: 6px 0 2px;
+  font-weight: 650;
+}
+.letter-text h2 {
+  font-size: 1.45em;
+}
+.letter-text h3 {
+  font-size: 1.15em;
+}
+.letter-text :is(ul, ol) {
+  margin: 0;
+  padding-inline-start: 26px;
+}
+.letter-text blockquote {
+  margin: 4px 0;
+}
+.letter-text img {
+  max-width: min(100%, 560px);
+  height: auto;
+  border-radius: 4px;
+  vertical-align: bottom;
+}
+.letter-text a {
+  color: light-dark(var(--accent), color-mix(in oklab, var(--accent) 65%, #fff));
+}
+/* A marker is a light color, also in a dark window. */
+.letter-text [style*='background-color'] {
+  color: #1d1d1f;
+}
+.menu-colors {
+  display: flex;
+  gap: 6px;
+  padding: 4px 10px 8px;
+}
+.menu-colors button {
+  width: 20px;
+  height: 20px;
+  min-height: 0;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--color, transparent);
+}
+.menu-colors .none {
+  background: linear-gradient(to top right, transparent 46%, var(--bad) 46% 54%, transparent 54%);
 }
 
 /* Rows that were chosen, conversations and labels */
