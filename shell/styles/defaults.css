@@ -37,8 +37,6 @@
   overflow: auto;
   max-height: min(330px, 45vh);
   margin: 6px -6px 12px;
-  scrollbar-color: light-dark(#0003, #fff3) transparent;
-  scrollbar-width: thin;
   text-align: left;
 }
 .app-choice h3 {

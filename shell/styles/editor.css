@@ -69,9 +69,6 @@
 .editor-text:not(:focus)::selection {
   background: transparent;
 }
-.window .editor-text {
-  scrollbar-color: light-dark(#0003, #fff3) transparent;
-}
 .editor-note {
   display: flex;
   flex: none;

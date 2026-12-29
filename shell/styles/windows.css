@@ -113,10 +113,6 @@
   overflow: auto;
   overscroll-behavior: contain;
 }
-.window * {
-  scrollbar-color: light-dark(#0003, #fff3) transparent;
-  scrollbar-width: thin;
-}
 
 .lights {
   display: flex;

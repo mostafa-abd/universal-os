@@ -13,6 +13,41 @@ body {
   overflow: hidden;
   overscroll-behavior: none;
 }
+/* One scroll bar for everything: a slim round bar without arrows, over nothing. */
+::-webkit-scrollbar {
+  width: 11px;
+  height: 11px;
+}
+::-webkit-scrollbar-button {
+  display: none;
+}
+:is(::-webkit-scrollbar-track, ::-webkit-scrollbar-corner) {
+  background: transparent;
+}
+::-webkit-scrollbar-track {
+  margin: 3px;
+}
+::-webkit-scrollbar-thumb {
+  min-width: 34px;
+  min-height: 34px;
+  border: 3px solid transparent;
+  border-radius: 99px;
+  background: light-dark(#0004, #fff4) padding-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  border-width: 2px;
+  background-color: light-dark(#0007, #fff7);
+}
+::-webkit-scrollbar-thumb:active {
+  border-width: 2px;
+  background-color: light-dark(#0009, #fff9);
+}
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-color: light-dark(#0003, #fff3) transparent;
+    scrollbar-width: thin;
+  }
+}
 body {
   background: light-dark(#a98f78, #15131a);
   color: var(--text);

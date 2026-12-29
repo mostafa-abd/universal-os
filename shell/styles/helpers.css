@@ -464,7 +464,6 @@
 .font-families {
   height: 250px;
   overflow: auto;
-  scrollbar-width: thin;
 }
 .font-panel h3 {
   margin: 10px 8px 4px;

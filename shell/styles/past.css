@@ -53,8 +53,6 @@
   box-shadow:
     0 0 0 0.5px var(--line),
     0 8px 26px #0002;
-  scrollbar-color: light-dark(#0003, #fff3) transparent;
-  scrollbar-width: thin;
 }
 .past-sheet.back {
   animation: past-back 0.28s ease-out;
