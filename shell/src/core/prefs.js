@@ -357,6 +357,24 @@ export const defaults = {
   currencyRates: null,
   /** Whether Mail shows a message as its sender made it, and not only its text. */
   mailFormatted: false,
+  /** Whether letters that answer each other stand in one row. */
+  mailThreads: true,
+  /** So many seconds a letter waits before it leaves, and can be taken back. */
+  mailUndo: 10,
+  /** What stands below new letters, by the account. */
+  mailSignatures: {},
+  /** Filters and blocked senders, see data/mail-rules.js. */
+  mailRules: [],
+  /** The automatic answer of each account: { on, since, until, subject, text, begun, told }. */
+  mailAway: {},
+  /** Texts that are written often: [{ id, name, subject, text }]. */
+  mailTemplates: [],
+  /** Letters that come back to the inbox: [{ account, id, time }]. */
+  mailSnoozed: [],
+  /** Letters that are sent later: [{ id, account, draft, answered, time }]. */
+  mailScheduled: [],
+  /** The last letter that the filters have seen, by the account: { validity, uid }. */
+  mailSeen: {},
   /** Letters that are in no Drafts yet: [{ account, draft, answered, wasSent }]. */
   mailLetters: [],
   /** Text messages that were typed and not sent, see data/text-drafts.js. */
@@ -563,6 +581,12 @@ export const onPrefChange = (listener) => listeners.push(listener);
  */
 export const CONTENT = [
   'mailLetters',
+  'mailSignatures',
+  'mailRules',
+  'mailAway',
+  'mailTemplates',
+  'mailSnoozed',
+  'mailScheduled',
   'textDrafts',
   'photoEdit',
   'mapPlaces',

@@ -7,12 +7,17 @@ import { formatBytes } from '../data/home-files.js';
 import { isPlain, lookStyle } from '../data/font-look.js';
 import { filesAfterSave, isChanged, lettersAgain, markFor, openedDraft } from '../data/mail.js';
 import { ask } from '../data/mail-ask.js';
+import { signed } from '../data/mail-rules.js';
 import { symbol } from '../art/icons.js';
 import { useFontPanel } from '../shell/font-panel.js';
 import { notify } from '../shell/notifications.js';
+import { item, line } from '../shell/menu.js';
+import { showContextMenu } from '../shell/context-menu.js';
 import { closeTab, newTab, tabStates, thisTab } from '../shell/tabs.js';
 import { closeWindow, openWindow, renderWindow } from '../shell/windows.js';
 import { chooseFiles } from './file-dialog.js';
+import { askWhen, schedule } from './mail-later.js';
+import { askTemplate } from './mail-settings.js';
 import { toolGroup } from './ui.js';
 
 /** What a server usually takes. The bridge checks it again. */
@@ -22,6 +27,8 @@ const APP = 'mail';
 
 let accounts = () => [];
 let onChange = () => {};
+/** What Mail offers to take something back, see mail.js. */
+let undo = { offer() {}, end() {} };
 /**
  * What the tab in front shows. In `writing` it has the letter that is being written:
  * { id, account, draft, saved, busy, problem, answered, work }. `saved` is what the server has,
@@ -44,6 +51,10 @@ export async function compose(account, draft, answered = null, mine = thisTab(AP
   const tab = mine();
   // The one that is there could not be saved, so it stays.
   if (!account || !tab || tab.writing) return;
+  // A letter that was begun before has its signature already.
+  if (!draft.draft && !draft.isBegun)
+    draft = { ...draft, isBegun: true, text: signed(draft.text, prefs.mailSignatures[account]) };
+  tab.settings = false;
   tab.writing = begun({
     ...{ account, draft, saved: structuredClone(draft) },
     answered: answered && { ...answered, account },
@@ -78,7 +89,8 @@ function keepLetters() {
   const kept = [...older];
   for (const letter of underway) {
     const { account, draft, saved, answered, busy } = letter;
-    if (busy || isChanged(draft, saved)) kept.push({ account, draft, answered, wasSent: busy });
+    if (busy || letter.isLeaving || isChanged(draft, saved))
+      kept.push({ account, draft, answered, wasSent: busy });
     else if (!holderOf(letter)) underway.delete(letter);
   }
   const next = structuredClone(kept);
@@ -195,7 +207,8 @@ export async function leaveCompose(mine = thisTab(APP)) {
   }
 }
 
-const waits = (letter) => letter && !letter.busy && isChanged(letter.draft, letter.saved);
+const waits = (letter) =>
+  letter && !letter.busy && !letter.isLeaving && isChanged(letter.draft, letter.saved);
 
 /** A tab with a letter only closes when the letter is in Drafts. */
 export function holdLetter({ writing }, id) {
@@ -218,12 +231,36 @@ export function holdLetters() {
 async function send() {
   const letter = state.writing;
   if (!letter || letter.busy) return;
-  const { draft, account, answered } = letter;
+  const { draft } = letter;
   if (![draft.to, draft.cc, draft.bcc].some((field) => field.trim())) {
     letter.problem = 'Enter an address first.';
     return redraw();
   }
-  Object.assign(letter, { busy: true, problem: '' });
+  letter.problem = '';
+  if (!prefs.mailUndo) return sendNow(letter);
+  // It waits a moment, so that somebody can still take it back.
+  letter.isLeaving = true;
+  state.writing = null;
+  keepLetters();
+  const wait = prefs.mailUndo * 1000;
+  const timer = setTimeout(() => {
+    undo.end();
+    sendNow(letter);
+  }, wait);
+  undo.offer(
+    'The message is being sent',
+    () => {
+      clearTimeout(timer);
+      letter.isLeaving = false;
+      bringBack(letter, state);
+    },
+    { time: wait + 1000, last: () => clearTimeout(timer) || sendNow(letter) },
+  );
+}
+
+async function sendNow(letter) {
+  const { draft, account, answered } = letter;
+  Object.assign(letter, { busy: true, isLeaving: false });
   redraw();
   try {
     await letter.work.catch(() => {});
@@ -246,6 +283,55 @@ async function send() {
   keepLetters();
   redraw();
 }
+
+/** Asks when, and leaves the letter to mail-later.js. */
+function sendLater() {
+  const letter = state.writing;
+  if (!letter || letter.busy) return;
+  if (![letter.draft.to, letter.draft.cc, letter.draft.bcc].some((field) => field.trim())) {
+    letter.problem = 'Enter an address first.';
+    return redraw();
+  }
+  askWhen(
+    'Send Later',
+    'The message is sent at this time, or as soon as this computer is on after it.',
+    async (time) => {
+      const tab = holderOf(letter);
+      if (!tab) return;
+      await letter.work.catch(() => {});
+      tab.writing = null;
+      underway.delete(letter);
+      keepLetters();
+      schedule(letter, time);
+    },
+  );
+}
+
+/* ---------- Templates ---------- */
+
+function templates(_value, element) {
+  const { left, bottom } = element.getBoundingClientRect();
+  const rows = prefs.mailTemplates.map(({ id, name }) =>
+    item(esc(name), 'mail:template-use', id, { isOwn: true }),
+  );
+  const save = item('Save This Message as a Template…', 'mail:template-save', '');
+  showContextMenu(left, bottom + 6, `${rows.join('')}${rows.length ? line : ''}${save}`);
+}
+
+/** Puts the text where the person writes. The subject only goes into an empty field. */
+function useTemplate(id) {
+  const letter = state.writing;
+  const found = prefs.mailTemplates.find((one) => one.id === id);
+  if (!letter || !found) return;
+  const { draft } = letter;
+  const at = Math.min(caret, draft.text.length);
+  draft.text = `${draft.text.slice(0, at)}${found.text}${draft.text.slice(at)}`;
+  draft.subject ||= found.subject;
+  redraw();
+}
+
+/** Where somebody wrote last in the text of a letter. A menu takes the focus away. */
+let caret = 0;
 
 /* ---------- Files ---------- */
 
@@ -282,7 +368,12 @@ export const composeTools = ({ busy }) =>
       disabled: busy || !system,
     },
     { action: 'font:open', value: APP, label: 'Fonts…', icon: 'letters', disabled: busy },
-  ]) + toolGroup([{ action: 'mail:send', label: 'Send', icon: 'send', disabled: busy }]);
+    { action: 'mail:templates', label: 'Templates', icon: 'copy', disabled: busy },
+  ]) +
+  toolGroup([
+    { action: 'mail:send-later', label: 'Send Later…', icon: 'clock', disabled: busy },
+    { action: 'mail:send', label: 'Send', icon: 'send', disabled: busy },
+  ]);
 
 export function renderCompose({ id, account, draft, problem, busy }) {
   const line = (label, name) =>
@@ -318,13 +409,24 @@ const letterStyle = (look) =>
 export const composeTitle = ({ busy }) => (busy ? 'Sending…' : 'New Message');
 
 /** `tab` is what the tab in front shows. */
-export function initMailCompose(tab, allAccounts, changed) {
+export function initMailCompose(tab, allAccounts, changed, undoing) {
+  undo = undoing;
   state = tab;
   accounts = allAccounts;
   onChange = changed;
   useFontPanel(APP, letters);
   registerActions({
     'mail:send': send,
+    'mail:send-later': sendLater,
+    'mail:templates': templates,
+    'mail:template-use': useTemplate,
+    'mail:template-save': () => {
+      const { subject = '', text = '' } = state.writing?.draft ?? {};
+      askTemplate({
+        subject,
+        text: signed(text, '', prefs.mailSignatures[state.writing?.account]),
+      });
+    },
     'mail:attach': attach,
     'mail:add-files': (list) => addFiles(state.writing, JSON.parse(list)),
     'mail:detach': (i) => {
@@ -359,10 +461,20 @@ export function initMailCompose(tab, allAccounts, changed) {
   document.addEventListener('input', ({ target }) => {
     const { writing } = state;
     if (!writing || !target.closest('.compose')) return;
-    if (target.name === 'account') writing.account = target.value;
-    else if (target.name) writing.draft[target.name] = target.value;
+    if (target.name === 'account') {
+      const [before, now] = [writing.account, target.value].map((id) => prefs.mailSignatures[id]);
+      Object.assign(writing, { account: target.value });
+      writing.draft.text = signed(writing.draft.text, now, before);
+      return redraw();
+    }
+    if (target.name === 'text') caret = target.selectionStart ?? 0;
+    if (target.name) writing.draft[target.name] = target.value;
   });
   // A computer that loses its power loses at most a minute of writing.
+  document.addEventListener('selectionchange', () => {
+    const field = document.activeElement;
+    if (field?.matches?.('.compose textarea')) caret = field.selectionStart;
+  });
   older = prefs.mailLetters;
   beforeEnd(keepAll);
   addEventListener('pagehide', keepLetters);

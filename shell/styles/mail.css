@@ -201,6 +201,238 @@
   resize: none;
 }
 
+/* Rows that were chosen, conversations and labels */
+.mail-row b s {
+  padding: 1px 6px;
+  border-radius: 99px;
+  background: var(--control-strong);
+  color: var(--text-soft);
+  font-weight: 600;
+  font-size: 11px;
+  text-decoration: none;
+}
+.mail-row:not(.is-new) b {
+  font-weight: 500;
+}
+.mail-row i {
+  display: grid;
+  place-items: center;
+  transition: none;
+}
+.mail-row i .symbol {
+  display: none;
+}
+.mail-row:is(:hover, .chosen) i {
+  width: 18px;
+  height: 18px;
+  margin: 0 -5px;
+  border: 1.5px solid var(--text-soft);
+  background: none;
+  color: #fff;
+}
+.mail-row.chosen {
+  background: color-mix(in srgb, var(--accent), transparent 80%);
+}
+.mail-row.chosen i {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+.mail-row.chosen i .symbol {
+  display: block;
+  width: 11px;
+}
+.mail :is(.mail-row, .letter) mark {
+  display: inline-block;
+  margin-inline-end: 5px;
+  padding: 1px 7px;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--accent), transparent 78%);
+  color: inherit;
+  font-weight: 500;
+  font-size: 11px;
+}
+.mail .middle {
+  position: relative;
+}
+.mail .search-field button {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  background: none;
+  color: var(--text-soft);
+}
+.mail-undo {
+  position: absolute;
+  inset: auto 12px 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 6px 6px 14px;
+  border-radius: 13px;
+  background: #2c2c30;
+  box-shadow: 0 6px 20px #0005;
+  color: #fff;
+  font-size: 12.5px;
+}
+.mail-undo span {
+  flex: 1;
+}
+.mail-undo button {
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 9px;
+  background: #ffffff26;
+  color: #fff;
+  font-weight: 600;
+}
+
+/* The other letters of a conversation */
+.mail-thread {
+  display: grid;
+  gap: 6px;
+  margin: 10px 24px;
+}
+.mail-thread button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: auto;
+  padding: 8px 12px;
+  border-radius: 13px;
+  background: var(--surface-group);
+  text-align: start;
+}
+.mail-thread .avatar {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  font-size: 11px;
+}
+.mail-thread span {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.mail-thread :is(b, small) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mail-thread :is(small, time) {
+  color: var(--text-soft);
+  font-weight: 400;
+  font-size: 12px;
+}
+
+/* Settings of Mail */
+.mail-settings {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 16px 20px 28px;
+}
+.mail-settings .buttons {
+  display: flex;
+  gap: 6px;
+}
+.mail-area {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 96px;
+  padding: 11px 13px;
+  border: 0;
+  border-radius: 12px;
+  outline: 0;
+  background: none;
+  color: var(--text);
+  font: 13px/1.5 var(--font);
+  resize: vertical;
+}
+.dialog .mail-area {
+  margin-bottom: 12px;
+  background: var(--control-strong);
+}
+.mail-dialog label.tick {
+  color: var(--text);
+}
+.mail-dialog label.tick input {
+  width: auto;
+  height: auto;
+  margin: 0;
+}
+.mail-dialog > input {
+  width: 100%;
+  height: 32px;
+  margin-bottom: 12px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 9px;
+  background: var(--control-strong);
+  color: var(--text);
+}
+.mail-rule {
+  width: min(480px, calc(100vw - 32px));
+}
+.mail-rule .rule-part {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.3fr;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.mail-rule .rule-part :is(input, select) {
+  min-width: 0;
+  height: 30px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--control-strong);
+  color: var(--text);
+}
+.mail-when section {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+.mail-when section button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  height: auto;
+  margin: 0;
+  padding: 9px 13px;
+  border-radius: 12px;
+  background: var(--control);
+}
+.mail-when section small {
+  color: var(--text-soft);
+  font-weight: 400;
+}
+.mail-when label input {
+  width: auto;
+}
+.mail-when label input + input {
+  margin-left: 0;
+}
+.mail-source {
+  width: min(720px, calc(100vw - 32px));
+}
+.mail-source pre {
+  max-height: 55vh;
+  margin: 0 0 14px;
+  padding: 12px;
+  overflow: auto;
+  border-radius: 12px;
+  background: var(--control);
+  font: 12px/1.5 var(--mono, monospace);
+  text-align: left;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
 /* Dialogs */
 .mail-dialog {
   width: min(380px, calc(100vw - 32px));

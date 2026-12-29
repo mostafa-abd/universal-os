@@ -6,13 +6,22 @@ import { dateText, shortDate, timeText } from '../core/region.js';
 /** Mailboxes that every account can have, in the order of the sidebar, with their symbols. */
 export const roles = {
   inbox: 'inbox',
+  starred: 'flag',
+  important: 'warn',
+  later: 'clock',
   drafts: 'pen',
   sent: 'send',
   archive: 'archive',
   junk: 'close',
   trash: 'trash',
 };
-const roleNames = { junk: 'Junk', trash: 'Trash', archive: 'Archive', inbox: 'Inbox' };
+const roleNames = {
+  junk: 'Junk',
+  trash: 'Trash',
+  archive: 'Archive',
+  inbox: 'Inbox',
+  later: 'Snoozed',
+};
 export const boxName = ({ role, title }) =>
   roleNames[role] ?? (role ? role[0].toUpperCase() + role.slice(1) : title);
 

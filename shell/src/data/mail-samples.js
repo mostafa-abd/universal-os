@@ -65,6 +65,17 @@ const boxes = {
       'The first bootable image will be measured on a computer with 2 GB of memory.\n\nUntil then, every number in the project is a target and not a result.',
     ),
     letter(
+      5,
+      from('Community', 'community@example.org'),
+      at(19, 10, 1),
+      'Re: How to help',
+      'Wonderful. The list of what we want to measure is on its way.',
+      {
+        ...{ references: ['1@example.com', '6@example.com'] },
+        unsubscribe: { mail: 'mailto:out@example.org' },
+      },
+    ),
+    letter(
       1,
       from('Community', 'community@example.org'),
       at(16, 5, 1),
@@ -73,12 +84,24 @@ const boxes = {
     ),
   ],
   drafts: [],
-  sent: [],
+  sent: [
+    letter(
+      6,
+      you,
+      at(18, 20, 1),
+      'Re: How to help',
+      'Thank you. I have two old laptops for the tests.',
+      {
+        ...{ to: [from('Community', 'community@example.org')], read: true },
+        references: ['1@example.com'],
+      },
+    ),
+  ],
   archive: [],
   junk: [],
   trash: [],
 };
-let last = 4;
+let last = 6;
 
 const find = ({ box, uid }) => boxes[box].find((one) => one.uid === uid);
 const take = ({ box, uid }) => {
@@ -106,33 +129,94 @@ function add(box, draft) {
   return { box, uid: last };
 }
 
+/** Letters of a request: one, several, or all of a mailbox. */
+const those = ({ box, uid, uids, all }) =>
+  all ? boxes[box].map((one) => one.uid) : (uids ?? [uid]);
+const own = new Set();
+const titles = { later: 'Later' };
+
+const fits = (one, { from: senders = [], to = [], subject = [], text = [], ...search }) => {
+  const has = (field, words) =>
+    words.every((word) => field.toLowerCase().includes(word.toLowerCase()));
+  const day = (key) => new Date(search[key]).getTime();
+  return (
+    has(`${one.from.name} ${one.from.address}`, senders) &&
+    has(one.to.map(({ name, address }) => `${name} ${address}`).join(' '), to) &&
+    has(one.subject, subject) &&
+    has(`${one.from.name} ${one.subject} ${one.text}`, text) &&
+    (!search.since || one.time >= day('since')) &&
+    (!search.before || one.time < day('before')) &&
+    (!search.files || one.files.length > 0) &&
+    (!search.unread || !one.read) &&
+    (!search.flagged || one.flagged)
+  );
+};
+const shortOf = (one) => ({ ...one, preview: one.text, files: one.files.length > 0 });
+
 const answers = {
   accounts: () => [{ id: you.address, ...you }],
   boxes: () =>
-    Object.entries(boxes).map(([role, letters]) => ({
-      name: role,
-      title: role,
-      role,
-      unread: role === 'inbox' ? letters.filter(({ read }) => !read).length : 0,
+    Object.entries(boxes).map(([name, letters]) => ({
+      name,
+      title: titles[name] ?? name,
+      role: own.has(name) ? null : name,
+      unread: name === 'inbox' ? letters.filter(({ read }) => !read).length : 0,
     })),
-  list({ box, find: text = '', flagged }) {
-    const has = (one) =>
-      `${one.from.name} ${one.subject} ${one.text}`.toLowerCase().includes(text.toLowerCase());
-    const items = boxes[box].filter((one) => has(one) && (!flagged || one.flagged));
-    return {
-      items: items.map((one) => ({ ...one, preview: one.text, files: false })),
-      count: boxes[box].length,
-      more: false,
-    };
+  list({ box, find: text = '', search, flagged, unread }) {
+    const wish = search ?? { text: text ? [text] : [] };
+    const items = boxes[box].filter(
+      (one) => fits(one, wish) && (!flagged || one.flagged) && (!unread || !one.read),
+    );
+    return { items: items.map(shortOf), count: boxes[box].length, more: false, validity: 1 };
   },
   read: (about) => ({ ...find(about), html: '' }),
   mark(about) {
-    find(about)[about.mark] = about.on;
+    for (const uid of those(about)) find({ ...about, uid })[about.mark] = about.on;
   },
   move(about) {
-    boxes[about.to].unshift({ ...take(about), uid: ++last });
+    const into = about.into ?? about.to;
+    for (const uid of those(about))
+      (boxes[into] ??= []).unshift({ ...take({ ...about, uid }), uid: ++last });
   },
-  erase: (about) => void take(about),
+  back({ ids, from: there = 'later', into }) {
+    const found = (boxes[there] ?? []).filter(({ id }) => ids.includes(id));
+    for (const { uid } of found) {
+      const one = { ...take({ box: there, uid }), uid: ++last };
+      boxes[into ?? 'inbox'].unshift(into ? one : { ...one, read: false });
+      boxes[into ?? 'inbox'].sort((a, b) => b.time - a.time);
+    }
+    return found.length;
+  },
+  erase: (about) => those(about).forEach((uid) => void take({ ...about, uid })),
+  empty: ({ box }) => void (boxes[box] = []),
+  folder({ do: what, title, box }) {
+    if (what === 'make') {
+      if (boxes[title]) throw new Error('A mailbox with this name already exists');
+      boxes[title] = [];
+      own.add(title);
+      return title;
+    }
+    const letters = boxes[box];
+    delete boxes[box];
+    own.delete(box);
+    if (what === 'remove') return void boxes.trash.unshift(...letters);
+    boxes[title] = letters;
+    own.add(title);
+    return title;
+  },
+  thread({ root }) {
+    const of = (one) => one.id === root || one.references.includes(root);
+    return Object.entries(boxes)
+      .filter(([box]) => ['inbox', 'sent', 'archive'].includes(box))
+      .flatMap(([box, letters]) =>
+        letters.filter(of).map((one) => ({ ...shortOf(one), box, validity: 1 })),
+      )
+      .sort((a, b) => a.time - b.time);
+  },
+  source(about) {
+    const { from: who, subject, text, id } = find(about);
+    return `From: ${who.name} <${who.address}>\nMessage-ID: <${id}>\nSubject: ${subject}\n\n${text}`;
+  },
   draft: (draft) => add('drafts', draft),
   send: (draft) => (add('sent', draft), { saved: true }),
 };
