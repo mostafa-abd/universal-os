@@ -114,6 +114,12 @@
   background: color-mix(in srgb, var(--accent), transparent 80%);
 }
 
+.mouse-button .sends {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+}
 .mouse-ask {
   display: flex;
   flex-wrap: wrap;

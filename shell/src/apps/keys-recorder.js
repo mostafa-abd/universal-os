@@ -14,10 +14,16 @@ const PATIENCE = 20_000;
 let now = null;
 export const recordingOf = (id) => (now?.id === id ? now : null);
 
+/** What stands on the keys of a usual keyboard. */
+const WORDS = { '⌃': 'Ctrl', '⌥': 'Alt', '⇧': 'Shift', '⌘': 'Win' };
+const faceOf = (key) =>
+  (chosenKeys().keyStyle === 'windows' && WORDS[key]) ||
+  (/[a-z][A-Z]|^Print$/.test(key) ? wordOf(key) : key);
+
 /** Draws ⇧⌘N as three keys. */
 export const keycaps = (keys) =>
   `<span class="keycaps">${partsOf(keys)
-    .map((key) => `<kbd>${esc(/[a-z][A-Z]|^Print$/.test(key) ? wordOf(key) : key)}</kbd>`)
+    .map((key) => `<kbd>${esc(faceOf(key))}</kbd>`)
     .join('')}</span>`;
 
 const draw = () => ['settings', 'automations'].forEach(renderWindow);

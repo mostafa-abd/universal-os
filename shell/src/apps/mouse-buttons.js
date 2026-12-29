@@ -29,7 +29,7 @@ export const kindOf = (act) => act.match(/^(app|press):/)?.[1] ?? act;
  * A menu of everything that a button or a key can do. `attribute` says what it is for, `first`
  * holds the choices of its own as [[id, name]], and so does `keys`.
  */
-export const actionMenu = (attribute, name, first, now, keys = [], canPress = true) =>
+export const actionMenu = (attribute, name, first, now, keys = []) =>
   `<label class="select"><select ${attribute} aria-label="${esc(name)}">${first.map(([id, label]) => option(id, label, now)).join('')}${[
     ...(keys.length ? [{ name: 'Another key', list: keys }] : []),
     ...actionGroups,
@@ -40,7 +40,7 @@ export const actionMenu = (attribute, name, first, now, keys = [], canPress = tr
     )
     .join(
       '',
-    )}<optgroup label="Other">${option('app', 'Open an app', now)}${canPress ? option('press', 'Press keys', now) : ''}</optgroup></select>${symbol('select', 2.2)}</label>`;
+    )}<optgroup label="Other">${option('app', 'Open an app', now)}${option('press', 'Press keys', now)}</optgroup></select>${symbol('select', 2.2)}</label>`;
 
 export const appMenu = (attribute, now) =>
   `<label class="select"><select ${attribute} aria-label="App">${appChoices()
@@ -72,13 +72,27 @@ function setButton(id, act) {
   setPref('mouseButtons', next);
 }
 
+/** Keys that press keys that press others would never end. The bridge leaves them out too. */
+const goesRound = (id, keys) =>
+  Boolean(keysOf(id)) &&
+  (keys === keysOf(id) || prefs.mouseKeys[keys]?.startsWith('press:') === true);
+
 const recorderId = (id) => `mouse ${id}`;
 const recordFor = (id) =>
   record(recorderId(id), (keys) => {
     if (keys && problemWithKeys(keys)) return problemWithKeys(keys);
+    if (keys && goesRound(id, keys))
+      return 'A button of the mouse already sends these keys. Choose others.';
     if (keys) setButton(id, `press:${keys}`);
     else setButton(id, '');
   });
+
+/** Shows the place for the keys at once, also when the button had other work or none. */
+function askKeys(id) {
+  const act = keysOf(id) ? prefs.mouseKeys[keysOf(id)] : prefs.mouseButtons[id];
+  if (!act?.startsWith('press:')) waiting.add(id);
+  return recordFor(id);
+}
 
 /** What most people want of a button. The menu beside it has the rest. */
 const usual = ['copy', 'paste', 'undo', 'back', 'forward', 'show-desktop'];
@@ -87,19 +101,38 @@ const usual = ['copy', 'paste', 'undo', 'back', 'forward', 'show-desktop'];
 const askRow = (id) =>
   `<div class="mouse-ask"><span>What should this button do?</span><div>${usual
     .map((act) => button('mouse:give', `${act} ${id}`, actionName(act)))
-    .join('')}</div></div>`;
+    .join('')}${button('mouse:keys', id, 'Press Keys, Such as Ctrl + C…')}</div></div>`;
+
+/** The keys that a button presses, to see and to change. */
+const pressed = (id, act) =>
+  keysButton(recorderId(id), 'mouse:keys', id, act.slice(6), 'Choose Keys');
+
+const UNFINISHED =
+  'No keys were chosen yet, so nothing has changed. Click “Choose Keys”, then press them on the keyboard.';
+/** What helps while the keys are chosen, or `usually`. */
+const noteFor = (id, usually = '') =>
+  waiting.has(id) && !recordingOf(recorderId(id))
+    ? UNFINISHED
+    : recorderNote(recorderId(id)) || usually;
 
 function keysRow(id) {
   const keys = keysOf(id);
-  const act = prefs.mouseKeys[keys] ?? '';
+  const act = waiting.has(id) ? 'press:' : (prefs.mouseKeys[keys] ?? '');
+  const kind = kindOf(act);
   const problem = whyNot(keys, { above: true });
-  const menu = `${kindOf(act) === 'app' ? appMenu(`data-mouse-app="${esc(id)}"`, act.slice(4)) : ''}${actionMenu(`data-mouse-button="${esc(id)}"`, `Button that sends ${keys}`, [['', 'Standard']], kindOf(act), [], false)}`;
+  const more =
+    kind === 'app'
+      ? appMenu(`data-mouse-app="${esc(id)}"`, act.slice(4))
+      : kind === 'press'
+        ? pressed(id, act)
+        : '';
+  const menu = `${more}${actionMenu(`data-mouse-button="${esc(id)}"`, `Button that sends ${keys}`, [['', 'Standard']], kind)}`;
   return `<div class="mouse-button" ${found === id ? 'data-found' : ''}>${row(
-    'Button that sends keys',
-    `<span class="shortcut-keys">${keycaps(keys)}${problem ? button('settings:open', 'keys', 'Open Keys') : menu}${button('mouse:forget', id, 'Remove')}</span>`,
+    `<span class="sends">Button that sends keys ${keycaps(keys)}</span>`,
+    `<span class="shortcut-keys">${problem ? button('settings:open', 'keys', 'Open Keys') : menu}${button('mouse:forget', id, 'Remove')}</span>`,
     problem
       ? 'This button types like a keyboard. Under Keys you can give this key another meaning, which then applies to the keyboard too.'
-      : 'The same keys on the keyboard do this too',
+      : noteFor(id, 'The same keys on the keyboard do this too'),
   )}${found === id && !act && !problem ? askRow(id) : ''}</div>`;
 }
 
@@ -110,17 +143,14 @@ function buttonRow(id) {
     kind === 'app'
       ? appMenu(`data-mouse-app="${id}"`, act.slice(4))
       : kind === 'press'
-        ? keysButton(recorderId(id), 'mouse:keys', id, act.slice(6), 'Choose Keys')
+        ? pressed(id, act)
         : '';
   const name = mouseButtonName(id);
   const menu = actionMenu(`data-mouse-button="${id}"`, name, [['', 'Standard']], kind);
-  const isUnfinished = waiting.has(id) && !recordingOf(recorderId(id));
   return `<div class="mouse-button" ${found === id ? 'data-found' : ''}>${row(
     name,
     `<span class="shortcut-keys">${more}${menu}</span>`,
-    isUnfinished
-      ? 'No keys were chosen yet, so nothing has changed. Click “Choose Keys”, then press them on the keyboard.'
-      : recorderNote(recorderId(id)),
+    noteFor(id),
   )}${found === id && !act ? askRow(id) : ''}</div>`;
 }
 
@@ -222,13 +252,14 @@ export function openMouseButtons() {
 
 export function initMouseButtons() {
   registerActions({
-    'mouse:keys': recordFor,
+    'mouse:keys': askKeys,
     'mouse:find': look,
     'mouse:give': (value) => {
       const [act, ...id] = value.split(' ');
       setButton(id.join(' '), act);
     },
     'mouse:forget': (id) => {
+      waiting.delete(id);
       const rest = Object.entries(prefs.mouseKeys).filter(([keys]) => keys !== keysOf(id));
       setPref('mouseKeys', Object.fromEntries(rest));
     },
@@ -256,7 +287,6 @@ export function initMouseButtons() {
     if (!mouseButton) return;
     if (target.value === 'app') return setButton(mouseButton, 'app:files');
     if (target.value !== 'press') return setButton(mouseButton, target.value);
-    waiting.add(mouseButton);
-    recordFor(mouseButton);
+    askKeys(mouseButton);
   });
 }

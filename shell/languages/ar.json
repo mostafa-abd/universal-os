@@ -10434,6 +10434,8 @@
     "This program was installed in the terminal. Please remove it there": "ثُبّت هذا البرنامج من الطرفية. يُرجى إزالته من هناك",
     "The program was not removed": "لم يُزل البرنامج",
     "Another program is being added or removed. Please try again when this is complete": "تجري الآن إضافة برنامج آخر أو إزالته. يُرجى المحاولة مرة أخرى عند اكتمال ذلك",
-    "{} could not be removed ({})": "تعذّرت إزالة {} ({})"
+    "{} could not be removed ({})": "تعذّرت إزالة {} ({})",
+    "Press Keys, Such as Ctrl + C…": "الضغط على مفاتيح، مثل Ctrl + C…",
+    "A button of the mouse already sends these keys. Choose others.": "أحد أزرار الفأرة يرسل هذه المفاتيح بالفعل. اختر مفاتيح أخرى."
   }
 }

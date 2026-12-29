@@ -94,6 +94,36 @@ test('buttons that send keys stay as well, each with its own work', () => {
   assert.deepEqual(prefs.mouseKeys, { '⌃⌥J': 'app:files' });
 });
 
+test('every button can press any keys, and the choice is offered at once', async () => {
+  const { initRecorder } = await import('../shell/src/apps/keys-recorder.js');
+  const type = (event) =>
+    tell('keydown', { preventDefault() {}, stopImmediatePropagation() {}, ...event });
+  initRecorder();
+  const offer = () =>
+    mouseButtonsPart().match(/data-value="([^"]+)"[^>]*>Press Keys, Such as/)?.[1];
+  const pressKeys = (letter, more = {}) => {
+    type({ code: 'ControlLeft', key: 'Control', ctrlKey: true });
+    type({ code: `Key${letter}`, key: letter.toLowerCase(), ctrlKey: true, ...more });
+  };
+  find(3);
+  assert.equal(offer(), 'side');
+  runAction('mouse:keys', 'side');
+  assert.match(mouseButtonsPart(), /Press the keys/);
+  pressKeys('C');
+  assert.deepEqual(requestFor().buttons, { side: 'press:⌃C' });
+
+  runAction('mouse:find');
+  pressKeys('K', { altKey: true });
+  assert.equal(offer(), 'keys ⌃⌥K');
+  runAction('mouse:keys', 'keys ⌃⌥K');
+  // The button itself is no answer.
+  pressKeys('K', { altKey: true });
+  assert.match(mouseButtonsPart(), /already sends these keys/);
+  pressKeys('V');
+  assert.deepEqual(prefs.mouseKeys, { '⌃⌥K': 'press:⌃V' });
+  assert.deepEqual(requestFor().shortcuts[0], { on: '⌃⌥K', do: 'press:⌃V' });
+});
+
 test('a mouse can have any number of buttons', () => {
   assert.equal(mouseButtonName('middle'), 'Middle button');
   assert.equal(mouseButtonName('button-9'), 'Button 9');

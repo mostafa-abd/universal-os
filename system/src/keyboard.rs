@@ -111,7 +111,7 @@ enum Meaning {
 /// Everything that the page chooses.
 #[derive(Clone, Debug, Default, PartialEq)]
 struct Input {
-    shortcuts: Vec<(Chord, String)>,
+    shortcuts: Vec<(Chord, Act)>,
     switch: Vec<Chord>,
     layouts: Vec<Layout>,
     buttons: Vec<(String, Act)>,
@@ -143,12 +143,15 @@ impl Input {
         for pair in list("shortcuts")?.iter().take(200) {
             let chord = pair["on"].as_str().and_then(Chord::read).filter(Chord::is_allowed);
             let chord = chord.ok_or("These keys cannot be a shortcut")?;
-            let Some(Act::Name(name)) = pair["do"].as_str().and_then(Act::read) else { return Err(UNKNOWN.into()) };
+            let act = pair["do"].as_str().and_then(Act::read).ok_or(UNKNOWN)?;
             // The compositor would do both.
             if !input.shortcuts.iter().any(|(other, _)| *other == chord) {
-                input.shortcuts.push((chord, name));
+                input.shortcuts.push((chord, act));
             }
         }
+        // Keys that press keys that press others could go round for ever.
+        let pressing: Vec<Chord> = input.shortcuts.iter().filter(|(_, act)| matches!(act, Act::Press(_))).map(|(on, _)| *on).collect();
+        input.shortcuts.retain(|(_, act)| !matches!(act, Act::Press(chord) if pressing.contains(chord)));
         for keys in list("switch")?.iter().take(4) {
             let chord = keys.as_str().and_then(Chord::read).ok_or(UNKNOWN)?;
             if !chord.is_allowed() && chord.switch(input.style).is_none() {
@@ -291,7 +294,8 @@ impl Input {
         let mut lines = String::new();
         let by_bridge = self.switch.iter().filter(|keys| self.layouts.len() > 1 && keys.switch(self.style).is_none());
         let switch = by_bridge.map(|keys| (*keys, "input-next".to_owned()));
-        for (keys, name) in self.shortcuts.iter().cloned().chain(switch) {
+        let own = self.shortcuts.iter().enumerate().map(|(at, (keys, act))| (*keys, act.name(&format!("keys-{at}"))));
+        for (keys, name) in own.chain(switch) {
             // ⌘ alone, pressed and let go. The app does not get such a key, so it cannot be Ctrl.
             if !keys.has_key() && self.style == Style::Windows {
                 lines += &bind("Super_L", r#" onRelease="yes""#, &name);
@@ -341,7 +345,8 @@ impl Input {
             Meaning::Act(act) => Some(act),
             _ => None,
         });
-        match button.or(key)? {
+        let shortcut = || self.shortcuts.get(place.strip_prefix("keys-")?.parse::<usize>().ok()?).map(|(_, act)| act);
+        match button.or(key).or_else(shortcut)? {
             Act::Press(chord) => Some(*chord),
             Act::Name(_) => None,
         }
@@ -1084,11 +1089,22 @@ mod tests {
     }
 
     #[test]
+    fn keys_of_a_mouse_can_press_others_but_never_go_round() {
+        let input = with_change("shortcuts", json!([
+            { "on": "⌘Space", "do": "search" }, { "on": "⌃⌥K", "do": "press:⌃C" }, { "on": "⌃⌥J", "do": "press:⌃⌥K" }, { "on": "⌃⌥L", "do": "press:⌃⌥L" },
+        ])).unwrap();
+        assert_eq!(input.shortcuts.len(), 2);
+        assert!(input.keybinds().contains(r#"<keybind key="C-A-k"><action name="Execute" command="/usr/libexec/universal-os/bridge --key press-keys-1""#), "{}", input.keybinds());
+        assert_eq!(input.chord_for("keys-1"), Chord::read("⌃C"));
+        assert!(input.chord_for("keys-0").is_none() && input.chord_for("keys-9").is_none());
+    }
+
+    #[test]
     fn nothing_else_gets_into_the_settings() {
         let bad = [
             ("shortcuts", json!([{ "on": "⌘\"/><x", "do": "search" }])),
             ("shortcuts", json!([{ "on": "⌘A", "do": "x\" /><action name=\"Exit" }])),
-            ("shortcuts", json!([{ "on": "⌘A", "do": "press:⌘B" }])),
+            ("shortcuts", json!([{ "on": "⌘A", "do": "press:B\"" }])),
             ("shortcuts", json!([{ "on": "A", "do": "search" }])),
             ("shortcuts", json!([{ "on": "⌃⌥⌫", "do": "search" }])),
             ("switch", json!(["A"])),
