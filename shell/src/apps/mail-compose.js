@@ -24,7 +24,7 @@ import { showContextMenu } from '../shell/context-menu.js';
 import { closeTab, newTab, tabStates, thisTab } from '../shell/tabs.js';
 import { closeWindow, openWindow, renderWindow } from '../shell/windows.js';
 import { chooseFile, chooseFiles } from './file-dialog.js';
-import { askWhen, schedule } from './mail-later.js';
+import { askWhen, hasRoom, schedule } from './mail-later.js';
 import { askTemplate } from './mail-settings.js';
 import {
   addPicture,
@@ -315,6 +315,11 @@ function sendLater() {
   if (!letter || letter.busy) return;
   if (![letter.draft.to, letter.draft.cc, letter.draft.bcc].some((field) => field.trim())) {
     letter.problem = 'Enter an address first.';
+    return redraw();
+  }
+  if (!hasRoom(letter.draft)) {
+    letter.problem =
+      'The messages that wait to be sent have too many pictures. Attach these pictures as files, or send this message now.';
     return redraw();
   }
   askWhen(

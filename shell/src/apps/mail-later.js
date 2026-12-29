@@ -103,6 +103,13 @@ async function wake(list) {
 
 /* ---------- Sent later ---------- */
 
+/** They wait among the settings, which are written as a whole each time. */
+const MOST_WAITING = 20_000_000;
+/** Whether there is room for one more letter with the pictures in its text. */
+export const hasRoom = ({ html = '' }) =>
+  prefs.mailScheduled.reduce((sum, { draft }) => sum + (draft.html?.length ?? 0), html.length) <=
+  MOST_WAITING;
+
 /** Takes a letter that somebody wrote. `letter` is { account, draft, answered }. */
 export function schedule({ account, draft, answered }, time) {
   const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
