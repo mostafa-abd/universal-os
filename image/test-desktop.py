@@ -1734,9 +1734,6 @@ def mouse_buttons(machine):
     machine.close_all()
 
 
-PARTS = [try_or_install, every_page, every_app, show_desktop, small_pictures, files, comes_back, tags, share, disk_image, notes, tabs, terminal, drawing, music, automations, words, spelling, sound_check, emoji, right_click, mouse_buttons, makers, services, airplane, activity, reach, chats, files_of_apps, unknown_programs, arabic, locked, reports, robot, robot_arabic, long_running, little_memory, full_memory, pdf, office_print]
-
-
 # The packages of their makers, with the place of the key, and the words in the title of the first window.
 MAKERS = {
     'chrome': ('google-chrome-stable', 'https://dl.google.com/linux/linux_signing_key.pub'),
@@ -1792,6 +1789,9 @@ def makers(machine):
         machine.page("for (const { id } of await call('windows.list')) await call('windows.act', id, 'close').catch(() => {}); await wait(3000)")
         machine.page(f"await call('apps.end', '{app['entry']}').catch(() => {{}}); await wait(2000)")
         machine.shot(f'maker-{name}-closed')
+
+
+PARTS = [try_or_install, every_page, every_app, show_desktop, small_pictures, files, comes_back, tags, share, disk_image, notes, tabs, terminal, drawing, music, automations, words, spelling, sound_check, emoji, right_click, mouse_buttons, makers, services, airplane, activity, reach, chats, files_of_apps, unknown_programs, arabic, locked, reports, robot, robot_arabic, long_running, little_memory, full_memory, pdf, office_print]
 
 
 def why(machine):
