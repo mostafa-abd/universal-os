@@ -25,9 +25,10 @@ import { kindOf } from '../apps/previews.js';
 import { addContextMenu } from './context-menu.js';
 import { item, line, submenu } from './menu.js';
 import { somethingIsOnTop } from './overlays.js';
+import { giveKeysToDesktop } from './real-windows.js';
 import { clickBeside } from './show-desktop.js';
 import { renderDesktopWidgets } from './widgets.js';
-import { desktopArea, focusWindow, getActive } from './windows.js';
+import { desktopArea, getActive } from './windows.js';
 
 const SIZES = [
   [48, 'Small'],
@@ -241,7 +242,7 @@ const orderItems = () =>
 /** A click on the desktop puts it in front, so keys such as F2 and Delete act on its files. */
 function takeFocus({ target }) {
   if (target.closest('#scene') && getActive() && !document.body.classList.contains('overview'))
-    focusWindow(null);
+    giveKeysToDesktop();
 }
 
 export function initDesktop() {

@@ -33,6 +33,7 @@ import {
   desktopArea,
   dropWindow,
   finishSpaceSlide,
+  focusWindow,
   getActive,
   nearestDesktop,
   onWindowsChange,
@@ -80,6 +81,8 @@ let steady = Promise.resolve();
 let leftAt = -Infinity;
 /** Until this time a window that has the keys only got them on its way back. */
 let quiet = 0;
+/** True while the desktop takes the keys from a window of the shell. */
+let desktopTakes = false;
 const listeners = [];
 
 /** A program that has nothing to ask is gone by then. */
@@ -436,6 +439,13 @@ export function pairWith(own, id) {
   above = false;
 }
 
+/** The desktop was pressed beside a window of the shell. No app that it hides comes forward. */
+export function giveKeysToDesktop() {
+  desktopTakes = true;
+  focusWindow(null);
+  desktopTakes = false;
+}
+
 /** An app keeps the keys, although a window of the shell beside it has just changed. */
 export function keepApp(id) {
   question++;
@@ -750,7 +760,8 @@ export function initRealWindows() {
     else if (moved && !following && list.length) slide();
     else if (needsShell()) return;
     else if (following && owner()) leaveShell();
-    else if (arriving === null) toBack();
+    // Apps behind the page stay there when the desktop is pressed.
+    else if (arriving === null && (above || !desktopTakes)) toBack();
   });
   document.addEventListener(
     'pointerdown',
