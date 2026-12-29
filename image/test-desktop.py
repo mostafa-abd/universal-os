@@ -1061,6 +1061,60 @@ def airplane(machine):
     machine.close_all()
 
 
+# A router on the second of two radios that exist only in memory: channel 13 and WPA2, as in many homes.
+ROUTER = r'''
+modprobe -r mac80211_hwsim mac80211 cfg80211 2> /dev/null
+modprobe cfg80211 ieee80211_regdom=EG
+modprobe mac80211_hwsim radios=2 && sleep 5
+set -- $(ls -d /sys/devices/virtual/mac80211_hwsim/*/net/* | xargs -n 1 basename)
+nmcli device set "$2" managed no
+printf '%s\n' 'country=EG' 'network={' 'ssid="Trial of Wi-Fi"' 'mode=2' 'frequency=2472' 'key_mgmt=WPA-PSK' 'proto=RSN' 'pairwise=CCMP' 'psk="right-password"' '}' > /run/router.conf
+wpa_supplicant -B -i "$2" -c /run/router.conf > /dev/null
+ip address add 10.77.0.1/24 dev "$2"
+nft insert rule inet filter input iifname "$2" udp dport 67 accept
+dnsmasq --conf-file=/dev/null --interface="$2" --bind-interfaces --port=0 --dhcp-range=10.77.0.10,10.77.0.50,1h --dhcp-leasefile=/run/router.leases
+sleep 5; ip -brief address show dev "$2"; echo "$1"
+'''
+
+
+def wifi(machine):
+    print('  ' + machine.run(ROUTER, may_fail=True).strip().replace('\n', '; '))
+    seen = machine.page('''
+      for (let i = 0; i < 8; i++) {
+        const all = await call('wifi.list', true).catch(() => []);
+        const found = all.find(({ name }) => name === 'Trial of Wi-Fi');
+        if (found) return found;
+        await wait(3000);
+      }
+    ''', 90)
+    is_found = bool(seen and seen['secured'] and not seen['known'])
+    check('the Wi-Fi network is found', is_found, seen)
+    if not is_found:
+        return
+    machine.page("act('settings:open', 'wifi'); await wait(4000); act('wifi:join', 'Trial of Wi-Fi'); await wait(800)")
+
+    def password(text):
+        return machine.page(f'''
+          const field = one('#wifi-password');
+          field.value = '{text}';
+          field.form.requestSubmit();
+          await wait(500);
+          for (let i = 0; i < 160 && one('#wifi-password')?.form.querySelector('.primary').disabled; i++) await wait(500);
+          return one('#wifi-password')?.form.querySelector('p').textContent ?? null;
+        ''', 100)
+
+    said = password('wrong-password')
+    machine.shot('wifi-wrong')
+    check('a wrong password is named in plain words', said == 'The password is not correct', said)
+    said = password('right-password')
+    time.sleep(4)
+    machine.shot('wifi-joined')
+    check('the right password joins the network', said is None, said)
+    check('the network assigned an address', '10.77.0.' in machine.run('cat /run/router.leases'))
+    check('the network is used again by itself', machine.run("nmcli --terse --get-values connection.autoconnect connection show id 'Trial of Wi-Fi'").strip() == 'yes')
+    machine.close_all()
+
+
 def activity(machine):
     text = machine.page('''
       act('window:open', 'activity');
@@ -1805,7 +1859,7 @@ def makers(machine):
         machine.shot(f'maker-{name}-closed')
 
 
-PARTS = [try_or_install, every_page, every_app, show_desktop, small_pictures, files, comes_back, tags, share, disk_image, notes, tabs, terminal, drawing, music, automations, words, spelling, sound_check, emoji, right_click, mouse_buttons, makers, services, airplane, activity, reach, chats, files_of_apps, unknown_programs, arabic, locked, reports, robot, robot_arabic, long_running, little_memory, full_memory, pdf, office_print]
+PARTS = [try_or_install, every_page, every_app, show_desktop, small_pictures, files, comes_back, tags, share, disk_image, notes, tabs, terminal, drawing, music, automations, words, spelling, sound_check, emoji, right_click, mouse_buttons, makers, services, airplane, wifi, activity, reach, chats, files_of_apps, unknown_programs, arabic, locked, reports, robot, robot_arabic, long_running, little_memory, full_memory, pdf, office_print]
 
 
 def why(machine):
