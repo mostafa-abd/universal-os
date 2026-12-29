@@ -157,8 +157,15 @@ export function warningFor(disk, mode) {
   const name = `${disk.model} · ${t(sizeOf(disk.size))}`;
   if (mode === 'replace')
     return {
-      title: 'Universal OS will take the place of Windows',
-      text: `${name}. This computer will start Universal OS instead of Windows. The partition of Windows becomes smaller and remains, with all its files, until you remove it yourself. All other partitions remain unchanged. Until then, you can return to Windows. Nevertheless, make a copy of important files first.`,
+      title: 'What happens next',
+      text: name,
+      points: [
+        'From now on, this computer starts Universal OS instead of Windows.',
+        'The files and programs that you chose come with you to Universal OS after its first start.',
+        'Windows is not deleted. It stays on the disk with all its files until you remove it yourself, and until then you can return to it.',
+        'Your other partitions remain as they are.',
+        'Before you continue, copy your most important files to another device.',
+      ],
       confirm: 'I understand that this computer will start Universal OS instead of Windows',
       button: 'Replace Windows',
     };

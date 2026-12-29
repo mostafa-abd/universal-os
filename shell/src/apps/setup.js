@@ -268,6 +268,8 @@ const pages = {
   }),
 
   summary: () => {
+    const pointsOf = ({ points = [] }) =>
+      points.length ? `<ul>${points.map((point) => `<li>${point}</li>`).join('')}</ul>` : '';
     const disk = chosenDisk();
     const warning = warningFor(disk, answers.mode);
     const isTooLarge = answers.mode === 'replace' && lacksRoom();
@@ -275,7 +277,7 @@ const pages = {
       title: isTooLarge ? 'More Space Is Required' : 'Ready to Install',
       text: 'Read this carefully. This is the last question.',
       html:
-        `<div class="setup-warning" role="alert">${symbol('info', 2)}<div><b>${warning.title}</b><p>${esc(warning.text)}</p></div></div>` +
+        `<div class="setup-warning" role="alert">${symbol('info', 2)}<div><b>${warning.title}</b><p>${esc(warning.text)}</p>${pointsOf(warning)}</div></div>` +
         (answers.mode === 'replace' ? roomPart() : '') +
         `<label class="setup-confirm"><input type="checkbox" data-setup="confirmed" ${answers.confirmed ? 'checked' : ''}><span>${warning.confirm}</span></label>` +
         group(

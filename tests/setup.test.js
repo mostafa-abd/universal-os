@@ -238,8 +238,10 @@ test('the place of Windows brings its own pages and its own warning', () => {
   const steps = stepsFor({ ...answers, mode: 'replace' });
   assert.deepEqual(steps.slice(5, 9), ['disk', 'files', 'programs', 'user']);
   assert.ok(!stepsFor(answers).includes('files'));
-  const { title, text, button } = warningFor(windows, 'replace');
-  assert.match(text, /remains, with all its files/);
+  const { points, button, ...warning } = warningFor(windows, 'replace');
+  const title = warning.title;
+  const text = points.join(' ');
+  assert.match(text, /stays on the disk with all its files until you remove it yourself/);
   assert.doesNotMatch(title + text + button, /erase/i);
   const moving = { files: [], programs: [] };
   const request = requestFor({ ...answers, mode: 'replace', windows: 2, moving }, windows, ['us']);
