@@ -139,6 +139,22 @@ async function draw() {
     letters.push({ ...place(await picture(`letter-${letters.length}`, box, 2)), step: i });
   }
 
+  // The whole name once more, for the curtain that stays until the desktop is there: one byte for each
+  // dot, and nothing around them. See system/src/curtain.rs, which knows how wide it is.
+  await run(`
+    word.querySelectorAll('span').forEach((span) => (span.style.visibility = 'visible'));
+    word.querySelector('svg').style.cssText += ';visibility:visible;transform:none';`);
+  const { data: name } = await send('Page.captureScreenshot', {
+    format: 'png',
+    clip: { x: 200 - 4, y: 200 - 2, width: 343, height: 64, scale: 1 },
+  });
+  const gray = await run(`
+    const picture = await createImageBitmap(await (await fetch('data:image/png;base64,${name}')).blob());
+    const canvas = new OffscreenCanvas(picture.width, picture.height).getContext('2d');
+    canvas.drawImage(picture, 0, 0);
+    return [...canvas.getImageData(0, 0, picture.width, picture.height).data].filter((_, i) => i % 4 === 3);`);
+  await writeFile(join(root, 'system/src/start-name.gray'), Buffer.from(gray));
+
   const shape = async (name, css, width, height) => {
     await run(`
       word.style.visibility = 'hidden';

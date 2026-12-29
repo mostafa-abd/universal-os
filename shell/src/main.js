@@ -342,15 +342,19 @@ startOwnWallpaper();
 updateClock();
 (globalThis.requestIdleCallback ?? setTimeout)(prepareThumbnails, { timeout: 4000 });
 document.body.classList.add('ready');
-/** Until the next picture is on the screen. */
+const atMost = (time) => new Promise((resolve) => setTimeout(resolve, time));
+/** Until the next picture is on the screen. A page that nobody can see gets no pictures, so not forever. */
 const drawn = () =>
-  new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  Promise.race([
+    new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+    atMost(1500),
+  ]);
 
-/** The system holds a black curtain in front of the desktop until all of it is there, also its letters. */
+/** The system holds a curtain in front of the desktop until all of it is there, also its letters. */
 async function openCurtain() {
   await whenSetupIsOpen;
   await drawn();
-  await Promise.race([document.fonts.ready, new Promise((resolve) => setTimeout(resolve, 3000))]);
+  await Promise.race([document.fonts.ready, atMost(3000)]);
   await drawn();
   await call('page.shown');
 }

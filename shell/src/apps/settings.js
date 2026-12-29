@@ -454,5 +454,11 @@ export const settings = {
       state.query = target.value.trim();
       $('#settings-nav > div').innerHTML = sidebarItems();
     });
+    // Enter opens the first page that was found.
+    document.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' || event.isComposing || event.target.id !== 'settings-search')
+        return;
+      if (state.query) $('#settings-nav > div button')?.click();
+    });
   },
 };
