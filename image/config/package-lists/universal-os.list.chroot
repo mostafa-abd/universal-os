@@ -26,6 +26,8 @@ labwc
 brave-browser
 libgl1-mesa-dri
 adwaita-icon-theme
+# Without it no GTK app can read its pictures and signs, because nearly all of them are SVG
+librsvg2-common
 fontconfig
 fonts-dejavu-core
 fonts-noto-core
@@ -47,6 +49,9 @@ dconf-gsettings-backend
 gsettings-desktop-schemas
 libglib2.0-bin
 xdg-utils
+# Notes which app opens which file and link, also for those from Flathub. A sign-in in the browser
+# comes back to its app through such a link.
+desktop-file-utils
 # The Terminal app: Python, GTK, and the part that draws the letters. The first two are here for
 # Android and the doors of Flathub anyway.
 python3-gi
