@@ -215,8 +215,23 @@ export const settingsPanes = [
     group: 2,
     words: 'clock zone 24 hour seconds world cities speak announce',
   },
-  { id: 'appearance', name: 'Appearance', glyph: 'half', color: '#1c1c1e', group: 2 },
-  { id: 'dock', name: 'Desktop & Dock', glyph: 'screen', color: '#1c1c1e', group: 2 },
+  {
+    id: 'appearance',
+    name: 'Appearance',
+    glyph: 'half',
+    color: '#1c1c1e',
+    group: 2,
+    words:
+      'theme dark light mode glass transparency accent color icons font ثيم سمة ألوان داكن فاتح',
+  },
+  {
+    id: 'dock',
+    name: 'Desktop & Dock',
+    glyph: 'screen',
+    color: '#1c1c1e',
+    group: 2,
+    words: 'taskbar widgets minimize show desktop icons شريط المهام أدوات',
+  },
   { id: 'defaults', name: 'Default Apps', glyph: 'apps', color: '#0a84ff', group: 2 },
   {
     id: 'displays',
@@ -224,7 +239,8 @@ export const settingsPanes = [
     glyph: 'sun',
     color: '#0a84ff',
     group: 2,
-    words: 'night light warm blue brightness resolution',
+    words:
+      'screen monitor picture theme hd 4k 120 hz hertz refresh rate scale night light warm blue brightness 200% resolution شاشة ثيم سمة دقة سطوع هرتز',
   },
   { id: 'menu-bar', name: 'Menu Bar', glyph: 'bars', color: '#8e8e93', group: 2 },
   {
@@ -331,7 +347,8 @@ export const settingsPanes = [
   { id: 'keys', name: 'Keys', glyph: 'keys', color: '#8e8e93', group: 4, parent: 'keyboard' },
   {
     ...{ id: 'pointer', name: 'Mouse & Touchpad', glyph: 'mouse', color: '#8e8e93', group: 4 },
-    words: 'right click secondary corner two fingers swipe back forward scroll left handed',
+    words:
+      'right click secondary corner two fingers swipe back forward scroll left handed buttons side extra copy keys زر أزرار فأرة ماوس',
   },
   {
     id: 'drivers',

@@ -306,12 +306,11 @@ Object.assign(panes, morePanes);
 /* ---------- Window ---------- */
 
 function sidebarItems() {
-  const query = state.query.toLowerCase();
-  const list = settingsPanes.filter(
-    (pane) =>
-      `${pane.name} ${t(pane.name)} ${pane.words ?? ''}`.toLowerCase().includes(query) &&
-      (query || !pane.parent),
-  );
+  const query = state.query.trim().toLowerCase();
+  const list = settingsPanes.filter((pane) => {
+    const words = `${pane.name} ${t(pane.name)} ${pane.words ?? ''}`.toLowerCase();
+    return query.split(/\s+/).every((word) => words.includes(word)) && (query || !pane.parent);
+  });
   const { parent } = settingsPanes.find((pane) => pane.id === state.pane);
   const isOpen = ({ id }) => id === state.pane || (!query && id === parent);
   if (!list.length) return '<p class="empty">No results</p>';
