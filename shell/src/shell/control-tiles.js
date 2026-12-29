@@ -37,9 +37,10 @@ function wifi() {
   if (!system)
     return pill('pref:toggle', 'wifi', 'Wi-Fi', prefs.wifi ? 'Home' : 'Off', 'wifi', prefs.wifi);
   const { network } = status() ?? {};
-  const off = !network?.adapter ? 'No adapter' : !network.wifi ? 'Off' : null;
+  const off = !network?.adapter ? 'No adapter' : !network.wifi || network.locked ? 'Off' : null;
   const text = off ?? (network.name ? esc(network.name) : 'Not connected');
-  const does = network?.adapter ? ['device:wifi', ''] : ['settings:open', 'wifi'];
+  const does =
+    network?.adapter && !network.locked ? ['device:wifi', ''] : ['settings:open', 'wifi'];
   return pill(...does, 'Wi-Fi', text, 'wifi', !off);
 }
 

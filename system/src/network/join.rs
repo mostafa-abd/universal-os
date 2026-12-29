@@ -57,14 +57,21 @@ fn words(wish: &Value) -> Answer<Vec<String>> {
     Ok(words)
 }
 
-fn plain(reason: String) -> String {
+fn plain(reason: String, company: bool) -> String {
     if reason.contains("could not be found") || reason.contains("not find") || reason.contains("No suitable device") {
         "No network with this name is in range".into()
     } else if reason.contains("supplicant") || reason.contains("802.1X") || reason.contains("timed out") {
-        "The network did not accept this computer. Check the user name and the password".into()
+        let check = if company { "The network did not accept this computer. Check the user name and the password" } else { "The network did not accept this computer. Check the password" };
+        check.into()
     } else {
         reason
     }
+}
+
+/// A router has 45 seconds to assign an address. The waiting is longer, so that the real reason
+/// comes when it does not.
+fn up(link: &str, company: bool) -> Answer<String> {
+    nmcli(&["--wait", "65", "connection", "up", "uuid", link], 75).map_err(|reason| plain(reason, company))
 }
 
 /// Makes the connection and uses it. One that does not work is not kept.
@@ -81,7 +88,7 @@ pub fn join(wish: &Value) -> Answer<Value> {
     // A hidden network is only found when it is called by its name.
     let result = result.and_then(|()| {
         let _ = nmcli(&["device", "wifi", "rescan", "ssid", field(wish, "name")], 10);
-        nmcli(&["--wait", "45", "connection", "up", "uuid", &link], 60).map_err(plain)
+        up(&link, field(wish, "security") == "company")
     });
     if let Err(reason) = result {
         let _ = nmcli(&["connection", "delete", "uuid", &link], 15);
@@ -111,11 +118,11 @@ pub fn join_with(name: &str, password: &str) -> Answer<Value> {
     let before = nmcli(&["--show-secrets", "connection", "show", "uuid", &link], 10).unwrap_or_default();
     let before = get(&before, key);
     keep_secrets(&link, &[(key, password)])?;
-    if let Err(reason) = nmcli(&["--wait", "45", "connection", "up", "uuid", &link], 60) {
+    if let Err(reason) = up(&link, false) {
         if !before.is_empty() {
             let _ = keep_secrets(&link, &[(key, before)]);
         }
-        return Err(plain(reason));
+        return Err(reason);
     }
     Ok(json!({ "id": link }))
 }

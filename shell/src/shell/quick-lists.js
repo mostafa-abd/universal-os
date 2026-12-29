@@ -9,7 +9,7 @@ import { onPrefChange, prefs } from '../core/prefs.js';
 import { onStatus, status, system } from '../core/system.js';
 import { symbol } from '../art/icons.js';
 import { connections, loadConnections, onConnections } from '../apps/connection-pane.js';
-import { loadNetworks, networks, onNetworks, strengthOf } from '../apps/device-panes.js';
+import { LOCKED, loadNetworks, networks, onNetworks, strengthOf } from '../apps/device-panes.js';
 import {
   busyApps,
   chooseMode,
@@ -65,6 +65,7 @@ function wifiPart() {
   const turn = system ? on('device:wifi') : on('pref:toggle', 'wifi');
   const head = power('Wi-Fi', network.wifi, turn);
   if (!network.wifi) return head;
+  if (network.locked) return head + quiet(LOCKED);
   const { list, error, searching } = networks();
   const all = (system ? list : samples.networks) ?? [];
   const sorted = all.toSorted((a, b) => Boolean(b.used) - Boolean(a.used) || b.signal - a.signal);
@@ -91,7 +92,17 @@ function openNetwork(_, sign) {
   if (!openPanel('network', sign, networkPanel, { label: 'Networks' }) || !system) return;
   loadConnections();
   // What is known comes at once, and what is new when the adapter has listened.
-  if (status()?.network?.wifi) loadNetworks().then(() => loadNetworks(true));
+  if (status()?.network?.wifi) loadNetworks().then(keepListening);
+}
+
+/** A router that was just turned on appears while one looks. Joining is not disturbed. */
+let listening = 0;
+async function keepListening() {
+  const mine = ++listening;
+  while (mine === listening && panelIsOpen('network') && status()?.network?.wifi) {
+    if (!networks().busy) await loadNetworks(true);
+    await new Promise((resolve) => setTimeout(resolve, 10_000));
+  }
 }
 
 /* ---------- Battery ---------- */

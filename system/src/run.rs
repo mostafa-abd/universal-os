@@ -20,9 +20,12 @@ pub fn run_with(program: &str, args: &[&str], input: Option<&str>, seconds: u64)
     if is_good {
         return Ok(output);
     }
-    let reason = errors.lines().rev().find(|line| !line.trim().is_empty());
-    let reason = reason.or_else(|| output.lines().rev().find(|line| !line.trim().is_empty()));
-    Err(reason.unwrap_or("It failed for an unknown reason").trim().to_owned())
+    Err(last_reason(&errors).or_else(|| last_reason(&output)).unwrap_or("It failed for an unknown reason").to_owned())
+}
+
+/// Most programs end with the reason. nmcli adds a line about where a person could read more.
+fn last_reason(text: &str) -> Option<&str> {
+    text.lines().rev().map(str::trim).find(|line| !line.is_empty() && !line.starts_with("Hint: "))
 }
 
 /// What a program wrote, also when it says that it did not do its work.
@@ -162,6 +165,13 @@ mod gate_tests {
     fn slowly(number: u32) {
         std::thread::sleep(Duration::from_millis(150));
         CAUGHT_APPS.lock().unwrap().push(number);
+    }
+
+    #[test]
+    fn a_hint_for_the_terminal_is_not_the_reason() {
+        let said = "Error: Connection activation failed: Secrets were required, but not provided\nHint: use 'journalctl -xe' to get more details.\n\n";
+        assert_eq!(last_reason(said), Some("Error: Connection activation failed: Secrets were required, but not provided"));
+        assert_eq!(last_reason("Hint: nothing else\n"), None);
     }
 
     #[test]

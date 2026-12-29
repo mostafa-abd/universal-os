@@ -59,6 +59,10 @@ const buttons = (...list) => `<span class="setting-buttons">${list.join('')}</sp
 
 const wifi = { list: null, error: '', searching: false, busy: '' };
 
+/** Nothing in the system can change this switch. */
+export const LOCKED =
+  'Wi-Fi is turned off by the switch or the key of this computer. Older laptops have the switch at the side.';
+
 /** { list, error, searching, busy }, where `busy` is the name of the one that is being joined. */
 export const networks = () => wifi;
 export async function loadNetworks(search = false) {
@@ -116,6 +120,7 @@ function wifiPane() {
 export function wifiPart(isOn, short = false) {
   const power = group(switchRow('Wi-Fi', isOn, on('device:wifi')));
   if (!isOn) return power;
+  if (status()?.network?.locked) return power + problem(LOCKED);
   const list = wifi.list ?? [];
   const rows = list.length
     ? list.map((network) => networkRow(network, short))

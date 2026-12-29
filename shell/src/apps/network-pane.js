@@ -29,11 +29,12 @@ const open = (pane, label) => button('settings:open', pane, label);
 
 function wirelessRow(network) {
   if (!network.adapter) return value('Wi-Fi', 'No adapter');
-  const state = !network.wifi
-    ? 'Off'
-    : network.name
-      ? `Connected to ${esc(network.name)}`
-      : 'Not connected';
+  const state =
+    !network.wifi || network.locked
+      ? 'Off'
+      : network.name
+        ? `Connected to ${esc(network.name)}`
+        : 'Not connected';
   return row('Wi-Fi', open('wifi', 'Networks…'), state);
 }
 

@@ -10638,6 +10638,10 @@
     "umails Settings": "إعدادات umails",
     "umails Settings…": "إعدادات umails…",
     "umails did not start: {t}": "لم يبدأ umails: {}",
-    "Outlook, Hotmail": "Outlook وHotmail"
+    "Outlook, Hotmail": "Outlook وHotmail",
+    "The network accepted the password, but did not assign an address to this computer. Restart the router, and then try again": "قبلت الشبكة كلمة السر، لكنها لم تخصص عنوانًا لهذا الحاسوب. أعد تشغيل الراوتر، ثم حاول مجددًا",
+    "The connection took too long. Try again": "استغرق الاتصال وقتًا طويلًا. حاول مجددًا",
+    "The network did not accept this computer. Check the password": "لم تسمح الشبكة لهذا الحاسوب بالدخول. راجع كلمة السر",
+    "Wi-Fi is turned off by the switch or the key of this computer. Older laptops have the switch at the side.": "أُوقف Wi-Fi بالمفتاح أو الزر الموجود في هذا الحاسوب نفسه. في الحواسيب المحمولة القديمة يوجد هذا المفتاح على الجانب."
   }
 }
