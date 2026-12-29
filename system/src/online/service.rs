@@ -86,7 +86,7 @@ impl Online {
     }
 
     fn mail(&self) -> Answer<Arc<Service>> {
-        self.mail.get().and_then(Weak::upgrade).ok_or("Mail is not ready".into())
+        self.mail.get().and_then(Weak::upgrade).ok_or("umails is not ready".into())
     }
 
     pub fn is_empty(&self) -> bool {

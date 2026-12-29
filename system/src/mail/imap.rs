@@ -226,7 +226,7 @@ impl Imap {
             let Some(size) = literal_size(&all[start..]) else { return Ok(all) };
             if size > LARGEST_ANSWER || all.len() + size > LARGEST_ANSWER {
                 self.wire.alive = false;
-                return Err("The mail server sent more data than Mail can process".into());
+                return Err("The mail server sent more data than umails can process".into());
             }
             self.wire.exact(&mut all, size)?;
         }
@@ -265,7 +265,7 @@ impl Imap {
             size += answer.len();
             if size > LARGEST_ANSWER || answers.len() >= MOST_LINES {
                 self.wire.alive = false;
-                return Err("The mail server sent more data than Mail can process".into());
+                return Err("The mail server sent more data than umails can process".into());
             }
             answers.push(answer);
         }

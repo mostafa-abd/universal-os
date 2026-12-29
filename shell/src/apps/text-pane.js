@@ -142,7 +142,7 @@ const spellingRows = () =>
     toggle(
       'spelling',
       'Check spelling',
-      'A red line under misspelled words in Text Editor, Notes, Mail and all other places where you write in our apps. Right-click a word for suggestions',
+      'A red line under misspelled words in Text Editor, Notes, umails and all other places where you write in our apps. Right-click a word for suggestions',
     ),
     ...(prefs.spelling
       ? [

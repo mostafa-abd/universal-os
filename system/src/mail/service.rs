@@ -583,7 +583,7 @@ fn attached(post: &Post, about: &Value, largest: u32) -> Answer<(Part, Vec<u8>)>
         // Only a part that the letter really has, so the path cannot be anything else.
         let part = parts.into_iter().find(|part| part.path == path).ok_or("This file no longer exists")?;
         if part.size > largest {
-            return Err(format!("{} is too large for Mail", letter::name_of(&part)));
+            return Err(format!("{} is too large for umails", letter::name_of(&part)));
         }
         let mut bytes = None;
         line.read(&uid.to_string(), &format!("UID BODY.PEEK[{path}]"), &mut |message| {

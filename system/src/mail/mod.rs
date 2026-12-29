@@ -72,8 +72,8 @@ fn start() -> Answer<Service> {
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .spawn()
-        .map_err(|error| format!("Mail did not start: {error}"))?;
-    let (Some(door), Some(output)) = (child.stdin.take(), child.stdout.take()) else { return Err("Mail did not start".into()) };
+        .map_err(|error| format!("umails did not start: {error}"))?;
+    let (Some(door), Some(output)) = (child.stdin.take(), child.stdout.take()) else { return Err("umails did not start".into()) };
     let waiting = Waiting::default();
     let answers = Arc::clone(&waiting);
     std::thread::spawn(move || {
@@ -117,9 +117,9 @@ pub fn ask(name: &str, about: &Value) -> Answer<Value> {
     with_service(|service| {
         service.waiting.lock().unwrap().insert(id, sender);
         let line = format!("{}\n", json!({ "id": id, "ask": name, "about": about }));
-        service.door.write_all(line.as_bytes()).map_err(|_| "Mail stopped. Try again".into())
+        service.door.write_all(line.as_bytes()).map_err(|_| "umails stopped. Try again".into())
     })?;
-    answer.recv().unwrap_or_else(|_| Err("Mail stopped. Try again".into()))
+    answer.recv().unwrap_or_else(|_| Err("umails stopped. Try again".into()))
 }
 
 /// Copies the files of a new letter into the folder of Mail, because its process sees no others.

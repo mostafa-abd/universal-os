@@ -487,7 +487,7 @@ const nameOfPlace = (place) => {
 
 const titleOf = ({ writing, uid, letter, row, place, settings }) => {
   if (writing) return writing.draft.subject.trim() || 'New Message';
-  if (settings) return 'Mail Settings';
+  if (settings) return 'umails Settings';
   if (uid !== null) return (letter ?? row)?.subject || 'No subject';
   return nameOfPlace(place);
 };
@@ -1142,7 +1142,7 @@ function letterTools() {
 }
 
 const welcome = () =>
-  `<div class="mail-welcome">${symbol('inbox', 1.4)}<h2>${shared.problem ? 'Mail did not start' : 'Add your mail account'}</h2><p>${shared.problem ? esc(shared.problem) : 'Mail works with every provider that offers IMAP. Calendar and Contacts can use the same account. Your password stays on this computer.'}</p><button class="text-button" ${shared.problem ? on('mail:start') : on('accounts:add')}>${shared.problem ? 'Try Again' : 'Add Account…'}</button></div>`;
+  `<div class="mail-welcome">${symbol('inbox', 1.4)}<h2>${shared.problem ? 'umails did not start' : 'Add your mail account'}</h2><p>${shared.problem ? esc(shared.problem) : 'umails works with Gmail, Yahoo, iCloud and every other provider that offers IMAP. Calendar and Contacts can use the same account. Your password stays on this computer.'}</p><button class="text-button" ${shared.problem ? on('mail:start') : on('accounts:add')}>${shared.problem ? 'Try Again' : 'Add Account…'}</button></div>`;
 
 function render() {
   starting ??= loadAccounts();
@@ -1268,7 +1268,7 @@ function menus() {
         { disabled: none },
       ) +
       line +
-      item('Mail Settings…', 'mail:settings', '', { icon: 'gear', disabled: none }),
+      item('umails Settings…', 'mail:settings', '', { icon: 'gear', disabled: none }),
     File:
       item('New Message', 'mail:compose', '', { keys: '⌘N', icon: 'compose', disabled: none }) +
       item('New Tab', 'tabs:new', APP, { keys: '⌘T' }) +
@@ -1434,7 +1434,7 @@ function askBlock(uid) {
   const { address } = rowOf(uid)?.from ?? {};
   if (!address) return;
   openLayer(
-    `<div class="dialog glass thick" role="alertdialog" aria-label="Block the sender"><h2>Block this sender?</h2><p><b dir="ltr">${esc(address)}</b> New messages from this address go to Junk. You can change this in Mail Settings.</p><div><button ${on('layer:close')}>Cancel</button><button class="primary" ${on('mail:block', String(uid))}>Block</button></div></div>`,
+    `<div class="dialog glass thick" role="alertdialog" aria-label="Block the sender"><h2>Block this sender?</h2><p><b dir="ltr">${esc(address)}</b> New messages from this address go to Junk. You can change this in umails Settings.</p><div><button ${on('layer:close')}>Cancel</button><button class="primary" ${on('mail:block', String(uid))}>Block</button></div></div>`,
     { dim: true },
   );
 }

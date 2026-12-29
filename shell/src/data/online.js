@@ -25,8 +25,9 @@ export const isUnsent = ({ message }) => message === 'unsent';
 /** What can be chosen when an account is added. The other ones are found by the address. */
 export const choices = [
   ['apple', 'iCloud'],
-  ['google', 'Google'],
-  ['microsoft', 'Microsoft'],
+  // With the names that people know their addresses by.
+  ['google', 'Google', 'Gmail'],
+  ['microsoft', 'Microsoft', 'Outlook, Hotmail'],
   ['yahoo', 'Yahoo'],
   ['fastmail', 'Fastmail'],
   ['nextcloud', 'Nextcloud'],

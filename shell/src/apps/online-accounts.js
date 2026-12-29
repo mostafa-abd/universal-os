@@ -59,7 +59,7 @@ const guestNote = () =>
 function askKind() {
   person = {};
   openLayer(
-    `<div class="dialog mail-dialog glass thick" role="dialog" aria-label="Add an account"><h2>Add an account</h2><p>Mail, Calendar and Contacts can use it.</p>${guestNote()}<div class="account-kinds">${choices.map(([id, name]) => `<button type="button" ${on('accounts:kind', id)}>${name}</button>`).join('')}</div><div><button type="button" ${on('layer:close')}>Cancel</button></div></div>`,
+    `<div class="dialog mail-dialog glass thick" role="dialog" aria-label="Add an account"><h2>Add an account</h2><p>umails, Calendar and Contacts can use it.</p>${guestNote()}<div class="account-kinds">${choices.map(([id, name, mail = name]) => `<button type="button" ${on('accounts:kind', id)}>${mail}</button>`).join('')}</div><div><button type="button" ${on('layer:close')}>Cancel</button></div></div>`,
     { dim: true },
   );
 }
@@ -79,6 +79,13 @@ function askPerson() {
     '<button class="primary">Continue</button>',
   );
   $('.mail-dialog input').focus();
+}
+
+/** What cannot be done here is said before anybody has typed a name. */
+async function askElsewhere(kind) {
+  known = await ask('known');
+  if (known[kind]) askPerson();
+  else askPassword({ kind });
 }
 
 /** Nextcloud and other servers that have no mail. */
@@ -461,6 +468,7 @@ export function initOnlineAccounts() {
       if (kind === 'server') person = { kind: 'other' };
       else person = { kind };
       if (kind === 'server' || kind === 'nextcloud') askServer();
+      else if (providers[kind] && !providers[kind].servers) askElsewhere(kind).catch(fail);
       else askPerson();
     },
     'accounts:sign-in': (id) => signInAgain(id).catch(fail),

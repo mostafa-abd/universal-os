@@ -42,7 +42,7 @@ export const providers = {
     servers: true,
     text: 'Google does not accept your usual password here. Turn on 2-Step Verification, create an app password, and enter that one.',
     limits:
-      'Only Mail works this way. Google only allows registered apps to access its calendars and contacts, and Universal OS is not registered yet.',
+      'Only umails works this way. Google only allows registered apps to access its calendars and contacts, and Universal OS is not registered yet.',
     page: 'https://myaccount.google.com/apppasswords',
   },
   apple: {
@@ -73,7 +73,7 @@ export const providers = {
     name: 'Microsoft',
     text: 'Microsoft only allows registered apps to access its mail, and Universal OS is not registered yet. Until then, your mail opens on its website.',
     limits:
-      'Only Mail works. Calendars and contacts from Microsoft cannot be used here, because Microsoft does not offer them through the open standards that other providers use.',
+      'Only umails works. Calendars and contacts from Microsoft cannot be used here, because Microsoft does not offer them through the open standards that other providers use.',
     page: 'https://outlook.live.com/mail/',
   },
   proton: {

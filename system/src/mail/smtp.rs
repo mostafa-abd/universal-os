@@ -77,7 +77,7 @@ impl Smtp {
             line.ask(&base64(server.user.as_bytes()), 3).map_err(refused)?;
             line.ask(&base64(account.password.as_bytes()), 2).map_err(refused)?;
         } else {
-            return Err("The mail server for sending does not offer a sign-in method that Mail supports".into());
+            return Err("The mail server for sending does not offer a sign-in method that umails supports".into());
         }
         Ok(line)
     }

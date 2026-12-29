@@ -104,7 +104,7 @@ function askToSend(messages, list) {
     return notify(
       'calendar',
       'No one was notified',
-      'Invitations are sent with Mail. Add your mail account there first.',
+      'Invitations are sent with umails. Add your mail account there first.',
       { actions: [['add', 'Open umails']], act: () => openWindow('mail') },
     );
   const main = messages.find(({ method }) => method === 'REQUEST') ?? messages[0];

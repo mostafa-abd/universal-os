@@ -143,7 +143,7 @@ const templatesPart = () =>
 
 /** What the window shows in the place of a letter. */
 export const settingsPage = () => ({
-  heading: '<div class="title"><b>Mail Settings</b></div>',
+  heading: '<div class="title"><b>umails Settings</b></div>',
   tools: '',
   body: `<div class="mail-settings">${group(
     toggle(

@@ -103,7 +103,7 @@ function accountPart(account) {
 }
 
 export function accountsPane() {
-  const head = intro('accounts', 'Add an account once, for Mail, Calendar, Contacts and Notes.');
+  const head = intro('accounts', 'Add an account once, for umails, Calendar, Contacts and Notes.');
   const guest = knownAccount()?.guest
     ? '<p class="setting-note">You are a guest: accounts are deleted from this computer when you sign out.</p>'
     : '';
