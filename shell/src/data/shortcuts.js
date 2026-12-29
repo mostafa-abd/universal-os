@@ -26,7 +26,11 @@ export const shortcutGroups = [
   {
     name: 'System',
     list: [
-      usual(['⌘S'], [], above('search', 'Search', ['⌘Space'], ['search'], ['⌃Space'])),
+      usual(
+        ['⌘S', 'SearchKey'],
+        ['SearchKey'],
+        above('search', 'Search', ['⌘Space'], ['search'], ['⌃Space']),
+      ),
       usual(['⌘'], [], above('launcher', 'Apps', ['⌃⌥A'], ['launcher'], ['F4'])),
       usual(
         ['⌘N'],
@@ -34,7 +38,16 @@ export const shortcutGroups = [
         above('notifications', 'Notification Center', ['⌃⌥N'], ['notification-center']),
       ),
       usual(['⌘A'], [], above('control-center', 'Control Center', [], ['control-center'])),
-      usual(['⌘E'], [], above('open-files', 'Files', [], ['window:open', 'files'])),
+      usual(
+        ['⌘E'],
+        [],
+        above('open-files', 'Files', ['FilesKey', 'ComputerKey'], ['window:open', 'files']),
+      ),
+      above('open-calculator', 'Calculator', ['CalculatorKey'], ['launch', 'calculator']),
+      above('open-mail', 'Mail', ['MailKey'], ['launch', 'mail']),
+      above('open-browser', 'Browser', ['HomeKey'], ['launch', 'browser']),
+      // Most keyboards call their music key like this one.
+      usual(['F13'], [], above('open-music', 'Music', ['MusicKey'], ['launch', 'music'])),
       usual(['⌘I'], [], above('open-settings', 'System Settings', [], ['window:open', 'settings'])),
       usual(['⌘R'], [], above('run', 'Run a program', [], ['run:open'])),
       usual(['⌘X'], [], above('quick-menu', 'Menu of the system', [], ['quick-menu'])),

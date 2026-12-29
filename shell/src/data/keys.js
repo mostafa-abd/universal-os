@@ -64,6 +64,13 @@ export const signs = Object.fromEntries([
   ['BluetoothKey', 'BluetoothKey'],
   ['WiFiKey', 'WiFiKey'],
   ['AirplaneKey', 'AirplaneKey'],
+  ['LaunchApp2', 'CalculatorKey'],
+  ['LaunchApp1', 'FilesKey'],
+  ['ComputerKey', 'ComputerKey'],
+  ['LaunchMail', 'MailKey'],
+  ['BrowserHome', 'HomeKey'],
+  ['BrowserSearch', 'SearchKey'],
+  ['MusicKey', 'MusicKey'],
 ]);
 
 /** Signs that a reader may not know are shown as words. */
@@ -92,6 +99,13 @@ const words = {
   BluetoothKey: 'Bluetooth',
   WiFiKey: 'Wi-Fi',
   AirplaneKey: 'Airplane',
+  CalculatorKey: 'Calculator Key',
+  FilesKey: 'Files Key',
+  ComputerKey: 'Computer Key',
+  MailKey: 'Mail Key',
+  HomeKey: 'Home Page Key',
+  SearchKey: 'Search Key',
+  MusicKey: 'Music Key',
   NumEnter: 'Num Enter',
 };
 export const wordOf = (sign) => words[sign] ?? sign.replace(/^Num(?=[^E]$)/, 'Num ');
@@ -148,6 +162,11 @@ export function nameOfKey(code) {
     PageUp: 'Page Up',
     PageDown: 'Page Down',
     IntlBackslash: 'the key beside Shift',
+    LaunchApp1: words.FilesKey,
+    LaunchApp2: words.CalculatorKey,
+    LaunchMail: words.MailKey,
+    BrowserHome: words.HomeKey,
+    BrowserSearch: words.SearchKey,
   }[code];
   if (name) return name;
   return side ? `${side} ${printOf(code)}` : printOf(code);
@@ -194,5 +213,10 @@ const others = [
   'NumpadAdd',
   'NumpadEnter',
   'NumLock',
+  'LaunchApp2',
+  'LaunchApp1',
+  'LaunchMail',
+  'BrowserHome',
+  'BrowserSearch',
 ];
 export const canChange = (code) => drawn.includes(code) || others.includes(code);

@@ -53,6 +53,10 @@ pub const PLACES: &[Place] = &[
     // Browsers have no name for these, so they can be used and not chosen for something else.
     at("KeyLight", "I236", 228), at("KeyLightDown", "I237", 229), at("KeyLightUp", "I238", 230),
     at("BluetoothKey", "I245", 237), at("WiFiKey", "I246", 238), at("AirplaneKey", "I255", 247),
+    // The keys of a keyboard that open an app.
+    at("LaunchApp2", "I148", 140), at("LaunchApp1", "I152", 144), at("LaunchMail", "I163", 155),
+    at("ComputerKey", "I165", 157), at("BrowserHome", "I180", 172), at("BrowserSearch", "I225", 217),
+    at("MusicKey", "I234", 226),
 ];
 
 pub fn place(code: &str) -> Option<&'static Place> {
@@ -94,6 +98,9 @@ const KEYS: &[Key] = &[
     ("BluetoothKey", "XF86Bluetooth", "BluetoothKey"), ("WiFiKey", "XF86WLAN", "WiFiKey"),
     ("AirplaneKey", "XF86RFKill", "AirplaneKey"), ("KeyLight", "XF86KbdLightOnOff", "KeyLight"),
     ("KeyLightUp", "XF86KbdBrightnessUp", "KeyLightUp"), ("KeyLightDown", "XF86KbdBrightnessDown", "KeyLightDown"),
+    ("CalculatorKey", "XF86Calculator", "LaunchApp2"), ("FilesKey", "XF86Explorer", "LaunchApp1"), ("MailKey", "XF86Mail", "LaunchMail"),
+    ("ComputerKey", "XF86MyComputer", "ComputerKey"), ("HomeKey", "XF86HomePage", "BrowserHome"), ("SearchKey", "XF86Search", "BrowserSearch"),
+    ("MusicKey", "XF86AudioMedia", "MusicKey"),
 ];
 
 /// The number of the key that gives this without Shift, on an English keyboard.
@@ -105,10 +112,11 @@ pub fn number_of(name: &str) -> Option<u32> {
 const FRENCH: [&str; 10] =
     ["agrave", "ampersand", "eacute", "quotedbl", "apostrophe", "parenleft", "minus", "egrave", "underscore", "ccedilla"];
 /// The key of one sign works without another one held, because nobody types with it.
-const FREE: [&str; 19] = [
+const FREE: [&str; 26] = [
     "Print", "ScrollLock", "Pause", "Menu", "VolumeUp", "VolumeDown", "Mute", "BrightnessUp", "BrightnessDown", "Play",
     "NextTrack", "LastTrack", "BluetoothKey", "WiFiKey", "AirplaneKey",
     "KeyLight", "KeyLightUp", "KeyLightDown", "",
+    "CalculatorKey", "FilesKey", "MailKey", "ComputerKey", "HomeKey", "SearchKey", "MusicKey",
 ];
 
 /// What the keys beside the space bar and Ctrl are for the apps.
@@ -235,7 +243,7 @@ mod tests {
         for keys in ["A", "⇧A", "Space", "↩", "⌃⌥⌫", "⌃⌥F1", "⌃⌥F12", "⌥⇧", "⇧⇥", "Num5"] {
             assert!(!Chord::read(keys).unwrap().is_allowed(), "{keys}");
         }
-        for keys in ["⌘", "F5", "⇧F5", "Print", "⌃A", "⌃⌥T", "⌥F4", "VolumeUp", "⌃⌥⇧F1", "⌘⌫"] {
+        for keys in ["⌘", "F5", "⇧F5", "Print", "⌃A", "⌃⌥T", "⌥F4", "VolumeUp", "CalculatorKey", "MailKey", "⌃⌥⇧F1", "⌘⌫"] {
             assert!(Chord::read(keys).unwrap().is_allowed(), "{keys}");
         }
     }

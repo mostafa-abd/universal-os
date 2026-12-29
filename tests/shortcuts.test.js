@@ -126,7 +126,7 @@ test('a changed shortcut moves to its new keys everywhere', () => {
   assert.equal(menuKeys('search', '', '⌘Space'), '');
   assert.ok(!systemKeys().some(({ do: id }) => id === 'search'));
 
-  Object.assign(prefs, withKeys('search', ['⌘Space', '⌘S']));
+  Object.assign(prefs, withKeys('search', ['⌘Space', '⌘S', 'SearchKey']));
   assert.deepEqual(prefs.shortcuts, {}, 'the standard keys are no change');
   assert.deepEqual(actionFor('⌃Space'), ['search']);
 });
