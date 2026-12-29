@@ -180,6 +180,8 @@ pub struct Glance {
     pub windows: HashMap<String, bool>,
     /// Windows can get its place back.
     pub back: bool,
+    /// The time zone and the country of a Windows, see programs.rs. Empty when it does not say.
+    pub region: (String, String),
     /// The language of the Universal OS on this disk, when its installation came to the end. Empty when
     /// it did not write one down.
     pub installed: Option<String>,
@@ -322,6 +324,7 @@ pub fn describe(disk: &Disk, glance: &Glance) -> Value {
         },
         "replace": { "problem": disk.replace.as_ref().err(), "back": glance.back },
         "installed": glance.installed,
+        "region": { "zone": glance.region.0, "country": glance.region.1 },
     })
 }
 

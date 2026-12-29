@@ -10464,6 +10464,8 @@
     "Windows is not deleted. It stays on the disk with all its files until you remove it yourself, and until then you can return to it.": "لا يُحذف Windows. يبقى على القرص بكل ملفاته إلى أن تزيله بنفسك، ويمكنك العودة إليه حتى ذلك الحين.",
     "Your other partitions remain as they are.": "تبقى أقسام القرص الأخرى كما هي.",
     "Before you continue, copy your most important files to another device.": "قبل المتابعة، انسخ أهم ملفاتك إلى جهاز آخر.",
-    "The files and programs that you chose come with you to Universal OS after its first start.": "تنتقل معك الملفات والبرامج التي اخترتها إلى Universal OS بعد بدئه أول مرة."
+    "The files and programs that you chose come with you to Universal OS after its first start.": "تنتقل معك الملفات والبرامج التي اخترتها إلى Universal OS بعد بدئه أول مرة.",
+    "Choose your time zone to continue.": "اختر منطقتك الزمنية للمتابعة.",
+    "Choose your region to continue.": "اختر منطقتك للمتابعة."
   }
 }

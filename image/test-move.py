@@ -284,6 +284,8 @@ def install(machine, encrypted, cut_at=None, is_straight=False):
             fill(one('[data-setup=password]'), '%s');
             fill(one('[data-setup=again]'), '%s');
           }
+          // The Windows of the trial does not say where it is.
+          if (one('[data-setup=region]')?.value === '') fill(one('[data-setup=region]'), 'EG');
           const encrypt = one('[data-action="setup:encrypt"]');
           if (encrypt && encrypt.getAttribute('aria-checked') !== '%s') { encrypt.click(); await wait(300); }
           if (one('[data-setup=lastGroup]')) {

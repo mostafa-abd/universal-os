@@ -23,6 +23,7 @@ import {
   systemNameOf,
   warningFor,
   work,
+  regionOfWindows,
 } from '../shell/src/data/setup.js';
 
 // The country decides how dates and numbers are written.
@@ -247,4 +248,17 @@ test('the place of Windows brings its own pages and its own warning', () => {
   const request = requestFor({ ...answers, mode: 'replace', windows: 2, moving }, windows, ['us']);
   assert.deepEqual([request.windows, request.moving], [2, moving]);
   assert.ok(!('moving' in requestFor({ ...answers, moving }, windows, ['us'])));
+});
+
+test('the Windows that was there says where the computer is', () => {
+  const egypt = { country: 'EG', zone: 'Africa/Cairo' };
+  assert.deepEqual(regionOfWindows({ zone: 'Egypt Standard Time', country: 'EG' }), egypt);
+  // Many people never set the country, and the clock is right.
+  assert.deepEqual(regionOfWindows({ zone: 'Egypt Standard Time', country: 'US' }), egypt);
+  assert.deepEqual(regionOfWindows({ zone: 'Egypt Standard Time', country: '' }), egypt);
+  // One name of Windows stands for several countries with the same clock.
+  const rome = regionOfWindows({ zone: 'W. Europe Standard Time', country: 'IT' });
+  assert.deepEqual(rome, { country: 'IT', zone: 'Europe/Rome' });
+  for (const unknown of [undefined, {}, { zone: 'UTC', country: 'US' }, { zone: 'Nowhere' }])
+    assert.equal(regionOfWindows(unknown), null);
 });

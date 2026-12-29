@@ -1,5 +1,9 @@
 /** The questions of the installer and what follows from the answers. Nothing here changes a disk. */
+import { offsetOf } from '../core/event-zones.js';
 import { listed, t } from '../core/language.js';
+import { countryOfZone, isCountry, zonesOf } from './regions.js';
+import { zoneNamed } from './zone-files.js';
+import { systemName } from './zones.js';
 
 const allSteps = [
   'language',
@@ -210,6 +214,28 @@ export const requestFor = (answers, disk, layouts) => ({
   updates: Boolean(answers.updates && answers.online),
   host: answers.host,
 });
+
+const YEAR = 2026;
+/** Two places whose clocks show the same in winter and in summer. */
+const agree = (one, other) =>
+  [0, 6].every((month) => {
+    const time = Date.UTC(YEAR, month, 15);
+    return offsetOf(one, time) === offsetOf(other, time);
+  });
+
+/**
+ * The country and the time zone that the Windows on a disk was set to, or null. Its time zone counts
+ * more than its country, which many people never set.
+ */
+export function regionOfWindows({ zone: name = '', country = '' } = {}) {
+  const zone = zoneNamed(name);
+  if (!zone) return null;
+  const own = isCountry(country) ? zonesOf(country).map(systemName) : [];
+  const same = own.includes(zone) ? zone : own.find((other) => agree(other, zone));
+  if (same) return { country, zone: same };
+  const place = countryOfZone(zone);
+  return place && { country: place, zone };
+}
 
 /** How the computer is connected right now, for the page about the network. */
 export function describeNetwork(network) {

@@ -20,6 +20,7 @@ import {
   describeNetwork,
   hasWindows,
   modeFor,
+  regionOfWindows,
   problemWith,
   requestFor,
   sampleDisks,
@@ -37,7 +38,7 @@ import { helps, helpsIn } from '../data/first-start.js';
 import { languages } from '../data/languages.js';
 import { commonLayouts } from '../data/layouts.js';
 import { problemWithLastGroup, sampleKey } from '../data/recovery-key.js';
-import { countries, zonesOf } from '../data/regions.js';
+import { countries, countryOfZone, zonesOf } from '../data/regions.js';
 import { allZones, currentZone, systemName } from '../data/zones.js';
 import { symbol } from '../art/icons.js';
 import { LOGO } from '../art/logo.js';
@@ -79,6 +80,9 @@ import { demoNote } from './ui.js';
 /** Keyboards that can type every password. The installer has the same list. */
 const FOR_PASSWORDS = ['us', 'gb', 'fr', 'de', 'es', 'tr', 'it', 'pt'];
 
+/** A system that was never told where it is says UTC. */
+const knownZone = () => (countryOfZone(currentZone()) ? currentZone() : '');
+
 const fresh = () => ({
   disk: null,
   /** 'replace', 'whole' or 'beside', and '' while it is not decided. */
@@ -94,7 +98,7 @@ const fresh = () => ({
   lastGroup: '',
   /** Load updates and drivers before the first start. Null until somebody decides. */
   updates: null,
-  zone: currentZone(),
+  zone: knownZone(),
   host: 'universal-os',
 });
 let answers = fresh();
@@ -139,13 +143,15 @@ const pages = {
         menuRow(
           'data-setup="region"',
           'Region',
-          countries(prefs.language),
-          country(),
+          [...(isPlaceKnown() ? [] : [['', 'Choose…']]), ...countries(prefs.language)],
+          isPlaceKnown() ? country() : '',
           'How dates, numbers and prices are written',
         ),
         zoneRow(),
       ),
     next: 'Continue',
+    ready: Boolean(isPlaceKnown() && answers.zone),
+    hint: isPlaceKnown() ? 'Choose your time zone to continue.' : 'Choose your region to continue.',
   }),
 
   keyboard: () => ({
@@ -353,18 +359,29 @@ function useLanguage(id) {
   draw();
 }
 
-/** A country with one time zone leaves nothing to ask. */
+const isPlaceKnown = () => Boolean(prefs.region ?? countryOfZone(currentZone()));
+
+/** A country with one time zone leaves nothing to ask. In another one nobody can guess it. */
 function useRegion(code) {
+  if (!code) return;
   setPref('region', code);
-  const zones = zonesOf(code);
-  if (zones.length === 1) answers.zone = systemName(zones[0]);
+  const zones = zonesOf(code).map(systemName);
+  if (zones.length === 1) [answers.zone] = zones;
+  else if (zones.length && !zones.includes(answers.zone)) answers.zone = '';
+  draw();
+}
+
+function useZone(zone) {
+  answers.zone = zone;
+  const place = countryOfZone(zone);
+  if (!isPlaceKnown() && place) setPref('region', place);
   draw();
 }
 
 function zoneRow() {
-  const options = allZones().map(
+  const options = [...(answers.zone ? [] : ['']), ...allZones()].map(
     (id) =>
-      `<option value="${esc(id)}" ${id === answers.zone ? 'selected' : ''}>${esc(id.replaceAll('_', ' '))}</option>`,
+      `<option value="${esc(id)}" ${id === answers.zone ? 'selected' : ''}>${esc(id.replaceAll('_', ' ')) || 'Choose…'}</option>`,
   );
   return row(
     'Time zone',
@@ -741,9 +758,22 @@ function next() {
   move(1);
 }
 
+/** The Windows that is there knows where the computer is, so nobody has to choose it again. */
+function takeRegion(disks) {
+  if (isPlaceKnown() || answers.zone) return;
+  // A disk inside the computer says more than one that was only connected to it.
+  const inside = [...disks].sort((one, other) => one.removable - other.removable);
+  const found = inside.map(({ region }) => regionOfWindows(region)).find(Boolean);
+  if (!found) return;
+  setPref('region', found.country);
+  answers.zone = found.zone;
+  draw();
+}
+
 /** Nobody who forgot the medium in the computer should begin again on the disk of the new system. */
 async function lookForEarlier() {
   const disks = await call('install.disks').catch(() => []);
+  takeRegion(disks);
   const own = disks.find(({ installed }) => typeof installed === 'string');
   if (!own || !state.isAlone || state.step !== 'language') return;
   // The page is in the language of the system that is there.
@@ -782,6 +812,7 @@ function onInput({ target }) {
     return draw();
   }
   if (key === 'region') return useRegion(target.value);
+  if (key === 'zone') return useZone(target.value);
   const wasSuggested = answers.user === suggestUser(answers.name);
   if (['user', 'host'].includes(key)) {
     const fitting = asSystemName(target.value);

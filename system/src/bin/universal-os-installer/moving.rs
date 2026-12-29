@@ -490,6 +490,9 @@ pub fn glance(disk: &Disk, folder: &Path) -> Glance {
         let Ok(opened) = Opened::new(&part.path, &folder.join("windows"), false) else { continue };
         if let Some(is_windows) = has_windows::look(&opened.place) {
             glance.windows.insert(part.path.clone(), is_windows || is_start(&opened.place));
+            if is_windows && glance.region.0.is_empty() {
+                glance.region = programs::region(&opened.place);
+            }
             glance.back |= is_windows && Undo::load(&opened.place.join(UNDO)).is_some();
         }
     }

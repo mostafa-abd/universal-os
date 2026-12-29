@@ -639,6 +639,19 @@ pub fn letters(root: &Path) -> Vec<(char, Vec<u8>)> {
     all.iter().flat_map(Key::values).filter_map(|value| Some((letter(&value.name)?, value.data))).collect()
 }
 
+/// The time zone and the country that Windows was set to, by its own name such as "Egypt Standard Time"
+/// and as two letters. Both can be empty.
+pub fn region(root: &Path) -> (String, String) {
+    let hive = |names: &[&str]| find(root, names).and_then(|path| Hive::open(&path));
+    let zone = hive(&["Windows", "System32", "config", "SYSTEM"]).and_then(|system| {
+        let now = system.key("Select").and_then(|key| key.number("Current")).unwrap_or(1);
+        Some(system.key(&format!("ControlSet{now:03}\\Control\\TimeZoneInformation"))?.text("TimeZoneKeyName"))
+    });
+    let country = main_person(root).and_then(|name| hive(&["Users", &name, "NTUSER.DAT"])).and_then(|own| Some(own.key("Control Panel\\International\\Geo")?.text("Name")));
+    let zone = zone.unwrap_or_default().split('\0').next().unwrap_or_default().to_owned();
+    (zone, country.filter(|code| code.len() == 2 && code.bytes().all(|letter| letter.is_ascii_uppercase())).unwrap_or_default())
+}
+
 /// The programs in the list whose files should be on this other drive, and are not there any more.
 /// Windows still names them, but nothing of them can come along.
 pub fn without_gone(list: &mut Value, letter: &str, root: &Path) {
@@ -692,6 +705,7 @@ mod tests {
         let mut own = Made::default();
         add(&mut own, "Software\\", "أداة الرسم", "C:\\Tools", "Nobody");
         own.text("Software\\Trial Notes", "Colour", "blue");
+        own.text("Control Panel\\International\\Geo", "Name", "EG");
         own.write(&sample.0.join("Users/Mona/NTUSER.DAT"));
         let mut classes = Made::default();
         let app = format!("{STORE}\\5319275A.WhatsAppDesktop_2.1.0.0_x64__cv1g1gvanyjgm");
@@ -701,6 +715,9 @@ mod tests {
         classes.write(&sample.0.join("Users/Mona/AppData/Local/Microsoft/Windows/UsrClass.dat"));
         let mut system = Made::default();
         system.put("MountedDevices", "\\DosDevices\\E:", 3, [&[1, 2, 3, 4][..], &1_048_576u64.to_le_bytes()].concat());
+        system.put("Select", "Current", crate::hive::NUMBER, vec![2, 0, 0, 0]);
+        system.text("ControlSet001\\Control\\TimeZoneInformation", "TimeZoneKeyName", "UTC");
+        system.text("ControlSet002\\Control\\TimeZoneInformation", "TimeZoneKeyName", "Egypt Standard Time");
         system.write(&sample.0.join("Windows/System32/config/SYSTEM"));
         sample
     }
@@ -791,6 +808,14 @@ mod tests {
         assert!(knows_person(&sample.0, "C"));
         std::fs::remove_file(sample.0.join("Users/Mona/NTUSER.DAT")).unwrap();
         assert!(!knows_person(&sample.0, "C"), "the page says that something is missing");
+    }
+
+    #[test]
+    fn windows_knows_its_country_and_time_zone() {
+        let sample = windows("programs-region");
+        assert_eq!(region(&sample.0), ("Egypt Standard Time".into(), "EG".into()));
+        let empty = Sample::new("programs-no-region", &[("Users/Mona/Desktop/a", 1)]);
+        assert_eq!(region(&empty.0), Default::default());
     }
 
     #[test]
