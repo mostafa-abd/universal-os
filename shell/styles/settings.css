@@ -409,14 +409,19 @@
   margin: 2px 0 10px;
   color: var(--text-soft);
 }
+.password-dialog .own-address span {
+  display: block;
+}
 .password-dialog .own-address bdi {
+  /* It is read here and typed on a phone, for the router. */
+  display: inline-block;
+  margin-top: 4px;
   color: var(--text);
+  font-size: 16px;
   font-weight: 600;
+  letter-spacing: 0.04em;
   user-select: text;
   white-space: nowrap;
-}
-.password-dialog .own-address button {
-  margin-inline-start: 8px;
 }
 .password-dialog > .recovery-key {
   display: grid;

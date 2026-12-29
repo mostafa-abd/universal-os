@@ -21,7 +21,6 @@ import {
 import { computer } from '../apps/warden.js';
 import { canFly, isFlying } from './airplane.js';
 import { openPanel, panelIsOpen, redrawPanel } from './bar-panel.js';
-import { addressText, copyAddress, ownAddress } from './own-address.js';
 import { loadMixer, mixerPage, onMixer } from './mixer.js';
 import { iconOf } from './monitor.js';
 
@@ -71,14 +70,8 @@ function wifiPart() {
   const all = (system ? list : samples.networks) ?? [];
   const sorted = all.toSorted((a, b) => Boolean(b.used) - Boolean(a.used) || b.signal - a.signal);
   const none = quiet(searching || !list ? 'Searching…' : 'No networks found');
-  return `${head}${error ? `<p role="alert">${esc(error)}</p>` : ''}<div class="quick-list">${sorted.map(networkRow).join('') || none}</div><button class="quick-row" data-key="hidden" ${on('wifi:other')}><i>${symbol('plus', 2.2)}</i><span>Hidden Network…</span></button>${network.name ? '' : addressRow()}`;
+  return `${head}${error ? `<p role="alert">${esc(error)}</p>` : ''}<div class="quick-list">${sorted.map(networkRow).join('') || none}</div><button class="quick-row" data-key="hidden" ${on('wifi:other')}><i>${symbol('plus', 2.2)}</i><span>Hidden Network…</span></button>`;
 }
-
-/** Whoever cannot join yet may have to enter it in the router first. */
-const addressRow = () =>
-  ownAddress()
-    ? `<div class="quick-line" data-key="address"><span>Address of this computer<small>${addressText()}</small></span><button class="text-button" ${copyAddress}>Copy</button></div>`
-    : '';
 
 function vpnPart() {
   const known = connections().filter(({ kind }) => kind === 'vpn');
