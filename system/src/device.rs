@@ -241,6 +241,7 @@ fn network() -> Value {
     let radios = nmcli(&["--fields", "WIFI,WWAN,WIFI-HW", "radio"], 5).unwrap_or_default();
     let mut result = read_network(&devices, &radios);
     result["vpn"] = crate::network::vpns().into();
+    result["address"] = crate::network::address::own();
     result
 }
 
@@ -280,10 +281,7 @@ pub fn join_network(name: &str, password: &str) -> Answer<Value> {
     if name.is_empty() || name.starts_with('-') || name.len() > 64 {
         return Err("This network cannot be joined".into());
     }
-    if !password.is_empty() {
-        return crate::network::join_with(name, password).map(|_| Value::Null);
-    }
-    nmcli(&["device", "wifi", "connect", name], 60).map(|_| Value::Null)
+    crate::network::join_with(name, password).map(|_| Value::Null)
 }
 
 pub fn leave_network(name: &str) -> Answer<Value> {

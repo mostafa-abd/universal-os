@@ -24,7 +24,8 @@ fn words(wish: &Value) -> Answer<Vec<String>> {
         add("802-11-wireless.hidden", "yes");
     }
     match field(wish, "security") {
-        "none" => {}
+        // Everybody can join it, and could follow a computer from one such place to the next.
+        "none" => add("802-11-wireless.cloned-mac-address", "stable"),
         "wpa" => add("802-11-wireless-security.key-mgmt", "wpa-psk"),
         "wpa3" => add("802-11-wireless-security.key-mgmt", "sae"),
         "wep" => add("802-11-wireless-security.key-mgmt", "none"),
@@ -101,19 +102,28 @@ pub fn join(wish: &Value) -> Answer<Value> {
 /// How a network that is near is protected, by the words of nmcli such as "WPA2 WPA3".
 fn security(words: &str) -> &'static str {
     let has = |word: &str| words.split(' ').any(|one| one == word);
-    if has("WPA3") && !has("WPA2") && !has("WPA1") { "wpa3" } else if has("WEP") { "wep" } else { "wpa" }
+    if words.is_empty() || words == "--" { "none" } else if has("WPA3") && !has("WPA2") && !has("WPA1") { "wpa3" } else if has("WEP") { "wep" } else { "wpa" }
 }
 
-/// A network from the list, with its password. When it is known already, only the password is
-/// new, and the one from before comes back when the new one is wrong.
+/// A network from the list. When it is known already, only the password is new, and the one from
+/// before comes back when the new one is wrong. Without a password it is joined as it is known.
 pub fn join_with(name: &str, password: &str) -> Answer<Value> {
     let known = nmcli(&["--fields", "UUID,TYPE,NAME", "connection"], 10)?;
     let known = known.lines().map(fields).find(|line| line.len() > 2 && line[1].contains("wireless") && line[2..].concat() == name).map(|line| line[0].clone());
     let Some(link) = known else {
         let near = nmcli(&["--fields", "SECURITY,SSID", "device", "wifi", "list", "--rescan", "no"], 15).unwrap_or_default();
         let words = near.lines().map(fields).find(|line| line[1..].concat() == name).map(|line| line[0].clone()).unwrap_or_default();
-        return join(&json!({ "name": name, "security": security(&words), "password": password }));
+        let security = match security(&words) {
+            // It is out of range now, but the person was asked for a password.
+            "none" if !password.is_empty() => "wpa",
+            security if security != "none" && password.is_empty() => return Err("This network needs a password.".into()),
+            security => security,
+        };
+        return join(&json!({ "name": name, "security": security, "password": password }));
     };
+    if password.is_empty() {
+        return up(&link, false).map(|_| json!({ "id": link }));
+    }
     let key = "802-11-wireless-security.psk";
     let before = nmcli(&["--show-secrets", "connection", "show", "uuid", &link], 10).unwrap_or_default();
     let before = get(&before, key);
@@ -158,7 +168,7 @@ mod tests {
 
     #[test]
     fn the_protection_is_read_from_the_list() {
-        for (words, kind) in [("WPA2", "wpa"), ("WPA2 WPA3", "wpa"), ("WPA3", "wpa3"), ("WPA1 WPA2", "wpa"), ("WEP", "wep"), ("", "wpa")] {
+        for (words, kind) in [("WPA2", "wpa"), ("WPA2 WPA3", "wpa"), ("WPA3", "wpa3"), ("WPA1 WPA2", "wpa"), ("WEP", "wep"), ("", "none"), ("--", "none")] {
             assert_eq!(security(words), kind, "{words}");
         }
     }
@@ -169,6 +179,7 @@ mod tests {
         assert_eq!(words(json!({ "name": "Home: 1", "security": "wpa", "hidden": true, "password": "secret" })).unwrap(), "802-11-wireless.hidden yes 802-11-wireless-security.key-mgmt wpa-psk");
         let company = words(json!({ "name": "Uni", "security": "company", "user": "mona", "server": "radius.example.org", "password": "secret" })).unwrap();
         assert!(company.contains("802-1x.eap peap") && company.contains("802-1x.domain-suffix-match radius.example.org") && !company.contains("secret"));
+        assert_eq!(words(json!({ "name": "Café", "security": "none" })).unwrap(), "802-11-wireless.cloned-mac-address stable");
         for bad in [json!({ "name": "", "security": "wpa" }), json!({ "name": "--x", "security": "wpa" }), json!({ "name": "a", "security": "x" }), json!({ "name": "a", "security": "company" }), json!({ "name": "a", "security": "company", "user": "a", "server": "a b" })] {
             assert!(words(bad.clone()).is_err(), "{bad}");
         }

@@ -132,7 +132,7 @@ function choices(link) {
                 ['real', 'Off'],
               ],
               mac,
-              'With the real address of the adapter, networks could track this computer',
+              'Networks without a password receive a private address by default, so that they cannot recognize this computer elsewhere',
             ),
           ]
         : []),

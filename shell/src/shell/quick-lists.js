@@ -21,6 +21,7 @@ import {
 import { computer } from '../apps/warden.js';
 import { canFly, isFlying } from './airplane.js';
 import { openPanel, panelIsOpen, redrawPanel } from './bar-panel.js';
+import { addressText, copyAddress, ownAddress } from './own-address.js';
 import { loadMixer, mixerPage, onMixer } from './mixer.js';
 import { iconOf } from './monitor.js';
 
@@ -70,8 +71,14 @@ function wifiPart() {
   const all = (system ? list : samples.networks) ?? [];
   const sorted = all.toSorted((a, b) => Boolean(b.used) - Boolean(a.used) || b.signal - a.signal);
   const none = quiet(searching || !list ? 'Searching…' : 'No networks found');
-  return `${head}${error ? `<p role="alert">${esc(error)}</p>` : ''}<div class="quick-list">${sorted.map(networkRow).join('') || none}</div>`;
+  return `${head}${error ? `<p role="alert">${esc(error)}</p>` : ''}<div class="quick-list">${sorted.map(networkRow).join('') || none}</div><button class="quick-row" data-key="hidden" ${on('wifi:other')}><i>${symbol('plus', 2.2)}</i><span>Hidden Network…</span></button>${network.name ? '' : addressRow()}`;
 }
+
+/** Whoever cannot join yet may have to enter it in the router first. */
+const addressRow = () =>
+  ownAddress()
+    ? `<div class="quick-line" data-key="address"><span>Address of this computer<small>${addressText()}</small></span><button class="text-button" ${copyAddress}>Copy</button></div>`
+    : '';
 
 function vpnPart() {
   const known = connections().filter(({ kind }) => kind === 'vpn');
@@ -85,21 +92,25 @@ const cable = () =>
   status()?.network?.wired
     ? '<div class="quick-line"><span>Network cable<small>Connected</small></span></div>'
     : '';
+/** The same in Control Center, which draws its own heading. */
+export const networksPage = () => `${wifiPart()}${foot('Wi-Fi Settings…', 'wifi')}`;
 const networkPanel = () =>
   `${canFly() ? power('Airplane Mode', isFlying(), on('airplane:toggle')) : ''}${wifiPart()}${cable()}${vpnPart()}${foot('Wi-Fi Settings…', 'wifi')}`;
 
 function openNetwork(_, sign) {
   if (!openPanel('network', sign, networkPanel, { label: 'Networks' }) || !system) return;
   loadConnections();
-  // What is known comes at once, and what is new when the adapter has listened.
-  if (status()?.network?.wifi) loadNetworks().then(keepListening);
+  listenForNetworks(() => panelIsOpen('network'));
 }
 
 /** A router that was just turned on appears while one looks. Joining is not disturbed. */
 let listening = 0;
-async function keepListening() {
+export async function listenForNetworks(isOpen) {
   const mine = ++listening;
-  while (mine === listening && panelIsOpen('network') && status()?.network?.wifi) {
+  if (!status()?.network?.wifi) return;
+  // What is known comes at once, and what is new when the adapter has listened.
+  await loadNetworks();
+  while (mine === listening && isOpen() && status()?.network?.wifi) {
     if (!networks().busy) await loadNetworks(true);
     await new Promise((resolve) => setTimeout(resolve, 10_000));
   }

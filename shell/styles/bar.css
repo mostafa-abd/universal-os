@@ -528,6 +528,9 @@
 }
 :is(.quick-line, .quick-row) span small {
   display: block;
+  overflow: hidden;
+  /* A sentence takes the lines that it needs. */
+  white-space: normal;
 }
 .quick-line > .icon,
 .quick-line > .activity-kind {
@@ -538,7 +541,6 @@
 .quick-list {
   overflow: auto;
   max-height: 270px;
-  scrollbar-width: thin;
 }
 .quick-row:is(:hover, :focus-visible),
 #bar-panel .output:is(:hover, :focus-visible) {

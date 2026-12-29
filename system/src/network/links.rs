@@ -58,8 +58,8 @@ pub fn details(link: &str) -> Answer<Value> {
         "metered": get(&about, "connection.metered"), "hidden": wireless("hidden") == "yes",
         "secured": !get(&about, "802-11-wireless-security.key-mgmt").is_empty(), "company": get(&about, "802-11-wireless-security.key-mgmt").contains("eap"),
         "user": get(&about, "802-1x.identity"),
-        // How this computer names itself to the network. "stable" is the choice of this system.
-        "mac": match mac { "permanent" | "preserve" => "real", "random" => "random", _ => "stable" },
+        // How this computer names itself to the network. Without a word it is the real address.
+        "mac": match mac { "stable" | "stable-ssid" => "stable", "random" => "random", _ => "real" },
         "own": own, "address": if own { get(&about, "ipv4.addresses") } else { "" }, "gateway": if own { get(&about, "ipv4.gateway") } else { "" },
         "dns": get(&about, "ipv4.dns").split([',', ' ']).filter(|part| !part.is_empty()).collect::<Vec<_>>(),
         "on": !device.is_empty(), "now": null,
@@ -130,7 +130,7 @@ fn words(changes: &Value, sort: &str) -> Answer<Vec<(&'static str, String)>> {
         add("connection.metered", match metered { "yes" => "yes", "no" => "no", _ => "unknown" });
     }
     if let Some(mac) = changes["mac"].as_str() {
-        let value = match mac { "real" => "permanent", "random" => "random", _ => "" };
+        let value = match mac { "stable" => "stable", "random" => "random", _ => "permanent" };
         match sort {
             "wifi" => add("802-11-wireless.cloned-mac-address", value),
             "cable" => add("802-3-ethernet.cloned-mac-address", value),
@@ -245,6 +245,7 @@ mod tests {
         let words = |changes: Value| words(&changes, "wifi").unwrap().into_iter().map(|(key, value)| format!("{key}={value}")).collect::<Vec<_>>();
         assert_eq!(words(json!({ "auto": false, "metered": "x" })), ["connection.autoconnect=no", "connection.metered=unknown"]);
         assert_eq!(words(json!({ "mac": "real" })), ["802-11-wireless.cloned-mac-address=permanent"]);
+        assert_eq!(words(json!({ "mac": "stable" })), ["802-11-wireless.cloned-mac-address=stable"]);
         assert_eq!(words(json!({ "own": true, "address": "10.0.0.5", "gateway": "" })), ["ipv4.addresses=10.0.0.5/24", "ipv4.gateway=", "ipv4.method=manual"]);
         assert_eq!(words(json!({ "dns": [] })), ["ipv4.dns=", "ipv6.dns=", "ipv4.ignore-auto-dns=no", "ipv6.ignore-auto-dns=no"]);
         assert!(words(json!({ "x": 1 })).is_empty());

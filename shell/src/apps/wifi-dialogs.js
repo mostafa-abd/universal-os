@@ -5,6 +5,7 @@ import { call, status } from '../core/system.js';
 import { qrCode } from '../art/qr.js';
 import { runAction } from '../core/actions.js';
 import { notify } from '../shell/notifications.js';
+import { addressNote } from '../shell/own-address.js';
 import { closeLayer, openLayer } from '../shell/overlays.js';
 import { choice, openForm, secret, send } from './password-dialog.js';
 import { withProof } from './proof.js';
@@ -33,11 +34,11 @@ function fieldsFor(kind) {
 
 function openOther(name = '', kind = 'wpa') {
   openForm('wifi-other', {
-    title: name ? `Join “${esc(name)}”` : 'Other network',
+    title: name ? `Join “${esc(name)}”` : 'Hidden network',
     text: name
       ? 'This network requires a user name of your own.'
       : 'For a network that does not show its name.',
-    fields: `${name ? '' : field('other-name', 'Name of the network', 'required maxlength="32"')}${name ? '' : choice('other-safety', 'Kind', safety, kind)}<div id="other-more" class="more-fields">${fieldsFor(kind)}</div>`,
+    fields: `${name ? '' : field('other-name', 'Name of the network', 'required maxlength="32"')}${name ? '' : choice('other-safety', 'Kind', safety, kind)}<div id="other-more" class="more-fields">${fieldsFor(kind)}</div>${addressNote()}`,
     go: 'Join',
     data: `data-network="${esc(name)}" data-kind="${kind}"`,
   });

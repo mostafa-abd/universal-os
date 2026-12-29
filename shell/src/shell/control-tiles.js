@@ -17,6 +17,9 @@ import { cannotChangePicture, mostBrightness } from './picture.js';
 
 const pill = (action, value, name, state, icon, active) =>
   `<button class="glass tile wide" ${on(action, value)} aria-pressed="${active}"><i>${symbol(icon, 2.2)}</i><span>${name}<small>${state}</small></span></button>`;
+/** The sign turns it on and off, and the name leads to more. */
+const split = (does, name, state, icon, active, leads) =>
+  `<div class="glass tile wide split"><button ${on(...does)} aria-label="${name}" aria-pressed="${active}"><i>${symbol(icon, 2.2)}</i></button><button ${on(...leads)}><span>${name}<small>${state}</small></span>${symbol('chevron', 2.4)}</button></div>`;
 const round = (action, value, name, icon, active) =>
   `<button class="glass tile" ${on(action, value)} aria-label="${name}" title="${name}" ${active == null ? '' : `aria-pressed="${active}"`}>${symbol(icon, 2)}</button>`;
 const slider = (key, name, icon, { least = 0, most = 100, disabled = false, page = '' } = {}) =>
@@ -34,30 +37,39 @@ function player() {
 
 /** The real radios. A tile without its adapter leads to the settings, which say why. */
 function wifi() {
+  const list = ['controls:page', 'networks'];
   if (!system)
-    return pill('pref:toggle', 'wifi', 'Wi-Fi', prefs.wifi ? 'Home' : 'Off', 'wifi', prefs.wifi);
+    return split(
+      ['pref:toggle', 'wifi'],
+      'Wi-Fi',
+      prefs.wifi ? 'Home' : 'Off',
+      'wifi',
+      prefs.wifi,
+      list,
+    );
   const { network } = status() ?? {};
   const off = !network?.adapter ? 'No adapter' : !network.wifi || network.locked ? 'Off' : null;
   const text = off ?? (network.name ? esc(network.name) : 'Not connected');
-  const does =
-    network?.adapter && !network.locked ? ['device:wifi', ''] : ['settings:open', 'wifi'];
-  return pill(...does, 'Wi-Fi', text, 'wifi', !off);
+  if (!network?.adapter) return pill('settings:open', 'wifi', 'Wi-Fi', text, 'wifi', false);
+  const does = network.locked ? list : ['device:wifi', ''];
+  return split(does, 'Wi-Fi', text, 'wifi', !off, list);
 }
 
 function bluetooth() {
+  const more = ['settings:open', 'bluetooth'];
   if (!system)
-    return pill(
-      'pref:toggle',
-      'bluetooth',
+    return split(
+      ['pref:toggle', 'bluetooth'],
       'Bluetooth',
       prefs.bluetooth ? 'On' : 'Off',
       'bluetooth',
       prefs.bluetooth,
+      more,
     );
   const { bluetooth: radio } = status() ?? {};
   const text = !radio?.adapter ? 'No adapter' : radio.on ? 'On' : 'Off';
-  const does = radio?.adapter ? ['device:bluetooth', ''] : ['settings:open', 'bluetooth'];
-  return pill(...does, 'Bluetooth', text, 'bluetooth', Boolean(radio?.on));
+  if (!radio?.adapter) return pill(...more, 'Bluetooth', text, 'bluetooth', false);
+  return split(['device:bluetooth', ''], 'Bluetooth', text, 'bluetooth', Boolean(radio.on), more);
 }
 
 function night() {

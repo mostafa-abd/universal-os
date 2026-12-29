@@ -906,7 +906,6 @@
     "Buttons": "الأزرار",
     "Buy at rarlab.com": "الشراء من rarlab.com",
     "Buys, installs and starts games. With Proton, many games for Windows run too.": "يشتري الألعاب ويثبّتها ويشغّلها. وبفضل Proton تعمل أيضًا ألعاب كثيرة مصنوعة لنظام Windows.",
-    "With the real address of the adapter, networks could track this computer": "بالعنوان الحقيقي للمحوّل تستطيع الشبكات تتبّع هذا الحاسوب",
     "By volunteers": "من متطوعين",
     "Bytes": "بايت",
     "Cable network": "شبكة سلكية",
@@ -4499,7 +4498,6 @@
     "Original": "الأصل",
     "Original look": "المظهر الأصلي",
     "Other": "أخرى",
-    "Other Network…": "شبكة أخرى…",
     "Other Processes": "عمليات أخرى",
     "Other Programs": "برامج أخرى",
     "Other apps": "تطبيقات أخرى",
@@ -4515,7 +4513,6 @@
     "Other files": "ملفات أخرى",
     "Other letter forms": "أشكال أخرى للحروف",
     "Other languages use their own voice": "الحروف الأخرى لها صوتها الخاص",
-    "Other network": "شبكة أخرى",
     "Other people": "أشخاص آخرون",
     "Others Cannot Hear Me": "الآخرون لا يسمعونني",
     "Others can": "ما يستطيعه الآخرون",
@@ -10642,6 +10639,14 @@
     "The network accepted the password, but did not assign an address to this computer. Restart the router, and then try again": "قبلت الشبكة كلمة السر، لكنها لم تخصص عنوانًا لهذا الحاسوب. أعد تشغيل الراوتر، ثم حاول مجددًا",
     "The connection took too long. Try again": "استغرق الاتصال وقتًا طويلًا. حاول مجددًا",
     "The network did not accept this computer. Check the password": "لم تسمح الشبكة لهذا الحاسوب بالدخول. راجع كلمة السر",
-    "Wi-Fi is turned off by the switch or the key of this computer. Older laptops have the switch at the side.": "أُوقف Wi-Fi بالمفتاح أو الزر الموجود في هذا الحاسوب نفسه. في الحواسيب المحمولة القديمة يوجد هذا المفتاح على الجانب."
+    "Wi-Fi is turned off by the switch or the key of this computer. Older laptops have the switch at the side.": "أُوقف Wi-Fi بالمفتاح أو الزر الموجود في هذا الحاسوب نفسه. في الحواسيب المحمولة القديمة يوجد هذا المفتاح على الجانب.",
+    "Hidden Network…": "شبكة مخفية…",
+    "Hidden network": "شبكة مخفية",
+    "Address of this computer": "عنوان هذا الحاسوب",
+    "A router that admits only devices on its list needs this address. It never changes": "يحتاج جهاز التوجيه الذي لا يقبل إلا الأجهزة المسجلة في قائمته إلى هذا العنوان، وهو عنوان ثابت لا يتغير",
+    "If the router admits only devices on its list, add this address there:": "إذا كان جهاز التوجيه لا يقبل إلا الأجهزة المسجلة في قائمته، فأضف هذا العنوان إليها:",
+    "The address of this computer was copied.": "تم نسخ عنوان هذا الحاسوب.",
+    "The address was not copied": "لم يتم نسخ العنوان",
+    "Networks without a password receive a private address by default, so that they cannot recognize this computer elsewhere": "تحصل الشبكات التي ليست لها كلمة سر على عنوان خاص افتراضيًا، حتى لا تتعرف على هذا الحاسوب في مكان آخر"
   }
 }

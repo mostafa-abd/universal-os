@@ -2,18 +2,21 @@
 import { registerActions, runAction } from '../core/actions.js';
 import { $, $$, on } from '../core/dom.js';
 import { along } from '../core/language.js';
+import { patch } from '../core/patch.js';
 import { onPrefChange, prefs, setPref } from '../core/prefs.js';
-import { refreshStatus, system } from '../core/system.js';
+import { onStatus, refreshStatus, system } from '../core/system.js';
+import { onNetworks } from '../apps/device-panes.js';
 import { symbol } from '../art/icons.js';
 import { addLens } from '../art/refraction.js';
 import { chosenTiles, otherTiles, saveTiles, tileActions, tileOf } from './control-tiles.js';
 import { onFocus } from './focus.js';
 import { loadMixer, mixerPage, onMixer } from './mixer.js';
 import { closePopovers, togglePopover } from './overlays.js';
+import { listenForNetworks, networksPage } from './quick-lists.js';
 
 /** Apps start and stop playing while the page for sound is open. */
 const LOOK_AGAIN = 2500;
-/** "", "sound" or "edit". */
+/** "", "sound", "networks" or "edit". */
 let page = '';
 let looking;
 let dragged = null;
@@ -22,8 +25,16 @@ const isOpen = () => !$('#control-center').hidden;
 
 /* ---------- Drawing ---------- */
 
-const soundPage = () =>
-  `<div class="glass thick page"><header><button ${on('controls:page', '')} aria-label="Back to Control Center">${symbol('back', 2.4)}</button><b>Sound</b></header>${mixerPage()}</div>`;
+const inside = (name, content) =>
+  `<div class="glass thick page"><header><button ${on('controls:page', '')} aria-label="Back to Control Center">${symbol('back', 2.4)}</button><b>${name}</b></header>${content}</div>`;
+const soundPage = () => inside('Sound', mixerPage());
+const wifiPage = () => inside('Wi-Fi', `<div class="networks">${networksPage()}</div>`);
+
+/** The list stays where it was scrolled to when news come. */
+function redrawNetworks() {
+  const part = page === 'networks' && isOpen() && $('#control-center .networks');
+  if (part) patch(part, networksPage());
+}
 
 const place = (id) =>
   `<div class="place" data-tile="${id}" data-size="${tileOf(id).size ?? 1}" tabindex="0" role="group" aria-label="${tileOf(id).name}. The arrow keys move it"><div inert>${tileOf(id).draw()}</div><button class="badge" ${on('controls:remove', id)} aria-label="Remove ${tileOf(id).name}">${symbol('minus', 3)}</button></div>`;
@@ -49,7 +60,7 @@ const mainPage = () =>
     .join('') +
   `<button class="edit-controls glass" ${on('controls:page', 'edit')}>Edit Controls</button>`;
 
-const pages = { '': mainPage, sound: soundPage, edit: editPage };
+const pages = { '': mainPage, sound: soundPage, networks: wifiPage, edit: editPage };
 
 export function renderControlCenter() {
   const panel = $('#control-center');
@@ -64,6 +75,7 @@ function show(next) {
   page = next;
   renderControlCenter();
   clearInterval(looking);
+  if (page === 'networks' && system) listenForNetworks(() => isOpen() && page === 'networks');
   if (page !== 'sound') return;
   const look = () => {
     if (isOpen() && page === 'sound') loadMixer();
@@ -72,6 +84,9 @@ function show(next) {
   looking = setInterval(look, LOOK_AGAIN);
   look();
 }
+
+/** These pages draw themselves when they have something new. */
+const hasNews = () => ['sound', 'networks'].includes(page);
 
 /* ---------- The order ---------- */
 
@@ -156,9 +171,11 @@ export function initControlCenter() {
   panel.addEventListener('pointercancel', drop);
   panel.addEventListener('keydown', onKey);
   onMixer(() => page === 'sound' && renderControlCenter());
-  onFocus(() => page !== 'sound' && renderControlCenter());
+  onNetworks(redrawNetworks);
+  onStatus(() => queueMicrotask(redrawNetworks));
+  onFocus(() => !hasNews() && renderControlCenter());
   onPrefChange((key) => {
-    if (!['brightness', 'keyLight', 'volume'].includes(key) && page !== 'sound')
-      renderControlCenter();
+    redrawNetworks();
+    if (!['brightness', 'keyLight', 'volume'].includes(key) && !hasNews()) renderControlCenter();
   });
 }

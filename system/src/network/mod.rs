@@ -3,6 +3,7 @@
 //! test. NetworkManager does the work. What belongs to the whole computer, such as private DNS,
 //! is asked of the warden.
 
+pub mod address;
 mod check;
 mod join;
 pub mod links;

@@ -38,3 +38,9 @@ test('every app has one slider for all it plays', () => {
     ],
   );
 });
+
+test('the sign for Wi-Fi turns it off, and its name leads to the networks', () => {
+  const [sign, name] = tiles.wifi.draw().match(/<button [^>]*>/g);
+  assert.match(sign, /pref:toggle/);
+  assert.match(name, /data-action="controls:page" data-value="networks"/);
+});

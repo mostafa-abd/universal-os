@@ -13,6 +13,7 @@ import {
   switchWifi,
 } from '../shell/device.js';
 import { notify } from '../shell/notifications.js';
+import { addressNote, addressText, copyAddress, ownAddress } from '../shell/own-address.js';
 import { closeDialog, openLayer } from '../shell/overlays.js';
 import { withEye } from '../shell/secret-fields.js';
 import { renderWindow } from '../shell/windows.js';
@@ -127,12 +128,23 @@ export function wifiPart(isOn, short = false) {
     : [wifi.searching ? LOOKING : value('No networks found', '')];
   const again = wifi.searching ? 'Searching…' : 'Search Again';
   const mine = short ? '' : button('settings:open', 'known-networks', 'My Networks…');
-  return `${power}${problem(wifi.error)}${heading('Networks')}${group(...rows)}<div class="setting-end"><span class="setting-buttons">${mine}${button('wifi:other', '', 'Other Network…')}${button('wifi:search', '', again, wifi.searching)}</span></div>`;
+  return `${power}${problem(wifi.error)}${heading('Networks')}${group(...rows)}<div class="setting-end"><span class="setting-buttons">${mine}${button('wifi:other', '', 'Hidden Network…')}${button('wifi:search', '', again, wifi.searching)}</span></div>${addressPart()}`;
 }
+
+const addressPart = () =>
+  ownAddress()
+    ? group(
+        row(
+          'Address of this computer',
+          `<span class="setting-buttons"><span class="value">${addressText()}</span><button ${copyAddress}>Copy</button></span>`,
+          'A router that admits only devices on its list needs this address. It never changes',
+        ),
+      )
+    : '';
 
 function askPassword(name, reason = '') {
   openLayer(
-    `<form class="dialog password-dialog glass thick" data-form="wifi-password" data-network="${esc(name)}" role="dialog" aria-label="Password for the network"><span class="way-icon">${symbol('wifi')}</span><h2>Join “${esc(name)}”</h2><p>${reason ? esc(reason) : 'This network needs a password.'}</p>${withEye(`<input id="wifi-password" type="password" aria-label="Password" autocomplete="off" spellcheck="false" required maxlength="64">`)}<div><button type="button" ${on('layer:close')}>Cancel</button><button class="primary">Join</button></div></form>`,
+    `<form class="dialog password-dialog glass thick" data-form="wifi-password" data-network="${esc(name)}" role="dialog" aria-label="Password for the network"><span class="way-icon">${symbol('wifi')}</span><h2>Join “${esc(name)}”</h2><p>${reason ? esc(reason) : 'This network needs a password.'}</p>${withEye(`<input id="wifi-password" type="password" aria-label="Password" autocomplete="off" spellcheck="false" required maxlength="64">`)}${reason ? addressNote() : ''}<div><button type="button" ${on('layer:close')}>Cancel</button><button class="primary">Join</button></div></form>`,
     { dim: true },
   );
   $('#wifi-password').focus();
@@ -165,6 +177,8 @@ async function submitPassword(form) {
   go.disabled = false;
   go.textContent = 'Join';
   $('p', form).textContent = reason;
+  if (!$('.own-address', form))
+    $('div:last-of-type', form).insertAdjacentHTML('beforebegin', addressNote());
   field.select();
 }
 
