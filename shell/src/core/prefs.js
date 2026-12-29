@@ -46,6 +46,7 @@ export const defaults = {
   dockSize: 52,
   dockMagnify: true,
   dockHide: false,
+  barHide: false,
   dock: null,
   /** Files and folders beside the Trash. null means the first ones, see data/dock-items.js. */
   dockFiles: null,

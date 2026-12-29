@@ -1,7 +1,7 @@
 import { registerActions } from '../core/actions.js';
 import { $, esc, on } from '../core/dom.js';
 import { t } from '../core/language.js';
-import { defaults, prefs, setPref } from '../core/prefs.js';
+import { defaults, isDark, prefs, setPref } from '../core/prefs.js';
 import { keysFor } from '../core/shortcuts.js';
 import { installed, system } from '../core/system.js';
 import { folderColors, symbol } from '../art/icons.js';
@@ -83,6 +83,15 @@ const state = { pane: 'appearance', back: [], forward: [], query: '' };
 /** Cards with a picture, used for themes and icon styles. */
 const pictureChoice = (key, options) =>
   `<div class="picture-choice">${options.map(([id, name, art]) => `<button ${on('pref:set', `${key}=${id}`)} aria-pressed="${prefs[key] === id}">${art}<span>${name}</span></button>`).join('')}</div>`;
+/** What stays on the screen. The rest comes when the pointer touches its edge. */
+const staying = [
+  ['both', 'Menu bar and dock', false, false],
+  ['bar', 'Menu bar only', false, true],
+  ['dock', 'Dock only', true, false],
+  ['none', 'Neither', true, true],
+];
+const stayingChoice = () =>
+  `<div class="picture-choice">${staying.map(([id, name, barHide, dockHide]) => `<button ${on('look:stays', id)} aria-pressed="${prefs.barHide === barHide && prefs.dockHide === dockHide}"><span class="theme-art stays-art"><i style="background-image:url(${thumbnail(prefs.wallpaper, isDark())})">${barHide ? '' : '<b></b>'}${dockHide ? '' : '<s></s>'}</i></span><span>${name}</span></button>`).join('')}</div>`;
 const themeArt = (id) => {
   const half = (dark) =>
     `<i class="${dark ? 'dark' : ''}" style="background-image:url(${thumbnail(prefs.wallpaper, dark)})"><u></u></i>`;
@@ -213,6 +222,9 @@ const panes = {
       ),
     ),
   dock: () =>
+    heading('Always on the screen') +
+    stayingChoice() +
+    `<p class="setting-note">What is hidden appears when the pointer touches the edge of the screen.</p>` +
     heading('Dock') +
     group(
       slider('dockSize', 'Size', 'Small', 'Large', 36, 80),
@@ -222,7 +234,6 @@ const panes = {
         ['scale', 'Scale effect'],
       ]),
       toggle('minimizeToIcon', 'Minimize windows into the app icon'),
-      toggle('dockHide', 'Hide and show the dock automatically'),
     ) +
     heading('Desktop &amp; Stage Manager') +
     group(
@@ -442,6 +453,11 @@ export const settings = {
         setPref(key, choice);
       },
       'mode:set': (id) => setPref('mode', id),
+      'look:stays': (id) => {
+        const [, , barHide, dockHide] = staying.find(([one]) => one === id);
+        setPref('barHide', barHide);
+        setPref('dockHide', dockHide);
+      },
       'look:reset': () => {
         for (const key of LOOK) prefs[key] = defaults[key];
         // One change is enough to save and draw them all.

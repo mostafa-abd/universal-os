@@ -1092,6 +1092,9 @@ def wifi(machine):
     if not is_found:
         return
     machine.page("act('settings:open', 'wifi'); await wait(4000); act('wifi:join', 'Trial of Wi-Fi'); await wait(800)")
+    # A router with a list of devices needs the address of the adapter, and has to see the same one.
+    shown = machine.page("return one('.own-address bdi')?.textContent ?? null")
+    check('the dialog shows the address of this computer', bool(shown) and shown.count(':') == 5, shown)
 
     def password(text):
         return machine.page(f'''
@@ -1110,7 +1113,9 @@ def wifi(machine):
     time.sleep(4)
     machine.shot('wifi-joined')
     check('the right password joins the network', said is None, said)
-    check('the network assigned an address', '10.77.0.' in machine.run('cat /run/router.leases'))
+    leases = machine.run('cat /run/router.leases')
+    check('the network assigned an address', '10.77.0.' in leases, leases)
+    check('the router sees the address that was shown', bool(shown) and shown.lower() in leases.lower(), leases)
     check('the network is used again by itself', machine.run("nmcli --terse --get-values connection.autoconnect connection show id 'Trial of Wi-Fi'").strip() == 'yes')
     machine.close_all()
 

@@ -2498,7 +2498,6 @@
     "Hide History": "إخفاء السجل",
     "Hide Others": "إخفاء الأخرى",
     "Hide a part": "إخفاء جزء",
-    "Hide and show the dock automatically": "إخفاء الـDock وإظهاره تلقائيًا",
     "Hide from Apps": "إخفاء من التطبيقات",
     "Hide or show the Dock": "إخفاء الـDock أو إظهاره",
     "Also hide the names of the files": "إخفاء أسماء الملفات أيضًا",
@@ -10643,6 +10642,13 @@
     "Hidden Network…": "شبكة مخفية…",
     "Hidden network": "شبكة مخفية",
     "If the router admits only devices on its list, add this address there:": "إذا كان جهاز التوجيه لا يقبل إلا الأجهزة المسجلة في قائمته، فأضف هذا العنوان إليها:",
-    "Networks without a password receive a private address by default, so that they cannot recognize this computer elsewhere": "تحصل الشبكات التي ليست لها كلمة سر على عنوان خاص افتراضيًا، حتى لا تتعرف على هذا الحاسوب في مكان آخر"
+    "Networks without a password receive a private address by default, so that they cannot recognize this computer elsewhere": "تحصل الشبكات التي ليست لها كلمة سر على عنوان خاص افتراضيًا، حتى لا تتعرف على هذا الحاسوب في مكان آخر",
+    "Always on the screen": "الظاهر دائمًا على الشاشة",
+    "Menu bar and dock": "شريط القوائم والـDock",
+    "Menu bar only": "شريط القوائم فقط",
+    "Dock only": "الـDock فقط",
+    "Neither": "لا شيء منهما",
+    "What is hidden appears when the pointer touches the edge of the screen.": "يظهر ما تم إخفاؤه عندما يلمس المؤشر حافة الشاشة.",
+    "Hide and show the menu bar automatically": "إخفاء شريط القوائم وإظهاره تلقائيًا"
   }
 }

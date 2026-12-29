@@ -43,12 +43,12 @@
     transform var(--time-panel) var(--ease-out),
     background 0.2s;
 }
-.has-full-window #menu-bar {
+:is(.has-full-window, .bar-hides) #menu-bar {
   background: light-dark(#e9e9ed, #29292c);
   color: var(--text);
   text-shadow: none;
 }
-.has-full-window:not(.menu-peek, .overview) #menu-bar {
+:is(.has-full-window, .bar-hides):not(.menu-peek, .overview) #menu-bar {
   transform: translateY(-110%);
 }
 #menu-bar button {

@@ -22,6 +22,8 @@ import { layouts, zoneAt, zoneRect } from './tiling.js';
 import { holdGlass, keepOldPage, morph, placeThumbs, turnPage } from './transitions.js';
 
 const MENU_BAR = 28;
+/** The room that it keeps for itself. */
+const barRoom = () => (prefs.barHide ? 0 : MENU_BAR);
 const EDGES = ['n', 'e', 's', 'w', 'ne', 'se', 'sw', 'nw'];
 
 /**
@@ -92,7 +94,8 @@ export const poses = [];
 
 export function desktopArea() {
   const dock = prefs.dockHide ? 0 : parseFloat(getComputedStyle($('#dock')).height) + 6;
-  return { x: 0, y: MENU_BAR, width: innerWidth, height: innerHeight - MENU_BAR - dock };
+  const bar = barRoom();
+  return { x: 0, y: bar, width: innerWidth, height: innerHeight - bar - dock };
 }
 
 /* ---------- Drawing ---------- */
@@ -198,14 +201,14 @@ function place(win, id) {
     const small = isSmallScreen();
     Object.assign(element.style, {
       left: 0,
-      top: small ? `${MENU_BAR}px` : 0,
+      top: small ? `${area.y}px` : 0,
       width: '100%',
       height: `${small ? area.height : innerHeight}px`,
       zIndex: win.order,
       // Mission Control makes a window in full screen small too.
       transform: poseFor(win),
     });
-    frost(element, 0, small ? MENU_BAR : 0);
+    frost(element, 0, small ? area.y : 0);
     return;
   }
   const box = win.tile ? zoneRect(win.tile, area) : win;
@@ -213,7 +216,7 @@ function place(win, id) {
     win.width = Math.min(win.width, area.width - 12);
     win.height = Math.min(win.height, area.height - 8);
     win.x = Math.max(110 - win.width, Math.min(win.x, area.width - 110));
-    win.y = Math.max(MENU_BAR, Math.min(win.y, area.height));
+    win.y = Math.max(area.y, Math.min(win.y, area.height));
   }
   Object.assign(element.style, {
     left: `${box.x}px`,
@@ -415,7 +418,7 @@ export function firstBox(id, others = 0) {
   const height = Math.min(idealHeight, area.height - 16);
   const beside = innerWidth > 1180 && width < 860 ? Math.min(400, area.width - width - 120) : 0;
   const x = Math.max((area.width - width) / 2, beside);
-  const y = MENU_BAR + Math.max(8, (area.height - height) * 0.32);
+  const y = area.y + Math.max(8, (area.height - height) * 0.32);
   return stepped({ x, y, width, height }, others);
 }
 
@@ -424,7 +427,7 @@ export function stepped({ x, y, width, height }, steps) {
   const area = desktopArea();
   return {
     x: Math.min(x + steps * 24, Math.max(x, area.width - width)),
-    y: Math.min(y + steps * 24, Math.max(y, MENU_BAR + area.height - height)),
+    y: Math.min(y + steps * 24, Math.max(y, area.y + area.height - height)),
     width,
     height,
   };
@@ -904,7 +907,7 @@ function startPointer(event) {
         win.x = start.x + start.w - win.width;
       }
       if (edge.includes('n')) {
-        win.height = Math.max(minHeight, Math.min(start.h - dy, start.y + start.h - MENU_BAR));
+        win.height = Math.max(minHeight, Math.min(start.h - dy, start.y + start.h - barRoom()));
         win.y = start.y + start.h - win.height;
       }
       return place(win, id);

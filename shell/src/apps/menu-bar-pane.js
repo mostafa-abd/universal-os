@@ -47,6 +47,7 @@ export const menuBarPane = () =>
     toggle('menuBattery', 'Battery'),
     toggle('menuSound', 'Sound'),
     toggle('menuInput', 'Input source', 'If there is more than one keyboard'),
+    toggle('barHide', 'Hide and show the menu bar automatically'),
   ) +
   heading('Menus') +
   group(

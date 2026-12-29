@@ -27,6 +27,9 @@ let closing;
 /** Whether the open menu waits for a click. One that opened by itself closes by itself. */
 let stays = false;
 
+/** While one of these is open, the bar that it came from stays. */
+const FROM_BAR = '#menu, #submenu, #bar-panel, #control-center, #notification-center';
+
 const menuIsOpen = () => !$('#menu').hidden && !$('#menu').dataset.leaving;
 const isTitleOf = (button) => menuIsOpen() && button.getAttribute('aria-expanded') === 'true';
 
@@ -170,6 +173,7 @@ function drawSound() {
 }
 
 export function renderMenuBar() {
+  document.body.classList.toggle('bar-hides', prefs.barHide);
   $('#app-menu').textContent = appName(inFront() ?? 'files');
   drawTitles();
   $('#menu-wifi').hidden = !prefs.menuWifi;
@@ -213,13 +217,18 @@ export function initMenuBar() {
     if (button) restOn(button);
   });
   document.documentElement.addEventListener('pointerleave', () => follow(null));
-  // In full screen the bar waits above the edge until the pointer touches it.
-  document.addEventListener('pointermove', ({ clientY }) => {
+  // In full screen, or when it hides, the bar waits above the edge until the pointer touches it.
+  const reveal = ({ type, clientY }) => {
     const { classList } = document.body;
-    if (isDesktop(currentSpace())) return classList.remove('menu-peek');
-    if (clientY <= 1) classList.add('menu-peek');
-    else if (clientY > 80 && $('#menu').hidden) classList.remove('menu-peek');
-  });
+    const isFull = !isDesktop(currentSpace());
+    if (!isFull && !prefs.barHide) return classList.remove('menu-peek');
+    // A finger cannot reach the last line of the screen.
+    if (clientY <= (type === 'pointerdown' ? 6 : 1)) classList.add('menu-peek');
+    else if (clientY > (isFull ? 80 : 40) && !$$(FROM_BAR).some((panel) => !panel.hidden))
+      classList.remove('menu-peek');
+  };
+  document.addEventListener('pointermove', reveal);
+  document.addEventListener('pointerdown', reveal);
   document.addEventListener('keydown', (event) => {
     const side = { ArrowLeft: -1, ArrowRight: 1 }[event.key] * (isTurned() ? -1 : 1);
     if ($('#menu').hidden || event.ctrlKey || event.altKey || event.metaKey) return;

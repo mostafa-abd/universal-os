@@ -115,7 +115,7 @@ function drawEdges() {
   drawTitleBar(owner());
   const isOver = above && !needsShell() && Boolean(front) && !front.elsewhere;
   watchEdges({
-    top: isOver && Boolean(owner()),
+    top: isOver && Boolean(owner() || prefs.barHide),
     bottom: isOver && Boolean(owner() || prefs.dockHide),
     isPatient: Boolean(front) && isWindowsProgram(front.key),
   });
@@ -785,8 +785,8 @@ export function initRealWindows() {
   watcher.observe(document.body, { attributes: true, attributeFilter: ['class'] });
 
   onPrefChange((key) => {
-    if (key === 'dockHide' || key === 'dockSize') setTimeout(sendMargins, 400);
-    if (key === 'dockHide') drawEdges();
+    if (['dockHide', 'barHide', 'dockSize'].includes(key)) setTimeout(sendMargins, 400);
+    if (key === 'dockHide' || key === 'barHide') drawEdges();
     // A window can be there before the list of apps that says whose it is.
     if (key === 'installed') list = list.map(withApp);
   });

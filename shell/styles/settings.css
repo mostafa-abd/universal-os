@@ -178,6 +178,19 @@
   border-radius: 6px;
   background: #fffffff0;
 }
+.stays-art :is(b, s) {
+  position: absolute;
+  background: #ffffffd9;
+}
+.stays-art b {
+  inset: 0 0 auto;
+  height: 7px;
+}
+.stays-art s {
+  inset: auto 22px 4px;
+  height: 11px;
+  border-radius: 4px;
+}
 .theme-art .dark u {
   background: #2a2a2ef0;
 }
