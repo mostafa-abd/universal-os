@@ -48,6 +48,14 @@ export const menuBarPane = () =>
     toggle('menuSound', 'Sound'),
     toggle('menuInput', 'Input source', 'If there is more than one keyboard'),
   ) +
+  heading('Menus') +
+  group(
+    toggle(
+      'menuHover',
+      'Open menus when the pointer rests on them',
+      'A click on the title keeps the menu open',
+    ),
+  ) +
   heading('Monitor') +
   group(
     toggle(

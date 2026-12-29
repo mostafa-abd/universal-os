@@ -24,7 +24,8 @@ import { canPasteOnDesktop, fileButton, select, setPlacing } from '../apps/files
 import { kindOf } from '../apps/previews.js';
 import { addContextMenu } from './context-menu.js';
 import { item, line, submenu } from './menu.js';
-import { toggleDesktop } from './show-desktop.js';
+import { somethingIsOnTop } from './overlays.js';
+import { clickBeside } from './show-desktop.js';
 import { renderDesktopWidgets } from './widgets.js';
 import { desktopArea, focusWindow, getActive } from './windows.js';
 
@@ -210,12 +211,14 @@ export function renderDesktop() {
   renderDesktopWidgets();
 }
 
-/** Drags a selection box over the desktop. A plain click shows or hides the desktop. */
+/** Drags a selection box over the desktop. A plain click puts the open windows into the dock. */
 function startBox(event) {
   const scene = event.target.closest('#scene');
   if (event.button !== 0 || !scene || event.target.closest('button, input, .sticky')) return;
   select([]);
-  dragBox(event, scene, { choose: select, click: () => toggleDesktop() });
+  // A click that closes a menu does nothing else.
+  const click = somethingIsOnTop() ? undefined : clickBeside;
+  dragBox(event, scene, { choose: select, click });
 }
 
 const chosen = (pref, value) => ({ checked: prefs[pref] === value });

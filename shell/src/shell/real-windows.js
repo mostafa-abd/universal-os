@@ -658,6 +658,17 @@ const sendMargins = () => {
 /** The app switcher adds its own keys, because it also needs to know when they are let go. */
 export const onKeyFromSystem = (name, handler) => (keys[name] = handler);
 
+/**
+ * The apps on this display go to the dock. What is above everything stays, such as a small video.
+ * Answers with the ids of their windows.
+ */
+export function minimizeRealWindows() {
+  const leaving = visible().filter((win) => !win.elsewhere && !win.top);
+  if (leaving.length) renewPicture();
+  soonRenewed().then(() => leaving.forEach((win) => act(win, 'minimize')));
+  return leaving.map(({ id }) => id);
+}
+
 export function initRealWindows() {
   if (!system) return;
   const change = (win, what) => {

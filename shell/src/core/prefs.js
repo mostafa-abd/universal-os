@@ -84,6 +84,8 @@ export const defaults = {
   menuBattery: true,
   menuWifi: true,
   menuSound: false,
+  /** The menus open as soon as the pointer rests on their titles. */
+  menuHover: true,
   /** During airplane mode: { before, kept }, see data/airplane.js. */
   airplane: null,
   menuInput: true,

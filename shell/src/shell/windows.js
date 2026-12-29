@@ -360,7 +360,8 @@ export function focusWindow(id) {
 export const visibleWindows = () =>
   [...windows].filter(([, win]) => !isOut(win) && win.space === currentSpace()).sort(byUse);
 
-const focusNext = () => focusWindow(visibleWindows()[0]?.[0]);
+/** One that is on its way to the dock is no longer meant. */
+const focusNext = () => focusWindow(visibleWindows().find(([, win]) => !win.leaving)?.[0]);
 
 function restoreWindow(id) {
   const win = windows.get(id);
@@ -637,8 +638,16 @@ function playMinimize(win, icon, reverse = false) {
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-async function minimizeWindow(id) {
-  if (real.isReal(id)) return real.minimize(id);
+const minimizeWindow = (id) => (real.isReal(id) ? real.minimize(id) : minimizeOwn(id));
+
+/** All windows of the shell in this space. Answers with their ids. */
+export function minimizeOwnWindows() {
+  const ids = visibleWindows().map(([id]) => id);
+  ids.forEach(minimizeOwn);
+  return ids;
+}
+
+async function minimizeOwn(id) {
   const win = windows.get(id);
   if (!win || win.leaving || win.minimized) return;
   win.leaving = true;

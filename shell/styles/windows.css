@@ -783,9 +783,7 @@
 
 /* Show Desktop */
 .desktop-shown #windows > .window {
-  opacity: 0.75;
-}
-.desktop-shown .window * {
+  opacity: 0;
   pointer-events: none;
 }
 

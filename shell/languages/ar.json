@@ -10413,6 +10413,16 @@
     "It is an app of its own here. Please open it and sign in once": "هو تطبيق مستقل هنا. يُرجى فتحه وتسجيل الدخول مرة واحدة",
     "Choose Installer…": "اختيار ملف التثبيت…",
     "Choose the installer": "اختيار ملف التثبيت",
-    "The settings of your account in Windows could not be read. Programs that only you use, and the data of all programs, may be missing in this list. Start Windows, shut it down completely, and then start this installer again.": "تعذّرت قراءة إعدادات حسابك في Windows. قد تغيب عن هذه القائمة البرامج التي تستخدمها وحدك وبيانات جميع البرامج. ابدأ Windows، وأوقف تشغيله بالكامل، ثم شغّل أداة التثبيت هذه من جديد."
+    "The settings of your account in Windows could not be read. Programs that only you use, and the data of all programs, may be missing in this list. Start Windows, shut it down completely, and then start this installer again.": "تعذّرت قراءة إعدادات حسابك في Windows. قد تغيب عن هذه القائمة البرامج التي تستخدمها وحدك وبيانات جميع البرامج. ابدأ Windows، وأوقف تشغيله بالكامل، ثم شغّل أداة التثبيت هذه من جديد.",
+    "Open menus when the pointer rests on them": "فتح القوائم عند توقف المؤشر عليها",
+    "A click on the title keeps the menu open": "النقر على العنوان يُبقي القائمة مفتوحة",
+    "Menus": "القوائم",
+    "Calculator Key": "مفتاح الحاسبة",
+    "Files Key": "مفتاح الملفات",
+    "Computer Key": "مفتاح الحاسوب",
+    "Mail Key": "مفتاح البريد",
+    "Home Page Key": "مفتاح الصفحة الرئيسية",
+    "Search Key": "مفتاح البحث",
+    "Music Key": "مفتاح الموسيقى"
   }
 }

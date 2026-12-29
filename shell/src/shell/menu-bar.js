@@ -10,8 +10,8 @@ import { cityOf } from '../data/zones.js';
 import { addContextMenu } from './context-menu.js';
 import { item } from './menu.js';
 import { forgetRecent, menusOf } from './menus.js';
-import { togglePopover } from './overlays.js';
-import { frontApp } from './real-windows.js';
+import { closePopovers, somethingIsOnTop, togglePopover } from './overlays.js';
+import { frontApp, pictureBehind } from './real-windows.js';
 import { currentSpace, isDesktop } from './spaces.js';
 import { initSubmenu, leaveSubmenu, openSubmenu, submenuIsOpen } from './submenu.js';
 import { getActive } from './windows.js';
@@ -19,7 +19,30 @@ import { getActive } from './windows.js';
 /** The app whose menus are shown: a real one, or one of the shell. */
 const inFront = () => frontApp() ?? getActive();
 
+/** In milliseconds: a pointer that only passes opens nothing, and a short way out closes nothing. */
+const REST = 130;
+const AWAY = 380;
+let opening;
+let closing;
+/** Whether the open menu waits for a click. One that opened by itself closes by itself. */
+let stays = false;
+
+const menuIsOpen = () => !$('#menu').hidden && !$('#menu').dataset.leaving;
+const isTitleOf = (button) => menuIsOpen() && button.getAttribute('aria-expanded') === 'true';
+
+/** A press on a title. It keeps a menu that opened by itself, and closes one that was kept. */
 function openMenu(name, button) {
+  clearTimeout(opening);
+  clearTimeout(closing);
+  const isKept = stays;
+  stays = true;
+  if (isTitleOf(button) && !isKept) return;
+  showMenu(name, button);
+}
+
+function showMenu(name, button) {
+  // From one title to the next nothing fades, only the content of the menu changes.
+  if (!isTitleOf(button)) $('#menu').hidden = true;
   if (!togglePopover('#menu', button)) return;
   const menu = $('#menu');
   menu.innerHTML = menusOf(inFront())[name];
@@ -27,6 +50,33 @@ function openMenu(name, button) {
   const { left, right } = button.getBoundingClientRect();
   const start = isTurned() ? right - menu.offsetWidth : left;
   menu.style.left = `${Math.max(6, Math.min(start, innerWidth - menu.offsetWidth - 6))}px`;
+}
+
+/** The pointer came to a title, without a press. */
+function restOn(button) {
+  clearTimeout(opening);
+  if (isTitleOf(button)) return;
+  if (menuIsOpen()) return showMenu(button.dataset.value, button);
+  const mayOpen = () =>
+    prefs.menuHover && !somethingIsOnTop() && !document.body.matches('.locked, .overview');
+  if (!mayOpen()) return;
+  opening = setTimeout(async () => {
+    // Apps are drawn above the page, so the menu needs their picture first.
+    await pictureBehind();
+    if (!button.matches(':hover') || !mayOpen()) return;
+    stays = false;
+    showMenu(button.dataset.value, button);
+  }, REST);
+}
+
+/** The pointer is somewhere on the page, or nowhere. */
+function follow(target) {
+  if (target?.closest('#menu, #submenu, #menu-bar [data-action="menu"]'))
+    return clearTimeout(closing);
+  clearTimeout(opening);
+  if (stays || !menuIsOpen()) return;
+  clearTimeout(closing);
+  closing = setTimeout(() => !stays && menuIsOpen() && closePopovers(), AWAY);
 }
 
 /** The titles right of the app's name. Each app has its own. */
@@ -155,12 +205,14 @@ export function initMenuBar() {
   // Keep the text field focused, so the Edit menu can act on it.
   for (const element of [bar, $('#menu'), $('#submenu')])
     element.addEventListener('mousedown', (e) => e.preventDefault());
-  bar.addEventListener('pointerover', (event) => {
-    const button = event.target.closest('[data-action="menu"]');
-    if (button && !$('#menu').hidden && button.getAttribute('aria-expanded') !== 'true') {
-      openMenu(button.dataset.value, button);
-    }
+  document.addEventListener('pointerover', ({ target, pointerType, buttons }) => {
+    // A finger does not rest on anything, and a drag has another goal.
+    if (pointerType === 'touch' || buttons) return;
+    follow(target);
+    const button = target.closest('#menu-bar [data-action="menu"]');
+    if (button) restOn(button);
   });
+  document.documentElement.addEventListener('pointerleave', () => follow(null));
   // In full screen the bar waits above the edge until the pointer touches it.
   document.addEventListener('pointermove', ({ clientY }) => {
     const { classList } = document.body;

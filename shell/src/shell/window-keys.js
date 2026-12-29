@@ -4,19 +4,17 @@ import { $$, on } from '../core/dom.js';
 import { call } from '../core/system.js';
 import { symbol } from '../art/icons.js';
 import { closePopovers, openLayer } from './overlays.js';
-import { frontApp, realWindows, showRealWindow } from './real-windows.js';
-import { activeApp, isOut, visibleWindows, windows, windowsOf } from './windows.js';
+import { frontApp, minimizeRealWindows, realWindows, showRealWindow } from './real-windows.js';
+import { activeApp, isOut, minimizeOwnWindows, windows, windowsOf } from './windows.js';
 
 /** What was put away together: { shell, real }. */
 let away = { shell: [], real: [] };
 
 function minimizeAll() {
-  const shell = visibleWindows().map(([id]) => id);
-  const real = realWindows().map(({ id }) => id);
-  if (!shell.length && !real.length) return;
-  away = { shell, real };
-  shell.forEach((id) => runAction('window:minimize', id));
-  real.forEach((id) => call('windows.act', id, 'minimize').catch(() => {}));
+  // The apps first: when the last window of the shell is gone, those behind it would come forward.
+  const real = minimizeRealWindows();
+  const shell = minimizeOwnWindows();
+  if (shell.length || real.length) away = { shell, real };
 }
 
 function bringBack() {

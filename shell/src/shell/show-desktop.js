@@ -1,4 +1,4 @@
-import { registerActions } from '../core/actions.js';
+import { registerActions, runAction } from '../core/actions.js';
 import { isSmallScreen } from '../core/dom.js';
 import { clearApps, frontApp, realWindows, returnApps } from './real-windows.js';
 import { currentSpace, isDesktop, spaceIndex } from './spaces.js';
@@ -14,10 +14,10 @@ import {
 } from './windows.js';
 
 /**
- * Show Desktop: every window of the shell slides past the nearest edge and leaves a thin slice.
+ * Show Desktop: every window of the shell sinks towards the dock until the desktop is shown no more.
  * Windows of real apps go behind the shell, see real-windows.js.
  */
-const SLICE = 14;
+const SMALL = 0.3;
 let shown = false;
 /** True while the windows change only because of this. */
 let changing = false;
@@ -30,13 +30,9 @@ export const desktopIsShown = () => shown;
 
 poses.push((_id, win, box) => {
   if (!shown || win.full) return null;
-  const dx = box.x + box.width / 2 - innerWidth / 2;
-  const dy = box.y + box.height / 2 - innerHeight / 2;
-  // Mostly sideways: up is the menu bar and down is the dock.
-  if (Math.abs(dy) / innerHeight > (Math.abs(dx) / innerWidth) * 2.4 && dy < 0)
-    return `translate(0px, ${-box.y - box.height + SLICE}px)`;
-  const x = dx < 0 ? -box.x - box.width + SLICE : innerWidth - box.x - SLICE;
-  return `translate(${x}px, 0px)`;
+  const x = innerWidth / 2 - (box.x + box.width / 2);
+  const y = innerHeight - (box.y + box.height / 2);
+  return `translate(${x}px, ${y}px) scale(${SMALL})`;
 });
 
 function clear() {
@@ -79,6 +75,13 @@ export function toggleDesktop() {
   if (!isSmallScreen() && visibleWindows().length + realWindows().length) clear();
 }
 
+/** A click beside the windows: each goes to the dock, as with its own button. */
+export function clickBeside() {
+  if (document.body.matches('.overview, .locked') || isSmallScreen()) return;
+  if (shown) return returnWindows();
+  runAction('windows:minimize-all');
+}
+
 export function initShowDesktop() {
   registerActions({ 'desktop:show': toggleDesktop });
   let space = currentSpace();
@@ -87,16 +90,4 @@ export function initShowDesktop() {
     space = currentSpace();
     if (!changing) returnWindows(id || moved ? null : undefined);
   });
-  // The slices bring the windows back. They must not press what is under them.
-  document.addEventListener(
-    'pointerdown',
-    (event) => {
-      const slice = event.target.closest('#windows > .window');
-      if (!shown || !slice) return;
-      event.stopPropagation();
-      returnWindows(null);
-      focusWindow(slice.dataset.window);
-    },
-    true,
-  );
 }
