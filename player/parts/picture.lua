@@ -16,6 +16,47 @@ local now = {}
 for key, value in pairs(NONE) do now[key] = value end
 picture.now = now
 
+--- What System Settings wants for all films. The choices for one film are added to it.
+local PLAIN = { contrast = 100, saturation = 100, warm = 0, bright = 0, sharp = 0, motion = 0 }
+local theme = PLAIN
+picture.PLAIN = PLAIN
+
+--- The values of a film together with those of the theme.
+function picture.mixed(values, look)
+  local all = {}
+  for key, value in pairs(values) do all[key] = value end
+  local function add(name, value) all[name] = math.max(-100, math.min(100, all[name] + value)) end
+  -- More contrast keeps the middle where it was. More light does not.
+  add('contrast', look.contrast - 100 + look.bright)
+  add('brightness', 100 - look.contrast)
+  add('saturation', look.saturation - 100)
+  add('sharpen', math.floor(look.sharp / 2 + 0.5))
+  all.warm = look.warm
+  return all
+end
+
+--- How mpv draws a film of any size and speed on the display.
+function picture.drawing(look)
+  local smooth = look.motion > 0
+  return {
+    scale = look.sharp > 50 and 'lanczos' or look.sharp > 0 and 'spline36' or 'bilinear',
+    deband = look.sharp > 50,
+    -- Between two pictures of a film, the display shows a mixture of both.
+    ['video-sync'] = smooth and 'display-resample' or 'audio',
+    interpolation = smooth,
+    tscale = look.motion > 1 and 'mitchell' or 'oversample',
+    -- Also when the film has nearly as many pictures as the display.
+    ['interpolation-threshold'] = look.motion > 1 and -1 or 0.01,
+  }
+end
+
+--- Only numbers count. Everything else is as if there were no theme.
+function picture.read(look)
+  local all = {}
+  for key, plain in pairs(PLAIN) do all[key] = type(look) == 'table' and tonumber(look[key]) or plain end
+  return all
+end
+
 picture.ASPECTS = { { 'auto', 'Automatic' }, { '16:9', '16:9' }, { '4:3', '4:3' }, { '16:10', '16:10' }, { '1:1', '1:1' }, { '2.35:1', '2.35:1' }, { '1.85:1', '1.85:1' }, { '9:16', '9:16' } }
 picture.CROPS = { { 'none', 'Off' }, { '16:9', '16:9' }, { '4:3', '4:3' }, { '16:10', '16:10' }, { '1:1', '1:1' }, { '2.35:1', '2.35:1' }, { '1.85:1', '1.85:1' }, { '9:16', '9:16' } }
 
@@ -48,6 +89,13 @@ function picture.filters(values, soft, table_file)
     if values.hue ~= 0 then graph[#graph + 1] = 'hue=h=' .. number(values.hue * 1.8) end
     if values.sharpen ~= 0 then graph[#graph + 1] = 'unsharp=5:5:' .. number(values.sharpen / 100 * 1.5) .. ':5:5:0' end
     if #graph > 0 then add('color', table.concat(graph, ',')) end
+  end
+  if (values.warm or 0) ~= 0 then
+    -- Less blue is warmer, and less red is colder.
+    local part = math.abs(values.warm) / 100
+    local red, green, blue = 1, 1 - 0.07 * part, 1 - 0.22 * part
+    if values.warm < 0 then red, green, blue = 1 - 0.2 * part, 1 - 0.08 * part, 1 end
+    add('warmth', ('colorchannelmixer=rr=%s:gg=%s:bb=%s'):format(number(red), number(green), number(blue)))
   end
   local flips = {}
   if values.wide then flips[#flips + 1] = 'hflip' end
@@ -125,7 +173,8 @@ end
 
 local before
 local function apply()
-  local filters = picture.filters(now, app.software, hdr_table())
+  local values = picture.mixed(now, theme)
+  local filters = picture.filters(values, app.software, hdr_table())
   local text = utils.format_json(filters)
   if text ~= before then
     before = text
@@ -134,8 +183,8 @@ local function apply()
     engine.set('vf', filters)
   end
   if not app.software then
-    for _, name in ipairs({ 'brightness', 'contrast', 'saturation', 'hue', 'gamma' }) do engine.set(name, now[name]) end
-    engine.set('sharpen', now.sharpen / 50)
+    for _, name in ipairs({ 'brightness', 'contrast', 'saturation', 'hue', 'gamma' }) do engine.set(name, values[name]) end
+    engine.set('sharpen', values.sharpen / 50)
     engine.set('target-colorspace-hint', now.hdr == 'off')
   end
   engine.set('video-rotate', now.turn)
@@ -147,6 +196,13 @@ local function apply()
   engine.set('video-pan-y', now.y)
   engine.set('panscan', now.fill and 1 or 0)
   engine.set('deinterlace', now.deinterlace)
+end
+
+local function use(look)
+  theme = picture.read(look)
+  if not app.software then
+    for name, value in pairs(picture.drawing(theme)) do engine.set(name, value) end
+  end
 end
 
 local waiting = false
@@ -224,6 +280,12 @@ function picture.renew()
 end
 
 function picture.start()
+  local look = store.read(store.config .. '/theme.json')
+  if look then use(look) end
+  mp.register_script_message('theme', function(text)
+    use(utils.parse_json(text or ''))
+    soon()
+  end)
   engine.set('hwdec', prefs.hardware and not app.software and 'auto-safe' or 'no')
   -- Colors stay for all films, turning and cutting belong to one.
   mp.register_event('start-file', function()

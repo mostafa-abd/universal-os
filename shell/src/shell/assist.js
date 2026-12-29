@@ -15,7 +15,7 @@ import { follow } from './follow.js';
 import { item, line } from './menu.js';
 import { notify } from './notifications.js';
 import { closeLayer, openLayer } from './overlays.js';
-import { canChangePicture } from './picture.js';
+import { canChangePicture, pictureFilter, whenPictureKnown } from './picture.js';
 import { initReader } from './reader.js';
 import { initSpeech } from './speech.js';
 
@@ -27,7 +27,9 @@ function useFilter() {
   const matrix = filterMatrix(prefs.colorFilter);
   $('#color-filter')?.remove();
   // The graphics turn the colors of everything, also of other apps, when they can.
-  const turned = prefs.invertColors && !canChangePicture() ? 'invert(1)' : '';
+  const turned = [pictureFilter(), prefs.invertColors && !canChangePicture() && 'invert(1)']
+    .filter(Boolean)
+    .join(' ');
   root.style.filter = turned;
   if (!matrix) return;
   const values = matrix.map((row) => `${row.map((part) => part.toFixed(4)).join(' ')} 0 0`);
@@ -221,9 +223,19 @@ function menu(_, button) {
 
 /* ---------- ---------- */
 
+/** What the filter of the page is made of. */
+const SEEN = new Set([
+  'colorFilter',
+  'invertColors',
+  'brightness',
+  'extraBrightness',
+  'pictureTheme',
+  'pictureWhere',
+]);
+
 function onChange(key) {
   if (key === 'textSize' || key === 'boldText' || key === 'moreContrast') useLook();
-  if (key === 'colorFilter' || key === 'invertColors') useFilter();
+  if (SEEN.has(key)) useFilter();
   if (key === 'shakePointer') watchPointer();
   if (key === 'screenKeyboard') showKeyboard();
   if (system) changeRest(key);
@@ -247,6 +259,7 @@ export function initAssist() {
   onPrefChange(onChange);
   useLook();
   useFilter();
+  whenPictureKnown(useFilter);
   watchPointer();
   drawButton();
   if (!system) return;

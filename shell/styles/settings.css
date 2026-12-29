@@ -528,6 +528,13 @@
 .setup-warning p {
   margin-top: 3px;
 }
+.setup-warning ul {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+  padding-inline-start: 18px;
+  line-height: 1.45;
+}
 .setup-confirm {
   display: flex;
   align-items: center;
@@ -806,6 +813,32 @@
     linear-gradient(to right, var(--accent) var(--value), var(--control-strong) var(--value))
       center / 100% 4px no-repeat !important;
 }
+.picture-themes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(116px, 1fr));
+  gap: 10px;
+  padding: 12px;
+}
+.picture-themes button {
+  display: grid;
+  gap: 5px;
+  justify-items: center;
+  padding: 4px 4px 6px;
+  border-radius: 12px;
+  font-size: 12px;
+}
+.picture-themes span,
+.picture-themes svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 9px;
+}
+.picture-themes [aria-pressed='true'] {
+  background: color-mix(in srgb, var(--accent), transparent 70%);
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
 .test {
   padding: 12px;
 }

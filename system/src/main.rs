@@ -123,6 +123,7 @@ mod people;
 mod phone;
 mod picker;
 mod picture;
+mod picture_look;
 mod picture_work;
 mod pictures;
 mod placing;
@@ -364,6 +365,7 @@ impl System {
 
             "display.brightness" => device::set_brightness(number(0)),
             "display.tone" => self.displays()?.set_tone(args.first().unwrap_or(&Value::Null)),
+            "picture.look" => picture_look::set(args.first().unwrap_or(&Value::Null)),
             "display.flash" => Ok(self.displays()?.flash().into()),
             "display.profile" => self.displays()?.set_profile(text(0)),
             "display.profiles" => Ok(displays::profiles()),

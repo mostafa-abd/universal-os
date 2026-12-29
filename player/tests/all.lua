@@ -139,6 +139,29 @@ test('only what was changed becomes a filter', function()
   same(#picture.filters(values, false, nil), 2, 'the graphics card has colors of its own')
 end)
 
+test('a picture theme is added to what was chosen for the film', function()
+  local picture = require 'picture'
+  local plain = picture.mixed(picture.now, picture.read(nil))
+  same(#picture.filters(plain, true, nil), 0, 'no theme')
+  same(picture.drawing(picture.PLAIN).scale, 'bilinear')
+  same(picture.drawing(picture.PLAIN).interpolation, false)
+  local look = picture.read({ contrast = 106, saturation = 108, warm = 22, bright = 'x', sharp = 90, motion = 2 })
+  same(look.bright, 0, 'only numbers')
+  local film = {}
+  for key, value in pairs(picture.now) do film[key] = value end
+  film.saturation, film.sharpen = 98, -10
+  local all = picture.mixed(film, look)
+  same(all.contrast, 6)
+  same(all.brightness, -6)
+  same(all.saturation, 100, 'never beyond the end')
+  same(all.sharpen, 35)
+  local graph = picture.filters(all, false, nil)
+  same(#graph, 1, 'the graphics card does the rest')
+  same(graph[1].params.graph, 'colorchannelmixer=rr=1:gg=0.985:bb=0.952')
+  same(picture.drawing(look).scale, 'lanczos')
+  same(picture.drawing(look)['video-sync'], 'display-resample')
+end)
+
 test('small pictures have nothing in the fourth byte', function()
   local thumbs = require 'thumbs'
   same(thumbs.flat('abc\255\n\0d\255'), 'abc\0\n\0d\0')

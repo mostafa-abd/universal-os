@@ -1,5 +1,6 @@
 /** How the picture of the displays is changed: numbers for the one table that the graphics use. */
 import { isBetween, nextChange } from './look.js';
+import { tableOfTheme, themeDefaults } from './picture-themes.js';
 
 /** What "Restore" puts back, and nothing else. */
 export const pictureDefaults = {
@@ -10,6 +11,7 @@ export const pictureDefaults = {
   screenProfile: '',
   textLook: 'balanced',
   textOrder: 'rgb',
+  ...themeDefaults,
 };
 
 export const FULL = 100;
@@ -19,16 +21,25 @@ const MOST = 200;
 export const mostBrightness = ({ extraBrightness }, canChange) =>
   extraBrightness && canChange ? MOST : FULL;
 
+/** How far beyond the lamp the picture goes, in percent. */
+export const extraOf = ({ extraBrightness, brightness }) =>
+  extraBrightness ? Math.min(100, Math.max(0, brightness - FULL)) : 0;
+
+const between = (least, most, number) => Math.max(least, Math.min(most, number));
+
 /** `warmth` is what Night Light wants now. Without a lamp to reach, the picture gets darker. */
-export const toneOf = (prefs, { warmth, hasLamp }) => ({
-  extra: prefs.extraBrightness ? Math.min(100, Math.max(0, prefs.brightness - FULL)) : 0,
-  warmth,
-  tint: prefs.screenTint,
-  contrast: prefs.screenContrast,
-  middle: prefs.screenMiddle,
-  dim: hasLamp ? 0 : Math.round(Math.max(0, FULL - prefs.brightness) * 0.7),
-  invert: Boolean(prefs.invertColors),
-});
+export function toneOf(prefs, { warmth, hasLamp }) {
+  const theme = tableOfTheme(prefs);
+  return {
+    extra: extraOf(prefs),
+    warmth,
+    tint: between(-100, 100, prefs.screenTint + theme.tint),
+    contrast: between(50, 150, prefs.screenContrast + theme.contrast),
+    middle: prefs.screenMiddle,
+    dim: hasLamp ? 0 : Math.round(Math.max(0, FULL - prefs.brightness) * 0.7),
+    invert: Boolean(prefs.invertColors),
+  };
+}
 
 /** The keys stop once at 100%, so nobody gets beyond it by accident. */
 export function brightnessAfter(now, step, most) {

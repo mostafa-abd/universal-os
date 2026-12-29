@@ -4,25 +4,48 @@ import { onPrefChange, prefs, setPref } from '../core/prefs.js';
 import { call, onStatus, onSystem, status, system } from '../core/system.js';
 import {
   brightnessAfter,
+  extraOf,
   FULL,
   mostBrightness as most,
   pictureDefaults,
   toneOf,
   warmthAt,
 } from '../data/picture.js';
+import { desktopLook, lookFor } from '../data/picture-themes.js';
 import { follow } from './follow.js';
 
 /** Null until the graphics have said whether they can change the picture. */
 let can = null;
-let onKnown = () => {};
+const listeners = [];
+/** `listener` hears when it is known whether the graphics can change the picture. */
+export const whenPictureKnown = (listener) => listeners.push(listener);
 export const canChangePicture = () => system && can === true;
 export const cannotChangePicture = () => can === false;
-export const mostBrightness = () => most(prefs, canChangePicture());
+/** Without the table, the desktop and Player get brighter by themselves. */
+export const mostBrightness = () => most(prefs, system && can !== null);
+
+/** What the graphics do not do: { hasTable, bright }. */
+const left = () => ({ hasTable: canChangePicture(), bright: can === false ? extraOf(prefs) : 0 });
+/** The filter for everything that the desktop draws, or ''. */
+export const pictureFilter = () => desktopLook(prefs, left());
 
 const send = limited((tone) => call('display.tone', tone));
 let sent = '';
 
+let told = '';
+const sendLook = limited((look) => call('picture.look', look));
+
+function updateLook() {
+  if (!system || can === null) return;
+  const look = lookFor(prefs, left());
+  const next = JSON.stringify(look);
+  if (next === told) return;
+  told = next;
+  sendLook(look);
+}
+
 function update() {
+  updateLook();
   // Nothing is asked of graphics that said no, or before the lamp is known.
   if (!canChangePicture() || !status()) return;
   const tone = toneOf(prefs, {
@@ -41,7 +64,7 @@ function onDisplays(view) {
   can = !view.cannotWarm;
   if (can !== before) {
     sent = '';
-    onKnown();
+    listeners.forEach((listener) => listener());
   }
   update();
 }
@@ -53,9 +76,7 @@ export function stepBrightness(step) {
   setPref('brightness', brightnessAfter(now, step, mostBrightness()));
 }
 
-/** `listener` hears when it is known whether the picture can be changed. */
-export function initPicture(listener) {
-  onKnown = listener;
+export function initPicture() {
   onSystem('displays', onDisplays);
   call('displays.list').then(onDisplays, () => {});
   onStatus(update);

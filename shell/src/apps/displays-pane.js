@@ -4,7 +4,7 @@ import { $, esc, on } from '../core/dom.js';
 import { limited } from '../core/limited.js';
 import { defaults, onPrefChange, prefs, setPref } from '../core/prefs.js';
 import { call, onSystem, status } from '../core/system.js';
-import { testPicture } from '../art/test-picture.js';
+import { testPicture, testScene } from '../art/test-picture.js';
 import { looksFor, rateName, ratesFor, scalesFor, sizesFor, withSize } from '../data/displays.js';
 import {
   FULL,
@@ -15,6 +15,15 @@ import {
   textOrders,
   usesColors,
 } from '../data/picture.js';
+import {
+  filterOf,
+  motions,
+  pictureThemes,
+  placeDetail,
+  places,
+  sharpnesses,
+  themeOf,
+} from '../data/picture-themes.js';
 import { attempt } from '../shell/device.js';
 import { notify } from '../shell/notifications.js';
 import { closeDialog, openLayer } from '../shell/overlays.js';
@@ -208,13 +217,13 @@ function brightnessRows() {
         most > FULL ? 'extended' : '',
       ),
       ...monitorRows(),
-      cannotChangePicture()
-        ? value('Extra brightness', REFUSED)
-        : toggle(
-            'extraBrightness',
-            'Extra brightness, up to 200%',
-            'Brightens the picture, not the backlight. Very bright parts may lose detail.',
-          ),
+      toggle(
+        'extraBrightness',
+        'Extra brightness, up to 200%',
+        cannotChangePicture()
+          ? 'The graphics of this computer cannot brighten everything, as in a virtual computer. The desktop and Player become brighter, and the windows of other apps stay as they are.'
+          : 'Brightens the picture, not the backlight. Very bright parts may lose detail.',
+      ),
     ) +
     (hasLamp || !status()
       ? ''
@@ -250,6 +259,36 @@ const qualityRow = () =>
       'Refresh rate and glass',
     ),
   );
+
+/* ---------- Picture theme ---------- */
+
+/** Each theme shows what it does with the same picture. */
+const themeCard = ([id, name]) =>
+  `<button ${on('displays:theme', id)} aria-pressed="${prefs.pictureTheme === id}"><span style="filter:${filterOf(themeOf(id)) || 'none'}">${testScene()}</span>${name}</button>`;
+
+const themeRows = () =>
+  heading('Picture Theme') +
+  `<div class="group picture-themes">${pictureThemes.map(themeCard).join('')}</div>` +
+  group(
+    select('pictureWhere', 'Use it for', places, placeDetail[prefs.pictureWhere]),
+    select(
+      'pictureSharp',
+      'Sharpness of videos',
+      sharpnesses,
+      'Clearer edges, so that a video looks closer to HD or 4K',
+    ),
+    ...(prefs.pictureWhere === 'browser'
+      ? []
+      : [
+          select(
+            'pictureMotion',
+            'Motion of videos',
+            motions,
+            'For films in Player. It mixes the pictures of a film, so that motion looks more fluid.',
+          ),
+        ]),
+  ) +
+  `<p class="setting-note">The display keeps its own resolution and refresh rate. A theme makes the picture look clearer, richer and more fluid, and needs a little more power. Brave uses the change after it is opened again.${prefs.pictureWhere === 'all' ? (cannotChangePicture() ? ' The graphics of this computer cannot change the windows of other apps.' : ' Other apps get the contrast and the warmth, not the stronger colors.') : ''}</p>`;
 
 /* ---------- Picture and text ---------- */
 
@@ -316,6 +355,7 @@ export function displaysPane() {
     brightnessRows() +
     problem(error) +
     (view ? qualityRow() + arrangementRows() + looks() : '') +
+    themeRows() +
     pictureRows() +
     textRows() +
     nightRows() +
@@ -419,6 +459,7 @@ export function initDisplaysPane() {
         `<button class="test-screen" ${on('layer:close')} aria-label="Close the test picture">${testPicture()}</button>`,
       ),
     'displays:restore': restore,
+    'displays:theme': (id) => setPref('pictureTheme', id),
   });
   onSystem('displays', onView);
   document.addEventListener('change', ({ target }) => {

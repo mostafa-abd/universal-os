@@ -88,6 +88,13 @@ fn ask(words: &[&str]) -> Answer<()> {
     send(&json!({ "command": command }))
 }
 
+/// The picture theme of System Settings, for a player that is open. Others read it when they start.
+pub fn change_theme(text: &str) {
+    if is_open() {
+        let _ = ask(&["theme", text]);
+    }
+}
+
 fn is_open() -> bool {
     UnixStream::connect(socket()).is_ok()
 }

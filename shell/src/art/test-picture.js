@@ -26,6 +26,10 @@ const scene =
   '<path d="M0 146c70-14 170-6 286-10v24H0Z" fill="#101b13"/><path d="M30 146l9-30 9 30zM52 148l7-22 7 22z" fill="#0b130d"/><path d="M34 146l5-20 5 20zM55 148l4-15 4 15z" fill="#16241a"/>' +
   '<circle cx="118" cy="118" r="8" fill="#e8b08c"/><path d="M106 146c0-14 5-20 12-20s12 6 12 20z" fill="#c23b3b"/><circle cx="142" cy="122" r="7" fill="#8a5a3c"/><path d="M132 146c0-12 4-17 10-17s10 5 10 17z" fill="#2f62b8"/></g></svg>';
 
+/** Only the landscape, for a small preview. Its names of colors are the same in each copy. */
+export const testScene = () =>
+  scene.replace('x="340" y="14" width="286" height="160"', 'aria-hidden="true"');
+
 const colors = [
   ['#000', '#f00'],
   ['#000', '#0f0'],

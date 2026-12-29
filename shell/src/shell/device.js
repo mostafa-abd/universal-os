@@ -12,7 +12,7 @@ import { renderControlCenter } from './control-center.js';
 import { startInput } from './input.js';
 import { renderMenuBar } from './menu-bar.js';
 import { notify } from './notifications.js';
-import { initPicture } from './picture.js';
+import { initPicture, whenPictureKnown } from './picture.js';
 import { renderDesktopWidgets } from './widgets.js';
 import { renderWindow } from './windows.js';
 
@@ -104,7 +104,8 @@ export function initDevice() {
   if (!system) return;
   onStatus(onChange);
   onPrefChange(onPref);
-  initPicture(applyLiveSettings);
+  whenPictureKnown(applyLiveSettings);
+  initPicture();
   followTime();
   setInterval(followTime, 60_000);
   loadFacts().then((about) => {
