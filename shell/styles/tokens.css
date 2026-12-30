@@ -10,9 +10,13 @@
 :root {
   color-scheme: light dark;
 
-  --font: -apple-system, 'SF Pro Text', Inter, 'Segoe UI Variable Text', system-ui, sans-serif;
+  /* Those that the user chose for a language, with a comma at the end. See language-fonts.js. */
+  --font:
+    var(--own-fonts,) -apple-system, 'SF Pro Text', Inter, 'Segoe UI Variable Text', system-ui,
+    sans-serif;
   --font-display:
-    -apple-system, 'SF Pro Display', Inter, 'Segoe UI Variable Display', system-ui, sans-serif;
+    var(--own-fonts,) -apple-system, 'SF Pro Display', Inter, 'Segoe UI Variable Display',
+    system-ui, sans-serif;
   --mono: ui-monospace, 'SF Mono', 'JetBrains Mono', 'Cascadia Mono', Consolas, monospace;
 
   --text: light-dark(#1d1d1f, #f2f2f4);

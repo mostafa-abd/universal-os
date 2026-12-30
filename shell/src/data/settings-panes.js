@@ -225,6 +225,22 @@ export const settingsPanes = [
       'theme dark light mode glass transparency accent color icons font ثيم سمة ألوان داكن فاتح',
   },
   {
+    id: 'letters',
+    name: 'Fonts',
+    glyph: 'fonts',
+    color: '#5e5ce6',
+    group: 2,
+    words: 'typeface letters language arabic english terminal upload add خط خطوط لغة تيرمنال',
+  },
+  {
+    id: 'icons',
+    name: 'App Icons',
+    glyph: 'apps',
+    color: '#ff9f0a',
+    group: 2,
+    words: 'icon library pack picture custom mac أيقونات ايقونات مكتبة',
+  },
+  {
     id: 'dock',
     name: 'Desktop & Dock',
     glyph: 'screen',

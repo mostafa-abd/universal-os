@@ -1119,3 +1119,17 @@
   border-radius: 2px;
   background: linear-gradient(var(--accent), var(--accent)) no-repeat 0 / var(--part) var(--control);
 }
+
+/* App Icons: the icon of an app beside its name. */
+.icon-choice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.icon-choice > b {
+  font-weight: 500;
+}
+.icon-choice > .icon {
+  flex: none;
+  width: 34px;
+}

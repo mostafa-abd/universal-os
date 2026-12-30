@@ -25,6 +25,7 @@ import { displaysPane, initDisplaysPane, openDisplaysPane } from './displays-pan
 import { driversPane, initDriversPane, openDriversPane } from './drivers-pane.js';
 import { initPointerPane, openPointerPane, pointerPane } from './pointer-pane.js';
 import { initPowerPane, openPowerPane, powerPane } from './power-pane.js';
+import { openLettersPane } from './letters-pane.js';
 import { openRegionPane } from './region-pane.js';
 import { openTextPane } from './text-pane.js';
 import { initSoundPane, openSoundPane, soundPane } from './sound-pane.js';
@@ -359,6 +360,7 @@ export function openDevicePane(id) {
   if (id === 'text') openTextPane();
   if (id === 'time') openTimePane();
   if (id === 'language') openRegionPane();
+  if (id === 'letters') openLettersPane();
   if (id === 'updates') openAppUpdates();
   openAccountPane(id);
   if (installed && id === 'backup') loadBackup();

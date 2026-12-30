@@ -1,6 +1,7 @@
 /** Fonts: every font of the computer to look at, and adding or removing one. */
 import { registerActions } from '../core/actions.js';
 import { $$, esc, on } from '../core/dom.js';
+import { prefs, setPref } from '../core/prefs.js';
 import { call, system } from '../core/system.js';
 import { symbol } from '../art/icons.js';
 import {
@@ -13,6 +14,7 @@ import {
   ownFiles,
   samples,
 } from '../data/fonts.js';
+import { without } from '../data/language-fonts.js';
 import { addContextMenu } from '../shell/context-menu.js';
 import { item, line } from '../shell/menu.js';
 import { notify } from '../shell/notifications.js';
@@ -129,6 +131,7 @@ async function remove(family) {
   );
   if (answer !== 'remove') return;
   for (const file of files) await call('fonts.remove', file);
+  setPref('languageFonts', without(prefs.languageFonts, family));
   state.family = '';
   await load();
 }

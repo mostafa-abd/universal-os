@@ -312,6 +312,8 @@ export const defaults = {
   liveApps: {},
   /** Names and icons that the user gave to apps, see data/app-looks.js. */
   appLooks: {},
+  /** The folder that icons were last taken from, see apps/icons-pane.js. */
+  iconLibrary: '',
   /** The same for disks. */
   diskLooks: {},
   /** Apps that the list of apps and the search leave out. */
@@ -395,6 +397,8 @@ export const defaults = {
   terminalLook: {},
   markLook: {},
   fontFavourites: [],
+  /** Fonts for languages: script → family, see data/language-fonts.js. */
+  languageFonts: {},
   /** Language & Region. "auto" is what is usual in the country, see core/region.js. */
   language: 'en',
   /** Whether the choices from the installation were taken over. */

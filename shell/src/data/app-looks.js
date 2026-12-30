@@ -18,13 +18,14 @@ export const plainText = (text) =>
     .slice(0, LONGEST);
 
 /** Changes the name, the look or both. An empty one brings the first one back. */
-function change(pref, id, news) {
-  const { [id]: before = {}, ...others } = prefs[pref] ?? {};
+function changed(all, id, news) {
+  const { [id]: before = {}, ...others } = all ?? {};
   const next = { ...before, ...news };
   if ('name' in news) next.name = plainText(news.name);
   for (const key of ['name', 'look']) if (!next[key]) delete next[key];
-  setPref(pref, Object.keys(next).length ? { ...others, [id]: next } : others);
+  return Object.keys(next).length ? { ...others, [id]: next } : others;
 }
+const change = (pref, id, news) => setPref(pref, changed(prefs[pref], id, news));
 
 const read = (pref, id, key) =>
   Object.hasOwn(prefs[pref] ?? {}, id) ? (prefs[pref][id][key] ?? '') : '';
@@ -32,6 +33,13 @@ const read = (pref, id, key) =>
 export const ownName = (id) => read('appLooks', id, 'name');
 export const ownLook = (id) => read('appLooks', id, 'look');
 export const setAppLook = (id, news) => change('appLooks', id, news);
+
+/** Several at once, as { id: news }, so that the screen is drawn a single time. */
+export const setAppLooks = (all) =>
+  setPref(
+    'appLooks',
+    Object.entries(all).reduce((looks, [id, news]) => changed(looks, id, news), prefs.appLooks),
+  );
 
 /** The disk of the system is 'system', and the others have the number of their format. */
 export const SYSTEM_DISK = 'system';

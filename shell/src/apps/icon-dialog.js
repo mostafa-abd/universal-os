@@ -10,7 +10,9 @@ import { offered } from '../art/look-symbols.js';
 import { thumbnail } from '../art/wallpapers.js';
 import { folders, parentOf, placeAt, refreshFolders, wayTo } from '../data/folders.js';
 import { fileUrl } from '../data/home-files.js';
+import { pictureInIcns } from '../data/icon-library.js';
 import { firstEmoji, keepPicture, symbolPath, writeLook } from '../data/looks.js';
+import { bytesOf } from '../data/picture-files.js';
 import { cancel, give, show } from './file-ask.js';
 
 const colors = {
@@ -241,6 +243,37 @@ function hasHoles(pen) {
   return false;
 }
 
+/** The part of the side that the tiles of our own icons take. */
+const TILE = 0.875;
+
+/**
+ * Draws an icon as large as the others. Many have an empty edge around them, and a shadow that does
+ * not count.
+ */
+function fill(pen, picture, w, h) {
+  const fit = SIDE / Math.max(w, h);
+  const [x, y] = [(SIDE - w * fit) / 2, (SIDE - h * fit) / 2];
+  pen.drawImage(picture, x, y, w * fit, h * fit);
+  const { data } = pen.getImageData(0, 0, SIDE, SIDE);
+  let [left, top, right, bottom] = [SIDE, SIDE, 0, 0];
+  for (let at = 0; at < SIDE * SIDE; at++) {
+    if (data[at * 4 + 3] < 200) continue;
+    const [across, down] = [at % SIDE, Math.floor(at / SIDE)];
+    [left, right] = [Math.min(left, across), Math.max(right, across + 1)];
+    [top, bottom] = [Math.min(top, down), Math.max(bottom, down + 1)];
+  }
+  if (right <= left) return;
+  const scale = (SIDE * TILE) / Math.max(right - left, bottom - top);
+  pen.clearRect(0, 0, SIDE, SIDE);
+  pen.drawImage(
+    picture,
+    SIDE / 2 - ((left + right) / 2 - x) * scale,
+    SIDE / 2 - ((top + bottom) / 2 - y) * scale,
+    w * fit * scale,
+    h * fit * scale,
+  );
+}
+
 /**
  * Makes a picture as small as an icon. On an app, a photo covers the tile. Anywhere else, and with
  * parts that one can see through, a picture keeps its shape.
@@ -266,7 +299,8 @@ async function shrink(address, forApp) {
     else shape.roundRect((SIDE - wide) / 2, (SIDE - high) / 2, wide, high, SIDE * 0.05);
     pen.clip(shape);
     paint(forApp ? cover * 0.88 : fit);
-  } else paint((SIDE * 0.94) / Math.max(w, h));
+  } else if (forApp) fill(pen, picture, w, h);
+  else paint((SIDE * 0.94) / Math.max(w, h));
   return canvas.toDataURL('image/webp', 0.9);
 }
 
@@ -284,10 +318,15 @@ async function takePicture(read) {
   if (state === mine) draw();
 }
 
-const addressOf = (item) =>
-  item.path
-    ? call('files.picture', item.path).then((data) => `data:image/*;base64,${data}`)
-    : thumbnail(item.target);
+async function addressOf({ path, target }) {
+  if (!path) return thumbnail(target);
+  const data = await call('files.picture', path);
+  if (!/\.icns$/i.test(path))
+    return `data:image/${/\.svg$/i.test(path) ? 'svg+xml' : '*'};base64,${data}`;
+  const picture = pictureInIcns(bytesOf(data));
+  if (!picture) throw new Error('This picture cannot be read.');
+  return readBlob(new Blob([picture], { type: 'image/png' }));
+}
 
 const readBlob = (blob) =>
   new Promise((done, fail) => {

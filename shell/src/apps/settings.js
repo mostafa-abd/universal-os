@@ -48,6 +48,8 @@ import { initMouseButtons, openMouseButtons } from './mouse-buttons.js';
 import { pointerPane } from './pointer-pane.js';
 import { powerPane } from './power-pane.js';
 import { familyPane, initFamilyPane, openFamilyPane } from './family-pane.js';
+import { iconsPane, initIconsPane } from './icons-pane.js';
+import { initLettersPane, lettersPane } from './letters-pane.js';
 import { initRegionPane, regionPane } from './region-pane.js';
 import {
   group,
@@ -300,6 +302,8 @@ const panes = {
   ...keyboardPanes,
   defaults: defaultsPane,
   language: regionPane,
+  letters: lettersPane,
+  icons: iconsPane,
   'screen-time': familyPane,
   time: timePane,
   users: usersPane,
@@ -436,6 +440,8 @@ export const settings = {
     initPlaces();
     initMorePanes(() => (windows.has('settings') ? state.pane : null));
     initRegionPane();
+    initLettersPane();
+    initIconsPane();
     initFamilyPane();
     initAccessPanes();
     initTimePane();

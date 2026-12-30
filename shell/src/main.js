@@ -5,7 +5,6 @@ import { onPrefChange, prefs, setPref } from './core/prefs.js';
 import { call, system } from './core/system.js';
 import { ownPrefs } from './data/own-prefs.js';
 import { resetSnapshots } from './core/snapshot.js';
-import { $ } from './core/dom.js';
 import { initApps, renderApp } from './apps/index.js';
 import { whenSetupIsOpen } from './apps/setup.js';
 import { initFilesForApps } from './apps/files-for-apps.js';
@@ -78,6 +77,7 @@ import { initServices } from './shell/services.js';
 import { initShare } from './apps/share.js';
 import { initWays } from './shell/ways.js';
 import { initTabs } from './shell/tabs.js';
+import { initLanguageFonts } from './shell/language-fonts.js';
 import { initTerminalSettings } from './shell/terminal-settings.js';
 import { initTroubleNews } from './shell/trouble-news.js';
 import { initUpdateNews } from './shell/update-news.js';
@@ -166,6 +166,7 @@ const silentSettings = new Set([
   'wallpaperLast',
   'replacements',
   'ownWords',
+  'lastApps',
   'lastTabs',
   'markLook',
 ]);
@@ -269,6 +270,7 @@ initShare();
 initMarkLetters();
 initFontPanel();
 initTerminalSettings();
+initLanguageFonts();
 initForceQuit();
 initLockScreen();
 initLockWords();
@@ -319,7 +321,6 @@ watchSystemTheme(refresh);
 onWindowsChange(() => {
   renderDock();
   renderMenuBar();
-  document.body.classList.toggle('window-active', Boolean($('#windows > .window:not([hidden])')));
 });
 
 document.addEventListener('keydown', (event) => {
