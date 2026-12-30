@@ -103,6 +103,7 @@ test('only a real shake finds the pointer', () => {
   assert.ok(!run(shake.flat(), 200), 'slowly to and fro');
   assert.ok(!run(Array.from({ length: 60 }, (_, at) => at * 30)), 'one long way');
   assert.ok(!run(Array.from({ length: 60 }, (_, at) => (at % 2) * 6)), 'a hand that trembles');
+  assert.ok(!run(shake.flat().map((x) => x * 0.6)), 'to and fro between two icons');
 });
 
 test('the bridge gets numbers and flags, and nothing is missing', () => {

@@ -64,8 +64,9 @@ function showPointer() {
   shown = setTimeout(() => document.body.classList.remove('pointer-large'), 1400);
 }
 
-const onMove = ({ clientX, timeStamp }) =>
-  isShaken({ x: clientX, time: timeStamp }) && showPointer();
+const onMove = ({ clientX, timeStamp, buttons }) =>
+  // Who drags something has the pointer in the hand already.
+  !buttons && isShaken({ x: clientX, time: timeStamp }) && showPointer();
 let watches = false;
 function watchPointer() {
   if (watches === prefs.shakePointer) return;

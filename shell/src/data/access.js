@@ -140,14 +140,19 @@ export function voiceFor(text, { speechVoice, speechKind }) {
 
 /* ---------- Shaking the pointer ---------- */
 
-const TURNS = 4;
+const TURNS = 5;
 const WITHIN = 700;
-const FAR = 45;
+/** The way to an icon and back is shorter than that, and nobody shakes a pointer so little. */
+const FAR = 90;
+/** After such a pause the pointer was somewhere else, such as over a real app. */
+const PAUSE = 150;
 
-/** Hears where the pointer is and says when it is shaken: quickly to and fro, several times. */
+/** Hears where the pointer is and says when it is shaken: widely to and fro, several times. */
 export function shakeWatcher() {
-  let [last, way, travelled, turns] = [null, 0, 0, []];
+  let [last, way, travelled, turns, before] = [null, 0, 0, [], 0];
   return ({ x, time }) => {
+    if (time - before > PAUSE) [last, way, travelled, turns] = [null, 0, 0, []];
+    before = time;
     const step = last == null ? 0 : x - last;
     last = x;
     if (!step) return false;
