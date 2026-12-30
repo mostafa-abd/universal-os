@@ -43,7 +43,9 @@ const cityList = () =>
 
 /** The list of cities. Someone who had one before there was a list has it there too. */
 function places() {
-  const { weatherPlace: now, weatherPlaces: list } = prefs;
+  const { weatherPlace: now } = prefs;
+  // An earlier version could write an empty place into the list.
+  const list = prefs.weatherPlaces.filter(Boolean);
   return now && !list.some((place) => isSamePlace(place, now)) ? [now, ...list] : list;
 }
 
@@ -186,16 +188,22 @@ export const weather = {
     registerActions({
       'weather:choose': (index) => {
         const place = found[index];
+        // The second of two quick clicks on the same city.
+        if (!place) return;
         query = '';
         found = [];
         chosenDay = null;
         if (!places().some((one) => isSamePlace(one, place)))
           setPref('weatherPlaces', [...places(), place]);
         setPref('weatherPlace', place);
+        // Choosing the city that is shown changes nothing, and the list of results has to go too.
+        renderWindow('weather');
       },
       'weather:show': (index) => {
+        const place = places()[index];
+        if (!place) return;
         chosenDay = null;
-        setPref('weatherPlace', places()[index]);
+        setPref('weatherPlace', place);
       },
       'weather:remove': (index) => {
         const gone = places()[index];

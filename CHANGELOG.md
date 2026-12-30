@@ -11,6 +11,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The update to 0.2.0 required a processor of 2013 or later. Programs run on every 64-bit processor again, and each version is tried on an old one before it is published.
 - If the part of the system that watches an update cannot start itself, the previous version starts automatically.
 - Software Update renews itself while it is open, and says when the part that installs updates does not respond.
+- Weather can be used again after two quick clicks on the same city in the search results.
 
 ## [0.2.0] - 2026-12-29
 
