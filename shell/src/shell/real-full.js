@@ -6,6 +6,8 @@
  */
 import { registerActions } from '../core/actions.js';
 import { $, $$, esc } from '../core/dom.js';
+import { timings } from '../core/motion.js';
+import { reducedMotion } from '../core/prefs.js';
 import { call, onSystem } from '../core/system.js';
 import { appName, iconFor } from '../data/apps.js';
 import { dropDock, leaveDock, showDock } from './hidden-dock.js';
@@ -106,32 +108,48 @@ export function watchEdges({ top = false, bottom = false, isPatient = false, isF
 
 const isOpen = (selector) => $$(selector).some((panel) => !panel.hidden);
 export function endPeek() {
-  document.body.classList.remove('menu-peek');
+  document.body.classList.remove('menu-peek', 'peeking');
   dropDock();
 }
 
+/** The menu bar slides away before an app that it lay over is in front again. */
+export function leaveBar() {
+  const { classList } = document.body;
+  if (!classList.contains('menu-peek')) return;
+  if (classList.contains('real-front') && !reducedMotion()) {
+    classList.add('peeking');
+    setTimeout(() => classList.remove('peeking'), timings.panel.duration);
+  }
+  classList.remove('menu-peek');
+}
+
 /** The menu bar or the dock is there until the pointer leaves it. */
-async function peek(side, before) {
+async function peek(side, inFront) {
   // The line is gone after it was touched.
   watched = '';
-  // The picture of the apps must not have half a dock in it.
-  await before();
+  // The page comes to the front first. Else the bar would arrive unseen under the app, and jump in.
+  const { classList } = document.body;
+  classList.add('peeking');
+  await new Promise((done) => setTimeout(done));
+  await inFront();
+  if (!classList.contains('peeking')) return;
   if (side === 'top') document.body.classList.add('menu-peek');
   else showDock();
+  classList.remove('peeking');
   // The pointer can be somewhere else before the page is in front. Then no move comes at all.
   let moved = false;
   addEventListener('pointermove', () => (moved = true), { once: true, capture: true });
   setTimeout(() => {
     if (moved || isOpen('#menu, #dock-menu, #dock-windows')) return;
-    if (side === 'top') document.body.classList.remove('menu-peek');
+    if (side === 'top') leaveBar();
     else leaveDock();
   }, 2500);
 }
 
-/** `act(id, what)` does something with one window. `before` ends when the apps had their picture taken. */
-export function initRealFull(act, before) {
+/** `act(id, what)` does something with one window. `inFront` ends when the page is over the apps. */
+export function initRealFull(act, inFront) {
   onDrawSpaces(moveStandIns);
-  onSystem('card', ({ event, side }) => event === 'edge' && peek(side, before));
+  onSystem('card', ({ event, side }) => event === 'edge' && peek(side, inFront));
   registerActions({
     'real:close': (id) => act(Number(id), 'close'),
     'real:minimize': (id) => act(Number(id), 'minimize'),

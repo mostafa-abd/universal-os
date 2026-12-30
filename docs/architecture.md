@@ -761,7 +761,11 @@ Real apps have their own windows, which labwc draws above the page. `shell/real-
 
 A real app does not share its menus. The rows in the menu bar press the keys that the app knows for them, from a fixed list in `system/src/windows.rs`.
 
-While a window of the shell itself is chosen, all real apps are behind the shell. The native shell removes this limit.
+While a window of the shell itself is chosen, all real apps are behind the shell, and a picture of them lies behind its windows in their place. A press on the picture brings them back. It goes when an app in it is gone, or when a window of the shell that is in it too moves. The native shell removes this limit.
+
+labwc only shows a window or not, so `shell/real-motion.js` moves the last small picture of an app out of the dock and into it. Nobody tells where a window is, so only one that fills the room moves to its exact place.
+
+Grown icons of the dock are higher than the room that windows leave for it. While the pointer rests on the dock the page is over the apps, with their picture (`dock-grows`), and the icons grow only then.
 
 Show Desktop uses the same way: the page comes to the front without a picture, so nothing happens to the windows behind it, and the second press raises them again in their order. Only windows that the page cannot cover are put away for that time, those of other displays and those that stay above everything. The bridge remembers them and which window had the keys (`windows.desktop`), so they also come back when the page starts again. From a full screen space the way leads to the desktop next to it, and back.
 

@@ -75,11 +75,11 @@ export function toggleDesktop() {
   if (!isSmallScreen() && visibleWindows().length + realWindows().length) clear();
 }
 
-/** A click beside the windows: each goes to the dock, as with its own button. */
+/** A click beside the windows puts all of them away. */
 export function clickBeside() {
   if (document.body.matches('.overview, .locked') || isSmallScreen()) return;
   if (shown) return returnWindows();
-  runAction('windows:minimize-all');
+  runAction('windows:clear');
 }
 
 export function initShowDesktop() {

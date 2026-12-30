@@ -12,6 +12,7 @@ import { addContextMenu } from './context-menu.js';
 import { item, line } from './menu.js';
 import { forgetRecent, menusOf } from './menus.js';
 import { closePopovers, somethingIsOnTop, togglePopover } from './overlays.js';
+import { leaveBar } from './real-full.js';
 import { frontApp, pictureBehind } from './real-windows.js';
 import { currentSpace, isDesktop } from './spaces.js';
 import { initSubmenu, leaveSubmenu, openSubmenu, submenuIsOpen } from './submenu.js';
@@ -230,7 +231,7 @@ export function initMenuBar() {
     // A finger cannot reach the last line of the screen.
     if (clientY <= (type === 'pointerdown' ? 6 : 1)) classList.add('menu-peek');
     else if (clientY > (isFull ? 80 : 40) && !$$(FROM_BAR).some((panel) => !panel.hidden))
-      classList.remove('menu-peek');
+      leaveBar();
   };
   document.addEventListener('pointermove', reveal);
   document.addEventListener('pointerdown', reveal);

@@ -433,12 +433,25 @@ export function stepped({ x, y, width, height }, steps) {
   };
 }
 
+/** A window that was hidden grows out of the icon of its app. */
+function growOut(id) {
+  const win = windows.get(id);
+  if (win.full || win.element.hidden) return;
+  win.picture = null;
+  playMinimize(win, dockTarget(id), true);
+}
+
 function openOwnWindow(id) {
   const existing = windows.get(id);
   // An app that was hidden comes back with all of its windows.
   const others = windowsOf(appOf(id));
+  const back = others.filter((one) => windows.get(one).away);
   for (const one of others) windows.get(one).away = false;
-  if (existing) return existing.minimized || existing.leaving ? restoreWindow(id) : focusWindow(id);
+  if (existing) {
+    if (existing.minimized || existing.leaving) return restoreWindow(id);
+    focusWindow(id);
+    return back.forEach(growOut);
+  }
 
   const element = document.createElement('section');
   element.dataset.window = id;
@@ -456,7 +469,12 @@ function openOwnWindow(id) {
   Object.assign(windows.get(id), last ? stepped(last, 1) : memory.recall(id));
   $('#windows').append(element);
   renderWindow(id);
+  // Hears of it right now: a window that opens under real apps begins when it can be seen.
+  const win = windows.get(id);
+  win.isNew = true;
   focusWindow(id);
+  win.isNew = false;
+  if (element.getAnimations().length) return;
   // The installation after the start from a medium is all there is, so it does not come from anywhere.
   if (!reducedMotion() && !isAlone()) {
     // Two animations: while opacity runs, the browser cannot blur behind the sidebar.
@@ -650,6 +668,26 @@ export function minimizeOwnWindows() {
   const ids = visibleWindows().map(([id]) => id);
   ids.forEach(minimizeOwn);
   return ids;
+}
+
+/** Hides the same windows together, without a way to the dock for each. Answers with their ids. */
+export function hideOwnWindows() {
+  const shown = visibleWindows().filter(([, win]) => !win.full);
+  if (!shown.length) return [];
+  const hide = () => {
+    for (const [, win] of shown) win.away = true;
+    focusNext();
+  };
+  const fades = reducedMotion()
+    ? []
+    : shown.map(
+        ([, { element }]) =>
+          element.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 110, easing: 'ease-in' })
+            .finished,
+      );
+  if (fades.length) Promise.allSettled(fades).then(hide);
+  else hide();
+  return shown.map(([id]) => id);
 }
 
 async function minimizeOwn(id) {

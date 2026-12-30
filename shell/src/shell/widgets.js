@@ -102,15 +102,25 @@ let editing = false;
 
 const shownWidgets = () => prefs.widgets.filter((id) => gallery[id]);
 
+/** The markup of each widget as it was drawn. */
+let drawn = [];
+
+/** Only a widget that shows something else is drawn again, so the others never blink. */
 export function renderDesktopWidgets() {
-  $('#widgets').innerHTML = shownWidgets()
-    .map((id) => {
-      const html = gallery[id][1]();
-      if (!editing) return html;
-      const wide = / wide["\s]/.test(html) ? 'wide' : '';
-      return `<div class="widget-slot ${wide}">${html}<button class="remove" ${on('widgets:remove', id)} aria-label="Remove ${gallery[id][0]}">${symbol('minus', 3)}</button></div>`;
-    })
-    .join('');
+  const place = $('#widgets');
+  const next = shownWidgets().map((id) => {
+    const html = gallery[id][1]();
+    if (!editing) return html;
+    const wide = / wide["\s]/.test(html) ? 'wide' : '';
+    return `<div class="widget-slot ${wide}">${html}<button class="remove" ${on('widgets:remove', id)} aria-label="Remove ${gallery[id][0]}">${symbol('minus', 3)}</button></div>`;
+  });
+  if (next.length !== drawn.length || place.children.length !== next.length)
+    place.innerHTML = next.join('');
+  else
+    next.forEach((html, i) => {
+      if (html !== drawn[i]) place.children[i].outerHTML = html;
+    });
+  drawn = next;
   if (editing) renderGallery();
 }
 

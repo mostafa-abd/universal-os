@@ -114,11 +114,7 @@ async function run(path, whole = false) {
     const { installer, programs } = await runInstaller(path, whole);
     const [first, ...others] = programs;
     const names = others.length ? `${first.name} and ${others.length} more` : first.name;
-    notify(
-      first.id,
-      names,
-      `${installer ? 'Installed' : 'Added'}. You can find it in the dock and in Apps.`,
-    );
+    notify(first.id, names, `${installer ? 'Installed' : 'Added'}. You can find it in Apps.`);
   } catch ({ message }) {
     if (!mine.stopped) fail(WINE, `${esc(name)} failed`, message);
   } finally {

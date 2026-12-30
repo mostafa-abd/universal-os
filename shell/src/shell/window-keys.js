@@ -5,7 +5,14 @@ import { call } from '../core/system.js';
 import { symbol } from '../art/icons.js';
 import { closePopovers, openLayer } from './overlays.js';
 import { frontApp, minimizeRealWindows, realWindows, showRealWindow } from './real-windows.js';
-import { activeApp, isOut, minimizeOwnWindows, windows, windowsOf } from './windows.js';
+import {
+  activeApp,
+  hideOwnWindows,
+  isOut,
+  minimizeOwnWindows,
+  windows,
+  windowsOf,
+} from './windows.js';
 
 /** What was put away together: { shell, real }. */
 let away = { shell: [], real: [] };
@@ -14,6 +21,13 @@ function minimizeAll() {
   // The apps first: when the last window of the shell is gone, those behind it would come forward.
   const real = minimizeRealWindows();
   const shell = minimizeOwnWindows();
+  if (shell.length || real.length) away = { shell, real };
+}
+
+/** A press on the desktop. Everything goes at once, and comes back from the icons of the Dock. */
+function clearDesktop() {
+  const real = minimizeRealWindows({ atOnce: true });
+  const shell = hideOwnWindows();
   if (shell.length || real.length) away = { shell, real };
 }
 
@@ -59,6 +73,7 @@ function leaveMenu() {
 export function initWindowKeys() {
   registerActions({
     'windows:minimize-all': minimizeAll,
+    'windows:clear': clearDesktop,
     'windows:restore-all': bringBack,
     'windows:next-own': nextOwn,
     'dock:number': openNumber,

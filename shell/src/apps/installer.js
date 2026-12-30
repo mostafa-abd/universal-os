@@ -61,7 +61,7 @@ export async function installReally(id) {
   try {
     if (flathubId(id) && !(await linuxAppFits(id))) return;
     await installApp(id, (value) => showProgress(id, value));
-    notify(id, findApp(id).name, 'Installed. You can find it in the dock and in Apps.');
+    notify(id, findApp(id).name, 'Installed. You can find it in Apps.');
   } catch (error) {
     fail(id, `${app.name} was not installed`, error);
   } finally {
@@ -97,7 +97,7 @@ function install(id) {
     clearInterval(timer);
     endProgress(id);
     setPref('installed', [...prefs.installed, id]);
-    notify(id, app.name, 'Installed. You can find it in the dock and in Apps.');
+    notify(id, app.name, 'Installed. You can find it in Apps.');
   }, 70);
 }
 
@@ -207,7 +207,7 @@ function openInstaller(id) {
     return dialog(
       id,
       `${app.name} is already installed`,
-      'You can open it from the dock.',
+      'You can open it from Apps.',
       `<button class="primary" ${on('layer:close')}>OK</button>`,
     );
   }

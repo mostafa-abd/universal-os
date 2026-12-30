@@ -249,30 +249,6 @@
   color: var(--text-soft);
 }
 
-/* Desktop widgets step back into tinted glass while a window is in use. */
-.window-active:not(.desktop-shown, .editing-widgets) #widgets .widget {
-  background: #4a382b8c;
-  color: #fffffff0;
-  box-shadow:
-    inset 0 0 0 0.5px #ffffff3b,
-    0 4px 14px #0002;
-  --text-soft: #ffffffb8;
-  --line: #ffffff2e;
-}
-.window-active:not(.desktop-shown, .editing-widgets) #widgets :is(.calendar-widget > b, .count) {
-  color: #fff;
-}
-.window-active:not(.desktop-shown, .editing-widgets) #widgets .today span {
-  background: #fff;
-  color: #4a382b;
-}
-.window-active:not(.desktop-shown, .editing-widgets) #widgets .weather-icon {
-  filter: grayscale(1) brightness(1.6);
-}
-.window-active.reduce-glass:not(.desktop-shown, .editing-widgets) #widgets .widget {
-  background: #5a493d;
-}
-
 /* Every icon has a place of its own. Between them the clicks go to the desktop. */
 #desktop-icons {
   position: fixed;
@@ -397,6 +373,12 @@
 }
 #dock.zooming .art {
   will-change: transform;
+}
+/* At rest an icon has its own size. Scaled down a second time it would look out of focus. */
+#dock:not(.zooming) .art {
+  --large: var(--dock-icon);
+
+  transform: none;
 }
 #dock .taken > * {
   visibility: hidden;
@@ -747,6 +729,43 @@
   inset: 0;
   z-index: 19;
   overflow: hidden;
+  pointer-events: none;
+}
+/* Behind the windows of the shell, in the place of the apps. A press on it brings them back. */
+:is(#apps-picture, #apps-behind).under {
+  z-index: 9;
+  pointer-events: auto;
+}
+#apps-behind.under:empty,
+body:is(.overview, .desktop-shown, .locked) :is(#apps-picture, #apps-behind).under {
+  display: none;
+}
+/* An app that starts, until its first window is there. */
+.opening-app {
+  position: fixed;
+  left: 50%;
+  z-index: 19;
+  display: grid;
+  place-items: center;
+  width: 220px;
+  height: 160px;
+  margin: -80px 0 0 -110px;
+  border-radius: 24px;
+  background: light-dark(#f4f4f6f2, #2c2c2ff2);
+  box-shadow:
+    0 0 0 0.5px light-dark(#0000002b, #ffffff30),
+    0 12px 40px #0004;
+  pointer-events: none;
+}
+.opening-app .icon {
+  width: 72px;
+  height: 72px;
+}
+/* The last picture of an app on its way out of the dock or into it. See shell/real-motion.js. */
+.moving-app {
+  position: fixed;
+  z-index: 19;
+  border-radius: 10px;
   pointer-events: none;
 }
 #apps-behind img {

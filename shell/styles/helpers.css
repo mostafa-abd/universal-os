@@ -279,9 +279,6 @@
   width: 20px;
   height: 20px;
 }
-.window-active:not(.desktop-shown, .editing-widgets) #widgets .notes-widget b {
-  color: #fff;
-}
 
 /* Lock, sleep or shut down, see shell/window-keys.js */
 .dialog.leave-dialog {

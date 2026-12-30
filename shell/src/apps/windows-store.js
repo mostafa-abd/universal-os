@@ -78,7 +78,7 @@ async function install(id) {
     notify(
       first?.id ?? id,
       first ? appName(first.id) : name,
-      'Installed. You can find it in the dock and in Apps.',
+      'Installed. You can find it in Apps.',
     );
   } catch (error) {
     fail(id, `${esc(name)} was not installed`, error);

@@ -35,13 +35,21 @@ import { item, line } from './menu.js';
 import { closePopovers, togglePopover } from './overlays.js';
 import { notify } from './notifications.js';
 import { officeDockRows } from './office-window.js';
-import { isMinimized, isOpen, openApps } from './real-windows.js';
+import {
+  frontApp,
+  isMinimized,
+  isOpen,
+  minimizeRealApp,
+  openApps,
+  whenOver,
+} from './real-windows.js';
 import { isResting } from './rest.js';
 import { hasTabs } from './tabs.js';
 import {
   activeApp,
   getActive,
   isOut,
+  isSeen,
   openWindow,
   windowName,
   windows,
@@ -197,7 +205,7 @@ export function renderDock() {
   const allPinned = pinnedApps();
   // In the order in which they were opened, so that no icon moves when another app is used.
   const own = [...windows.keys()].map(appOf);
-  const allOthers = [...new Set([...prefs.installed, ...own, ...openApps()])].filter(
+  const allOthers = [...new Set([...own, ...openApps()])].filter(
     (id) => !allPinned.includes(id) && !systemApps[id]?.hidden && (systemApps[id] || findApp(id)),
   );
   const allShelf = prefs.minimizeToIcon
@@ -367,14 +375,47 @@ function onMove(event) {
     labelBase = $('#dock').getBoundingClientRect().bottom - iconSize * 0.22;
   }
   pointerX = event.clientX;
-  if (prefs.dockMagnify && !reducedMotion() && strength.target !== 1) strength.to(1);
+  if (prefs.dockMagnify && !reducedMotion() && strength.target !== 1) grow();
   drawSoon();
 }
 
+/** A pointer that only crosses the dock is gone by then. */
+const REST = 70;
+/** The page never waits longer than this to come over the apps. */
+const PATIENCE = 260;
+let growing = 0;
+/** After a press the app that it was for is in front again, until the pointer comes anew. */
+let wasPressed = false;
+
+/**
+ * Grown icons are higher than the room that windows leave for the dock. So the page comes over an
+ * app first, with its picture in its place, or the app would lie over the upper part of them.
+ */
+function grow() {
+  if (!frontApp() || wasPressed) return strength.to(1);
+  growing ||= setTimeout(async () => {
+    document.body.classList.add('dock-grows');
+    await Promise.race([whenOver(), new Promise((done) => setTimeout(done, PATIENCE))]);
+    growing = 0;
+    if (hovering) strength.to(1);
+  }, REST);
+}
+
+let shrinking = 0;
+const endGrowing = () => {
+  clearTimeout(shrinking);
+  document.body.classList.remove('dock-grows');
+};
+
 function settle() {
-  hovering = false;
+  hovering = wasPressed = false;
+  clearTimeout(growing);
+  growing = 0;
   showLabel(null);
   strength.to(0);
+  // The icons are small again before the app is over them.
+  clearTimeout(shrinking);
+  shrinking = setTimeout(() => hovering || endGrowing(), 240);
 }
 
 /* ---------- Launching ---------- */
@@ -396,7 +437,27 @@ function bounce(id) {
   );
 }
 
-function openFromDock(id) {
+/** Two quick presses on an icon open the app, and the second one does not put it away again. */
+const TWICE = 500;
+let pressed = { id: '', time: -TWICE };
+
+/** Puts all windows of an app away, if it is the one in front. Says whether something was done. */
+function putAwayFront(id) {
+  const { id: last, time } = pressed;
+  pressed = { id, time: performance.now() };
+  if (last === id && pressed.time - time < TWICE) return true;
+  if (frontApp()) return frontApp() === id && minimizeRealApp(id);
+  if (activeApp() !== id) return false;
+  const own = windowsOf(id).filter((one) => isSeen(one));
+  own.forEach((one) => runAction('window:minimize', one));
+  return own.length > 0;
+}
+
+/** Opens an app. Its icon in the Dock also puts it away, when it is the one in front already. */
+function openFromDock(id, element) {
+  wasPressed = hovering;
+  endGrowing();
+  if (element?.closest('#dock') && putAwayFront(id)) return;
   if (id === 'apps') return openLauncher();
   const automation = automationOf(id);
   if (automation) {

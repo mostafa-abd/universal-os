@@ -171,7 +171,7 @@ async function install(path) {
   try {
     const app = await installApk(path);
     closeDialog(waiting);
-    const where = app ? 'You can find it in the dock and in Apps.' : 'It has no window of its own.';
+    const where = app ? 'You can find it in Apps.' : 'It has no window of its own.';
     notify(app?.id ?? ANDROID, app?.name ?? name, `Installed. ${where}`);
   } catch ({ message }) {
     fail(ANDROID, `${esc(name)} was not installed`, message);

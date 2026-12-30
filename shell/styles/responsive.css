@@ -21,11 +21,6 @@
     padding: 0 6px;
   }
 }
-@media (max-width: 1180px), (max-height: 560px) {
-  .window-active:not(.desktop-shown) #widgets {
-    opacity: 0.55;
-  }
-}
 @media (max-width: 860px) {
   .three-columns .sidebar {
     width: 150px;

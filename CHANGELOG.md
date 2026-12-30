@@ -4,6 +4,30 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- A press on the icon of the app in front puts its windows away.
+- Installed apps come out of the Dock and go back into it with a movement, and a card with the icon shows that one is starting.
+- System Settings › Fonts: a font of your own for each language, and one for the Terminal.
+- System Settings › App Icons: a folder with pictures gives all apps other icons, by their names. Icon files of a Mac can be used too.
+
+### Fixed
+
+- The u store shows ucode. Every page and search with it stayed empty before.
+- ucode is at the front of its category in the u store and among the recommended apps. The search in the Linux store finds it too.
+- Real apps stay in sight behind a window of Universal OS that opens, and a press on them brings them back. Before, they disappeared.
+- An app leaves the Dock when it is closed, unless it is kept there. Before, every installed app stayed.
+- A press on the desktop puts all windows away at once, without a tile for each in the Dock.
+- The widgets on the desktop keep their look while windows are open, and only the one that has something new is drawn again.
+- A hidden menu bar or Dock slides in and out over an app, and no longer jumps.
+- Icons that grow in the Dock, and their names, are in front of an app that is open. Before, it covered their upper part.
+- The icons of the Dock are sharp. They were scaled down twice before.
+- The buttons of windows are smaller, closer together and in plain colors, in all windows alike. Edge and Chrome from Flathub have the title bar of the system.
+- A Wi-Fi password that begins or ends with a space is accepted.
+- The pointer grows only when it is really shaken, not on a short way to and fro or while dragging.
+- Files that apps save start in Downloads when the app names no folder.
+- The u store looks for new apps when it is opened, and one entry that this version does not know no longer keeps the others away. New apps never need an update of the system.
+
 ## [0.2.2] - 2026-12-30
 
 ### Added
