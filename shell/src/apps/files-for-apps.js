@@ -55,7 +55,8 @@ function answerOf({ do: what, many }, { value, kind, choices }) {
 
 /** Asks until there is an answer that the computer takes. */
 async function ask(question) {
-  let folder = question.folder ?? 'Documents';
+  // What an app saves without a place in mind is mostly a download.
+  let folder = question.folder ?? (question.do === 'open' ? 'Documents' : 'Downloads');
   let note = '';
   while (waiting[0] === question) {
     const said = await chooseForApp(wishOf({ ...question }, note), folder);
