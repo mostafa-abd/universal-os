@@ -4,6 +4,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- The keys for sound and brightness show the new level for a moment, above all apps.
+
+### Fixed
+
+- The key that turns the sound off brings it back with the next press.
+
 ## [0.2.4] - 2026-12-30
 
 ### Added

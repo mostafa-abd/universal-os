@@ -206,6 +206,10 @@ Inside the shell, files follow the pointer by themselves (`file-drag.js`), which
 
 Old apps for X11, and with them Windows programs, get files from here, but the compositor cannot carry a drag out of them. Copy and paste works there.
 
+### Keys for sound and brightness
+
+The compositor passes these keys to the bridge, and the page changes the level. `shell/level-card.js` then shows it on a card above all windows for a moment, the same way as messages. The key that turns the sound off brings back the volume from before (`data/levels.js`).
+
 ### Default apps
 
 `system/src/defaults.rs` decides which app opens a file or a link, by the same rules as GLib and `xdg-open`: first `mimeapps.list` of the user, then the one of the system, then any app whose entry names the type. Choices are written to `~/.config/mimeapps.list`, so all other programs follow them too. `xdg-open` is a small script of ours in `/usr/local/bin` that hands over to `gio open`, because the one of Debian finds no type without more packages and then opens files in the browser. The terminal is kept in `~/.config/xdg-terminals.list`.

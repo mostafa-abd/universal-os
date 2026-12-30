@@ -9,6 +9,7 @@ import { $, $$ } from '../core/dom.js';
 import { call, onSystem, screenIsLocked, status, system } from '../core/system.js';
 import { timings } from '../core/motion.js';
 import { onPrefChange, prefs, reducedMotion, setPref } from '../core/prefs.js';
+import { volumeAfter } from '../data/levels.js';
 import { ownerOf as appOf } from '../data/office.js';
 import { isReal, openApp } from '../data/real-apps.js';
 import { isWindowsProgram } from '../data/store-ids.js';
@@ -24,6 +25,7 @@ import {
   showOpening,
   shrinkToDock,
 } from './real-motion.js';
+import { showLevel } from './level-card.js';
 import { notify } from './notifications.js';
 import { stepBrightness } from './picture.js';
 import {
@@ -1013,15 +1015,31 @@ const keys = {
       frontApp() ?? $('#windows > .window:not(.inactive, [hidden])')?.dataset.window ?? '',
     ),
   lock: () => runAction('lock'),
-  louder: () => changeVolume(6),
-  quieter: () => changeVolume(-6),
-  mute: () => changeVolume(-100),
-  brighter: () => stepBrightness(10),
-  darker: () => stepBrightness(-10),
+  louder: () => changeVolume('louder'),
+  quieter: () => changeVolume('quieter'),
+  mute: () => changeVolume('mute'),
+  brighter: () => changeBrightness(10),
+  darker: () => changeBrightness(-10),
 };
 
-const change = (key, now, step) => setPref(key, Math.max(0, Math.min(100, now + step)));
-const changeVolume = (step) => change('volume', status()?.sound?.volume ?? prefs.volume, step);
+/** How loud it was before the sound was turned off. */
+let keptVolume = 0;
+
+function changeVolume(key) {
+  const { sound } = status() ?? {};
+  // Several presses in a row are faster than the news of the computer, but the page follows those.
+  const now = prefs.volume;
+  keptVolume = now || keptVolume || (sound?.muted ? Math.min(100, sound.volume) : 0);
+  const value = volumeAfter(key, now, keptVolume);
+  setPref('volume', value);
+  showLevel({ symbol: 'volume', value, label: value ? `Volume ${value}%` : 'Sound is off' });
+}
+
+function changeBrightness(step) {
+  stepBrightness(step);
+  const value = Math.round(prefs.brightness);
+  showLevel({ symbol: 'sun', value, label: `Brightness ${value}%` });
+}
 
 const sendMargins = () => {
   const { y, height } = desktopArea();
