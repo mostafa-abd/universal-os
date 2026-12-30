@@ -32,36 +32,68 @@ const MINUTE: Duration = Duration::from_secs(60);
 
 type Out = Arc<dyn Fn(Value) + Send + Sync>;
 
+/// A connection, and when it was used last.
+type Line = Mutex<Option<(Imap, Instant)>>;
+
 /// One account at work.
 struct Post {
     account: Account,
-    line: Mutex<Option<(Imap, Instant)>>,
+    line: Line,
+    /// For a letter that somebody opens while the first one is at work.
+    second: Line,
     gone: AtomicBool,
 }
 
 impl Post {
     fn new(account: Account) -> Arc<Post> {
-        Arc::new(Post { account, line: Mutex::default(), gone: AtomicBool::new(false) })
+        Arc::new(Post { account, line: Mutex::default(), second: Mutex::default(), gone: AtomicBool::new(false) })
     }
 
     /// Does something on the connection of this account, which is opened again when it was lost.
     fn with<T>(&self, work: impl FnOnce(&mut Imap) -> Answer<T>) -> Answer<T> {
         let mut line = self.line.lock().unwrap();
-        let still_there = line.take().and_then(|(mut line, used)| {
-            let fresh = used.elapsed() < MINUTE / 2 || line.run("NOOP").is_ok();
-            fresh.then_some(line)
-        });
-        let mut open = match still_there {
-            Some(open) => open,
-            None => Imap::open(&self.account)?,
-        };
-        let result = work(&mut open);
-        if open.is_alive() {
-            *line = Some((open, Instant::now()));
-        }
-        result
+        let open = self.opened(&mut line)?;
+        finish(&mut line, open, work)
     }
 
+    /// The same for what somebody waits for: it does not queue behind lists and searches.
+    fn with_free<T>(&self, work: impl FnOnce(&mut Imap) -> Answer<T>) -> Answer<T> {
+        if let Ok(mut line) = self.line.try_lock() {
+            let open = self.opened(&mut line)?;
+            return finish(&mut line, open, work);
+        }
+        let mut second = self.second.lock().unwrap();
+        match self.opened(&mut second) {
+            Ok(mut open) => {
+                // What the other connection changed is not known here.
+                open.forget_selected();
+                finish(&mut second, open, work)
+            }
+            // Some servers allow only a few connections.
+            Err(_) => {
+                drop(second);
+                self.with(work)
+            }
+        }
+    }
+
+    /// Takes the connection that is there, if it still answers, or opens a new one.
+    fn opened(&self, line: &mut Option<(Imap, Instant)>) -> Answer<Imap> {
+        let still_there = line.take().and_then(|(mut line, used)| {
+            let fresh = used.elapsed() < MINUTE / 2 || line.answers_soon();
+            fresh.then_some(line)
+        });
+        still_there.map_or_else(|| Imap::open(&self.account), Ok)
+    }
+}
+
+/// Does the work, and keeps the connection for the next one if it is still good.
+fn finish<T>(line: &mut Option<(Imap, Instant)>, mut open: Imap, work: impl FnOnce(&mut Imap) -> Answer<T>) -> Answer<T> {
+    let result = work(&mut open);
+    if open.is_alive() {
+        *line = Some((open, Instant::now()));
+    }
+    result
 }
 
 /// Opens a mailbox for a letter that the page knows from a list. `about` has the validity of its number
@@ -520,7 +552,7 @@ fn source(post: &Post, place: &str, about: &Value) -> Answer<Value> {
 
 fn read(post: &Post, place: &str, about: &Value) -> Answer<Value> {
     let uid = uid_of(about)?;
-    post.with(|line| {
+    post.with_free(|line| {
         enter(line, place, about)?;
         let mut found = None;
         line.read(&uid.to_string(), "UID FLAGS BODYSTRUCTURE BODY.PEEK[HEADER]<0.65536>", &mut |message| {

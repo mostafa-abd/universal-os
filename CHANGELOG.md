@@ -6,6 +6,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- umails opens a message without waiting for a list or a search that is still loading. After a break it notices a lost connection in 5 seconds instead of a minute.
 - A window that is called back while it is still on its way into the Dock is there again. Before, it stayed open but could not be seen.
 
 ## [0.2.3] - 2026-12-30

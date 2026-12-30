@@ -62,6 +62,8 @@ pub struct State {
     highest: u32,
     /// How often all messages got new numbers.
     renumbered: u32,
+    /// So long takes every search.
+    slow_search: Duration,
 }
 
 impl State {
@@ -207,6 +209,8 @@ fn imap(state: Shared, stream: TcpStream) {
                     texts.push(String::from_utf8(piece(&mut stream, &rest)).unwrap());
                     rest = hear(&mut stream).unwrap();
                 }
+                let slow = state.lock().unwrap().slow_search;
+                std::thread::sleep(slow);
                 let mut state = state.lock().unwrap();
                 let from = command.split(" UID ").nth(1).and_then(|range| range.split(':').next()?.parse::<u32>().ok()).unwrap_or(0);
                 answer = "* SEARCH".into();
@@ -637,6 +641,21 @@ fn a_letter_is_sent_and_kept() {
     draft["files"] = json!([{ "file": "../../../etc/passwd" }]);
     assert!(lab.ask("mail.send", draft).is_err());
     assert!(lab.state.lock().unwrap().letters.is_empty());
+}
+
+#[test]
+fn a_letter_opens_while_a_search_goes_on() {
+    let lab = lab("MOVE UIDPLUS");
+    lab.service.answer("mail.add", &lab.account(PASSWORD)).unwrap();
+    lab.state.lock().unwrap().slow_search = Duration::from_secs(3);
+    let service = Arc::clone(&lab.service);
+    let search = std::thread::spawn(move || service.answer("mail.list", &json!({ "account": "sam@example.com", "box": "INBOX", "find": "letter 7" })).unwrap());
+    std::thread::sleep(Duration::from_millis(700));
+    let start = Instant::now();
+    let letter = lab.ask("mail.read", json!({ "box": "INBOX", "uid": 14, "validity": 7 })).unwrap();
+    assert_eq!(letter["text"], "Text of letter 7");
+    assert!(start.elapsed() < Duration::from_millis(1500) && !search.is_finished(), "{:?}", start.elapsed());
+    search.join().unwrap();
 }
 
 #[test]

@@ -789,7 +789,7 @@ While a real app has the keys, the page does not hear that `⌥` is let go. The 
 
 ### Mail
 
-`system/src/mail/` is a second process of the bridge, started as `universal-os-bridge --mail` while there is an account. The two talk in lines of JSON. It keeps one connection per account to wait for new letters (IMAP IDLE, or a look every five minutes) and one for questions. The bridge starts it again when it ends, finds the servers for a new address, and carries files between the folder of Mail and those of the user.
+`system/src/mail/` is a second process of the bridge, started as `universal-os-bridge --mail` while there is an account. The two talk in lines of JSON. It keeps one connection per account to wait for new letters (IMAP IDLE, or a look every five minutes) and one for questions. A letter that is opened while that one is busy gets a second one, so it does not wait for lists and searches. The bridge starts it again when it ends, finds the servers for a new address, and carries files between the folder of Mail and those of the user.
 
 - TLS is done by `rustls`, letters are read by `mail-parser` and written by `mail-builder`. The small parts of IMAP and SMTP that Mail needs are our own, with tests against a small mail server inside the tests.
 - Letters are not stored on the computer. The list asks for 40 at a time, with the beginning of each text, and large files are fetched only when they are saved.

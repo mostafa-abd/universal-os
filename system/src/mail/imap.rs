@@ -2,7 +2,7 @@
 //! everything a server can send.
 
 use super::accounts::{Account, Server};
-use super::net::Wire;
+use super::net::{Wire, PATIENCE};
 use crate::online::oauth;
 use crate::run::Answer;
 use std::borrow::Cow;
@@ -204,6 +204,20 @@ impl Imap {
 
     pub fn is_alive(&self) -> bool {
         self.wire.alive
+    }
+
+    /// Whether a connection that was not used for a while still works. A lost one is often silent,
+    /// so this does not wait as long as other commands.
+    pub fn answers_soon(&mut self) -> bool {
+        self.wire.set_patience(Duration::from_secs(5));
+        let answers = self.run("NOOP").is_ok();
+        self.wire.set_patience(PATIENCE);
+        answers
+    }
+
+    /// The next `enter` asks the server again.
+    pub fn forget_selected(&mut self) {
+        self.selected = None;
     }
 
     fn ask_abilities(&mut self) -> Answer<()> {
