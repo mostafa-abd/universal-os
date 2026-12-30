@@ -427,6 +427,26 @@ pub fn write_notes() -> Answer<()> {
     fs::rename(&draft, &file).map_err(say)
 }
 
+/* ---------- Restarting ---------- */
+
+/// Computers that stay black instead of starting again, until somebody holds the power button. The
+/// kernel knows a few of them and resets them over PCI. The E5420, E6320 and E6420 are in its list
+/// (arch/x86/kernel/reboot.c), and their larger sister is not.
+const STUCK: [(&str, &str); 1] = [("Dell Inc.", "Latitude E6520")];
+
+fn way_to_restart(maker: &str, model: &str) -> Option<&'static str> {
+    STUCK.contains(&(maker.trim(), model.trim())).then_some("pci")
+}
+
+/// The same as "reboot=pci" for the kernel, without a change of the start menu.
+pub fn choose_restart() {
+    let read = |file: &str| fs::read_to_string(format!("/sys/class/dmi/id/{file}")).unwrap_or_default();
+    let Some(way) = way_to_restart(&read("sys_vendor"), &read("product_name")) else { return };
+    if let Err(reason) = fs::write("/sys/kernel/reboot/type", way) {
+        eprintln!("The way to restart was not changed: {reason}");
+    }
+}
+
 /* ---------- Secure Boot ---------- */
 
 /// True when Secure Boot would refuse the drivers that were built on this computer.
@@ -501,6 +521,13 @@ mod tests {
 
     fn firmware(package: &str, newer: bool) -> Remedy {
         Remedy::Firmware { package: package.into(), newer }
+    }
+
+    #[test]
+    fn only_computers_that_get_stuck_restart_in_another_way() {
+        assert_eq!(way_to_restart("Dell Inc.\n", "Latitude E6520\n"), Some("pci"));
+        assert_eq!(way_to_restart("Dell Inc.\n", "Latitude E6530\n"), None);
+        assert_eq!(way_to_restart("", ""), None);
     }
 
     #[test]

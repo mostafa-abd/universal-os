@@ -79,7 +79,8 @@
 //! universal-os-keeper --family: counts a minute for everybody with limits whose desktop is open
 //! universal-os-keeper --back <user>: shows the first desktop, because the one of this user does not start
 //! universal-os-keeper --keys: leaves out keys that were hit by mistake
-//! universal-os-keeper --hardware: writes down what the kernel said about drivers
+//! universal-os-keeper --hardware: writes down what the kernel said about drivers, and chooses how
+//! a computer restarts that would get stuck
 
 mod account;
 #[path = "../../asleep.rs"]
@@ -376,6 +377,7 @@ fn main() {
     let task = std::env::args().nth(1);
     // Also in the live system, where there is nothing else to look after.
     if task.as_deref() == Some("--hardware") {
+        repair::choose_restart();
         exit(if repair::write_notes().is_ok() { 0 } else { 1 });
     }
     let facts = std::fs::read_to_string(INSTALLED).ok().and_then(|text| parse_facts(&text));
