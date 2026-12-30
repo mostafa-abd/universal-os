@@ -85,15 +85,14 @@ test('it also leaves when the pointer goes away beside it', async () => {
   assert.equal(isShown(), false);
 });
 
-test('an open menu of the dock keeps it, and the next move asks again', async () => {
+test('an open menu of the dock keeps it, and it leaves when that closes', async () => {
   move(600, 799);
   panels = [{ hidden: false }];
   move(600, 400);
   await pause(700);
   assert.equal(isShown(), true);
   panels = [];
-  move(600, 390);
-  await pause(700);
+  await pause(850);
   assert.equal(isShown(), false);
 });
 

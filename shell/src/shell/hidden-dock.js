@@ -38,7 +38,11 @@ export function dropDock() {
 
 /** It slides away first. Until then an app that it lay over stays behind the page. */
 function slideAway() {
-  if (isNeeded()) return (timer = null);
+  // A panel of the dock may close a moment later, and the pointer may rest then.
+  if (isNeeded()) {
+    timer = setTimeout(slideAway, LEAVE);
+    return;
+  }
   body().add('dock-leaves');
   timer = setTimeout(dropDock, reducedMotion() ? 0 : SLIDE);
 }
