@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.2.7] - 2026-12-30
+
 ### Added
 
 - An app that is opened from the Dock or put away into it moves there also while other apps are open. When it is put away, this needs an app behind it that fills the screen.
