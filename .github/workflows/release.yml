@@ -38,9 +38,7 @@ jobs:
       - run: test -f "out/universal-os_${GITHUB_REF_NAME#v}_amd64.deb" && test -f image/package/update-keys.asc
       - run: |
           sudo apt-get update
-          sudo apt-get install -y debootstrap debian-archive-keyring btrfs-progs apt-utils \
-            pngquant python3-fonttools python3-pil
-      - run: sudo ./image/test-updates.sh out/universal-os_*.deb
+          sudo apt-get install -y pngquant python3-fonttools python3-pil
       - run: ./emoji/build.sh out
       # The office programs change seldom, so their package is made and tried on its own.
       - if: hashFiles('office/package/released') != ''

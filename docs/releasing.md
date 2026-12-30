@@ -62,7 +62,7 @@ Images that were built before this file existed get no updates of Universal OS. 
 ## Each version
 
 1. Give `package.json` and `system/Cargo.toml` the new number, with `Cargo.lock` and `package-lock.json`. Write it into `CHANGELOG.md`, and commit.
-2. Try the update: `./image/package.sh /tmp/out && sudo ./image/test-updates.sh /tmp/out/universal-os_*.deb`
+2. Try the update: `./image/package-in-debian.sh /tmp/out && sudo ./image/test-updates.sh /tmp/out/universal-os_*.deb`
 3. Build an image and try it: [image](../image/README.md).
 4. `git tag v0.2.0 && git push origin v0.2.0`
 5. The workflow "Release" tests, makes the package, and proves on a virtual computer that an update from the last version loses nothing ([where data lives](data.md)). This takes about an hour. Then it waits. Look at the run, and approve it.

@@ -101,6 +101,23 @@ jobs:
           retention-days: 1
           if-no-files-found: error
 
+  # Updates of a small system, also from servers that are away or not to be trusted.
+  small:
+    if: ${{ !inputs.base }}
+    needs: this
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: keep-this
+          path: out
+      - run: |
+          sudo apt-get update -q
+          sudo apt-get install -qy --no-install-recommends debootstrap debian-archive-keyring btrfs-progs apt-utils gpg gpgv > /dev/null
+          sudo ./image/test-updates.sh out/universal-os_*.deb
+
   # Makes a backup with the real program, damages things, and brings everything back: on a disk, on a
   # shared folder of Windows, and over SFTP.
   backup:
