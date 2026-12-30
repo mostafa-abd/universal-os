@@ -337,7 +337,7 @@ def install(machine):
     request = {
         'ask': 'start', **{key: disk[key] for key in ('size', 'state', 'removable')}, 'disk': disk['id'], 'mode': 'whole', 'confirmed': True,
         'name': 'Mona Adel', 'user': 'mona', 'password': OLD_PASSWORD, 'encrypt': False, 'zone': 'Africa/Cairo',
-        'layouts': ['us', 'ara'], 'language': 'en', 'host': 'mona-laptop',
+        'layouts': ['us', 'ara'], 'language': 'en', 'region': 'EG', 'host': 'mona-laptop',
     }
     answer = json.loads(machine.python(ASK, door, json.dumps(request), user, seconds=1500))
     print(answer)
