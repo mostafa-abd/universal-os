@@ -347,7 +347,8 @@ function drawDock() {
     !panelIsOpen('rest') &&
     $('#dock-windows').hidden &&
     !dockIsHeld();
-  if (!hovering || !free || !button?.matches('button')) return showLabel(null);
+  // While a picture of the apps is taken, or the name would stay on it.
+  if (!hovering || growing || !free || !button?.matches('button')) return showLabel(null);
   showLabel(button.getAttribute('aria-label'), centers[at] * iconSize, cells[at].zoom * iconSize);
 }
 
@@ -399,7 +400,9 @@ function grow() {
     document.body.classList.add('dock-grows');
     await Promise.race([whenOver(), new Promise((done) => setTimeout(done, PATIENCE))]);
     growing = 0;
-    if (hovering) strength.to(1);
+    if (!hovering) return;
+    strength.to(1);
+    drawSoon();
   }, REST);
 }
 
