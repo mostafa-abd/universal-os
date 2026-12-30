@@ -507,11 +507,16 @@
 :is(.dock-hides, .has-full-window) #dock-zone::after {
   position: absolute;
   inset: auto 0 0;
-  height: 6px;
+  /* EDGE in shell/hidden-dock.js. */
+  height: 8px;
   content: '';
   pointer-events: auto;
 }
-:is(.dock-hides, .has-full-window):not(.overview, .dock-peek) #dock-zone:not(:hover) #dock-float {
+/* While it is there, only the room below it. */
+.dock-peek:not(.dock-leaves) #dock-zone::after {
+  height: 6px;
+}
+:is(.dock-hides, .has-full-window):not(.overview, .dock-peek:not(.dock-leaves)) #dock-float {
   transform: translateY(130%);
   transition: transform 0.28s cubic-bezier(0.5, 0, 0.8, 0.4);
 }

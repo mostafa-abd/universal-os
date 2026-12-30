@@ -118,6 +118,7 @@ function drawEdges() {
     top: isOver && Boolean(owner() || prefs.barHide),
     bottom: isOver && Boolean(owner() || prefs.dockHide),
     isPatient: Boolean(front) && isWindowsProgram(front.key),
+    isFull: Boolean(owner()),
   });
 }
 
@@ -532,7 +533,8 @@ async function cover() {
     image.style.clipPath = $('#apps-behind').style.clipPath = clipPath;
     patchPicture(behind);
     image.hidden = document.body.classList.contains('overview');
-    await drawn();
+    // One moment too early, and the bare desktop is seen in place of the apps.
+    await pageDrawn();
     if (!covered) return;
   }
   await raiseShell();
@@ -737,7 +739,7 @@ export function initRealWindows() {
     loosen: (id) => beside && share(id),
     move: (from, to) => list.forEach((win) => win.space === from && (win.space = to)),
   });
-  initRealFull((id, what) => change({ id }, what));
+  initRealFull((id, what) => change({ id }, what), pictureBehind);
   onSystem('windows', onList);
   // Behind a locked screen no app comes to the front, so what was asked for there is asked again. The
   // displays turn black before they go off, and when somebody wakes them the lock is still there.

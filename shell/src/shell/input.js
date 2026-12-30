@@ -15,6 +15,7 @@ import { folders, refOf, refreshFolders } from '../data/folders.js';
 import { commonLayouts, labelOf } from '../data/layouts.js';
 import { shortcuts } from '../data/shortcuts.js';
 import { isAlone } from './alone.js';
+import { barItems } from './bar-items.js';
 import { addContextMenu } from './context-menu.js';
 import { item, line } from './menu.js';
 import { notify } from './notifications.js';
@@ -95,7 +96,9 @@ const inputMenu = () =>
     .map((id) => item(layoutName(id), 'input:use', id, { checked: id === currentLayout() }))
     .join('') +
   line +
-  item('Input Sources…', 'settings:open', 'input-sources');
+  item('Input Sources…', 'settings:open', 'input-sources') +
+  line +
+  barItems();
 
 /* ---------- The compositor ---------- */
 

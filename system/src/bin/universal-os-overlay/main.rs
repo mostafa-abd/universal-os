@@ -774,7 +774,8 @@ impl App {
         let sides: Vec<String> = request["sides"].as_array().into_iter().flatten().filter_map(Value::as_str).map(str::to_owned).collect();
         let wait = Duration::from_millis(request["wait"].as_u64().unwrap_or(0).min(2000));
         let Some(output) = self.link.output(request["display"].as_str().unwrap_or_default()).filter(|_| !sides.is_empty()) else { return };
-        match Edges::new(&self.link, output, &sides, wait) {
+        let deep = request["deep"].as_i64().unwrap_or(1).clamp(1, 8) as i32;
+        match Edges::new(&self.link, output, &sides, wait, deep) {
             Ok(edges) => self.edges = Some(edges),
             Err(error) => eprintln!("The edges are not watched: {error}"),
         }
@@ -784,7 +785,7 @@ impl App {
     /// something comes to an edge. So a line comes and goes that nobody sees.
     fn arrange(&mut self) {
         let Some(output) = self.link.output("") else { return };
-        if let Ok(line) = Edges::new(&self.link, output, &["top".into()], Duration::ZERO) {
+        if let Ok(line) = Edges::new(&self.link, output, &["top".into()], Duration::ZERO, 1) {
             self.sync();
             line.end(&self.link);
             self.sync();

@@ -7712,10 +7712,8 @@
     "Tuesday": "الثلاثاء",
     "Tunis": "تونس",
     "Turkish": "التركية",
-    "Turn Hiding {}": "الإخفاء: {}",
     "Turn It On": "تشغيله",
     "Turn Left": "تدوير لليسار",
-    "Turn Magnification {}": "التكبير: {}",
     "Turn Off": "إيقاف",
     "Turn Off Proxy": "إيقاف الخادم الوكيل",
     "Turn Off VPN": "إيقاف VPN",
@@ -10641,7 +10639,6 @@
     "Wi-Fi is turned off by the switch or the key of this computer. Older laptops have the switch at the side.": "أُوقف Wi-Fi بالمفتاح أو الزر الموجود في هذا الحاسوب نفسه. في الحواسيب المحمولة القديمة يوجد هذا المفتاح على الجانب.",
     "Hidden Network…": "شبكة مخفية…",
     "Hidden network": "شبكة مخفية",
-    "If the router admits only devices on its list, add this address there:": "إذا كان جهاز التوجيه لا يقبل إلا الأجهزة المسجلة في قائمته، فأضف هذا العنوان إليها:",
     "Networks without a password receive a private address by default, so that they cannot recognize this computer elsewhere": "تحصل الشبكات التي ليست لها كلمة سر على عنوان خاص افتراضيًا، حتى لا تتعرف على هذا الحاسوب في مكان آخر",
     "Always on the screen": "الظاهر دائمًا على الشاشة",
     "Menu bar and dock": "شريط القوائم والـDock",
@@ -10651,6 +10648,11 @@
     "What is hidden appears when the pointer touches the edge of the screen.": "يظهر ما تم إخفاؤه عندما يلمس المؤشر حافة الشاشة.",
     "Hide and show the menu bar automatically": "إخفاء شريط القوائم وإظهاره تلقائيًا",
     "The part of the system that installs updates does not respond. Restart the computer. If the last update caused this, the previous version starts automatically.": "لا يستجيب جزء النظام المسؤول عن تثبيت التحديثات. أعد تشغيل الحاسوب. وإذا كان آخر تحديث هو السبب، فسيبدأ الإصدار السابق تلقائيًا.",
-    "Not available": "غير متاح"
+    "Not available": "غير متاح",
+    "Hide Menu Bar Automatically": "إخفاء شريط القوائم تلقائيًا",
+    "Hide Dock Automatically": "إخفاء الـDock تلقائيًا",
+    "Magnify Icons": "تكبير الأيقونات",
+    "Menu Bar Settings…": "إعدادات شريط القوائم…",
+    "If the router admits only devices on its list, this address has to be there. It is the same as in Windows:": "إذا كان جهاز التوجيه لا يقبل إلا الأجهزة المسجلة في قائمته، فيجب أن يكون هذا العنوان فيها. وهو العنوان نفسه في Windows:"
   }
 }

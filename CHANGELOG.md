@@ -4,9 +4,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- A right click anywhere on the menu bar, or between the icons of the Dock, offers to hide the menu bar and the Dock.
+
 ### Fixed
 
 - Windows of apps are in front again after unlocking, also when the display had turned off by itself before.
+- A hidden Dock comes as soon as the pointer touches the lower edge, stays while the pointer is near it, and no longer appears and disappears by turns. Windows of apps stay in place behind it.
+- The note about routers with a list of devices says that the address is the same as in Windows.
 
 ## [0.2.1] - 2026-12-30
 

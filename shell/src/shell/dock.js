@@ -493,12 +493,15 @@ const windowRow = (id) => item(windowName(id), 'window:show', id, { checked: id 
 
 function showMenu(event) {
   const button = event.target.closest('#dock button, .rest button');
-  if (!button) return;
+  // Between the icons there is what belongs to the whole dock.
+  if (!button && !event.target.closest('#dock-float')) return;
   event.preventDefault();
-  const id = button.dataset.value;
-  const box = button.getBoundingClientRect();
+  const id = button?.dataset.value;
+  const { top } = $('#dock').getBoundingClientRect();
+  const box = button?.getBoundingClientRect() ?? { left: event.clientX, width: 0, top };
   let items = '';
-  if (automationOf(id)) items = automationMenu(automationOf(id).id) + line;
+  if (!button) items = '';
+  else if (automationOf(id)) items = automationMenu(automationOf(id).id) + line;
   else if (button.dataset.action === 'dock:open') {
     const own = windowsOf(id);
     const win = windows.get(own[0]) ?? (isOpen(id) ? { real: true } : undefined);
@@ -546,15 +549,15 @@ function showMenu(event) {
   const menu = $('#dock-menu');
   menu.innerHTML =
     items +
-    item(`Turn Hiding ${prefs.dockHide ? 'Off' : 'On'}`, 'dock:toggle-hide') +
-    item(`Turn Magnification ${prefs.dockMagnify ? 'Off' : 'On'}`, 'dock:toggle-magnify') +
+    item('Hide Dock Automatically', 'dock:toggle-hide', '', { checked: prefs.dockHide }) +
+    item('Magnify Icons', 'dock:toggle-magnify', '', { checked: prefs.dockMagnify }) +
     line +
     item('Dock Settings…', 'settings:open', 'dock');
   turnNow();
   menu.style.left = `${Math.max(8, Math.min(box.left + box.width / 2 - menu.offsetWidth / 2, innerWidth - menu.offsetWidth - 8))}px`;
   menu.style.bottom = `${innerHeight - box.top + 14}px`;
   $('#tooltip').hidden = true;
-  if (button.dataset.action === 'dock:open') fillMenu(id, menu);
+  if (button?.dataset.action === 'dock:open') fillMenu(id, menu);
   else forgetMenu();
 }
 
@@ -613,12 +616,11 @@ function keepOrder(side, values) {
 }
 
 export function initDock() {
-  const dock = $('#dock');
   const whole = $('#dock-float');
   addLens($('#dock-glass'));
   whole.addEventListener('pointermove', onMove);
   whole.addEventListener('pointerleave', settle);
-  dock.addEventListener('contextmenu', showMenu);
+  whole.addEventListener('contextmenu', showMenu);
   $('#bar-panel').addEventListener('contextmenu', showMenu);
   initDockDrag({
     size: () => iconSize,

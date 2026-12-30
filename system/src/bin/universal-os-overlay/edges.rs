@@ -1,19 +1,20 @@
 //! The edges of the display while a real app covers all of it. The app gets everything the pointer
-//! does then, so the page cannot know that somebody asks for the menu bar or the dock. A line one
-//! point thin, which nobody can see, waits at the edge and tells it. It is gone after that, because
-//! the page is in front then, and comes back with the next request.
+//! does then, so the page cannot know that somebody asks for the menu bar or the dock. A thin line,
+//! which nobody can see, waits at the edge and tells it. It is gone after that, because the page is
+//! in front then, and comes back with the next request.
 
 use crate::memory::{Buffer, Link, Output, Sheet};
 use std::time::{Duration, Instant};
 
-/// The place of the line on a display of this size.
-fn line(side: &str, [width, height]: [i32; 2]) -> Option<[i32; 4]> {
-    let y = match side {
-        "top" => 0,
-        "bottom" => height - 1,
+/// The place of the line on a display of this size. At the top the title bars of the apps begin, and
+/// their buttons need every point.
+fn line(side: &str, [width, height]: [i32; 2], deep: i32) -> Option<[i32; 4]> {
+    let (y, deep) = match side {
+        "top" => (0, 1),
+        "bottom" => (height - deep, deep),
         _ => return None,
     };
-    (width > 0 && height > 1).then_some([0, y, width, 1])
+    (width > 0 && height > deep).then_some([0, y, width, deep])
 }
 
 pub struct Edges {
@@ -26,9 +27,9 @@ pub struct Edges {
 }
 
 impl Edges {
-    pub fn new(link: &Link, output: &Output, sides: &[String], wait: Duration) -> std::io::Result<Self> {
+    pub fn new(link: &Link, output: &Output, sides: &[String], wait: Duration, deep: i32) -> std::io::Result<Self> {
         let lines = sides.iter().filter_map(|side| {
-            let place = line(side, output.size)?;
+            let place = line(side, output.size, deep)?;
             Some((side.clone(), Sheet::new(link, output, place, false)))
         });
         Ok(Edges { lines: lines.collect(), paper: Buffer::plain(link, 0)?, wait, under: None })
@@ -86,9 +87,10 @@ mod tests {
 
     #[test]
     fn lines_lie_at_the_edges() {
-        assert_eq!(line("top", [1280, 800]), Some([0, 0, 1280, 1]));
-        assert_eq!(line("bottom", [1280, 800]), Some([0, 799, 1280, 1]));
-        assert_eq!(line("left", [1280, 800]), None);
-        assert_eq!(line("top", [0, 0]), None);
+        assert_eq!(line("top", [1280, 800], 4), Some([0, 0, 1280, 1]));
+        assert_eq!(line("bottom", [1280, 800], 1), Some([0, 799, 1280, 1]));
+        assert_eq!(line("bottom", [1280, 800], 4), Some([0, 796, 1280, 4]));
+        assert_eq!(line("left", [1280, 800], 1), None);
+        assert_eq!(line("top", [0, 0], 1), None);
     }
 }

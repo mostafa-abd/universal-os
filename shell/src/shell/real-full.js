@@ -8,6 +8,7 @@ import { registerActions } from '../core/actions.js';
 import { $, $$, esc } from '../core/dom.js';
 import { call, onSystem } from '../core/system.js';
 import { appName, iconFor } from '../data/apps.js';
+import { dropDock, leaveDock, showDock } from './hidden-dock.js';
 import { spaceIndex } from './spaces.js';
 import { onDrawSpaces, trafficLights } from './windows.js';
 
@@ -87,45 +88,50 @@ export function drawTitleBar(win) {
 
 /** Long enough that a pointer on its way to a button of the app does not count. */
 const WAIT = 160;
+/** Where the bar or the dock was only hidden, the edge has no other use. */
+const SHORT_WAIT = 60;
 /** Games and other Windows programs may use the edges themselves. */
 const LONG_WAIT = 900;
 let watched = '';
 
-export function watchEdges({ top = false, bottom = false, isPatient = false } = {}) {
-  const wanted = top || bottom ? [top, bottom, isPatient].join() : '';
+export function watchEdges({ top = false, bottom = false, isPatient = false, isFull = true } = {}) {
+  const wanted = top || bottom ? [top, bottom, isPatient, isFull].join() : '';
   if (wanted === watched) return;
   watched = wanted;
-  call('windows.edges', top, bottom, isPatient ? LONG_WAIT : WAIT).catch(() => (watched = ''));
+  const wait = isPatient ? LONG_WAIT : isFull ? WAIT : SHORT_WAIT;
+  // An app in full screen may have something on its last line.
+  const deep = isPatient || isFull ? 1 : 4;
+  call('windows.edges', top, bottom, wait, deep).catch(() => (watched = ''));
 }
 
 const isOpen = (selector) => $$(selector).some((panel) => !panel.hidden);
-export const endPeek = () => document.body.classList.remove('menu-peek', 'dock-peek');
+export function endPeek() {
+  document.body.classList.remove('menu-peek');
+  dropDock();
+}
 
 /** The menu bar or the dock is there until the pointer leaves it. */
-function peek(side) {
+async function peek(side, before) {
   // The line is gone after it was touched.
   watched = '';
-  const { classList } = document.body;
-  classList.add(side === 'top' ? 'menu-peek' : 'dock-peek');
+  // The picture of the apps must not have half a dock in it.
+  await before();
+  if (side === 'top') document.body.classList.add('menu-peek');
+  else showDock();
   // The pointer can be somewhere else before the page is in front. Then no move comes at all.
   let moved = false;
   addEventListener('pointermove', () => (moved = true), { once: true, capture: true });
-  setTimeout(() => moved || isOpen('#menu, #dock-menu, #dock-windows') || endPeek(), 2500);
+  setTimeout(() => {
+    if (moved || isOpen('#menu, #dock-menu, #dock-windows')) return;
+    if (side === 'top') document.body.classList.remove('menu-peek');
+    else leaveDock();
+  }, 2500);
 }
 
-/** `act(id, what)` does something with one window. */
-export function initRealFull(act) {
+/** `act(id, what)` does something with one window. `before` ends when the apps had their picture taken. */
+export function initRealFull(act, before) {
   onDrawSpaces(moveStandIns);
-  onSystem('card', ({ event, side }) => event === 'edge' && peek(side));
-  document.addEventListener('pointermove', ({ clientY }) => {
-    const { classList } = document.body;
-    if (
-      !classList.contains('dock-peek') ||
-      isOpen('#dock-menu, #dock-windows, #stack, #context-menu')
-    )
-      return;
-    if (clientY < innerHeight - $('#dock-zone').offsetHeight - 24) classList.remove('dock-peek');
-  });
+  onSystem('card', ({ event, side }) => event === 'edge' && peek(side, before));
   registerActions({
     'real:close': (id) => act(Number(id), 'close'),
     'real:minimize': (id) => act(Number(id), 'minimize'),

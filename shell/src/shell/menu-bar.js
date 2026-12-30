@@ -7,8 +7,9 @@ import { status, system } from '../core/system.js';
 import { symbol } from '../art/icons.js';
 import { appName, iconFor } from '../data/apps.js';
 import { cityOf } from '../data/zones.js';
+import { barItems } from './bar-items.js';
 import { addContextMenu } from './context-menu.js';
-import { item } from './menu.js';
+import { item, line } from './menu.js';
 import { forgetRecent, menusOf } from './menus.js';
 import { closePopovers, somethingIsOnTop, togglePopover } from './overlays.js';
 import { frontApp, pictureBehind } from './real-windows.js';
@@ -28,7 +29,8 @@ let closing;
 let stays = false;
 
 /** While one of these is open, the bar that it came from stays. */
-const FROM_BAR = '#menu, #submenu, #bar-panel, #control-center, #notification-center';
+const FROM_BAR =
+  '#menu, #submenu, #bar-panel, #control-center, #notification-center, #context-menu';
 
 const menuIsOpen = () => !$('#menu').hidden && !$('#menu').dataset.leaving;
 const isTitleOf = (button) => menuIsOpen() && button.getAttribute('aria-expanded') === 'true';
@@ -203,8 +205,11 @@ export function initMenuBar() {
     '#clock',
     () =>
       item('Date &amp; Time Settings…', 'settings:open', 'time') +
-      item('Language &amp; Region…', 'settings:open', 'language'),
+      item('Language &amp; Region…', 'settings:open', 'language') +
+      line +
+      barItems(),
   );
+  addContextMenu('#menu-bar', barItems);
   const bar = $('#menu-bar');
   // Keep the text field focused, so the Edit menu can act on it.
   for (const element of [bar, $('#menu'), $('#submenu')])
@@ -255,6 +260,7 @@ export function initMenuBar() {
     menu: openMenu,
     edit,
     'menu:none': () => {},
+    'bar:toggle-hide': () => setPref('barHide', !prefs.barHide),
     'menu:forget': forgetRecent,
     'theme:toggle': () => setPref('theme', isDark() ? 'light' : 'dark'),
   });

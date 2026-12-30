@@ -20,7 +20,8 @@ export function showContextMenu(x, y, html) {
   const right = isTurned() ? x - menu.offsetWidth > 6 : x + menu.offsetWidth > innerWidth - 6;
   const below = y + menu.offsetHeight > innerHeight - 6;
   menu.style.left = `${right ? Math.max(6, x - menu.offsetWidth) : x}px`;
-  menu.style.top = `${below ? Math.max(30, y - menu.offsetHeight) : y}px`;
+  // Below the menu bar, also when it was the bar that was pressed.
+  menu.style.top = `${Math.max(30, below ? y - menu.offsetHeight : y)}px`;
 }
 
 export function initContextMenus() {
