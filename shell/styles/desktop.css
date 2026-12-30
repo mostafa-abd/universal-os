@@ -732,13 +732,28 @@
   pointer-events: none;
 }
 /* Behind the windows of the shell, in the place of the apps. A press on it brings them back. */
-:is(#apps-picture, #apps-behind).under {
+#apps-low,
+#apps-low-behind {
+  position: fixed;
+  inset: 0;
   z-index: 9;
-  pointer-events: auto;
 }
-#apps-behind.under:empty,
-body:is(.overview, .desktop-shown, .locked) :is(#apps-picture, #apps-behind).under {
+#apps-low {
+  width: 100%;
+  height: 100%;
+}
+#apps-low-behind {
+  overflow: hidden;
+}
+#apps-low-behind:empty,
+body:is(.overview, .desktop-shown, .locked) :is(#apps-low, #apps-low-behind) {
   display: none;
+}
+/* For the moment in which a picture of the apps is taken, nothing else may be in it. */
+.taking #windows,
+.taking-low
+  :is(#apps-low, #apps-low-behind, #apps-picture, #apps-behind, #tooltip, #dock-windows, #menu) {
+  opacity: 0;
 }
 /* An app that starts, until its first window is there. */
 .opening-app {
@@ -768,7 +783,8 @@ body:is(.overview, .desktop-shown, .locked) :is(#apps-picture, #apps-behind).und
   border-radius: 10px;
   pointer-events: none;
 }
-#apps-behind img {
+#apps-behind img,
+#apps-low-behind img {
   position: absolute;
   top: 0;
   left: 0;

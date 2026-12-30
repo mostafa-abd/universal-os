@@ -1,17 +1,23 @@
 /** Apps stay in sight when another one opens, and old pictures of the screen are not shown again. */
 import { answers, calls } from './pretend-home.js';
-import './pretend-page.js';
+import { node } from './pretend-page.js';
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 
+globalThis.Image = class {
+  style = {};
+  decode = async () => {};
+};
 const listeners = [];
 globalThis.host.on = (event, listener) => listeners.push([event, listener]);
 const say = (event, news) => listeners.forEach(([name, tell]) => name === event && tell(news));
 for (const name of ['front', 'back', 'list', 'desktop', 'act', 'renew', 'pictures'])
   answers[`windows.${name}`] = () => (name === 'list' ? [] : null);
 answers['cards.show'] = answers['cards.hide'] = () => null;
-const { frontApp, initRealWindows, showRealWindow } =
+const { appsAreSeen, appsByAge, frontApp, initRealWindows, showRealWindow } =
   await import('../shell/src/shell/real-windows.js');
+const { focusWindow, windows } = await import('../shell/src/shell/windows.js');
+const { currentSpace } = await import('../shell/src/shell/spaces.js');
 const { behindCards, hideCard, initCards, newCard, showCard } =
   await import('../shell/src/shell/cards.js');
 initCards();
@@ -49,6 +55,46 @@ test('one that comes back from the dock is above the others', async () => {
   showRealWindow(2);
   await rest(400);
   assert.deepEqual(orders(), [[1, 2]]);
+});
+
+/** A window of the shell, as far as the order of windows needs it. */
+function openOwn(id) {
+  const element = node();
+  windows.set(id, { element, space: currentSpace(), order: 1 });
+  focusWindow(id);
+}
+
+test('an app that opens over a window of the shell comes alone', async () => {
+  answers['screen.picture'] = () => '/run/screen-1.png';
+  say('windows', [win(1, 'one'), win(2, 'two'), win(3, 'foot', { active: true })]);
+  openOwn('files');
+  await rest(500);
+  assert.equal(frontApp(), null);
+  assert.ok(appsAreSeen());
+  calls.length = 0;
+  showRealWindow(2);
+  await rest(900);
+  // The others are only in front for their picture, and then behind the page again.
+  assert.deepEqual(orders(), [[1, 3], [2]]);
+  assert.ok(calls.filter(([name]) => name === 'windows.back').every(([, , alone]) => alone));
+  say('windows', [win(1, 'one'), win(3, 'foot'), win(2, 'two', { active: true })]);
+  assert.equal(frontApp(), 'two');
+  // It goes, and the window of the shell is in front of the others as before.
+  calls.length = 0;
+  say('windows', [win(1, 'one'), win(3, 'foot'), win(2, 'two', { minimized: true })]);
+  await rest(600);
+  assert.deepEqual(orders(), []);
+  assert.equal(frontApp(), null);
+  assert.ok(appsAreSeen());
+  windows.delete('files');
+  focusWindow(null);
+});
+
+test('apps in the dock keep their order when another one is used', () => {
+  say('windows', [win(5, 'one'), win(6, 'two', { active: true })]);
+  assert.deepEqual(appsByAge(), ['one', 'two']);
+  say('windows', [win(6, 'two'), win(5, 'one', { active: true })]);
+  assert.deepEqual(appsByAge(), ['one', 'two']);
 });
 
 const drawing = (height) => ({

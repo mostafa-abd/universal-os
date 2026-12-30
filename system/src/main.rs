@@ -638,6 +638,7 @@ impl System {
             "drag.ready" => drag::ready(&self.browser, args.first().unwrap_or(&Value::Null)),
             "drag.again" => hand::again(if flag(0) { 1.0 } else { -1.0 }),
             "drag.let" => hand::let_go(),
+            "windows.nudge" => hand::nudge(),
             "drag.dropped" => drag::dropped(&self.browser, number(0)),
             "drag.take" => drag::take(number(0), text(1)),
             "drag.write" => drag::write(text(0), text(1), text(2)),

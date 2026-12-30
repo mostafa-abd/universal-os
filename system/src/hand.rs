@@ -170,6 +170,18 @@ pub fn let_go() -> Answer<Value> {
     Ok(Value::Null)
 }
 
+/// The smallest way there and back. Only when the pointer moves does the compositor look what lies
+/// under it now, and tell the page that it is not the page any more.
+pub fn nudge() -> Answer<Value> {
+    let hand = hand()?;
+    let state = hand.state.lock().unwrap();
+    for step in [1.0, -1.0] {
+        hand.move_by(&state, step, 0.0);
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    Ok(Value::Null)
+}
+
 /// The work of a number key.
 pub fn act(what: &str) -> Answer<()> {
     let hand = hand()?;

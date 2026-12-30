@@ -9,7 +9,7 @@
  */
 import { $ } from '../core/dom.js';
 import { call, system } from '../core/system.js';
-import { allRealWindows, appsAreSeen, isOpen, shellIsInFront } from './real-windows.js';
+import { allRealWindows, appsAreSeen, isOpen, reachApps, shellIsInFront } from './real-windows.js';
 import { runAction } from '../core/actions.js';
 import { showWindow, windowsOf } from './windows.js';
 
@@ -17,6 +17,8 @@ import { showWindow, windowsOf } from './windows.js';
 const REST = 700;
 /** The browser has answered long before that, or it never will. */
 const LATE = 700;
+/** An app that got files shows them first. Then the window they came from is in front again. */
+const TAKEN = 500;
 /** Both halves of our own press arrive together. Letting go by hand comes earlier than the press. */
 const APART = 12;
 /** What a drag from an app can have that something can be made of. */
@@ -119,6 +121,7 @@ function finish(mine) {
   if (mine.state === 'waiting') call('drag.let').catch(() => {});
   trip = null;
   mine.spring.leave();
+  if (mine.back) setTimeout(mine.back, TAKEN);
   $('#drag-out').hidden = true;
   $('#drag-files').value = '';
   mine.stop();
@@ -140,6 +143,7 @@ function begin(event) {
     mine.ghost.hidden = true;
     $('#drag-out').classList.add('gone');
     if (mine.app) show(mine.app);
+    else mine.back = reachApps();
   });
 }
 

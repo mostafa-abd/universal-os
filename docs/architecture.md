@@ -761,7 +761,11 @@ Real apps have their own windows, which labwc draws above the page. `shell/real-
 
 A real app does not share its menus. The rows in the menu bar press the keys that the app knows for them, from a fixed list in `system/src/windows.rs`.
 
-While a window of the shell itself is chosen, all real apps are behind the shell, and a picture of them lies behind its windows in their place. A press on the picture brings them back. It goes when an app in it is gone, or when a window of the shell that is in it too moves. The native shell removes this limit.
+While a window of the shell itself is chosen, all real apps are behind the shell, and a picture of them (`#apps-low`) lies behind its windows in their place. A press on the picture brings them back. An app that opens or is chosen then comes in front of the page alone, and the others stay behind it (`low`). So a window of the shell can lie between two apps. The picture must not show an app that can be moved away from it, nor a window of the shell. So it is made again when that would be so: for less than a fifth of a second the apps that belong in it are in front, and the windows of the shell are hidden. Two windows of the shell with an app between them are the one order that is not possible. The native shell removes this limit.
+
+Files that are dragged out over that picture bring the apps in it to the front, as only a real window can take them. After the drop the window of the shell is in front again (`reachApps`).
+
+An app that fills the screen can have all of it, without the menu bar and the dock (`shell/room.js`). Browsers do from the start, and Settings keeps what was changed (`fillApps`, `fillNever`). What counts is the app that fills the screen, also when a smaller window lies above it, so nothing moves when that one is used.
 
 labwc only shows a window or not, so `shell/real-motion.js` moves the last small picture of an app out of the dock and into it. Nobody tells where a window is, so only one that fills the room moves to its exact place.
 

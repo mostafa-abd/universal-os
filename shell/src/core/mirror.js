@@ -6,7 +6,7 @@
 
 /** What scripts put at a place on the screen, and what looks the same in every language. */
 export const STAYS =
-  /#(file-ghost|dock|tooltip|widgets|widget-gallery|desktop-icons|overview|stage|genie|stack|switcher|selection|tile-preview|banners|cards|quick-look|power|spaces-bar|scene|saver|screen-tool|apps-behind)|\.(card|space|thumb|window-copy|shot|edge|clock-widget|cinema|capture|laptop|theme-art|tiles|wordmark|keys-picture|test-screen|draw-stage|draw-ring|draw-pad|draw-hue|edit-frame|map-tiles|map-pin|voice-wave|voice-grip|sticky > i)(?![\w])/;
+  /#(file-ghost|dock|tooltip|widgets|widget-gallery|desktop-icons|overview|stage|genie|stack|switcher|selection|tile-preview|banners|cards|quick-look|power|spaces-bar|scene|saver|screen-tool|apps-behind|apps-low|apps-low-behind)|\.(card|space|thumb|window-copy|shot|edge|clock-widget|cinema|capture|laptop|theme-art|tiles|wordmark|keys-picture|test-screen|draw-stage|draw-ring|draw-pad|draw-hue|edit-frame|map-tiles|map-pin|voice-wave|voice-grip|sticky > i)(?![\w])/;
 
 const SIDES = [
   ['left', 'right'],

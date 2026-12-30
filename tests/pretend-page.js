@@ -28,6 +28,7 @@ const plain = () => ({
   ...{ matches: () => false, content: { childNodes: [] }, contains: () => false, scrollTo() {} },
   ...{ toggleAttribute() {}, closest: () => null, after() {}, prepend() {}, replaceChildren() {} },
   ...{ querySelector: () => node(), querySelectorAll: () => [], value: '', children: [] },
+  decode: async () => {},
   ...{ getAttribute: () => null, hasAttribute: () => false, insertBefore() {}, replaceWith() {} },
   ...{ width: 8, height: 8, elements: {}, setSelectionRange() {}, scrollIntoView() {} },
   getBoundingClientRect: () => ({ x: 0, y: 0, left: 0, top: 0, width: 100, height: 100 }),

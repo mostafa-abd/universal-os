@@ -131,6 +131,17 @@ function onKey(event) {
   event.stopPropagation();
 }
 
+/**
+ * An app with several windows shows them when its icon is pressed, and one of them is chosen there.
+ * Says whether it did.
+ */
+export function chooseWindow(app, icon) {
+  if (isSmallScreen() || picturesOf(app).length < 2) return false;
+  button = icon;
+  show(icon);
+  return true;
+}
+
 const isReal = (id) => !Number.isNaN(Number(id));
 
 export function initDockPeek() {

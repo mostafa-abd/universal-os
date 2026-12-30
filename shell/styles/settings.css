@@ -618,7 +618,17 @@
 }
 
 /* After the start from the medium: only the installation, on the whole screen. */
-.installing :is(#scene, #menu-bar, #dock-zone, #stage-icons, #apps-picture, #apps-behind),
+.installing
+  :is(
+    #scene,
+    #menu-bar,
+    #dock-zone,
+    #stage-icons,
+    #apps-picture,
+    #apps-behind,
+    #apps-low,
+    #apps-low-behind
+  ),
 .installing .window:not(.setup),
 .installing .setup .edge {
   visibility: hidden;

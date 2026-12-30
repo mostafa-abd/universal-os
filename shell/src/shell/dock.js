@@ -28,6 +28,7 @@ import { startsAlone } from '../data/startup.js';
 import { appOf, dockApps, systemApps } from '../data/system-apps.js';
 import { openPanel, panelIsOpen, redrawPanel } from './bar-panel.js';
 import { dockIsHeld, initDockDrag, shiftIcons } from './dock-drag.js';
+import { chooseWindow } from './dock-peek.js';
 import { fillMenu, forgetMenu, ownActionRows } from './dock-more.js';
 import { hideAppItem } from '../apps/hiding.js';
 import { lockItem } from './app-lock.js';
@@ -40,10 +41,11 @@ import {
   isMinimized,
   isOpen,
   minimizeRealApp,
-  openApps,
+  appsByAge,
   whenOver,
 } from './real-windows.js';
 import { isResting } from './rest.js';
+import { drawRoom } from './room.js';
 import { hasTabs } from './tabs.js';
 import {
   activeApp,
@@ -205,7 +207,7 @@ export function renderDock() {
   const allPinned = pinnedApps();
   // In the order in which they were opened, so that no icon moves when another app is used.
   const own = [...windows.keys()].map(appOf);
-  const allOthers = [...new Set([...own, ...openApps()])].filter(
+  const allOthers = [...new Set([...own, ...appsByAge()])].filter(
     (id) => !allPinned.includes(id) && !systemApps[id]?.hidden && (systemApps[id] || findApp(id)),
   );
   const allShelf = prefs.minimizeToIcon
@@ -226,7 +228,7 @@ export function renderDock() {
   drawnKeys = keys;
   iconSize = size;
   document.documentElement.style.setProperty('--dock-icon', `${iconSize}px`);
-  document.body.classList.toggle('dock-hides', prefs.dockHide);
+  drawRoom();
 
   const dock = $('#dock');
   const draw = () => patch(dock, html);
@@ -457,7 +459,7 @@ function putAwayFront(id) {
 function openFromDock(id, element) {
   wasPressed = hovering;
   endGrowing();
-  if (element?.closest('#dock') && putAwayFront(id)) return;
+  if (element?.closest('#dock') && (chooseWindow(id, element) || putAwayFront(id))) return;
   if (id === 'apps') return openLauncher();
   const automation = automationOf(id);
   if (automation) {
