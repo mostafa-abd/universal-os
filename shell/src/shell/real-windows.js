@@ -216,7 +216,21 @@ function show(key) {
     return switchSpace(open.at(-1).space, null);
   }
   if (!here.length) return restore(own.at(-1));
-  here.forEach((win) => act(win, 'show'));
+  bringUp(here);
+}
+
+/**
+ * These come to the front. While the page is in front of all apps, the others come out from behind
+ * it too, below these, or they would be gone from the screen.
+ */
+function bringUp(own) {
+  const ids = own.map((win) => win.id);
+  if (!above) {
+    leads &&= ids.includes(pair?.id);
+    const others = inFront().filter((win) => !ids.includes(win.id));
+    if (others.length) inOrder('windows.back', [...others.map((win) => win.id), ...ids], leads);
+  }
+  own.forEach((win) => act(win, 'show'));
   beside = null;
   leaveShell();
 }
@@ -225,9 +239,7 @@ function show(key) {
 async function restore(win) {
   parting.delete(win.id);
   if (!above && !needsShell()) await growFromDock(win);
-  act(win, 'show');
-  beside = null;
-  leaveShell();
+  bringUp([win]);
 }
 
 /** Closes all windows of an app. One that is still there asks something, and has to be seen. */
@@ -302,8 +314,9 @@ function takePicture() {
 function patchPicture(list = []) {
   const holder = $('#apps-behind');
   holder.replaceChildren(
-    ...list.map(({ path, area: [x, y, width, height] }) => {
-      const image = new Image(width, height);
+    ...list.map(({ path, area: [x, y, width, full], height }) => {
+      const image = new Image(width, full);
+      image.style.clipPath = `inset(0 0 ${full - height}px)`;
       image.src = `file://${path}?${performance.now()}`;
       image.style.translate = `${x}px ${y}px`;
       return image;
@@ -404,7 +417,8 @@ async function goUnder(id) {
     entrance?.play();
     above = covered = false;
     under = true;
-    shot = { apps, own: placesOfOwn() };
+    // The picture is older than the window that opens now, which still finds its place.
+    shot = { apps, own: shot.own };
     layUnder(true);
     return announce();
   }
@@ -659,8 +673,8 @@ async function cover() {
   above = settled = under = false;
   drawEdges();
   const isFresh = prepared && performance.now() - prepared.time < 1200;
-  if (!isFresh) prepared = takePicture();
-  const { behind } = prepared;
+  if (!isFresh) prepared = { own: placesOfOwn(), ...takePicture() };
+  const { behind, own } = prepared;
   const path = await prepared.path;
   await soonRenewed();
   prepared = null;
@@ -669,6 +683,7 @@ async function cover() {
     const putBehind = await loadPicture(path, behind);
     if (!covered) return;
     putBehind();
+    shot = { apps: [], own };
     layUnder(false);
     picture().hidden = document.body.classList.contains('overview');
     // One moment too early, and the bare desktop is seen in place of the apps.
@@ -815,6 +830,8 @@ function onList(next) {
       covered = true;
     } else if (needsShell()) {
       above = true;
+    } else if (!above && arriving === null && !beside && inFront().length > 1) {
+      bringUp([active]);
     } else {
       // A window that opens or is chosen comes to the front by itself.
       above = true;

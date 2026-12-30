@@ -56,6 +56,10 @@ fn hear(id: u32, news: Value) {
         let mut running = RUNNING.lock().unwrap();
         if running.as_ref().is_some_and(|running| running.child.id() == id && news["seen"] == running.sent) {
             stop(running.take());
+            // While the lock is held, so that no newer card is told to be gone.
+            if let Some(hear) = HEAR.get() {
+                hear(json!({ "event": "empty" }));
+            }
         }
         return;
     }

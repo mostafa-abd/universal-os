@@ -15,6 +15,8 @@ import { dotsOf } from './paper.js';
 const TOP = 34;
 const GAP = 8;
 const MOST = 3;
+/** So far the shadow of a card reaches. */
+const SHADOW = 40;
 
 /** What is shown now: { place, hear, element } by number. */
 const shown = new Map();
@@ -37,15 +39,25 @@ export const expectCard = (id, place, hear) => shown.set(id, { place, hear });
 /** Hears news that belong to no card: "area", "key", "chosen" and "given-up". */
 export const onCardNews = (event, listener) => listeners.set(event, listener);
 
-/** Pictures of what is behind the cards that are at the top or in the corner now. */
-export const behindCards = () => {
-  const places = new Set(
-    [...shown.values()].map(({ place }) => (place === 'corner' ? 'corner' : 'top')),
-  );
-  return [...behind.values()].filter(({ path }) =>
-    [...places].some((place) => path.includes(`-${place}.`)),
-  );
-};
+/** Cards at the top share one picture of what is behind them. Those at the bottom have none. */
+const SIDES = { center: 'top', right: 'top', corner: 'corner' };
+const sideOf = ({ place }) => SIDES[place] ?? null;
+const isAt = (side) => [...shown.values()].some((card) => sideOf(card) === side);
+const pathAt = (side) => [...behind.keys()].find((path) => path.includes(`-${side}.`));
+
+/**
+ * Pictures of what is behind the cards that are at the top or in the corner now: { path, area },
+ * and `height`, below which there is no card.
+ */
+export const behindCards = () =>
+  ['top', 'corner'].filter(isAt).flatMap((side) => {
+    const picture = behind.get(pathAt(side));
+    if (!picture) return [];
+    const cards = [...shown.values()].filter((card) => sideOf(card) === side);
+    const heights = cards.map(({ height = Infinity }) => height + GAP);
+    const height = side === 'top' ? heights.reduce((sum, next) => sum + next, TOP + SHADOW) : null;
+    return [{ ...picture, height: Math.min(height ?? Infinity, picture.area[3]) }];
+  });
 
 /**
  * Shows a drawing of notice-paper.js or capture-paper.js. A card with the same number takes the
@@ -58,15 +70,18 @@ export async function showCard(
   { hear = () => {}, label = '', ...options } = {},
 ) {
   const before = shown.get(id);
-  shown.set(id, { place, hear, element: before?.element });
   const { canvas, width, height, radius, tint, cover, dark, hot } = drawing;
+  // The first card at a place gets a new picture. Until it is there, the last one is too old.
+  if (!isAt(sideOf({ place }))) behind.delete(pathAt(sideOf({ place })));
+  const known = { place, hear, height, element: before?.element };
+  shown.set(id, known);
   const card = { id, place, width, height, radius, tint, cover, dark, hot, top: TOP, ...options };
   if (!before?.element) {
     const picture = { wide: canvas.width, high: canvas.height, data: dotsOf(canvas) };
     const sent = system && ask('cards.show', { ...card, ...picture, calm: reducedMotion() });
     if (
       await sent?.then(
-        () => true,
+        () => (known.isSent = true),
         () => false,
       )
     )
@@ -92,6 +107,11 @@ function hear(news) {
   if (event === 'behind') return void behind.set(news.path, news);
   // That program has ended by itself. Its cards are gone, and the next one starts it again.
   if (event === 'ended') return [...shown].forEach(([id]) => gone(id, 'time'));
+  // Nothing is above the windows any more, also if a card has never told that it is gone.
+  if (event === 'empty') {
+    behind.clear();
+    return [...shown].forEach(([id, { isSent }]) => isSent && gone(id, 'time'));
+  }
   if (event === 'gone') return gone(id, news.why);
   if (id && shown.has(id)) return shown.get(id).hear(news);
   listeners.get(event)?.(news);

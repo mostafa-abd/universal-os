@@ -7,6 +7,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Fixed
 
 - umails opens a message without waiting for a list or a search that is still loading. After a break it notices a lost connection in 5 seconds instead of a minute.
+- An app that is opened from the Dock no longer makes the other apps disappear. They stay behind it, whether it is a real app or one of Universal OS.
+- A part of an old picture of the screen no longer appears at the top while the pointer is on the Dock or a menu is open.
 - A window that is called back while it is still on its way into the Dock is there again. Before, it stayed open but could not be seen.
 
 ## [0.2.3] - 2026-12-30
