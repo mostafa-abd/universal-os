@@ -11,9 +11,9 @@ import { computerKnown } from '../data/computer.js';
 import { toggleFavourite } from '../data/favourites.js';
 import { canSearch, realStores, searchStore } from '../data/live-apps.js';
 import { windowsId } from '../data/store-ids.js';
-import { systemApps } from '../data/system-apps.js';
-import { refreshUos, searchUos } from '../data/uos-store.js';
-import { openWindow, renderWindow } from '../shell/windows.js';
+import { appOf, systemApps } from '../data/system-apps.js';
+import { refreshUos, searchUosFrom } from '../data/uos-store.js';
+import { onWindowsChange, openWindow, renderWindow } from '../shell/windows.js';
 import { readAndroid } from './android-apps.js';
 import { initGooglePlay } from './google-play.js';
 import { fail, installReally } from './installer.js';
@@ -48,6 +48,8 @@ const START = { section: 'discover', list: '', app: '', query: '', parts: 1 };
 let state = { ...START };
 let history = [];
 let order = 'name';
+/** Whoever goes to and fro between windows does not ask for the newest apps each time. */
+const LOOK_AGAIN = 10 * 60_000;
 /** Results from the real catalogs, by section: `null` while it searches, an error or a list. */
 const live = { query: '', lists: {} };
 let timer;
@@ -101,7 +103,7 @@ function results() {
   const wants = (id) => !isStore(place) || place === id;
   const shown = new Set();
   const once = (ids) => ids.filter((id) => !shown.has(id) && shown.add(id));
-  const own = wants('uos') ? searchUos(query).slice(0, 8) : [];
+  const own = searchUosFrom(isStore(place) ? place : '', query).slice(0, 8);
   once(own.map(({ id }) => id));
   // Samples have real names on Universal OS, so there only the ones that cannot run are left.
   const samples = catalog
@@ -271,13 +273,20 @@ export const store = {
     onPrefChange((key) => {
       if (key === 'installed') forgetInstalled();
     });
+    let looked = -Infinity;
+    const lookForNew = async () => {
+      if (performance.now() - looked < LOOK_AGAIN) return;
+      looked = performance.now();
+      if (await refreshUos(true).catch(() => false)) draw();
+    };
     if (system) {
       // What an earlier start has loaded comes first, and then the newest.
       refreshUos(false)
         .then(draw)
-        .then(() => refreshUos(true))
-        .then((isNew) => isNew && draw())
+        .then(lookForNew)
         .catch(() => {});
+      // Without a network at the start, the newest apps come as soon as somebody looks for them.
+      onWindowsChange((id) => id && appOf(id) === 'store' && lookForNew());
     }
     registerActions({
       'store:update': updateAll,

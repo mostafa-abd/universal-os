@@ -25,7 +25,8 @@ const WORDS: u64 = 20_000_000;
 const CATALOGUE: &str = "https://raw.githubusercontent.com/mostafa-abd/universal-os/main/stores";
 const LISTS: [&str; 2] = ["uos/index.json", "tested.json"];
 const SHIPPED: &str = "/usr/share/universal-os/stores";
-const DAY: Duration = Duration::from_secs(24 * 60 * 60);
+/// New apps have nothing to do with an update of the system, so they are looked for often.
+const HOUR: Duration = Duration::from_secs(60 * 60);
 
 /* ---------- Room ---------- */
 
@@ -245,7 +246,7 @@ fn cache() -> PathBuf {
 fn is_new(file: &Path) -> bool {
     let time = file.metadata().and_then(|about| about.modified()).ok();
     // A time in the future comes from a clock that was wrong.
-    time.and_then(|time| SystemTime::now().duration_since(time).ok()).is_some_and(|age| age < DAY)
+    time.and_then(|time| SystemTime::now().duration_since(time).ok()).is_some_and(|age| age < HOUR)
 }
 
 fn read_list(name: &str) -> Value {
@@ -253,7 +254,7 @@ fn read_list(name: &str) -> Value {
     read(cache().join(name)).or_else(|| read(Path::new(SHIPPED).join(name))).unwrap_or(Value::Null)
 }
 
-/// Loads both lists again when they are older than a day. A failure leaves the last good ones.
+/// Loads both lists again when they are older than an hour. A failure leaves the last good ones.
 fn refresh() {
     static ONE: Mutex<()> = Mutex::new(());
     let _one = ONE.lock().unwrap();

@@ -1039,7 +1039,9 @@
         "It looks and works like VS Code, but is written in Rust instead of running in a browser. Git, a terminal, search, debugging and extensions are all included.",
         "Arabic stands in code as in VS Code: signs stay in their place, and the cursor is on the letter that you see. Computers without a graphics card can use it too.",
         "Git, C, C++ and Python are ready to use in its terminal. Extensions come from Open VSX, not from Microsoft. It sends no usage data.",
-        "It is RSCode by Artur Rok, changed for Universal OS. The makers of RSCode and Microsoft have no part in it. The list of changes is inside the app and in the source of Universal OS."
+        "It is RSCode by Artur Rok, changed for Universal OS. The makers of RSCode and Microsoft have no part in it. The list of changes is inside the app and in the source of Universal OS.",
+        "Extensions that Microsoft allows only in VS Code are missing, such as its C/C++ and Remote ones.",
+        "The original is only a month old, so expect mistakes."
       ],
       "developer": "Universal OS, based on RSCode by Artur Rok",
       "license": "Apache-2.0",
@@ -1058,15 +1060,12 @@
       "icon": "https://raw.githubusercontent.com/mostafa-abd/universal-os/main/apps/code/icon.svg",
       "memory": 2,
       "permissions": ["network", "all-files", "commands", "x11"],
-      "limits": [
-        "Extensions that Microsoft allows only in VS Code are missing, such as its C/C++ and Remote ones.",
-        "The original is only a month old, so expect mistakes."
-      ],
       "words": ["code", "editor", "ide", "programming", "rust", "arabic"],
       "insteadOf": {
         "apps": ["VS Code", "Visual Studio Code"],
         "why": "Uses less than half of the memory of VS Code"
-      }
+      },
+      "featured": true
     },
     {
       "id": "uos-calendar",

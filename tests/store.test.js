@@ -1,5 +1,6 @@
 /** What the Store knows and says, with a computer that only pretends. */
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { beforeEach, test } from 'node:test';
 
 const answers = {};
@@ -25,14 +26,14 @@ const { describeRights, rightsOf, rightsOfWords } = await import('../shell/src/d
 const { findNews, isNewer } = await import('../shell/src/data/app-news.js');
 const { arrived, arriving, forgetArrivals, listenForArrivals } =
   await import('../shell/src/data/arrivals.js');
-const { findApp, storeOf } = await import('../shell/src/data/catalog.js');
+const { findApp, rate, storeOf } = await import('../shell/src/data/catalog.js');
 const { favourites, isFavourite, toggleFavourite } =
   await import('../shell/src/data/favourites.js');
 const { accept, searchStore } = await import('../shell/src/data/live-apps.js');
 const { installApp, syncApps, updateApp } = await import('../shell/src/data/real-apps.js');
 const { windowsId } = await import('../shell/src/data/store-ids.js');
 const { memoryText, setTests, testOf } = await import('../shell/src/data/tested.js');
-const { refreshUos, searchUos, uosApps, uosEntry, uosPage } =
+const { refreshUos, searchUos, searchUosFrom, uosApps, uosEntry, uosKinds, uosOfKind, uosPage } =
   await import('../shell/src/data/uos-store.js');
 const { iconFor } = await import('../shell/src/data/apps.js');
 
@@ -81,7 +82,36 @@ test('the uos Store is there without a network, and finds apps by what they repl
   assert.match(uosPage('web-photopea') ?? uosPage('photopea'), /^https:/);
 });
 
-test('a newer catalogue is taken only when every entry is good', async () => {
+test('our code editor is on the front of the uos Store, and the search in Linux finds it', () => {
+  const ucode = 'linux-io.github.mostafa_abd.ucode';
+  assert.equal(uosOfKind('development')[0], ucode);
+  for (const kind of Object.keys(uosKinds)) {
+    const featured = uosOfKind(kind).map((id) => Boolean(uosEntry(id).featured));
+    assert.ok(!featured.includes(true, featured.indexOf(false) >>> 0), kind);
+  }
+  const found = (place) => searchUosFrom(place, 'ucode').map(({ id }) => id);
+  for (const place of ['', 'uos', 'linux']) assert.deepEqual(found(place), [ucode], place);
+  assert.deepEqual(found('android'), []);
+  // Flathub finds its own apps.
+  assert.deepEqual(searchUosFrom('linux', 'gimp'), []);
+});
+
+test('every app of the uos Store can be drawn, also one with limits', async () => {
+  const rated = () =>
+    uosApps()
+      .filter((id) => findApp(id))
+      .map((id) => rate(findApp(id)));
+  for (const { label, reason } of rated()) assert.equal(typeof (label + reason), 'string');
+  const shipped = JSON.parse(await readFile(new URL('../stores/uos/index.json', import.meta.url)));
+  const apps = shipped.apps.map((app) =>
+    app.id === 'ucode' ? { ...app, limits: ['no debugging yet', 'It is young.'] } : app,
+  );
+  answers['store.catalogue'] = { index: { version: 1, apps }, tested: null };
+  assert.equal(await refreshUos(true), true);
+  assert.ok(rated().some(({ label }) => label === 'No debugging yet'));
+});
+
+test('a newer catalogue is taken without the entries that are not good', async () => {
   const entry = (more) => ({
     id: 'tiny',
     name: 'Tiny',
@@ -99,7 +129,7 @@ test('a newer catalogue is taken only when every entry is good', async () => {
   answers['store.catalogue'] = { index: { version: 1, apps: [bad] }, tested: null };
   assert.equal(await refreshUos(true), false);
   assert.equal(uosApps().length, before);
-  answers['store.catalogue'] = { index: { version: 1, apps: [entry()] }, tested: null };
+  answers['store.catalogue'] = { index: { version: 1, apps: [bad, entry()] }, tested: null };
   assert.equal(await refreshUos(true), true);
   assert.deepEqual(uosApps(), ['web-tiny']);
   assert.equal(await refreshUos(true), false);

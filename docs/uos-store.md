@@ -88,7 +88,7 @@ Good to have:
 
 - A test checks the file. A person looks at the app: what it does, what it may use, whether the words are true.
 - The workflow "Test apps" installs the app, starts it with 2 GB of memory and without a graphics card, and takes a picture. The Store shows the result with its date. See [`stores/tested.json`](../stores/tested.json).
-- After the merge the app is in the Store of every computer within a day.
+- After the merge the app is in the Store of every computer within an hour.
 
 An app leaves when it stops working, changes for the worse, or its maker asks for it. Who has it keeps it.
 

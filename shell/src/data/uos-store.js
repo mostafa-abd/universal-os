@@ -40,7 +40,8 @@ function read(entry) {
   }[from.type]();
   const [app] = accept({ store: 'linux', way: 'direct', ...item, name, maker, about: summary });
   if (!app) return [];
-  Object.assign(app, { memory: memory ?? 2, limits: limits ?? app.limits });
+  // A line in a list has room for one of them. The page of the app shows all, see store-page.js.
+  Object.assign(app, { memory: memory ?? 2, limits: limits?.[0] ?? app.limits });
   return [app.id];
 }
 
@@ -55,7 +56,12 @@ fill(first);
 export const uosEntry = (id) => entries.get(shellId(id)) ?? null;
 export const uosApps = () => [...entries.keys()];
 export const uosFeatured = () => uosApps().filter((id) => entries.get(id).featured);
-export const uosOfKind = (kind) => uosApps().filter((id) => entries.get(id).category === kind);
+
+/** Apps of one kind. Featured ones come first, because the front shows only a few of each kind. */
+export const uosOfKind = (kind) =>
+  uosApps()
+    .filter((id) => entries.get(id).category === kind)
+    .sort((a, b) => Boolean(entries.get(b).featured) - Boolean(entries.get(a).featured));
 
 /** The address of a web app of the catalogue, or null. */
 export const uosPage = (id) => {
@@ -105,13 +111,25 @@ export function searchUos(words) {
   return found.sort((a, b) => a.rank - b.rank || a.memory - b.memory);
 }
 
+/** What the search in one store, or in all of them, finds in the uos Store. */
+export function searchUosFrom(place, words) {
+  if (place === 'linux') {
+    // Flathub does not have these Linux apps, so its own search cannot find them.
+    return searchUos(words).filter(({ id }) => uosBundle(id));
+  }
+  return !place || place === 'uos' ? searchUos(words) : [];
+}
+
 /** Asks the system for the newest catalogue and tests. True when something is new. */
 export async function refreshUos(fresh) {
   const { index, tested } = (await call('store.catalogue', fresh)) ?? {};
   setTests(tested);
-  if (!index || problemsIn(index, schema).length) return false;
+  if (!Array.isArray(index?.apps)) return false;
+  // An entry that this version does not understand yet must not keep all the others away.
+  const apps = index.apps.filter((app) => !problemsIn({ ...index, apps: [app] }, schema).length);
+  if (!apps.length) return false;
   const old = [...entries.values()];
-  if (JSON.stringify(old) === JSON.stringify(index.apps)) return false;
-  fill(index);
+  if (JSON.stringify(old) === JSON.stringify(apps)) return false;
+  fill({ apps });
   return true;
 }
