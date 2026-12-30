@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.2.3] - 2026-12-30
+
 ### Added
 
 - A press on the icon of the app in front puts its windows away.
