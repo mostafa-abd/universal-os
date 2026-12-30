@@ -483,7 +483,9 @@
   width: 4px;
   height: 4px;
   border-radius: 50%;
-  background: light-dark(#000000b0, #ffffffd0);
+  background: #fff;
+  /* Or it could not be seen on a light picture. */
+  box-shadow: 0 0 2px #00000080;
   content: '';
 }
 :is(.dock-hides, .has-full-window) #dock-zone::after {

@@ -642,7 +642,7 @@
   color: var(--text-soft);
 }
 
-/* The number of new messages, on the large icon of the dock */
+/* The number of new messages. The icon is drawn large while it can grow, and small at rest. */
 #dock .badge {
   position: absolute;
   top: -4%;
@@ -652,7 +652,7 @@
   border-radius: 99px;
   background: #ff3b30;
   color: #fff;
-  font: 600 calc(var(--dock-icon) * 0.42) / calc(var(--dock-icon) * 0.6) var(--font);
+  font: 600 calc(var(--large) * 0.24) / calc(var(--large) * 0.34) var(--font);
   text-align: center;
 }
 
