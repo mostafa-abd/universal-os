@@ -14,6 +14,7 @@ import { forgetRecent, menusOf } from './menus.js';
 import { closePopovers, somethingIsOnTop, togglePopover } from './overlays.js';
 import { leaveBar } from './real-full.js';
 import { frontApp, pictureBehind } from './real-windows.js';
+import { barIsAway, drawRoom } from './room.js';
 import { currentSpace, isDesktop } from './spaces.js';
 import { initSubmenu, leaveSubmenu, openSubmenu, submenuIsOpen } from './submenu.js';
 import { getActive } from './windows.js';
@@ -176,7 +177,7 @@ function drawSound() {
 }
 
 export function renderMenuBar() {
-  document.body.classList.toggle('bar-hides', prefs.barHide);
+  drawRoom();
   $('#app-menu').textContent = appName(inFront() ?? 'files');
   drawTitles();
   $('#menu-wifi').hidden = !prefs.menuWifi;
@@ -227,7 +228,7 @@ export function initMenuBar() {
   const reveal = ({ type, clientY }) => {
     const { classList } = document.body;
     const isFull = !isDesktop(currentSpace());
-    if (!isFull && !prefs.barHide) return classList.remove('menu-peek');
+    if (!isFull && !barIsAway()) return classList.remove('menu-peek');
     // A finger cannot reach the last line of the screen.
     if (clientY <= (type === 'pointerdown' ? 6 : 1)) classList.add('menu-peek');
     else if (clientY > (isFull ? 80 : 40) && !$$(FROM_BAR).some((panel) => !panel.hidden))

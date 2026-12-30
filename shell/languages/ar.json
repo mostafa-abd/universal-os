@@ -10641,6 +10641,8 @@
     "Hidden network": "شبكة مخفية",
     "Networks without a password receive a private address by default, so that they cannot recognize this computer elsewhere": "تحصل الشبكات التي ليست لها كلمة سر على عنوان خاص افتراضيًا، حتى لا تتعرف على هذا الحاسوب في مكان آخر",
     "Always on the screen": "الظاهر دائمًا على الشاشة",
+    "The whole screen for an app": "الشاشة كلها للتطبيق",
+    "While the window of such an app fills the screen, the menu bar and the dock are hidden. They appear when the pointer touches the edge of the screen.": "عندما تملأ نافذة هذا التطبيق الشاشة، يختفي شريط القوائم والـDock. يظهران عندما يلمس المؤشر حافة الشاشة.",
     "Menu bar and dock": "شريط القوائم والـDock",
     "Menu bar only": "شريط القوائم فقط",
     "Dock only": "الـDock فقط",

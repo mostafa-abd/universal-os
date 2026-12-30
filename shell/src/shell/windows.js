@@ -9,6 +9,7 @@ import { appOf, systemApps } from '../data/system-apps.js';
 import { isAlone } from './alone.js';
 import { playGenie } from './genie.js';
 import { drawScene, stride } from './scene.js';
+import { barIsAway, dockIsAway } from './room.js';
 import {
   addSpace,
   currentSpace,
@@ -23,7 +24,7 @@ import { holdGlass, keepOldPage, morph, placeThumbs, turnPage } from './transiti
 
 const MENU_BAR = 28;
 /** The room that it keeps for itself. */
-const barRoom = () => (prefs.barHide ? 0 : MENU_BAR);
+const barRoom = () => (barIsAway() ? 0 : MENU_BAR);
 const EDGES = ['n', 'e', 's', 'w', 'ne', 'se', 'sw', 'nw'];
 
 /**
@@ -93,7 +94,7 @@ const announce = () => focusListeners.forEach((listener) => listener(activeId));
 export const poses = [];
 
 export function desktopArea() {
-  const dock = prefs.dockHide ? 0 : parseFloat(getComputedStyle($('#dock')).height) + 6;
+  const dock = dockIsAway() ? 0 : parseFloat(getComputedStyle($('#dock')).height) + 6;
   const bar = barRoom();
   return { x: 0, y: bar, width: innerWidth, height: innerHeight - bar - dock };
 }

@@ -51,6 +51,7 @@ import { familyPane, initFamilyPane, openFamilyPane } from './family-pane.js';
 import { iconsPane, initIconsPane } from './icons-pane.js';
 import { initLettersPane, lettersPane } from './letters-pane.js';
 import { initRegionPane, regionPane } from './region-pane.js';
+import { fillRows } from './fill-pane.js';
 import {
   group,
   heading,
@@ -227,6 +228,7 @@ const panes = {
     heading('Always on the screen') +
     stayingChoice() +
     `<p class="setting-note">What is hidden appears when the pointer touches the edge of the screen.</p>` +
+    fillRows() +
     heading('Dock') +
     group(
       slider('dockSize', 'Size', 'Small', 'Large', 36, 80),

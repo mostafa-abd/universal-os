@@ -29,6 +29,7 @@ import {
   openAppFilesPane,
 } from './app-files-pane.js';
 import { initPrivacyPane, openPrivacyPane, privacyPane } from './privacy-pane.js';
+import { initFillPane } from './fill-pane.js';
 import { initRestPane, openRestPane, restPane } from './rest-pane.js';
 import { initSharingPane, openSharingPane, sharingPane } from './sharing-pane.js';
 import { initSoundCheck, openSoundCheck, soundCheckPane } from './sound-check.js';
@@ -112,6 +113,7 @@ export function initMorePanes(paneOf) {
   initSoundCheck(() => paneOf() === 'sound-check');
   initFitPane();
   initEnergyPane();
+  initFillPane();
   initRestPane(() => paneOf() === 'rest');
   initStoragePane();
   initStartupPane();

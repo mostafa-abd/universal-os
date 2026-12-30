@@ -47,6 +47,9 @@ export const defaults = {
   dockMagnify: true,
   dockHide: false,
   barHide: false,
+  /** Apps that get the whole screen when they fill it, beside browsers, and those that never do. */
+  fillApps: [],
+  fillNever: [],
   dock: null,
   /** Files and folders beside the Trash. null means the first ones, see data/dock-items.js. */
   dockFiles: null,
