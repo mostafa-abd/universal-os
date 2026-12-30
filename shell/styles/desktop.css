@@ -755,6 +755,13 @@ body:is(.overview, .desktop-shown, .locked) :is(#apps-low, #apps-low-behind) {
   :is(#apps-low, #apps-low-behind, #apps-picture, #apps-behind, #tooltip, #dock-windows, #menu) {
   opacity: 0;
 }
+/* A menu that still goes, and what of the grown icons is above the dock. No movement changes this. */
+.taking :is(.popover, #menu, #dock-windows, #tooltip) {
+  clip-path: inset(100%);
+}
+.taking #dock {
+  clip-path: inset(0);
+}
 /* An app that starts, until its first window is there. */
 .opening-app {
   position: fixed;
