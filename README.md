@@ -89,7 +89,7 @@ Files, Archives, Browser (Brave), Office, Mail, Calendar, Contacts, Reminders, N
 - One page for all saved passwords, behind your password or PIN
 - Before a downloaded program opens for the first time, you see where it came from, and who made it if its signature says so
 - A firewall that refuses connections from outside, AppArmor on, and no remote login
-- System updates that install by themselves and keep earlier versions to go back to. Signed updates of Universal OS itself are built and tried on a small test system, and start with the first release
+- System updates that install by themselves and keep earlier versions to go back to. Signed updates of Universal OS itself come from its own server since version 0.2.0
 - No telemetry
 
 [The security policy](SECURITY.md) also names the known limits. Nobody outside the project has reviewed it yet.
