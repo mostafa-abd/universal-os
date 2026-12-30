@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.2.4] - 2026-12-30
+
 ### Added
 
 - While a browser fills the screen, the menu bar and the Dock are hidden. They appear when the pointer touches the edge of the screen. System Settings › Desktop & Dock turns it off for a browser, or on for any other app.
@@ -14,7 +16,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A window of Universal OS stays in sight when an app opens over it, and the apps behind it stay where they are. Before, all of them came to the front together and covered it.
 - Files can be dragged out of Files into an app that lies behind it. Files is in front again afterwards.
 - Apps in the Dock keep their places when another one is used.
-
 - umails opens a message without waiting for a list or a search that is still loading. After a break it notices a lost connection in 5 seconds instead of a minute.
 - An app that is opened from the Dock no longer makes the other apps disappear. They stay behind it, whether it is a real app or one of Universal OS.
 - A part of an old picture of the screen no longer appears at the top while the pointer is on the Dock or a menu is open.
