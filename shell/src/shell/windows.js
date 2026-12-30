@@ -381,7 +381,12 @@ function restoreWindow(id) {
     win.wasFull = false;
   }
   focusWindow(id);
-  if (!from) return;
+  if (!from) {
+    // Called back on its way to the dock: its picture was going there, and it was hidden meanwhile.
+    win.element.style.visibility = '';
+    $('#genie').hidden = true;
+    return;
+  }
   const release = holdGlass();
   playMinimize(win, from, true).finally(() => {
     win.element.style.visibility = '';

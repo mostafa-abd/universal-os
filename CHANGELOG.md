@@ -4,6 +4,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- A window that is called back while it is still on its way into the Dock is there again. Before, it stayed open but could not be seen.
+
 ## [0.2.3] - 2026-12-30
 
 ### Added
