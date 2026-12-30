@@ -23,6 +23,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Icons that grow in the Dock, and their names, are in front of an app that is open. Before, it covered their upper part.
 - The icons of the Dock are sharp. They were scaled down twice before.
 - The buttons of windows are smaller, closer together and in plain colors, in all windows alike. Edge and Chrome from Flathub have the title bar of the system.
+- Links open in the browser that was chosen in Settings, also when it comes from the Store. Before, they opened in Brave.
 - A Wi-Fi password that begins or ends with a space is accepted.
 - The pointer grows only when it is really shaken, not on a short way to and fro or while dragging.
 - Files that apps save start in Downloads when the app names no folder.

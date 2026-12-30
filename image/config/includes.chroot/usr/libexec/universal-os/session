@@ -33,6 +33,9 @@ export XCURSOR_THEME=Adwaita
 # Programs that may not reach all files have a command here that keeps the limit, also in the
 # terminal. Most people have none.
 export PATH="$HOME/.local/share/universal-os/app-files/commands:$PATH"
+# Apps from the Store belong to the user. Without their folder a link would not find the browser that
+# was chosen in Settings, and would open in the one of the system. Flatpak adds it only for services.
+export XDG_DATA_DIRS="$HOME/.local/share/flatpak/exports/share:${XDG_DATA_DIRS:-/var/lib/flatpak/exports/share:/usr/local/share:/usr/share}"
 export XDG_CURRENT_DESKTOP=labwc:wlroots
 # Apps outside Flatpak ask the portal for files as well, and get the window of the shell. GTK 4 and
 # Brave do that by themselves. Qt needs its own part for it, and goes on without when that is missing.
