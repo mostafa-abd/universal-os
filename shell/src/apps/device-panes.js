@@ -368,7 +368,7 @@ export function openDevicePane(id) {
 /** `openPane` tells which pane is on the screen, or null. */
 export function initDevicePanes(openPane) {
   initAccountPane();
-  initUpdatesPane();
+  initUpdatesPane(() => openPane() === 'updates');
   initBackupPane();
   initDefaultsPane();
   initDisplaysPane();

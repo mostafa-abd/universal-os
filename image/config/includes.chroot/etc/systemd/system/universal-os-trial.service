@@ -5,6 +5,7 @@ ConditionPathExists=/boot/universal-os/trial
 
 [Service]
 ExecStart=/usr/libexec/universal-os/keeper --trial
+ExecStopPost=/usr/libexec/universal-os/watch-ended
 
 [Install]
 WantedBy=multi-user.target

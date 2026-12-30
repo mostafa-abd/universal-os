@@ -20,6 +20,11 @@ test('the state of the updates is said in words', () => {
   assert.equal(describeUpdates({}).text, 'Not checked yet');
 });
 
+test('a helper that does not answer is said, whatever was known before', () => {
+  assert.equal(describeUpdates(null, true).text, 'Not available');
+  assert.match(describeUpdates({ checked: 1, restart: true }, true).detail, /does not respond/);
+});
+
 test('a restart and a problem are never hidden', () => {
   assert.equal(describeUpdates({ checked: 1, restart: true }).text, 'Restart to finish');
   const failed = describeUpdates({ checked: 1, error: 'Debian could not be reached' });

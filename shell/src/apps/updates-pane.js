@@ -18,20 +18,45 @@ import { button, group, heading, intro, menuRow, row, switchRow, value } from '.
 let updates = null;
 /** The next big version of Debian. */
 let base = null;
+/** The keeper did not answer, so what is known may be old. */
+let isSilent = false;
 let timer;
+/** Whether the page is on the screen. */
+let isOpen = () => false;
 
 const draw = () => renderWindow('settings');
 const buttons = (...list) => `<span class="setting-buttons">${list.join('')}</span>`;
 
-export async function loadUpdates() {
+const known = () => JSON.stringify([updates, base, isSilent]);
+
+async function ask() {
   clearTimeout(timer);
+  let isAnswered = true;
   [updates, base] = await Promise.all([
-    call('updates.state').catch(() => updates),
+    call('updates.state').catch(() => {
+      isAnswered = false;
+      return updates;
+    }),
     call('base.state').catch(() => base),
   ]);
+  isSilent = !isAnswered;
+  // Two at once would go on as two.
+  clearTimeout(timer);
   if (!windows.has('settings')) return;
-  draw();
-  if (updates?.running || base?.running) timer = setTimeout(loadUpdates, 1500);
+  // Updates also come by themselves, so an open page does not keep what it said first.
+  if (updates?.running || base?.running) timer = setTimeout(renew, 1500);
+  else if (isOpen()) timer = setTimeout(renew, 10_000);
+}
+
+async function renew() {
+  const before = known();
+  await ask();
+  if (known() !== before && windows.has('settings')) draw();
+}
+
+export async function loadUpdates() {
+  await ask();
+  if (windows.has('settings')) draw();
 }
 
 /** The row in Settings > General that leads here. */
@@ -39,7 +64,7 @@ export const updatesRow = () =>
   row(
     'Software Update',
     buttons(
-      `<span class="value">${installed ? describeUpdates(updates).text : 'After installing'}</span>`,
+      `<span class="value">${installed ? describeUpdates(updates, isSilent).text : 'After installing'}</span>`,
       button('settings:open', 'updates', 'Open…'),
     ),
   );
@@ -56,7 +81,7 @@ function bar({ running, step, percent }) {
 }
 
 function nowPart() {
-  const { text, detail } = describeUpdates(updates);
+  const { text, detail } = describeUpdates(updates, isSilent);
   const { running, restart, old, found, why } = updates ?? {};
   const isReady = found && !running && !restart && !old;
   const actions = [
@@ -64,7 +89,7 @@ function nowPart() {
     isReady && !updates.waits ? button('updates:wait', 'later', 'Later') : '',
     restart && !running
       ? `<button class="text-button" ${on('power:ask-restart')}>Restart…</button>`
-      : button('updates:start', '', 'Update Now', running || old || !updates),
+      : button('updates:start', '', 'Update Now', running || old || !updates || isSilent),
   ];
   return group(
     row(text, running ? '' : buttons(...actions), `${esc(detail)}${bar(updates ?? {})}`),
@@ -269,8 +294,10 @@ async function submitBack(form) {
   loadUpdates();
 }
 
-export function initUpdatesPane() {
+/** `isOnScreen` tells whether this page is the one on the screen. */
+export function initUpdatesPane(isOnScreen) {
   if (!installed) return;
+  isOpen = isOnScreen;
   registerActions({
     'updates:start': async () => {
       if (await attempt('The update did not start', 'updates.start')) setTimeout(loadUpdates, 800);

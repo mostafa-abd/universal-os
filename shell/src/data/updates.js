@@ -40,8 +40,14 @@ export function describeFound({ version, count, bytes }) {
     : `${what}${size}`;
 }
 
-/** { text, detail } for the row "Updates of the system". */
-export function describeUpdates(state) {
+/** { text, detail } for the row "Updates of the system". `isSilent`: the keeper did not answer. */
+export function describeUpdates(state, isSilent = false) {
+  if (isSilent)
+    return {
+      text: 'Not available',
+      detail:
+        'The part of the system that installs updates does not respond. Restart the computer. If the last update caused this, the previous version starts automatically.',
+    };
   if (!state) return { text: 'Searching…', detail: '' };
   if (state.running) return { text: 'Working', detail: running[state.step] ?? 'Please wait…' };
   const checked = state.checked ? `Last checked ${day(state.checked)}.` : 'Not checked yet.';

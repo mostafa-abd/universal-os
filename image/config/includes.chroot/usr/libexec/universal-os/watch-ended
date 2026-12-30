@@ -1,0 +1,13 @@
+#!/bin/sh
+# Runs when the watch of the first start after a change has ended: universal-os-trial.service. If the
+# keeper itself cannot run, nobody else would bring the version from before back.
+set -e
+
+[ "$SERVICE_RESULT" != success ] || exit 0
+# This already is the version from before. A restart would not lead anywhere else.
+! grep -q 'subvol=@snapshots/' "${CMDLINE:-/proc/cmdline}" || exit 0
+
+echo 'The watch could not run. The version from before starts now' >&2
+grub-editenv /boot/grub/grubenv set uos_trial=2
+sync
+systemctl reboot

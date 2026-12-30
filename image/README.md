@@ -134,6 +134,8 @@ After installing:
 | `package.sh`, `package/`  | Make the package `universal-os` from our own parts, see [releasing](../docs/releasing.md)                             |
 | `make-keys.sh`            | Makes the two keys for updates, once, by the owner                                                                    |
 | `repository.sh`           | Makes the signed place for updates                                                                                    |
+| `package-in-debian.sh`    | Makes the same package in Debian 13, as every release does, and tries it as `test-processor.sh` does                  |
+| `test-processor.sh`       | Tries whether the programs of the package run on every 64-bit processor, also on old ones                             |
 | `test-updates.sh`         | Tries an update in a small system                                                                                     |
 | `test-drivers.sh`         | Tries to install drivers in a small system, with the parts of written-down computers                                  |
 | `config/includes.chroot/` | Files copied into the system as they are                                                                              |

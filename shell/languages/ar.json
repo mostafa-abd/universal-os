@@ -10649,6 +10649,8 @@
     "Dock only": "الـDock فقط",
     "Neither": "لا شيء منهما",
     "What is hidden appears when the pointer touches the edge of the screen.": "يظهر ما تم إخفاؤه عندما يلمس المؤشر حافة الشاشة.",
-    "Hide and show the menu bar automatically": "إخفاء شريط القوائم وإظهاره تلقائيًا"
+    "Hide and show the menu bar automatically": "إخفاء شريط القوائم وإظهاره تلقائيًا",
+    "The part of the system that installs updates does not respond. Restart the computer. If the last update caused this, the previous version starts automatically.": "لا يستجيب جزء النظام المسؤول عن تثبيت التحديثات. أعد تشغيل الحاسوب. وإذا كان آخر تحديث هو السبب، فسيبدأ الإصدار السابق تلقائيًا.",
+    "Not available": "غير متاح"
   }
 }

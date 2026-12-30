@@ -93,9 +93,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci && npm run build
-      - run: rustup toolchain install stable --profile minimal
-      - run: sudo apt-get update -q && sudo apt-get install -qy --no-install-recommends ntfs-3g-dev libfuse-dev > /dev/null
-      - run: ./image/package.sh out
+      - run: ./image/package-in-debian.sh out
       - uses: actions/upload-artifact@v7
         with:
           name: keep-this

@@ -345,6 +345,25 @@ check 'ours arrived' has universal-os 90.6
 check 'the other one arrived' has uos-new-part 9:2
 check 'nothing is half installed' test -z "$(inside dpkg --audit)"
 
+echo 'The watch of the first start ends'
+printf '#!/bin/sh\necho "$0 $*" >> /called\n' > "$root/usr/local/bin/systemctl"
+chmod +x "$root/usr/local/bin/systemctl"
+echo 'root=UUID=1 ro rootflags=subvol=@' > "$root/now"
+echo 'root=UUID=1 ro rootflags=subvol=@snapshots/before' > "$root/older"
+watch_ends() {
+  rm -f "$root/called"
+  inside PATH=/usr/local/bin:/usr/sbin:/usr/bin SERVICE_RESULT="$1" CMDLINE="$2" /usr/libexec/universal-os/watch-ended 2> /dev/null
+}
+restarts() { grep -q 'systemctl reboot' "$root/called" 2> /dev/null; }
+watch_ends success /now
+check 'when all is well, nothing happens' isnt restarts
+watch_ends signal /older
+check 'the version from before does not restart itself' isnt restarts
+check 'and the menu is as it was' menu_says uos_trial=0
+watch_ends signal /now
+check 'without a keeper, the computer restarts' restarts
+check 'and the menu takes the version from before' menu_says uos_trial=2
+
 echo 'It does not show the desktop'
 before="$(sed -n 's/^uos_before=//p' boot/grub/grubenv)"
 another_start
