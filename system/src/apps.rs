@@ -410,7 +410,10 @@ pub fn launch(id: &str) -> Answer<Value> {
         "terminal" => return terminal::launch(),
         "player" => return crate::player::show(),
         _ if office::program(id).is_some() => return office::launch(id, None),
-        _ => start("flatpak", &["run", "--user", good_id(id)?])?,
+        _ => {
+            crate::moving::browsers::settle_flatpak(id);
+            start("flatpak", &["run", "--user", good_id(id)?])?;
+        }
     }
     Ok(Value::Null)
 }

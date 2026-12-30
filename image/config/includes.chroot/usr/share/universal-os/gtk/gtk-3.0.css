@@ -1,11 +1,11 @@
 /* Universal OS writes this file: round window buttons, as in all other windows. If you replace it with a file of your own, it stays. */
 button.titlebutton {
-  min-width: 14px;
-  min-height: 14px;
-  margin: 0 3px 0 0;
+  min-width: 12px;
+  min-height: 12px;
+  margin: 0 2px 0 0;
   padding: 0;
   border: none;
-  border-radius: 7px;
+  border-radius: 6px;
   background-position: center;
   background-repeat: no-repeat;
   box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.1);
@@ -16,7 +16,7 @@ button.titlebutton {
 }
 /* GTK asks for 16 points for its own sign, which is not shown. */
 button.titlebutton image {
-  margin: -1px;
+  margin: -2px;
   opacity: 0;
 }
 button.titlebutton.close:dir(ltr) {
@@ -27,27 +27,15 @@ button.titlebutton.close:dir(ltr) {
 
 button.titlebutton.close {
   background-color: #ff5f57;
-  background-image: radial-gradient(
-    circle 7.4px at 50% 18%,
-    rgba(255, 255, 255, 0.55),
-    rgba(255, 255, 255, 0)
-  );
+  background-image: none;
 }
 button.titlebutton.minimize {
   background-color: #febc2e;
-  background-image: radial-gradient(
-    circle 7.4px at 50% 18%,
-    rgba(255, 255, 255, 0.55),
-    rgba(255, 255, 255, 0)
-  );
+  background-image: none;
 }
 button.titlebutton.maximize {
   background-color: #28c840;
-  background-image: radial-gradient(
-    circle 7.4px at 50% 18%,
-    rgba(255, 255, 255, 0.55),
-    rgba(255, 255, 255, 0)
-  );
+  background-image: none;
 }
 /* A gray that fits on light and on dark. */
 button.titlebutton:backdrop:not(:hover) {
@@ -73,32 +61,22 @@ button.titlebutton.close:hover {
       rgba(0, 0, 0, 0.63) 43%,
       rgba(0, 0, 0, 0.63) 57%,
       transparent 59%
-    ),
-    radial-gradient(circle 7.4px at 50% 18%, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0));
-  background-size:
-    8px 8px,
-    8px 8px,
-    100% 100%;
-}
-button.titlebutton.minimize:hover {
-  background-image:
-    linear-gradient(rgba(0, 0, 0, 0.63), rgba(0, 0, 0, 0.63)),
-    radial-gradient(circle 7.4px at 50% 18%, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0));
-  background-size:
-    8px 2px,
-    100% 100%;
-}
-button.titlebutton.maximize:hover {
-  background-image:
-    linear-gradient(
-      45deg,
-      rgba(0, 0, 0, 0.63) 35%,
-      transparent 37%,
-      transparent 63%,
-      rgba(0, 0, 0, 0.63) 65%
-    ),
-    radial-gradient(circle 7.4px at 50% 18%, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0));
+    );
   background-size:
     7px 7px,
-    100% 100%;
+    7px 7px;
+}
+button.titlebutton.minimize:hover {
+  background-image: linear-gradient(rgba(0, 0, 0, 0.63), rgba(0, 0, 0, 0.63));
+  background-size: 7px 1.5px;
+}
+button.titlebutton.maximize:hover {
+  background-image: linear-gradient(
+    45deg,
+    rgba(0, 0, 0, 0.63) 35%,
+    transparent 37%,
+    transparent 63%,
+    rgba(0, 0, 0, 0.63) 65%
+  );
+  background-size: 7px 7px;
 }

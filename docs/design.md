@@ -10,7 +10,7 @@ The desktop follows familiar conventions: a menu bar at the top, a dock at the b
 | Window corner       | 18 px                                  |
 | Toolbar             | 52 px high                             |
 | Sidebar             | 232 px wide, 32 px rows                |
-| Window buttons      | 14 px, 23 px apart                     |
+| Window buttons      | 12 px, 20 px apart, plain colors       |
 | Dock                | 76 px high, icons 60 px apart          |
 | Desktop widget      | 165 px square, 24 px corner, 16 px gap |
 | Control Center tile | 63 px high, 13 px gap                  |

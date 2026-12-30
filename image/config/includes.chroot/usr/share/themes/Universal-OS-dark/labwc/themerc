@@ -7,9 +7,9 @@ window.inactive.title.bg.color: #242426
 window.active.label.text.color: #dcdce0
 window.inactive.label.text.color: #7c7c82
 window.label.text.justify: Center
-window.titlebar.padding.width: 8
+window.titlebar.padding.width: 9
 window.titlebar.padding.height: 4
-window.button.width: 23
+window.button.width: 20
 window.button.height: 24
 window.button.spacing: 0
 window.button.hover.bg.corner-radius: 0

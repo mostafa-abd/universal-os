@@ -37,6 +37,28 @@ pub const ALL: [Browser; 5] = [
     Browser { id: "firefox", name: "Firefox", place: "org.mozilla.firefox", data: ".var/app/org.mozilla.firefox", speaks: false },
 ];
 
+/// Chrome and Edge from Flathub, with their data below the home folder and their program inside.
+const FROM_FLATHUB: [(&str, &str, &str); 2] = [
+    ("com.google.Chrome", ".var/app/com.google.Chrome/config/google-chrome", "/app/extra/chrome"),
+    ("com.microsoft.Edge", ".var/app/com.microsoft.Edge/config/microsoft-edge", "/app/extra/msedge"),
+];
+
+fn begin(name: &str, data: &Path) {
+    if let Err(error) = engine::begin_other(data) {
+        eprintln!("{name} begins with its own title bar: {error}");
+    }
+}
+
+/// The same as `settle` for an app of Flathub, by its id. Any other app is left alone.
+pub fn settle_flatpak(id: &str) {
+    let Some((_, data, program)) = FROM_FLATHUB.iter().find(|(app, ..)| *app == id) else { return };
+    let entries = fs::read_dir("/proc").into_iter().flatten().flatten();
+    let runs = entries.filter_map(|entry| fs::read_link(entry.path().join("exe")).ok()).any(|exe| exe.to_string_lossy().starts_with(program));
+    if !runs {
+        begin(id, &home().join(data));
+    }
+}
+
 pub fn find(id: &str) -> Answer<&'static Browser> {
     ALL.iter().find(|browser| browser.id == id).ok_or_else(|| "This browser is not known".into())
 }
@@ -88,9 +110,7 @@ impl Browser {
     /// person chose there stays. They write their settings when they close, so not while they are open.
     pub fn settle(&self) {
         if ["chrome", "edge"].contains(&self.id) && self.is_installed() && !self.runs() {
-            if let Err(error) = engine::begin_other(&self.folder()) {
-                eprintln!("{} begins with its own title bar: {error}", self.name);
-            }
+            begin(self.name, &self.folder());
         }
     }
 
