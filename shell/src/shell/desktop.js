@@ -25,7 +25,7 @@ import { kindOf } from '../apps/previews.js';
 import { addContextMenu } from './context-menu.js';
 import { item, line, submenu } from './menu.js';
 import { somethingIsOnTop } from './overlays.js';
-import { giveKeysToDesktop } from './real-windows.js';
+import { giveKeysToDesktop, isOnApp, returnToApps } from './real-windows.js';
 import { clickBeside } from './show-desktop.js';
 import { renderDesktopWidgets } from './widgets.js';
 import { desktopArea, getActive } from './windows.js';
@@ -218,7 +218,8 @@ function startBox(event) {
   if (event.button !== 0 || !scene || event.target.closest('button, input, .sticky')) return;
   select([]);
   // A click that closes a menu does nothing else.
-  const click = somethingIsOnTop() ? undefined : clickBeside;
+  const press = isOnApp(event) ? returnToApps : clickBeside;
+  const click = somethingIsOnTop() ? undefined : press;
   dragBox(event, scene, { choose: select, click });
 }
 
@@ -241,13 +242,22 @@ const orderItems = () =>
 
 /** A click on the desktop puts it in front, so keys such as F2 and Delete act on its files. */
 function takeFocus({ target }) {
-  if (target.closest('#scene') && getActive() && !document.body.classList.contains('overview'))
-    giveKeysToDesktop();
+  if (document.body.matches('.overview, .under-apps')) return;
+  if (target.closest('#scene') && getActive()) giveKeysToDesktop();
+}
+
+/** The menu of the desktop does not open for a press that was meant for an app. */
+function keepMenuAway(event) {
+  if (!event.target.closest?.('#scene') || !isOnApp(event)) return;
+  event.preventDefault();
+  event.stopPropagation();
+  if (!somethingIsOnTop()) returnToApps();
 }
 
 export function initDesktop() {
   document.addEventListener('pointerdown', takeFocus);
   document.addEventListener('pointerdown', startBox);
+  document.addEventListener('contextmenu', keepMenuAway, true);
   setDesktop({ move });
   setPlacing(placeFiles);
   registerActions({

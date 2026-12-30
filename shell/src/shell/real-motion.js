@@ -6,13 +6,12 @@ import { $ } from '../core/dom.js';
 import { reducedMotion } from '../core/prefs.js';
 import { call } from '../core/system.js';
 import { iconFor } from '../data/apps.js';
+import { lookOf, mended } from './window-looks.js';
 import { desktopArea } from './windows.js';
 
 const DURATION = 260;
 /** So long somebody who pressed an icon waits for a picture at most. */
 const PATIENCE = 120;
-/** The window needs a moment to be drawn above the page. */
-const HANDOVER = 160;
 const pause = (ms) => new Promise((done) => setTimeout(done, ms));
 
 /**
@@ -36,13 +35,15 @@ export function goalOf({ maximized, full }, picture, area, screen) {
 const iconOf = (key) => $(`#dock [data-action="dock:open"][data-value="${key}"]`);
 
 async function pictureOf({ id }) {
+  const look = lookOf(id);
+  if (look) return look;
   const ask = call('windows.pictures', [id]).then(async (found) => {
     if (!found?.[id]) return null;
     const image = new Image();
     image.alt = '';
     image.src = found[id];
     await image.decode();
-    return image;
+    return mended(image);
   });
   return Promise.race([ask, pause(PATIENCE)]).catch(() => null);
 }
@@ -54,7 +55,10 @@ async function prepare(win) {
   const image = await pictureOf(win);
   if (!image) return null;
   const screen = { width: innerWidth, height: innerHeight };
-  const natural = { width: image.naturalWidth, height: image.naturalHeight };
+  const natural = {
+    width: image.naturalWidth ?? image.width,
+    height: image.naturalHeight ?? image.height,
+  };
   const goal = goalOf(win, natural, { x: 0, ...desktopArea() }, screen);
   const from = icon.getBoundingClientRect();
   image.className = 'moving-app';
@@ -68,6 +72,7 @@ async function prepare(win) {
   };
   const large = { transform: 'none', opacity: win.maximized || win.full ? 1 : 0 };
   return {
+    element: image,
     play: (isBack) =>
       image
         .animate(
@@ -87,22 +92,34 @@ async function prepare(win) {
   };
 }
 
-/** Ends when the window may appear. */
+/** Ends when the window may appear. Answers with what takes the picture away, or null. */
 export async function growFromDock(win) {
   const motion = await prepare(win);
-  if (!motion) return;
+  if (!motion) return null;
   await motion.play(false);
-  setTimeout(motion.remove, HANDOVER);
+  return motion.remove;
 }
 
-/** `leave()` takes the window from the screen. Only one that fills the room has a known place. */
-export async function shrinkToDock(win, leave) {
-  const motion = win.maximized || win.full ? await prepare(win) : null;
+/**
+ * `leave()` takes the window from the screen. `next` is the app behind it, which fills the room, and
+ * its picture is seen until it is there itself. Without one only an app that fills the room moves.
+ * Answers with what takes the pictures away, or null.
+ */
+export async function shrinkToDock(win, leave, next) {
+  const behind = next ? await pictureOf(next) : null;
+  const motion = (next ? behind : win.maximized || win.full) ? await prepare(win) : null;
+  if (motion && behind) {
+    const { x = 0, y, width, height } = desktopArea();
+    behind.className = 'moving-app';
+    behind.style.cssText = `left:${x}px;top:${y}px;width:${width}px;height:${height}px`;
+    motion.element.before(behind);
+  }
   leave();
-  if (!motion) return;
+  if (!motion) return null;
   await pause(60);
   await motion.play(true);
   motion.remove();
+  return behind && (() => behind.remove());
 }
 
 /* ---------- An app that starts, and one that ends ---------- */

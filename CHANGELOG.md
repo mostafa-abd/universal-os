@@ -4,6 +4,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- An app that is opened from the Dock or put away into it moves there also while other apps are open. When it is put away, this needs an app behind it that fills the screen.
+
+### Fixed
+
+- The desktop no longer flashes when the pointer comes quickly to the menu bar or the Dock, or when one of several apps is opened or put away from the Dock.
+- A second press on the icon of an app puts it away also while the Dock is only there for a moment. Before, its picture stayed until the pointer left the Dock.
+- The hidden Dock and menu bar come sooner while an app fills the screen.
+- A press in an app that fills the screen is no longer taken for a press on the desktop, and opens none of the widgets there.
+- A window that no longer fills the screen comes to lie between the menu bar and the Dock, not over them.
+- The small pictures of windows, above the Dock and when an app moves into it, have no torn edges.
+- The icons of apps from outside the Store are as large as the others.
+
 ## [0.2.6] - 2026-12-30
 
 ### Fixed

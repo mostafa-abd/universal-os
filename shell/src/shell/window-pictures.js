@@ -11,6 +11,7 @@ import { appName, iconFor } from '../data/apps.js';
 import { hasAppLock, isAppLocked, locksAreKnown, onAppLocksChange } from '../data/app-locks.js';
 import { pictureOf } from './real-full.js';
 import { allRealWindows, onRealWindows } from './real-windows.js';
+import { lookOf, mended } from './window-looks.js';
 import { windows, windowsOf } from './windows.js';
 
 /** The windows of an app: { id, key, title, real }. `id` is a number for those of real apps. */
@@ -82,7 +83,7 @@ export async function fillReal(root) {
     image.src = address;
     // The one before stays until this one can be drawn.
     await image.decode().then(
-      () => mayShow(idOf(frame)) && put(image, frame),
+      () => mayShow(idOf(frame)) && put(lookOf(idOf(frame)) ?? mended(image), frame),
       () => {},
     );
   });

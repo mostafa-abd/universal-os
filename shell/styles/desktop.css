@@ -717,6 +717,21 @@
   color: #fff;
 }
 
+/* A press there is meant for the app above, see `guardDesktop` in real-windows.js. */
+.under-apps:not(.editing-widgets) #desktop * {
+  pointer-events: none !important;
+}
+
+/* The only line of the page that is seen below an app that fills the room, see real-windows.js. */
+.real-front.bar-hides.dock-hides::after {
+  content: '';
+  position: fixed;
+  inset: auto 0 0;
+  height: 1px;
+  background: #000;
+  pointer-events: none;
+}
+
 /* A picture of the screen with the windows of real apps. See real-windows.js. */
 #apps-picture {
   position: fixed;
@@ -790,6 +805,9 @@ body:is(.overview, .desktop-shown, .locked) :is(#apps-low, #apps-low-behind) {
   position: fixed;
   z-index: 19;
   border-radius: 10px;
+  /* An app that has the whole screen is a little higher than the place that it moves from. */
+  object-fit: cover;
+  object-position: top;
   pointer-events: none;
 }
 #apps-behind img,

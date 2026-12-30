@@ -20,7 +20,7 @@ import { onDrawSpaces, trafficLights } from './windows.js';
 const pictures = new Map();
 const SMALLER = 0.5;
 
-function copyOf(source, width, height) {
+export function copyOf(source, width, height) {
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
@@ -91,7 +91,7 @@ export function drawTitleBar(win) {
 /** Long enough that a pointer on its way to a button of the app does not count. */
 const WAIT = 160;
 /** Where the bar or the dock was only hidden, the edge has no other use. */
-const SHORT_WAIT = 60;
+const SHORT_WAIT = 25;
 /** Games and other Windows programs may use the edges themselves. */
 const LONG_WAIT = 900;
 let watched = '';

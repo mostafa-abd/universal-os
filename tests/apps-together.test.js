@@ -135,3 +135,65 @@ test('tools at the bottom bring no picture of the top back', async () => {
   hideCard(card);
   assert.deepEqual(behindCards(), []);
 });
+
+/* ---------- Pictures and places while things change quickly ---------- */
+
+const pages = await import('./pretend-page.js');
+
+test('the picture stays until the apps are really asked back, however long that takes', async () => {
+  const picture = node({ hidden: false });
+  pages.found['#apps-picture'] = picture;
+  let done;
+  answers['windows.back'] = () => new Promise((resolve) => (done = resolve));
+  say('windows', [win(1, 'one'), win(2, 'two')]);
+  await rest(200);
+  picture.hidden = false;
+  showRealWindow(2);
+  await rest(250);
+  assert.equal(picture.hidden, false);
+  done();
+  await rest(200);
+  assert.equal(picture.hidden, true);
+  answers['windows.back'] = () => null;
+  delete pages.found['#apps-picture'];
+});
+
+test('a window that stops filling the screen is made to fit, and others are left alone', async () => {
+  answers['windows.place'] = () => null;
+  const placed = () =>
+    calls.filter(([name]) => name === 'windows.place').map((call) => call.slice(1));
+  say('windows', [win(8, 'foot', { active: true, maximized: true })]);
+  await rest(700);
+  assert.deepEqual(placed(), []);
+  say('windows', [win(8, 'foot', { active: true })]);
+  await rest(700);
+  assert.deepEqual(placed(), [
+    [8, 'fit'],
+    [8, 'center'],
+  ]);
+  say('windows', [win(8, 'foot', { active: true, title: 'new' })]);
+  await rest(700);
+  assert.equal(placed().length, 2);
+  // Another window with a place of its own is not moved when the app that fills the room leaves.
+  say('windows', [win(8, 'foot', { maximized: true }), win(7, 'mpv', { active: true })]);
+  say('windows', [win(7, 'mpv', { active: true })]);
+  await rest(700);
+  assert.ok(!placed().some(([id, how]) => id === 7 && how === 'center'));
+});
+
+test('a place on an app that fills the room is not the desktop', async () => {
+  const guards = [];
+  const { classList } = globalThis.document.body;
+  const { toggle } = classList;
+  classList.toggle = (name, on) => name === 'under-apps' && guards.push(on);
+  const { isOnApp } = await import('../shell/src/shell/real-windows.js');
+  say('windows', [win(9, 'foot', { active: true })]);
+  assert.equal(isOnApp({ clientY: 300 }), false);
+  say('windows', [win(9, 'foot', { active: true, maximized: true })]);
+  assert.equal(isOnApp({ clientY: 300 }), true);
+  assert.equal(guards.at(-1), true);
+  say('windows', []);
+  assert.equal(isOnApp({ clientY: 300 }), false);
+  assert.equal(guards.at(-1), false);
+  classList.toggle = toggle;
+});

@@ -44,6 +44,8 @@ const ACTS: &[(&str, &str)] = &[
     ("display-right", r#"<action name="MoveToOutput" direction="right" wrap="yes" />"#),
     ("display-up", r#"<action name="MoveToOutput" direction="up" wrap="yes" />"#),
     ("display-down", r#"<action name="MoveToOutput" direction="down" wrap="yes" />"#),
+    // Smaller, if it is larger than the free area. One that is not stays as it is.
+    ("fit", r#"<action name="FitToOutput" />"#),
 ];
 
 /// Asks for the zones of all windows at once. No window comes to the front for that.

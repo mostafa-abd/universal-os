@@ -40,6 +40,7 @@ import { assignSpaces, isIn, ownerOf } from './real-spaces.js';
 import { barIsAway, dockIsAway, followFilling } from './room.js';
 import { desktopIsShown, returnWindows } from './show-desktop.js';
 import { currentSpace, isDesktop, spaces } from './spaces.js';
+import { keepLook, tidyLooks } from './window-looks.js';
 import {
   desktopArea,
   dropWindow,
@@ -127,11 +128,80 @@ const announce = () => {
   if (followFilling(visible(), desktopIsShown())) {
     placeAllWindows();
     sendMargins();
+    // They could be as high as the whole screen until now.
+    if (!barIsAway() || !dockIsAway())
+      for (const { id } of list.filter(isFloating)) toFit.set(id, toFit.get(id) ?? false);
   }
+  if (toFit.size) fitSoon();
+  // Kept below an app that filled the screen, see hideSoon.
+  if (isKept && !covered && !hidesPage()) hidePicture();
   drawEdges();
+  guardDesktop();
   rememberFront(above ? visible().at(-1) : null);
   listeners.forEach((listener) => listener());
 };
+
+/**
+ * Windows that may lie over the menu bar or the dock, until they were in front once. True for one
+ * that filled the screen itself. Any other one has the place that somebody gave it, and keeps it.
+ */
+const toFit = new Map();
+const isFloating = (win) => !win.maximized && !win.full;
+/** The compositor needs so long until it knows the free area. */
+const TO_FIT = 300;
+let fitting = 0;
+
+/** Only the window in front can be made to fit. One that fits already does not change. */
+function fitSoon() {
+  clearTimeout(fitting);
+  fitting = setTimeout(() => {
+    const front = visible().at(-1);
+    if (!front?.active || !above || beside || needsShell() || !isFloating(front)) return;
+    if (!toFit.has(front.id)) return;
+    const didFill = toFit.get(front.id);
+    toFit.delete(front.id);
+    const fitted = call('windows.place', front.id, 'fit').catch(() => {});
+    if (!didFill) return;
+    // The compositor put it in the middle of the whole screen, so it can also sit too low.
+    fitted
+      .then(() => call('windows.place', front.id, 'center'))
+      // A busy computer can mix up the order while a window is moved.
+      .then(() => above && !needsShell() && visible().at(-1)?.id === front.id && act(front, 'show'))
+      .catch(() => {});
+  }, TO_FIT);
+}
+
+/**
+ * Whether the app in front leaves nothing of the page to see. The compositor asks for no new pictures
+ * of the page then, so what it drew last is what is seen first when it comes to the front. An app
+ * that only fills the room leaves a line, see `sendMargins`.
+ */
+const hidesPage = () => above && !desktopIsShown() && Boolean(owner());
+
+/**
+ * Whether the desktop lies under the apps: one of them hides all of it, or the page is only in front
+ * for a moment, with their picture. Then a press is meant for them.
+ */
+const isUnderApps = () =>
+  (above || covered) &&
+  !desktopIsShown() &&
+  (visible().some((win) => (win.maximized || win.full) && !win.elsewhere) ||
+    (covered && !isPanelOpen()));
+
+/** What is on the desktop hears of no press then, such as a widget that would open its app. */
+const guardDesktop = () => document.body.classList.toggle('under-apps', isUnderApps());
+
+/** Whether this place on the screen belongs to an app, so a press there is not for the desktop. */
+export function isOnApp({ clientY }) {
+  const { y, height } = desktopArea();
+  return clientY >= y && clientY < y + height && isUnderApps();
+}
+
+/** The press came while the page was in front for a moment. The app comes back at once. */
+export function returnToApps() {
+  endPeek();
+  if (!needsShell()) toBack();
+}
 
 /** The windows that can be seen in the space on the screen. */
 const visible = () => list.filter((win) => isIn(win));
@@ -210,8 +280,12 @@ export const isMinimized = (key) => isOpen(key) && windowsOf(key).every((win) =>
 
 const fail = (key) => (error) =>
   error.running ? runAction('app:running', key) : notify(key, 'The action failed', error.message);
-const inOrder = (name, ...args) =>
-  (ordered = returned.then(() => call(name, ...args)).catch(() => {}));
+function inOrder(name, ...args) {
+  const done = returned.then(() => call(name, ...args)).catch(() => {});
+  // Not only the last one: a window can be shown sooner than those before it.
+  ordered = Promise.all([ordered, done]).then(() => {});
+  return done;
+}
 const act = (win, what) => inOrder('windows.act', win.id, what);
 
 /** An app with a password asks first, and then does what it was asked for. See app-lock.js. */
@@ -275,11 +349,18 @@ async function bringUp(own) {
   leaveShell();
 }
 
-/** One that was put away grows out of its icon, unless another app hides the page. */
+/** One that was put away grows out of its icon, also over other apps. */
 async function restore(win) {
   parting.delete(win.id);
-  if (!above && !needsShell()) await growFromDock(win);
+  if (mayMove())
+    return moveOverApps(
+      () => growFromDock(win),
+      () => bringUp([win]),
+    );
+  const remove = above || isBusy() ? null : await growFromDock(win);
   bringUp([win]);
+  settleApp();
+  clearLater(remove);
 }
 
 /** Closes all windows of an app. One that is still there asks something, and has to be seen. */
@@ -360,12 +441,30 @@ function patchPicture(list = [], holder = $('#apps-behind')) {
 }
 
 function hidePicture() {
+  isKept = false;
   picture().hidden = true;
   picture().removeAttribute('src');
   patchPicture();
 }
 
-const hideSoon = () => setTimeout(() => covered || hidePicture(), 120);
+/** Counts the times that the picture is waited for or taken away, so only the last one counts. */
+let hiding = 0;
+/** True while the picture stays below an app that hides all of the page. */
+let isKept = false;
+/**
+ * The apps were only asked to come back, so the time begins when that is done. Below an app that
+ * hides the page the picture stays. Without it the bare desktop would be what the page drew last,
+ * and flash with the next menu bar or dock.
+ */
+async function hideSoon() {
+  const mine = ++hiding;
+  // An answer that never comes must not leave an old picture on the screen.
+  await Promise.race([ordered, pause(1500)]);
+  await pause(120);
+  if (mine !== hiding || covered) return;
+  isKept = hidesPage() && !picture().hidden;
+  if (!isKept) hidePicture();
+}
 
 function stopArriving() {
   clearTimeout(arriving);
@@ -381,6 +480,13 @@ function leaveShell() {
   steady = Promise.all([steady, ordered.then(() => pause(TO_SCREEN))]);
   announce();
 }
+
+/** A window that just came needs a moment until it has its size. A picture before shows the old one. */
+const TO_GROW = 260;
+const settleApp = () => {
+  prepared = null;
+  steady = Promise.all([steady, ordered.then(() => pause(TO_GROW))]);
+};
 
 /** True while the shell may come to the front only when its page is drawn. */
 let waits = false;
@@ -596,7 +702,8 @@ function seeWhere() {
     );
     await pause(TOLD);
     root.removeEventListener('pointerleave', leave);
-    if (isMoved && !isOutside && above) runAction('windows:clear');
+    const isFilled = visible().some((win) => win.maximized || win.full);
+    if (isMoved && !isOutside && above && !isFilled) runAction('windows:clear');
   };
   addEventListener('pointerup', look, { once: true, capture: true });
 }
@@ -798,7 +905,26 @@ const drawn = (longest = 150) =>
 const TO_SCREEN = 80;
 /** The same with one, where a moment more would be seen. */
 const FRAME = 24;
-const pageDrawn = (longest) => drawn(longest).then(() => pause(TO_SCREEN));
+const isFast = new URLSearchParams(globalThis.location?.search).get('graphics') === 'hardware';
+/**
+ * Ends when the picture itself is on the screen. A large one takes longer than the frames of the
+ * script tell. Below an app in full screen that never happens.
+ */
+function pictureShown(longest) {
+  return new Promise((done) => {
+    const timer = setTimeout(done, longest);
+    if (!globalThis.PerformanceObserver?.supportedEntryTypes?.includes('element')) return;
+    const observer = new PerformanceObserver((entries) => {
+      if (!entries.getEntries().some((entry) => entry.identifier === 'apps-picture')) return;
+      observer.disconnect();
+      clearTimeout(timer);
+      done();
+    });
+    observer.observe({ type: 'element' });
+    setTimeout(() => observer.disconnect(), longest);
+  });
+}
+const pageDrawn = (longest) => drawn(longest).then(() => pause(isFast ? FRAME : TO_SCREEN));
 
 /** Ends when the page is in front of the apps, with their picture behind it. */
 let covering = Promise.resolve();
@@ -808,31 +934,49 @@ export const whenOver = () => pause(0).then(() => covering);
 
 const raiseShell = () => inOrder('windows.front');
 
+/** Counts them. A pointer that comes back quickly begins a new one while the last still waits. */
+let coverTurn = 0;
+
 async function cover() {
+  const mine = ++coverTurn;
+  const isOver = () => !covered || mine !== coverTurn;
+  hiding++;
+  const wasHidden = hidesPage();
   covered = true;
   above = settled = false;
   drawEdges();
+  guardDesktop();
   const isFresh = prepared && performance.now() - prepared.time < 1200;
   if (!isFresh) prepared = takePicture();
   const { behind: patches } = prepared;
   const path = await prepared.path;
   await soonRenewed();
+  if (isOver()) return;
   prepared = null;
-  if (!covered) return;
   if (path) {
     const put = await loadPicture(path, patches);
-    if (!covered) return;
+    if (isOver()) return;
+    const isShown = pictureShown(wasHidden ? 60 : 250);
     await put();
-    if (!covered) return;
+    if (isOver()) return;
     coverHasOwn = visibleWindows().length > 0;
     coverPatches = patches;
+    keepFilling();
     picture().hidden = document.body.classList.contains('overview');
-    // One moment too early, and the bare desktop is seen in place of the apps.
-    await pageDrawn();
-    if (!covered) return;
+    // One moment too early, and the bare desktop is seen in place of the apps. Nothing is drawn below
+    // an app that hides the page, so nobody waits long for it.
+    await (picture().hidden ? pageDrawn(wasHidden ? 50 : undefined) : isShown);
+    if (isOver()) return;
   }
   await raiseShell();
-  settled = true;
+  if (!isOver()) settled = true;
+}
+
+/** The picture of the screen is one of the app in front, while that fills the room. */
+function keepFilling() {
+  const front = visible().at(-1);
+  const isAlone = !coverHasOwn && !coverPatches.length && !visible().some((win) => win.top);
+  if (front?.maximized && isAlone) keepLook(front.id, picture(), desktopArea(), innerWidth);
 }
 
 const PANELS =
@@ -847,15 +991,58 @@ const MODES = [
   'peeking',
   'saving',
   'picking',
+  'app-moves',
 ];
+/** These are only there because the pointer is at the dock, and end with a press on it. */
+const OF_DOCK = ['dock-peek', 'dock-grows'];
+const isPanelOpen = () =>
+  $$(PANELS).some((panel) => !panel.matches('[hidden], [data-leaving], [data-behind]'));
 const needsShell = () =>
-  $$(PANELS).some((panel) => !panel.matches('[hidden], [data-leaving], [data-behind]')) ||
-  MODES.some((mode) => document.body.classList.contains(mode));
+  isPanelOpen() || MODES.some((mode) => document.body.classList.contains(mode));
+
+/* ---------- Into the dock and out of it, over other apps ---------- */
+
+/** Whether the page is needed for more than a pointer that rests on the dock. */
+const isBusy = () =>
+  isPanelOpen() ||
+  MODES.some((mode) => !OF_DOCK.includes(mode) && document.body.classList.contains(mode));
+/** Whether the page can come over the apps now, only to show how one of them moves. */
+const mayMove = () =>
+  !reducedMotion() &&
+  (above || covered) &&
+  !(low.size || leads || beside || owner() || desktopIsShown()) &&
+  arriving === null &&
+  !isBusy();
+
+/** The page never keeps somebody waiting longer than this for a movement. */
+const TO_COVER = 700;
+
+/**
+ * The page is over the apps, with their picture in their place, while `move` runs. `end` brings the
+ * apps back. What `move` answers with takes its pictures away, once the apps are there again.
+ */
+async function moveOverApps(move, end) {
+  const { classList } = document.body;
+  // In the same step as the press, or the apps would come back in between.
+  classList.add('app-moves');
+  follow();
+  await Promise.race([covering, pause(TO_COVER)]);
+  const remove = covered && settled ? await move() : null;
+  endPeek();
+  classList.remove('app-moves');
+  end();
+  clearLater(remove);
+}
+
+/** Longer than the picture of the screen stays, so nothing old is seen in between. */
+const HANDOVER = 160;
+const clearLater = (remove) => remove && ordered.then(() => pause(HANDOVER)).then(remove);
 
 function follow() {
   const needed = needsShell();
   if (needed && above && visible().length) covering = cover();
   else if (!needed && covered) toBack();
+  guardDesktop();
 }
 
 /* ---------- News from the compositor ---------- */
@@ -919,13 +1106,16 @@ function asParting(win) {
   return win;
 }
 
+/** From now on it counts as gone. */
+function partFrom(win) {
+  parting.set(win.id, performance.now() + 400);
+  act(win, 'minimize');
+  list = list.map(asParting);
+}
+
 /** These count as gone at once, so everything on the page changes in one step. */
 function part(leaving) {
-  for (const win of leaving) {
-    parting.set(win.id, performance.now() + 400);
-    act(win, 'minimize');
-  }
-  list = list.map(asParting);
+  leaving.forEach(partFrom);
   checkLow();
   if (!visible().length) {
     above = covered = false;
@@ -943,6 +1133,12 @@ function onList(next) {
   const known = new Set(list.map((win) => win.id));
   const seen = new Set(list.filter((win) => !win.minimized).map((win) => win.id));
   list = next.map(withApp).map(asParting);
+  for (const old of before) {
+    const now = list.find((win) => win.id === old.id);
+    // An app chooses its own size when it stops filling the screen, and that may be too large.
+    if (!now) toFit.delete(old.id);
+    else if (!isFloating(old) && isFloating(now)) toFit.set(old.id, true);
+  }
   const ended = before.find((win) => win.id === front && !next.some(({ id }) => id === win.id));
   if (ended && above && !visible().length) showEnd(ended);
   followSpace(before, front);
@@ -966,7 +1162,13 @@ function onList(next) {
     }
     // An app that is ready while the screen is locked, or while a question or a menu is open,
     // waits behind it.
-    if (isLocked || (needsShell() && (covered || isNew))) {
+    if (isNew && !isLocked && needsShell() && !isBusy()) {
+      // The pointer still rests on the dock, but the new app has to be seen behind it.
+      above = true;
+      covered = false;
+      settleApp();
+      follow();
+    } else if (isLocked || (needsShell() && (covered || isNew))) {
       if (!covered || settled || isNew) raiseShell();
       above = false;
       covered = true;
@@ -986,6 +1188,7 @@ function onList(next) {
     }
   }
   if (had !== list.length) starting.clear();
+  tidyLooks(list);
   checkLow();
   if (!visible().length && arriving === null) {
     above = covered = false;
@@ -1041,9 +1244,15 @@ function changeBrightness(step) {
   showLevel({ symbol: 'sun', value, label: `Brightness ${value}%` });
 }
 
+/**
+ * One line of the page is always seen below an app that fills the room. Without it the compositor
+ * would not ask the page for new pictures, and the bare desktop would flash before the menu bar or
+ * the dock. The line is black, see styles/desktop.css.
+ */
 const sendMargins = () => {
   const { y, height } = desktopArea();
-  call('session.margins', y, Math.max(0, Math.round(innerHeight - y - height))).catch(() => {});
+  const least = barIsAway() && dockIsAway() ? 1 : 0;
+  call('session.margins', y, Math.max(least, Math.round(innerHeight - y - height))).catch(() => {});
 };
 
 /** The app switcher adds its own keys, because it also needs to know when they are let go. */
@@ -1075,12 +1284,26 @@ export function minimizeRealApp(key) {
 /** Once it is away, no picture of it can be made. */
 async function putAway(win) {
   if (!win) return;
-  const isAlone = visible().every((other) => other === win);
-  if (win === visible().at(-1)) renewPicture();
+  if (!isIn(win)) return act(win, 'minimize');
+  const next = visible().findLast((other) => other !== win);
+  const isLast = win === visible().at(-1);
+  if (isLast) renewPicture();
+  // Only an app that fills the room has a known place, so its picture can stand in for it.
+  if (isLast && next?.maximized && mayMove())
+    return moveOverApps(
+      () => shrinkToDock(win, () => partFrom(win), next),
+      () => {
+        if (!parting.has(win.id)) partFrom(win);
+        if (!needsShell()) toBack();
+      },
+    );
   await soonRenewed();
-  const leave = () => act(win, 'minimize');
-  if (isAlone && above) shrinkToDock(win, leave);
-  else leave();
+  if (!next && (above || covered)) return clearLater(await shrinkToDock(win, () => part([win])));
+  part([win]);
+  // The dock may still be there, and the picture behind it shows the app that is gone.
+  if (!covered) return;
+  endPeek();
+  if (!needsShell()) toBack();
 }
 
 export function initRealWindows() {
