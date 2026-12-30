@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.2.6] - 2026-12-30
+
 ### Fixed
 
 - Edge shows the letters of a font such as SF Pro in their usual width. Before, tabs and addresses had the wide ones.
