@@ -74,6 +74,13 @@ fn show(id: &str) -> Answer<String> {
     nmcli(&["connection", "show", "uuid", id], 10)
 }
 
+/// The line of the editor of nmcli that sets a secret. Behind the key it drops spaces at both ends,
+/// which belong to the password. In answer to its own question it keeps them.
+fn secret_line(key: &str, secret: &str) -> String {
+    let between = if secret.trim() == secret { ' ' } else { '\n' };
+    format!("set {key}{between}{secret}\n")
+}
+
 /// Writes secrets into a connection. They go through a pipe, because every program can read the
 /// arguments of another one.
 fn keep_secrets(id: &str, secrets: &[(&str, &str)]) -> Answer<()> {
@@ -82,7 +89,7 @@ fn keep_secrets(id: &str, secrets: &[(&str, &str)]) -> Answer<()> {
         if secret.contains(['\n', '\r', '\0']) {
             return Err("The password is not correct".into());
         }
-        words += &format!("set {key} {secret}\n");
+        words += &secret_line(key, secret);
     }
     words += "save persistent\nquit\n";
     let answer = run_with("nmcli", &["connection", "edit", "uuid", id], Some(&words), 20)?;
@@ -102,6 +109,14 @@ fn made(text: &str) -> Answer<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn spaces_around_a_password_are_kept() {
+        assert_eq!(secret_line("a.psk", "two words"), "set a.psk two words\n");
+        for secret in [" in front", "behind ", "  both  "] {
+            assert_eq!(secret_line("a.psk", secret), format!("set a.psk\n{secret}\n"));
+        }
+    }
 
     #[test]
     fn answers_of_nmcli_are_read() {
