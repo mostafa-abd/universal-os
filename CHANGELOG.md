@@ -4,6 +4,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Edge shows the letters of a font such as SF Pro in their usual width. Before, tabs and addresses had the wide ones.
+- Letters in the windows of other apps, such as the tabs of browsers, are as large as those of the desktop.
+- The number of new messages on an icon of the Dock is no longer too large while the pointer is elsewhere.
+
+### Changed
+
+- The dot below an open app in the Dock is white.
+
 ## [0.2.5] - 2026-12-30
 
 ### Added

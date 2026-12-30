@@ -32,8 +32,10 @@ fn escape(name: &str) -> String {
 /// The rule, or None when nothing was chosen. `latin` is the font for English letters. It comes
 /// first, because the fonts of other languages have English letters too. Without it those stay as they
 /// are, and the others come after them. `own` are the fonts that the user added: who asks for one of
-/// them by its name gets it.
-fn rule(latin: Option<&str>, others: &[&str], own: &[String]) -> Option<String> {
+/// them by its name gets it. `normal` are all fonts that have letters of the usual width. One file can
+/// have wide and narrow letters too, and Edge takes the wide ones for the usual, so the chosen fonts
+/// are left with those of the usual width.
+fn rule(latin: Option<&str>, others: &[&str], own: &[String], normal: &[&str]) -> Option<String> {
     if latin.is_none() && others.is_empty() {
         return None;
     }
@@ -49,9 +51,16 @@ fn rule(latin: Option<&str>, others: &[&str], own: &[String]) -> Option<String> 
     let plain: String = PLAIN.iter().filter(is_free).map(|name| part(name, "")).collect();
     let not_office = "    <test name=\"prgname\" compare=\"not_eq\"><string>soffice.bin</string></test>\n";
     let named: String = NAMED.iter().filter(is_free).map(|name| part(name, not_office)).collect();
+    let hidden: String = latin.iter().chain(others).filter(|name| normal.contains(name)).map(|name| {
+        let family = format!("<patelt name=\"family\"><string>{}</string></patelt>", escape(name));
+        let width = |from: u8, to: u8| format!("<patelt name=\"width\"><range><int>{from}</int><int>{to}</int></range></patelt>");
+        let any = "<patelt name=\"variable\"><bool>true</bool></patelt>".to_owned();
+        [width(1, 99), width(101, 200), any].map(|which| format!("    <pattern>{family}{which}</pattern>\n")).concat()
+    }).collect();
+    let hidden = if hidden.is_empty() { hidden } else { format!("  <selectfont><rejectfont>\n{hidden}  </rejectfont></selectfont>\n") };
     Some(format!(
         "<?xml version=\"1.0\"?>\n<!DOCTYPE fontconfig SYSTEM \"urn:fontconfig:fonts.dtd\">\n\
-         <!-- Written by System Settings, Fonts. -->\n<fontconfig>\n{plain}{named}</fontconfig>\n"
+         <!-- Written by System Settings, Fonts. -->\n<fontconfig>\n{plain}{named}{hidden}</fontconfig>\n"
     ))
 }
 
@@ -85,8 +94,8 @@ fn put_into_app(id: &str, rule: Option<&str>) {
 }
 
 /// Every app shows them after it is started again.
-pub fn set(latin: Option<&str>, others: &[&str], own: &[String]) -> Answer<()> {
-    let rule = rule(latin, others, own);
+pub fn set(latin: Option<&str>, others: &[&str], own: &[String], normal: &[&str]) -> Answer<()> {
+    let rule = rule(latin, others, own, normal);
     put(&home().join(".config"), rule.as_deref()).map_err(why)?;
     let apps = fs::read_dir(flatpaks().join("app")).into_iter().flatten().flatten();
     for id in apps.filter_map(|app| app.file_name().into_string().ok()) {
@@ -110,19 +119,27 @@ mod tests {
 
     #[test]
     fn english_letters_come_first_and_stay_when_nothing_was_chosen_for_them() {
-        let both = rule(Some("My <Font> & Co"), &["Cairo"], &[]).unwrap();
+        let both = rule(Some("My <Font> & Co"), &["Cairo"], &[], &[]).unwrap();
         assert!(both.contains("mode=\"prepend\" binding=\"strong\"><string>My &lt;Font&gt; &amp; Co</string><string>Cairo</string>"));
         assert_eq!(both.matches("<match ").count(), PLAIN.len() + NAMED.len());
         assert_eq!(both.matches("soffice.bin").count(), NAMED.len());
-        let arabic = rule(None, &["Cairo"], &[]).unwrap();
+        let arabic = rule(None, &["Cairo"], &[], &[]).unwrap();
         assert!(arabic.contains("mode=\"append_last\" binding=\"strong\"><string>Noto Sans</string><string>Cairo</string>"));
-        assert_eq!(rule(None, &[], &[]), None);
+        assert_eq!(rule(None, &[], &[], &[]), None);
     }
 
     #[test]
     fn a_font_that_the_user_added_is_still_found_by_its_name() {
-        let text = rule(Some("Cairo"), &[], &["roboto".into()]).unwrap();
+        let text = rule(Some("Cairo"), &[], &["roboto".into()], &[]).unwrap();
         assert!(!text.contains("<string>Roboto</string></test>") && text.contains("<string>Arial</string></test>"));
+    }
+
+    #[test]
+    fn wide_letters_are_left_out_unless_a_font_has_no_others() {
+        let text = rule(Some("Both"), &["Only Wide"], &[], &["Both", "Another"]).unwrap();
+        assert_eq!(text.matches("<pattern><patelt name=\"family\"><string>Both</string>").count(), 3);
+        assert!(!text.contains("<patelt name=\"family\"><string>Only Wide") && !text.contains("Another"));
+        assert!(!rule(Some("Only Wide"), &[], &[], &[]).unwrap().contains("rejectfont"));
     }
 
     #[test]

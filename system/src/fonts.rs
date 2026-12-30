@@ -40,7 +40,7 @@ pub fn call(name: &str, args: &[Value]) -> Answer<Value> {
 fn everywhere(latin: &str, others: &Value) -> Answer<Value> {
     let others: Vec<&str> = others.as_array().into_iter().flatten().filter_map(Value::as_str).collect();
     if latin.is_empty() && others.is_empty() {
-        return crate::font_choice::set(None, &[], &[]).map(|()| Value::Null);
+        return crate::font_choice::set(None, &[], &[], &[]).map(|()| Value::Null);
     }
     let list = families(&run("fc-list", &["--format", PARTS], 20)?, &store());
     let own: Vec<String> = list
@@ -50,9 +50,12 @@ fn everywhere(latin: &str, others: &Value) -> Answer<Value> {
         .filter(|font| font["styles"].as_array().is_some_and(|styles| styles.iter().any(|style| style["own"].is_string())))
         .filter_map(|font| font["family"].as_str().map(str::to_owned))
         .collect();
+    // Those with letters of the usual width, whether or not they have wide and narrow ones too.
+    let normal = run("fc-list", &["--format", "%{family[0]}\n", ":variable=false:width=100"], 20)?;
+    let normal: Vec<&str> = normal.lines().collect();
     let is_there = |name: &&str| own.iter().any(|own| own == name);
     let others: Vec<&str> = others.into_iter().filter(is_there).collect();
-    crate::font_choice::set(Some(latin).filter(is_there), &others, &own).map(|()| Value::Null)
+    crate::font_choice::set(Some(latin).filter(is_there), &others, &own, &normal).map(|()| Value::Null)
 }
 
 fn store() -> PathBuf {

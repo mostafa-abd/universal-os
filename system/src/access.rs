@@ -222,7 +222,7 @@ fn tell_apps(before: &Choice, choice: &Choice) {
     }
     if before.bold != choice.bold {
         if choice.bold {
-            set(LOOK, "font-name", "'Noto Sans Semi-Bold 11'");
+            set(LOOK, "font-name", "'Noto Sans Semi-Bold 10'");
         } else {
             let _ = run("gsettings", &["reset", LOOK, "font-name"], 5);
         }

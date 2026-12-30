@@ -1,3 +1,7 @@
 # The window buttons are on the left in apps that draw their own title bar.
 [org.gnome.desktop.wm.preferences]
 button-layout='close,minimize,maximize:'
+
+# As large as the letters of the desktop itself. Browsers use it for tabs and addresses.
+[org.gnome.desktop.interface]
+font-name='Cantarell 10'
