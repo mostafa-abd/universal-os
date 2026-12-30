@@ -739,6 +739,9 @@ export function initRealWindows() {
   });
   initRealFull((id, what) => change({ id }, what));
   onSystem('windows', onList);
+  // Behind a locked screen no app comes to the front, so what was asked for there is asked again. The
+  // displays turn black before they go off, and when somebody wakes them the lock is still there.
+  onSystem('locked', (locked) => !locked && above && toBack());
   onSystem('key', (name) => {
     if (document.body.classList.contains('locked') || !Object.hasOwn(keys, name)) return;
     if (isKeptFromDesktop(name)) return;
