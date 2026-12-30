@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-12-30
+
 ### Added
 
 - A right click anywhere on the menu bar, or between the icons of the Dock, offers to hide the menu bar and the Dock.
