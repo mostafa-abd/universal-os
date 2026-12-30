@@ -55,6 +55,12 @@ export function facesOf(script, font) {
   });
 }
 
+/** For all apps: the font for English letters, or '', and those for the other languages, each once. */
+export function forAllApps({ latin = '', ...others }) {
+  const rest = Object.keys(scripts).map((script) => others[script]);
+  return [latin, [...new Set(rest)].filter((family) => family && family !== latin)];
+}
+
 /** The choices without a font, such as one that was removed. */
 export const without = (chosen, family) =>
   Object.fromEntries(Object.entries(chosen).filter(([, own]) => own !== family));

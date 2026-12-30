@@ -2,7 +2,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { matchIcons, pictureInIcns, plain } from '../shell/src/data/icon-library.js';
-import { facesOf, familiesOf, scripts, without } from '../shell/src/data/language-fonts.js';
+import {
+  facesOf,
+  familiesOf,
+  forAllApps,
+  scripts,
+  without,
+} from '../shell/src/data/language-fonts.js';
 
 test('each language has its font, and only for its own letters', () => {
   const chosen = { latin: 'Amiri', arabic: 'Cairo' };
@@ -24,6 +30,19 @@ test('each language has its font, and only for its own letters', () => {
     ],
   );
   assert.ok(faces.every(({ range }) => range === scripts.arabic.range));
+});
+
+test('all apps get the font for English letters first, and each font once', () => {
+  const chosen = {
+    thai: 'Kanit',
+    arabic: 'Cairo',
+    latin: 'Amiri',
+    greek: 'Amiri',
+    hebrew: 'Cairo',
+  };
+  assert.deepEqual(forAllApps(chosen), ['Amiri', ['Cairo', 'Kanit']]);
+  assert.deepEqual(forAllApps({ arabic: 'Cairo' }), ['', ['Cairo']]);
+  assert.deepEqual(forAllApps({}), ['', []]);
 });
 
 test('pictures find their apps by name', () => {

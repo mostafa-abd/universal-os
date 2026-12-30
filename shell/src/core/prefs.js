@@ -402,6 +402,8 @@ export const defaults = {
   fontFavourites: [],
   /** Fonts for languages: script → family, see data/language-fonts.js. */
   languageFonts: {},
+  /** Whether other apps use them too, such as browsers. */
+  fontsEverywhere: true,
   /** Language & Region. "auto" is what is usual in the country, see core/region.js. */
   language: 'en',
   /** Whether the choices from the installation were taken over. */

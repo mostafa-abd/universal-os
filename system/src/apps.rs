@@ -412,6 +412,7 @@ pub fn launch(id: &str) -> Answer<Value> {
         _ if office::program(id).is_some() => return office::launch(id, None),
         _ => {
             crate::moving::browsers::settle_flatpak(id);
+            crate::font_choice::give(good_id(id)?);
             start("flatpak", &["run", "--user", good_id(id)?])?;
         }
     }

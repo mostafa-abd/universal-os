@@ -24,6 +24,7 @@ pub fn call(name: &str, args: &[Value]) -> Answer<Value> {
         "fonts.features" => features(text, args.get(1).and_then(Value::as_str).unwrap_or_default()),
         "fonts.own" => read(&own(text)?).map(|bytes| base64(&bytes).into()),
         "fonts.add" => add(&existing(text)?, &store()),
+        "fonts.everywhere" => everywhere(text, args.get(1).unwrap_or(&Value::Null)),
         "fonts.remove" => {
             own(text)?;
             let gone = throw_away(&format!("{STORE}/{text}"))?;
@@ -32,6 +33,26 @@ pub fn call(name: &str, args: &[Value]) -> Answer<Value> {
         }
         _ => Err(format!("Unknown request: {name}")),
     }
+}
+
+/// Gives all apps the fonts for languages: the one for English letters, or "", and those for the
+/// others. Only fonts that the user added can be chosen, and one that is gone is left out.
+fn everywhere(latin: &str, others: &Value) -> Answer<Value> {
+    let others: Vec<&str> = others.as_array().into_iter().flatten().filter_map(Value::as_str).collect();
+    if latin.is_empty() && others.is_empty() {
+        return crate::font_choice::set(None, &[], &[]).map(|()| Value::Null);
+    }
+    let list = families(&run("fc-list", &["--format", PARTS], 20)?, &store());
+    let own: Vec<String> = list
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|font| font["styles"].as_array().is_some_and(|styles| styles.iter().any(|style| style["own"].is_string())))
+        .filter_map(|font| font["family"].as_str().map(str::to_owned))
+        .collect();
+    let is_there = |name: &&str| own.iter().any(|own| own == name);
+    let others: Vec<&str> = others.into_iter().filter(is_there).collect();
+    crate::font_choice::set(Some(latin).filter(is_there), &others, &own).map(|()| Value::Null)
 }
 
 fn store() -> PathBuf {

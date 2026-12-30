@@ -6,6 +6,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- System Settings › Fonts: the fonts for languages count for all apps, also for browsers and apps from the store. A switch turns this off.
 - The keys for sound and brightness show the new level for a moment, above all apps.
 
 ### Fixed

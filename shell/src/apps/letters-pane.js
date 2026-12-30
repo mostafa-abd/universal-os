@@ -10,7 +10,7 @@ import { scripts } from '../data/language-fonts.js';
 import { notify } from '../shell/notifications.js';
 import { renderWindow } from '../shell/windows.js';
 import { chooseFile } from './file-dialog.js';
-import { button, group, heading, intro, problem, row } from './settings-rows.js';
+import { button, group, heading, intro, problem, row, toggle } from './settings-rows.js';
 
 const TERMINAL = 'terminal';
 /** null until the computer has answered. */
@@ -77,7 +77,14 @@ export const lettersPane = () =>
     ? problem(trouble) +
       heading('Languages') +
       group(...Object.entries(scripts).map(([id, { name, words }]) => fontRow(id, name, words))) +
-      '<p class="setting-note">A font is used for the letters of its language in the desktop and its own apps. Other apps, such as browsers, have their own settings for fonts.</p>' +
+      group(
+        toggle(
+          'fontsEverywhere',
+          'Use them in all apps',
+          'Also in browsers and apps from the store',
+        ),
+      ) +
+      '<p class="setting-note">Apps that are open change after they are restarted. Apps and pages that bring their own fonts keep them, and so do documents.</p>' +
       heading('Terminal') +
       group(
         fontRow(TERMINAL, 'Terminal', 'Fonts with letters of the same width look best'),

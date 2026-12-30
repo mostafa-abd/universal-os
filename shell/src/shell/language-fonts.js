@@ -1,7 +1,8 @@
-/** Gives the page the fonts that were chosen for languages, see data/language-fonts.js. */
+/** Gives the page and all apps the fonts that were chosen for languages, see data/language-fonts.js. */
 import { onPrefChange, prefs } from '../core/prefs.js';
 import { call, system } from '../core/system.js';
-import { facesOf, familiesOf, scripts } from '../data/language-fonts.js';
+import { facesOf, familiesOf, forAllApps, scripts } from '../data/language-fonts.js';
+import { notify } from './notifications.js';
 
 let shown = [];
 let turn = 0;
@@ -40,8 +41,19 @@ export async function showLanguageFonts() {
   else style.removeProperty('--own-fonts');
 }
 
+const sendToApps = () =>
+  call('fonts.everywhere', ...forAllApps(prefs.fontsEverywhere ? prefs.languageFonts : {}));
+
 export function initLanguageFonts() {
   if (!system) return;
+  // An app can be new since the last time.
+  sendToApps().catch(() => {});
   if (Object.keys(prefs.languageFonts).length) showLanguageFonts();
-  onPrefChange((key) => key === 'languageFonts' && showLanguageFonts());
+  onPrefChange((key) => {
+    if (key === 'languageFonts') showLanguageFonts();
+    if (key === 'languageFonts' || key === 'fontsEverywhere')
+      sendToApps().catch(({ message }) =>
+        notify('settings', 'Other apps keep their fonts', message),
+      );
+  });
 }

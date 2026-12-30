@@ -74,6 +74,7 @@ mod extras;
 mod family;
 mod files;
 mod fit;
+mod font_choice;
 mod font_look;
 mod fonts;
 mod frames;
