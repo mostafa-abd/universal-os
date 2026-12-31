@@ -13,6 +13,7 @@ const DAY = 86400;
 
 /** What is said when a program stopped by itself. */
 const stopped = {
+  computer: 'The computer stopped without being shut down',
   desktop: 'The desktop stopped unexpectedly',
   lock: 'The screen lock stopped unexpectedly',
   overlay: 'The notifications on the screen stopped unexpectedly',

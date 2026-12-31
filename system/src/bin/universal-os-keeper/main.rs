@@ -14,8 +14,8 @@
 //! { "ask": "wake", "seconds" }              wakes the computer from sleep in so many seconds
 //! { "ask": "updates" }                      what is known about updates and older versions
 //! { "ask": "update" }                       starts one now
-//! { "ask": "trouble" }                      which services stopped by themselves, see trouble.rs
-//! { "ask": "trouble-log", "unit", "until" } what one of them wrote last
+//! { "ask": "trouble" }                      which services stopped by themselves, or the whole computer, see trouble.rs
+//! { "ask": "trouble-log", "unit", "until" } what one of them wrote last, or the kernel for "computer"
 //! { "ask": "base" }                         whether the next big Debian is ready, see base.rs
 //! { "ask": "base-load" }                    checks this computer and downloads it
 //! { "ask": "base-start" }                   the next start of the computer upgrades

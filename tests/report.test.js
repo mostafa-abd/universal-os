@@ -22,6 +22,7 @@ test('the title says what stopped, or what the person wrote first', () => {
     titleOf('universal-os-keeper.service', ''),
     'universal-os-keeper.service stopped unexpectedly',
   );
+  assert.equal(titleOf('computer', ''), 'The computer stopped without being shut down');
   assert.equal(titleOf('', '\nNo sound\nsince today'), 'No sound');
   assert.equal(titleOf('', '  '), 'A problem');
   assert.equal(titleOf('', 'a'.repeat(200)).length, 80);

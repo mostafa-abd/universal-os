@@ -10,9 +10,9 @@ use std::fs;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 /// The programs of the desktop, which leave notes, see crash.rs.
-const PROGRAMS: [(&str, &str); 6] = [
+const PROGRAMS: [(&str, &str); 7] = [
     ("desktop", "The desktop"), ("lock", "The screen lock"), ("overlay", "The notifications on the screen"),
-    ("mail", "umails"), ("phone", "Phone"), ("player", "Player"),
+    ("mail", "umails"), ("phone", "Phone"), ("player", "Player"), (trouble::COMPUTER, "The computer"),
 ];
 const DAYS: u32 = 14;
 const LINES: usize = 40;
@@ -59,7 +59,7 @@ pub fn make(program: &str, time: u64) -> Answer<Value> {
     }
     let note = found().into_iter().find(|note| note["program"] == program && note["time"] == time);
     let until = (!program.is_empty()).then_some(time);
-    let log = if trouble::is_unit(program) {
+    let log = if trouble::is_unit(program) || program == trouble::COMPUTER {
         let lines = if owner::is_installed() { owner::trouble_log(program, until) } else { trouble::lines(program, until) };
         lines.ok().and_then(|text| text.as_str().map(str::to_owned)).unwrap_or_default()
     } else {

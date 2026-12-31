@@ -82,6 +82,20 @@ if [ -z "$newest" ]; then
   exit 1
 fi
 
+# The graphics of 2011 (Sandy Bridge, HD 2000 and 3000) are known to freeze the whole computer when the
+# chipset translates what they read and write (IOMMU). Debian means to leave Intel graphics out of
+# that, but on a Latitude E6520 its kernel does not. All other devices stay behind it.
+freezes=''
+graphics=/sys/bus/pci/devices/0000:00:02.0
+if [ -r "$graphics/vendor" ] && [ "$(cat "$graphics/vendor")" = 0x8086 ]; then
+  case "$(cat "$graphics/device")" in
+    0x0102 | 0x0106 | 0x010a | 0x0112 | 0x0116 | 0x0122 | 0x0126) freezes=' intel_iommu=igfx_off' ;;
+  esac
+fi
+# Somebody may have chosen otherwise in /etc/default/grub.
+case " $GRUB_CMDLINE_LINUX_DEFAULT" in *' intel_iommu='*) freezes='' ;; esac
+GRUB_CMDLINE_LINUX_DEFAULT="$GRUB_CMDLINE_LINUX_DEFAULT$freezes"
+
 class=universal-os
 entry 'Universal OS' universal-os "vmlinuz-$newest" "initrd.img-$newest" @ "$GRUB_CMDLINE_LINUX_DEFAULT"
 
@@ -99,7 +113,7 @@ class=rest
 echo "submenu 'More Options' --class more --id more {"
 echo 'if [ -n "$uos_look" ]; then set theme=$uos_look/more.txt; fi'
 entry 'Universal OS with safe graphics' universal-os-safe "vmlinuz-$newest" "initrd.img-$newest" @ \
-  'quiet loglevel=3 universal-os.safe'
+  "quiet loglevel=3 universal-os.safe$freezes"
 
 # The versions from before each update. The keeper writes this list: a name and a kernel per line.
 # It also keeps the start files of each version, because an update can replace them.
