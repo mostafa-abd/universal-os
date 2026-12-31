@@ -103,7 +103,7 @@ test('the bridge takes every look, and Brave starts with it', () => {
     if (page) assert.ok(page.contrast >= 50 && page.contrast <= 150 && page.saturation <= 200);
   }
   const start = read('image/config/includes.chroot/usr/libexec/universal-os/browser');
-  assert.match(start, /--load-extension=\$HOME\/\.local\/share\/universal-os\/picture"/);
+  assert.match(start, /with="\$with,\$HOME\/\.local\/share\/universal-os\/picture"/);
   assert.match(read('system/src/picture_look.rs'), /\.local\/share\/universal-os\/picture"/);
   // Both sides of Player use the same file.
   assert.match(read('system/src/picture_look.rs'), /"theme\.json"/);

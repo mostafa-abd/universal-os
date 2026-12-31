@@ -2,15 +2,22 @@
 //! link to a mail address. Our entries in /usr/share/applications start "bridge --open", and that
 //! passes it on to the running bridge. Every program of the user can write to this socket, so
 //! everything is checked here, and nothing is ever run because of it.
+//!
+//! Web apps give links to pages in the same way. The extension in /usr/share/universal-os/links asks
+//! Brave to start the bridge for each one:
+//! https://developer.chrome.com/docs/extensions/develop/concepts/native-messaging
 
+use crate::apps;
 use crate::defaults::own_app;
 use crate::entries::good_app;
+use crate::family;
 use crate::files::page_path;
 use crate::owner;
 use crate::run::Answer;
 use crate::session::folder;
 use serde_json::{json, Value};
 use std::fs;
+use std::io::{self, Read, Write};
 use std::os::unix::net::UnixDatagram;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -23,6 +30,9 @@ const MOST: usize = 20;
 const LARGEST: usize = 64 * 1024;
 /// More pixels than any display has.
 const LARGEST_WINDOW: u64 = 16_000;
+/// Brave starts the bridge with the address of the extension that asks. The name comes from the
+/// place of its folder, and Brave itself lets no other one through.
+pub const EXTENSION: &str = "chrome-extension://agjjpdpelhcbaeiolnnpdafipfpogbbf/";
 
 fn socket() -> PathBuf {
     folder().join("open")
@@ -75,8 +85,32 @@ pub fn send(args: &[String]) -> Answer<()> {
     let more = items.len() > MOST;
     let items: Vec<String> = items.iter().take(MOST).map(|argument| item(argument)).collect();
     let text = json!({ "app": app, "start": way == "--open-app", "at": at, "items": items, "more": more }).to_string();
-    let send = |socket: UnixDatagram| socket.send_to(text.as_bytes(), self::socket());
-    UnixDatagram::unbound().and_then(send).map(drop).map_err(|error| error.to_string())
+    hand_over(&text).map_err(|error| error.to_string())
+}
+
+fn hand_over(text: &str) -> io::Result<()> {
+    UnixDatagram::unbound()?.send_to(text.as_bytes(), socket()).map(drop)
+}
+
+/// One message of an extension: its size in four bytes, and then JSON.
+fn message(mut from: impl Read) -> Option<Value> {
+    let mut size = [0; 4];
+    from.read_exact(&mut size).ok()?;
+    let size = u32::from_ne_bytes(size) as usize;
+    let mut bytes = vec![0; Some(size).filter(|size| *size <= LARGEST)?];
+    from.read_exact(&mut bytes).ok()?;
+    serde_json::from_slice(&bytes).ok()
+}
+
+/// Takes a link from a web app, and says whether the desktop has it. If not, Brave opens it.
+pub fn pass_link() -> io::Result<()> {
+    let link = message(io::stdin().lock()).and_then(|said| said["link"].as_str().map(str::to_owned));
+    let opened = link.is_some_and(|link| hand_over(&json!({ "page": link }).to_string()).is_ok());
+    let answer = json!({ "opened": opened }).to_string();
+    let mut out = io::stdout().lock();
+    out.write_all(&(answer.len() as u32).to_ne_bytes())?;
+    out.write_all(answer.as_bytes())?;
+    out.flush()
 }
 
 /* ---------- The running bridge ---------- */
@@ -124,6 +158,17 @@ fn read(text: &str, page_path: impl Fn(&Path) -> Option<String>, own_app: impl F
     Ok(answer)
 }
 
+/// The page of the web that a web app gives.
+fn page_in(text: &str) -> Option<String> {
+    serde_json::from_str::<Value>(text).ok()?["page"].as_str().map(str::to_owned)
+}
+
+/// The address is checked there, and the rules of a family count as for every other page.
+fn open_page(url: &str) -> Answer<()> {
+    family::pass("web.open", &[url.into()])?;
+    apps::open_page(url).map(drop)
+}
+
 /// Tells about everything that other programs hand over. While the screen is locked it waits.
 pub fn listen(tell: impl Fn(Value)) -> std::io::Result<()> {
     let _ = fs::remove_file(socket());
@@ -133,8 +178,12 @@ pub fn listen(tell: impl Fn(Value)) -> std::io::Result<()> {
         let size = door.recv(&mut bytes)?;
         let Ok(text) = std::str::from_utf8(&bytes[..size]) else { continue };
         owner::wait_until_open();
-        match read(text, page_path, own_app) {
-            Ok(value) => tell(value),
+        let answer = match page_in(text) {
+            Some(url) => open_page(&url).map(|()| None),
+            None => read(text, page_path, own_app).map(Some),
+        };
+        match answer {
+            Ok(value) => value.into_iter().for_each(&tell),
             Err(reason) => tell(json!({ "problem": reason })),
         }
         // A program that asks without an end does not keep the page busy.
@@ -172,6 +221,20 @@ mod tests {
             assert!(asked(bad.clone()).is_err(), "{bad}");
         }
         assert!(read("no json", |_| None, |_| None).is_err());
+    }
+
+    #[test]
+    fn a_web_app_gives_a_link() {
+        let sent = |text: &str| [&(text.len() as u32).to_ne_bytes()[..], text.as_bytes()].concat();
+        assert_eq!(message(&sent(r#"{"link":"https://a.example/?b=1"}"#)[..]).unwrap()["link"], "https://a.example/?b=1");
+        assert_eq!(message(&sent("no json")[..]), None);
+        assert_eq!(message(&sent(r#"{"link":"https://a.example/"}"#)[..12]), None, "it ends too early");
+        assert_eq!(message(&(LARGEST as u32 + 1).to_ne_bytes()[..]), None);
+        assert_eq!(page_in(r#"{"page":"https://a.example/"}"#).as_deref(), Some("https://a.example/"));
+        assert_eq!(page_in(r#"{"items":["mailto:a@b.example"]}"#), None);
+        for bad in ["file:///etc/passwd", "javascript:alert(1)", "https://a.example/ --b", "--help", ""] {
+            assert!(open_page(bad).is_err(), "{bad}");
+        }
     }
 
     #[test]

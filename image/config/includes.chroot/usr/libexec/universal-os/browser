@@ -26,10 +26,13 @@ if [ -n "$off" ]; then
   set -- "--disable-features=$off" "$@"
 fi
 
+# Links that leave a web app open in the browser of System Settings. See system/src/handover.rs.
+with=/usr/share/universal-os/links
 # The picture theme of System Settings. See system/src/picture_look.rs.
 if [ -e "$HOME/.local/share/universal-os/picture/manifest.json" ]; then
-  set -- "--load-extension=$HOME/.local/share/universal-os/picture" "$@"
+  with="$with,$HOME/.local/share/universal-os/picture"
 fi
+set -- "--load-extension=$with" "$@"
 
 # What the start script of Brave tells it about itself. That script also stays in memory.
 export CHROME_WRAPPER="$0" CHROME_DESKTOP=brave-browser.desktop

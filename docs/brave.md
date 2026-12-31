@@ -56,6 +56,15 @@ The Brave of the user also keeps about 60 MB of lists and parts that it loads it
 
 Links in other apps open through `/usr/local/share/applications/brave-browser.desktop`, which takes the place of the entry of the package. With the entry of the package, a link could open in the profile of the web app that was used last.
 
+## Links in web apps
+
+A link in a web app that wants a new tab would open a normal window of Brave with the profile of that web app, whatever browser System Settings names. So the start script also loads a small extension from `/usr/share/universal-os/links`. In a web app it takes such a press, and Brave starts the bridge for it ([native messaging](https://developer.chrome.com/docs/extensions/develop/concepts/native-messaging), `/etc/opt/chrome/native-messaging-hosts/org.universal_os.links.json`). The bridge that runs opens the link as any other page: in the chosen browser, or in the profile of the user, and with the rules of a family (`system/src/handover.rs`).
+
+- These stay in the web app: pages of the same address, links without a new tab, downloads, links with `rel="opener"`, and windows that the page opens with `window.open`, because a sign-in answers the page that opened it.
+- Windows with tabs are left alone. The extension is there in every window, because all profiles share one Brave.
+- If the bridge does not answer, Brave opens the link as before.
+- Brave names an extension after the place of its folder, and only this name may start the bridge. `tests/web-app-links.test.js` compares the places that have it. Brave 1.101 looks for that file in the folder of Chrome, `/etc/opt/chrome`, and has none of its own in `/etc`.
+
 `system/src/engine.rs` prepares the folder when the desktop starts. If there is a folder of the Chromium from before and none of Brave, it becomes the folder of Brave, with bookmarks, history and all sign-ins. If both exist, the old one stays where it is.
 
 ## The name and the icon

@@ -15,6 +15,11 @@ export default [
     files: ['system/src/moving/put/*.js'],
     languageOptions: { globals: { ...globals.browser, chrome: 'readonly' } },
   },
+  // The extension that hands links of web apps to the desktop.
+  {
+    files: ['image/config/includes.chroot/usr/share/universal-os/links/*.js'],
+    languageOptions: { globals: { ...globals.browser, chrome: 'readonly' } },
+  },
   // The helpers of image/test-desktop.py stand in front of it.
   {
     files: ['image/robot.js'],

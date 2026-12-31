@@ -17,6 +17,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- A link in a web app such as WhatsApp opens in the browser that System Settings names. Before, it opened in a second window of Brave.
 - An app keeps its windows when it does not answer for a while, for example because the memory is full. Before, its connection to the screen could be cut after some hundred moves of the pointer.
 - All parts of an app are in its own group from the start, so the resource saver and the guard of the memory see everything that it uses. Before, parts of a large app could be counted as the desktop.
 - No old piece of another app, or of another tab, lies over the app in front when the pointer goes to the Dock or a menu opens around the time of a message.

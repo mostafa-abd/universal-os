@@ -1,0 +1,7 @@
+{
+  "name": "org.universal_os.links",
+  "description": "Opens links of web apps in the browser that System Settings names",
+  "path": "/usr/libexec/universal-os/bridge",
+  "type": "stdio",
+  "allowed_origins": ["chrome-extension://agjjpdpelhcbaeiolnnpdafipfpogbbf/"]
+}

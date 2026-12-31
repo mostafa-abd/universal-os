@@ -1,0 +1,11 @@
+{
+  "manifest_version": 3,
+  "name": "Universal OS Links",
+  "version": "1.0",
+  "description": "Links that leave a web app open in the browser that System Settings names",
+  "permissions": ["nativeMessaging"],
+  "background": { "service_worker": "worker.js" },
+  "content_scripts": [
+    { "matches": ["http://*/*", "https://*/*"], "js": ["links.js"], "run_at": "document_start" }
+  ]
+}

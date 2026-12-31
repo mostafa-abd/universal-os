@@ -1038,6 +1038,9 @@ fn main() {
     if std::env::args().nth(1).is_some_and(|arg| arg.starts_with("--open")) {
         exit(handover::send(&std::env::args().skip(1).collect::<Vec<_>>()).is_err().into());
     }
+    if std::env::args().nth(1).as_deref() == Some(handover::EXTENSION) {
+        exit(handover::pass_link().is_err().into());
+    }
     if std::env::args().nth(1).as_deref() == Some("--reader") {
         return reader::main();
     }
