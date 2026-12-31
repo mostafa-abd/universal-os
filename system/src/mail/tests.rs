@@ -64,6 +64,9 @@ pub struct State {
     renumbered: u32,
     /// So long takes every search.
     slow_search: Duration,
+    /// How many connections were made, and up to which one they say nothing any more.
+    connections: usize,
+    lost: usize,
 }
 
 impl State {
@@ -158,7 +161,15 @@ fn imap(state: Shared, stream: TcpStream) {
     let mut stream = BufReader::new(Box::new(encrypt(stream)) as Box<dyn Talk>);
     say(&mut stream, "* OK hello\r\n");
     let mut open = String::new();
+    let number = {
+        let mut state = state.lock().unwrap();
+        state.connections += 1;
+        state.connections
+    };
     while let Some(line) = hear(&mut stream) {
+        if number <= state.lock().unwrap().lost {
+            return std::thread::sleep(Duration::from_secs(30));
+        }
         let (tag, command) = line.split_once(' ').unwrap_or((&line, ""));
         let words: Vec<&str> = command.split(' ').collect();
         let mut answer = String::new();
@@ -654,8 +665,29 @@ fn a_letter_opens_while_a_search_goes_on() {
     let start = Instant::now();
     let letter = lab.ask("mail.read", json!({ "box": "INBOX", "uid": 14, "validity": 7 })).unwrap();
     assert_eq!(letter["text"], "Text of letter 7");
+    assert_eq!((&letter["to"], &letter["cc"]), (&json!([]), &json!([])));
     assert!(start.elapsed() < Duration::from_millis(1500) && !search.is_finished(), "{:?}", start.elapsed());
     search.join().unwrap();
+}
+
+#[test]
+fn a_connection_that_was_lost_in_silence_costs_a_moment() {
+    let lab = lab("MOVE UIDPLUS");
+    lab.service.answer("mail.add", &lab.account(PASSWORD)).unwrap();
+    let read = |uid: u32| lab.ask("mail.read", json!({ "box": "INBOX", "uid": uid, "validity": 7 })).unwrap();
+    assert_eq!(read(14)["text"], "Text of letter 7");
+    let lose = || {
+        let mut state = lab.state.lock().unwrap();
+        state.lost = state.connections;
+    };
+    lose();
+    let start = Instant::now();
+    assert_eq!(read(16)["text"], "Text of letter 8");
+    lose();
+    lab.ask("mail.mark", json!({ "box": "INBOX", "uid": 16, "validity": 7, "mark": "flagged", "on": true })).unwrap();
+    assert!(start.elapsed() < Duration::from_secs(15), "{:?}", start.elapsed());
+    let mut state = lab.state.lock().unwrap();
+    assert!(state.place("INBOX").iter().any(|kept| kept.uid == 16 && kept.marks.contains(&"\\Flagged".into())));
 }
 
 #[test]

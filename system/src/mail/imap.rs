@@ -13,6 +13,8 @@ const LONGEST_LINE: usize = 4 << 20;
 /// Enough for the largest attachment that Mail saves, as it is sent.
 pub const LARGEST_ANSWER: usize = 72 << 20;
 const MOST_LINES: usize = 20_000;
+/// A connection that worked before is lost when it says nothing for so long.
+const SOON: Duration = Duration::from_secs(4);
 const DEEPEST: usize = 40;
 const MOST_PARTS: usize = 200;
 const MOST_BOXES: usize = 500;
@@ -160,6 +162,8 @@ pub struct Imap {
     can: Vec<String>,
     last: u32,
     selected: Option<Selected>,
+    /// It was used before, and nothing says yet that it still works.
+    doubted: bool,
 }
 
 #[derive(Clone, Default)]
@@ -173,7 +177,7 @@ pub struct Selected {
 impl Imap {
     pub fn open(account: &Account) -> Answer<Imap> {
         let Server { user, .. } = &account.imap;
-        let mut line = Imap { wire: Wire::open(&account.imap)?, can: Vec::new(), last: 0, selected: None };
+        let mut line = Imap { wire: Wire::open(&account.imap)?, can: Vec::new(), last: 0, selected: None, doubted: false };
         let mut hello = Vec::new();
         line.wire.line(&mut hello, LONGEST_LINE)?;
         if !hello.starts_with(b"* OK") && !hello.starts_with(b"* PREAUTH") {
@@ -209,10 +213,21 @@ impl Imap {
     /// Whether a connection that was not used for a while still works. A lost one is often silent,
     /// so this does not wait as long as other commands.
     pub fn answers_soon(&mut self) -> bool {
-        self.wire.set_patience(Duration::from_secs(5));
+        self.wire.set_patience(SOON);
         let answers = self.run("NOOP").is_ok();
         self.wire.set_patience(PATIENCE);
         answers
+    }
+
+    /// The next answer has to come as soon as that too. After it, the server has its usual time again.
+    pub fn doubt(&mut self) {
+        self.doubted = true;
+        self.wire.set_patience(SOON);
+    }
+
+    /// Whether no answer came since then.
+    pub fn is_doubted(&self) -> bool {
+        self.doubted
     }
 
     /// The next `enter` asks the server again.
@@ -260,6 +275,13 @@ impl Imap {
         let (mut answers, mut size) = (Vec::new(), 0);
         loop {
             let answer = self.answer()?;
+            if answer.get(..5).is_some_and(|word| word.eq_ignore_ascii_case(b"* BYE")) {
+                self.wire.alive = false;
+                return Err(format!("The mail server closed the connection: {}", said(&answer[5..])));
+            }
+            if std::mem::take(&mut self.doubted) {
+                self.wire.set_patience(PATIENCE);
+            }
             if let Some(result) = answer.strip_prefix(tag.as_bytes()) {
                 if result.get(..2).is_some_and(|word| word.eq_ignore_ascii_case(b"OK")) {
                     return Ok(answers);
@@ -271,10 +293,6 @@ impl Imap {
                 self.wire.send(data.next().copied().unwrap_or_default())?;
                 self.wire.send(b"\r\n")?;
                 continue;
-            }
-            if answer.get(..5).is_some_and(|word| word.eq_ignore_ascii_case(b"* BYE")) {
-                self.wire.alive = false;
-                return Err(format!("The mail server closed the connection: {}", said(&answer[5..])));
             }
             size += answer.len();
             if size > LARGEST_ANSWER || answers.len() >= MOST_LINES {

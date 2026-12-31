@@ -32,8 +32,8 @@ const MINUTE: Duration = Duration::from_secs(60);
 
 type Out = Arc<dyn Fn(Value) + Send + Sync>;
 
-/// A connection, and when it was used last.
-type Line = Mutex<Option<(Imap, Instant)>>;
+/// A connection that waits for the next request.
+type Line = Mutex<Option<Imap>>;
 
 /// One account at work.
 struct Post {
@@ -52,46 +52,61 @@ impl Post {
     /// Does something on the connection of this account, which is opened again when it was lost.
     fn with<T>(&self, work: impl FnOnce(&mut Imap) -> Answer<T>) -> Answer<T> {
         let mut line = self.line.lock().unwrap();
-        let open = self.opened(&mut line)?;
+        let there = line.take().and_then(|mut open| open.answers_soon().then_some(open));
+        let open = there.map_or_else(|| Imap::open(&self.account), Ok)?;
         finish(&mut line, open, work)
     }
 
-    /// The same for what somebody waits for: it does not queue behind lists and searches.
-    fn with_free<T>(&self, work: impl FnOnce(&mut Imap) -> Answer<T>) -> Answer<T> {
-        if let Ok(mut line) = self.line.try_lock() {
-            let open = self.opened(&mut line)?;
-            return finish(&mut line, open, work);
-        }
-        let mut second = self.second.lock().unwrap();
-        match self.opened(&mut second) {
-            Ok(mut open) => {
-                // What the other connection changed is not known here.
-                open.forget_selected();
-                finish(&mut second, open, work)
-            }
-            // Some servers allow only a few connections.
-            Err(_) => {
-                drop(second);
-                self.with(work)
-            }
-        }
+    /// The same for questions, which change nothing and can be asked again. That saves the time to look
+    /// first whether the connection was lost.
+    fn asks<T>(&self, work: impl Fn(&mut Imap) -> Answer<T>) -> Answer<T> {
+        self.ask_on(&mut self.line.lock().unwrap(), work)
     }
 
-    /// Takes the connection that is there, if it still answers, or opens a new one.
-    fn opened(&self, line: &mut Option<(Imap, Instant)>) -> Answer<Imap> {
-        let still_there = line.take().and_then(|(mut line, used)| {
-            let fresh = used.elapsed() < MINUTE / 2 || line.answers_soon();
-            fresh.then_some(line)
-        });
-        still_there.map_or_else(|| Imap::open(&self.account), Ok)
+    /// The same for what somebody waits for: it does not queue behind lists and searches.
+    fn asks_now<T>(&self, work: impl Fn(&mut Imap) -> Answer<T>) -> Answer<T> {
+        if let Ok(mut line) = self.line.try_lock() {
+            return self.ask_on(&mut line, work);
+        }
+        let mut second = self.second.lock().unwrap();
+        if second.is_none() {
+            // Some servers allow only a few connections.
+            let Ok(open) = Imap::open(&self.account) else {
+                drop(second);
+                return self.asks(work);
+            };
+            *second = Some(open);
+        }
+        if let Some(open) = second.as_mut() {
+            // What the other connection changed is not known here.
+            open.forget_selected();
+        }
+        self.ask_on(&mut second, work)
+    }
+
+    /// A connection can be lost without a word, for example when the computer goes to another network.
+    /// So one that was there before has to answer soon, and otherwise a new one is asked the same.
+    fn ask_on<T>(&self, line: &mut Option<Imap>, work: impl Fn(&mut Imap) -> Answer<T>) -> Answer<T> {
+        if let Some(mut open) = line.take() {
+            open.doubt();
+            let result = work(&mut open);
+            if open.is_alive() {
+                *line = Some(open);
+                return result;
+            }
+            if !open.is_doubted() {
+                return result;
+            }
+        }
+        finish(line, Imap::open(&self.account)?, work)
     }
 }
 
 /// Does the work, and keeps the connection for the next one if it is still good.
-fn finish<T>(line: &mut Option<(Imap, Instant)>, mut open: Imap, work: impl FnOnce(&mut Imap) -> Answer<T>) -> Answer<T> {
+fn finish<T>(line: &mut Option<Imap>, mut open: Imap, work: impl FnOnce(&mut Imap) -> Answer<T>) -> Answer<T> {
     let result = work(&mut open);
     if open.is_alive() {
-        *line = Some((open, Instant::now()));
+        *line = Some(open);
     }
     result
 }
@@ -168,7 +183,7 @@ impl Service {
         let post = self.posts.lock().unwrap().iter().find(|post| post.account.address == id).cloned().ok_or("Unknown account")?;
         let place = about["box"].as_str().unwrap_or_default();
         match ask {
-            "mail.boxes" => post.with(boxes),
+            "mail.boxes" => post.asks(boxes),
             "mail.list" => list(&post, place, about),
             "mail.read" => read(&post, place, about),
             "mail.mark" => {
@@ -421,7 +436,7 @@ fn day_of(day: &str) -> Option<String> {
 /// `flagged` only the letters that the server finds.
 fn list(post: &Post, place: &str, about: &Value) -> Answer<Value> {
     let before = about["before"].as_u64().and_then(|uid| u32::try_from(uid).ok());
-    post.with(|line| {
+    post.asks(|line| {
         let selected = line.select(place)?;
         if before.is_some() && !is_valid(&selected, about) {
             return Err(RENUMBERED.into());
@@ -463,7 +478,7 @@ fn quoted_id(id: &Value) -> Answer<String> {
 /// All letters of one conversation, oldest first, from every mailbox where such letters lie. `about` is
 /// { root, thread, box }: the name of the first letter, or the number that Gmail gave to all of them.
 fn thread(post: &Post, about: &Value) -> Answer<Value> {
-    post.with(|line| {
+    post.asks(|line| {
         let boxes = line.boxes()?;
         let named = |role: &str| boxes.iter().find(|place| place.role == Some(role)).map(|place| place.name.clone());
         let number = about["thread"].as_str().filter(|number| !number.is_empty() && number.bytes().all(|letter| letter.is_ascii_digit()));
@@ -538,7 +553,7 @@ fn back(post: &Post, about: &Value) -> Answer<Value> {
 /// A letter as it came, for people who want to know where it is from.
 fn source(post: &Post, place: &str, about: &Value) -> Answer<Value> {
     let uid = uid_of(about)?;
-    post.with(|line| {
+    post.asks(|line| {
         enter(line, place, about)?;
         let mut found = None;
         line.read(&uid.to_string(), &format!("UID BODY.PEEK[]<0.{LONGEST_SOURCE}>"), &mut |message| {
@@ -552,7 +567,7 @@ fn source(post: &Post, place: &str, about: &Value) -> Answer<Value> {
 
 fn read(post: &Post, place: &str, about: &Value) -> Answer<Value> {
     let uid = uid_of(about)?;
-    post.with_free(|line| {
+    post.asks_now(|line| {
         enter(line, place, about)?;
         let mut found = None;
         line.read(&uid.to_string(), "UID FLAGS BODYSTRUCTURE BODY.PEEK[HEADER]<0.65536>", &mut |message| {
@@ -608,7 +623,7 @@ fn file_size(part: &Part) -> u64 {
 /// `about` is { box, uid, validity, part }.
 fn attached(post: &Post, about: &Value, largest: u32) -> Answer<(Part, Vec<u8>)> {
     let (uid, path) = (uid_of(about)?, about["part"].as_str().unwrap_or_default());
-    post.with(|line| {
+    post.asks(|line| {
         enter(line, about["box"].as_str().unwrap_or_default(), about)?;
         let mut parts = Vec::new();
         line.read(&uid.to_string(), "UID BODYSTRUCTURE", &mut |message| parts = message.parts())?;

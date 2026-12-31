@@ -2,6 +2,48 @@
 .mail-warning {
   color: var(--warn);
 }
+.mail .sidebar .mail-account {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: auto;
+  margin: 0 10px 8px;
+  padding: 6px 8px;
+  border-radius: 12px;
+  background: light-dark(#ffffff80, #ffffff17);
+  text-align: start;
+}
+.mail-account .avatar.avatar {
+  --hue: 210;
+  flex-basis: 28px;
+  width: 28px;
+  height: 28px;
+  font-size: 11px;
+}
+.mail-account .avatar .symbol {
+  width: 15px;
+}
+.mail-account > span:not(.avatar) {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.mail-account :is(b, small) {
+  overflow: hidden;
+  text-align: start;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mail-account small {
+  color: var(--text-soft);
+  font-size: 11px;
+}
+.mail-account > .symbol {
+  flex: none;
+  width: 11px;
+  color: var(--text-soft);
+  rotate: 90deg;
+}
 .mail-row :is(b, em) {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -345,6 +387,9 @@
   color: inherit;
   font-weight: 500;
   font-size: 11px;
+}
+.mail .mail-row mark.account {
+  background: hsl(var(--hue) 42% 50% / 0.24);
 }
 .mail .middle {
   position: relative;

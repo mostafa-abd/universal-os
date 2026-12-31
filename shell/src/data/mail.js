@@ -108,6 +108,14 @@ export function initialsOf(name) {
 export const hueOf = (text) =>
   [...text.toLowerCase()].reduce((sum, letter) => (sum * 31 + letter.codePointAt(0)) % 360, 7);
 
+/** What tells an account from the others: "sam" of sam@example.com, or all of it when two are called so. */
+export function shortAddress(address, all) {
+  const name = (one) => one.split('@')[0];
+  return all.some((one) => one !== address && name(one) === name(address))
+    ? address
+    : name(address);
+}
+
 /** 9:30 AM, Yesterday, Dec 3 or 12/03/2025. A letter without a date shows none. */
 export function shortTime(time, now = new Date()) {
   if (time == null) return '';

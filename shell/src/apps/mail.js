@@ -23,6 +23,7 @@ import {
   openingOfForward,
   picturesIn,
   roles,
+  shortAddress,
   shortTime,
   sortBoxes,
   splitLinks,
@@ -244,15 +245,21 @@ function begin() {
 }
 
 async function loadBoxes(account) {
+  const wasKnown = Boolean(boxFor(account, 'inbox'));
   try {
     shared.boxes[account] = sortBoxes(await ask('boxes', { account }));
     delete shared.problems[account];
   } catch ({ message }) {
     shared.problems[account] = message;
   }
+  const { place } = state;
   begin();
   countUnread();
   draw();
+  if (wasKnown || !boxFor(account, 'inbox')) return;
+  // The lists of all accounts were made without this one.
+  for (const tab of allTabs()) if (isUnified(tab.place)) tab.isOld = true;
+  if (place === state.place && isUnified(place)) reload();
 }
 
 const placed = (place) => ({
@@ -508,10 +515,9 @@ const takes = ({ account, box, flagged, category, uid, validity }) =>
 /* ---------- Changing ---------- */
 
 function countUnread() {
-  const unread = accounts().map(({ id }) => boxFor(id, 'inbox')?.unread ?? 0);
   setBadge(
     'mail',
-    unread.reduce((sum, count) => sum + count, 0),
+    accounts().reduce((sum, { id }) => sum + unreadOf(id), 0),
   );
 }
 
@@ -888,12 +894,57 @@ const isShown = (account, box, flagged = false, category = undefined) =>
   Boolean(state.place.flagged) === flagged &&
   state.place.category === category;
 
+/** The one account that is shown, or undefined for the lists of all of them. */
+const shownAccount = () =>
+  accounts().length === 1
+    ? accounts()[0]
+    : accounts().find(({ id }) => id === state.place?.account);
+const unreadOf = (id) => boxFor(id, 'inbox')?.unread ?? 0;
+
+/** Says at the top of the sidebar whose letters these are, and opens the way to the others. */
+function accountSwitch() {
+  const one = shownAccount();
+  const [name, host] = one ? one.address.split(/(?=@[^@]*$)/) : [t('All Accounts'), ''];
+  const about = one ? host : `${accounts().length} accounts`;
+  const face = one
+    ? avatar(esc(initialsOf(one.address.split('@')[0])), hueOf(one.address))
+    : `<span class="avatar" aria-hidden="true">${symbol('inbox', 2)}</span>`;
+  return `<button class="mail-account" ${on('mail:accounts')} aria-haspopup="menu" title="${one ? esc(one.address) : 'Switch account'}">${face}<span><b translate="no" dir="auto">${esc(name)}</b><small ${one ? 'translate="no" dir="ltr"' : ''}>${esc(about ?? '')}</small></span>${symbol('chevron', 2.4)}</button>`;
+}
+
+/** The accounts as rows of a menu, with the number of letters that nobody has read. */
+function accountItems() {
+  const shown = shownAccount()?.id;
+  const count = (unread) => (unread ? ` <small>${unread}</small>` : '');
+  const all = accounts().reduce((sum, { id }) => sum + unreadOf(id), 0);
+  return (
+    (accounts().length > 1
+      ? item(`${t('All Accounts')}${count(all)}`, 'mail:account', ALL.account, {
+          checked: !shown,
+        }) + line
+      : '') +
+    accounts()
+      .map(({ id, address }) =>
+        item(`${esc(address)}${count(unreadOf(id))}`, 'mail:account', id, {
+          ...{ checked: id === shown, isOwn: true },
+        }),
+      )
+      .join('')
+  );
+}
+
+/** Goes to the inbox of an account. One that did not connect yet says there why. */
+const showAccount = (id) =>
+  show(
+    id === ALL.account ? { ...ALL } : { account: id, box: boxFor(id, 'inbox')?.name ?? 'INBOX' },
+  );
+
 /** The lists that belong to no single account. */
-function commonGroup() {
+function commonGroup(title = '') {
   const entry = (name, icon, place, more) => ({
     ...{ action: 'mail:box', value: placeValue(place), name, icon: symbol(icon), ...more },
   });
-  const unread = accounts().reduce((sum, { id }) => sum + (boxFor(id, 'inbox')?.unread ?? 0), 0);
+  const unread = accounts().reduce((sum, { id }) => sum + unreadOf(id), 0);
   const waiting = later.scheduled().length;
   const entries = [
     ...(accounts().length > 1
@@ -921,7 +972,7 @@ function commonGroup() {
         ]
       : []),
   ];
-  return entries.length ? navGroup('', entries) : '';
+  return entries.length ? navGroup(title, entries) : '';
 }
 
 function accountGroup({ id, address }) {
@@ -952,8 +1003,19 @@ function accountGroup({ id, address }) {
   const problem = shared.problems[id]
     ? `<button class="mail-warning" ${on('accounts:sign-in', id)} title="${esc(shared.problems[id])}">${symbol('info')}<span>Does not connect</span></button>`
     : '';
-  const title = accounts().length > 1 ? esc(address) : 'Mailboxes';
+  const title = shownAccount() ? 'Mailboxes' : esc(address);
   return navGroup(title, entries) + problem;
+}
+
+/** All mailboxes, or those of the account that is shown. Its own come first then. */
+function sidebar() {
+  const one = shownAccount();
+  const groups = !one
+    ? commonGroup() + accounts().map(accountGroup).join('')
+    : accounts().length === 1
+      ? commonGroup() + accountGroup(one)
+      : accountGroup(one) + commonGroup('All Accounts');
+  return accountSwitch() + sidebarNav(groups);
 }
 
 /** In Sent and Drafts it matters who gets a letter. */
@@ -965,13 +1027,23 @@ const personOf = (one) =>
 const chips = ({ labels = [] }) =>
   labels.map((name) => `<mark translate="no" dir="auto">${esc(name)}</mark>`).join('');
 
+/** In a list of all accounts, each letter says to which one it came. */
+const accountChip = ({ real }) => {
+  if (!real || shownAccount()) return '';
+  const all = accounts().map(({ address }) => address);
+  const { address } = accounts().find(({ id }) => id === real.account) ?? {};
+  return address
+    ? `<mark class="account" style="--hue:${hueOf(address)}" translate="no" title="${esc(address)}">${esc(shortAddress(address, all))}</mark>`
+    : '';
+};
+
 /** `one` can stand for a whole conversation, whose letters are in `all`. */
 const row = ({ all = [], ...one }) => {
   const uids = all.length ? all.map(({ uid }) => uid) : [one.uid];
   const isChosen = uids.every((uid) => state.chosen.includes(uid));
   const isOpen = !state.settings && uids.includes(state.uid);
   const marks = `${one.files ? symbol('attach', 2) : ''}${one.answered ? symbol('reply', 2) : ''}${one.flagged ? symbol('flag', 2) : ''}`;
-  return `<button class="mail-row ${isChosen ? 'chosen' : ''} ${one.read ? '' : 'is-new'}" data-key="${one.uid}" ${on('mail:open', one.uid)} ${isOpen ? 'aria-current="page"' : ''}><i class="${one.read ? '' : 'unread'}" ${on('mail:pick', one.uid)} title="Select">${symbol('check', 3)}</i><span><b dir="auto">${esc(personOf(one))}${uids.length > 1 ? ` <s>${uids.length}</s>` : ''}</b><time>${shortTime(one.time)}</time><em dir="auto">${esc(one.subject || t('No subject'))}</em>${marks ? `<u>${marks}</u>` : ''}<small dir="auto">${chips(one)}${esc(one.preview ?? '')}</small></span></button>`;
+  return `<button class="mail-row ${isChosen ? 'chosen' : ''} ${one.read ? '' : 'is-new'}" data-key="${one.uid}" ${on('mail:open', one.uid)} ${isOpen ? 'aria-current="page"' : ''}><i class="${one.read ? '' : 'unread'}" ${on('mail:pick', one.uid)} title="Select">${symbol('check', 3)}</i><span><b dir="auto">${esc(personOf(one))}${uids.length > 1 ? ` <s>${uids.length}</s>` : ''}</b><time>${shortTime(one.time)}</time><em dir="auto">${esc(one.subject || t('No subject'))}</em>${marks ? `<u>${marks}</u>` : ''}<small dir="auto">${accountChip(one)}${chips(one)}${esc(one.preview ?? '')}</small></span></button>`;
 };
 
 /** While letters are chosen, the buttons above the list are for all of them. */
@@ -1080,20 +1152,27 @@ const fileButton = ({ part, name, size, busy }) =>
 const folded = (one) =>
   `<button data-key="${one.uid}" ${on('mail:open', one.uid)}>${avatar(esc(initialsOf(nameOf(one.from))), hueOf(one.from.address || nameOf(one.from)))}<span><b dir="auto">${esc(nameOf(one.from))}</b><small dir="auto">${esc(one.preview ?? '')}</small></span><time>${shortTime(one.time)}</time></button>`;
 
+/** What stands under the names and the subject. */
+function letterText(letter, view) {
+  // Pictures that the formatted letter shows are no files for the reader.
+  const files = letter.files.filter(({ id }) => !(id && view.made?.wanted.includes(id)));
+  return `${state.invite ? inviteCard(state.invite) : ''}${listNote(letter)}${notes(letter, view)}${files.length ? `<div class="mail-files">${files.map(fileButton).join('')}</div>` : ''}${view.formatted ? '<div class="letter-frame"></div>' : `<p dir="auto">${textWithLinks(letter.text)}</p>`}`;
+}
+
 /** `view` is empty for the picture of a tab, which shows the text. */
 function letterBody(view = state.view.made ? state.view : {}) {
   const { letter, letterProblem, uid } = state;
   if (letterProblem)
     return `<div class="mail-note problem"><p>${esc(letterProblem)}</p><button class="text-button" ${on('mail:open', uid)}>Try Again</button></div>`;
-  if (!letter)
+  // Its row in the list already says most of what stands above the text.
+  const known = letter ?? (uid == null ? null : rowOf(uid));
+  if (!known)
     return `<p class="empty">${state.chosen.length ? `${state.chosen.length} messages selected` : uid == null ? 'No message selected' : 'Loading…'}</p>`;
-  const { from, to, cc, subject, time, text } = letter;
+  const { from, to, cc, subject, time } = known;
   const people = (label, list) =>
-    list.length
+    list?.length
       ? `<small dir="auto" title="${esc(list.map(({ address }) => address).join(', '))}">${t(`${label}:`)} ${esc(list.map(nameOf).join(', '))}</small>`
       : '';
-  // Pictures that the formatted letter shows are no files for the reader.
-  const files = letter.files.filter(({ id }) => !(id && view.made?.wanted.includes(id)));
   const name = nameOf(from);
   const address = from.name && from.address ? `<small>${esc(from.address)}</small>` : '';
   const others = state.thread ?? [];
@@ -1104,7 +1183,8 @@ function letterBody(view = state.view.made ? state.view : {}) {
     .map(folded)
     .join('');
   const labels = chips(rowOf(uid) ?? {});
-  return `${older ? `<div class="mail-thread">${older}</div>` : ''}<article class="letter ${view.formatted ? 'formatted' : ''}"><header data-from="${esc(JSON.stringify(from))}">${avatar(esc(initialsOf(name)), hueOf(from.address || name))}<div><b dir="auto">${esc(name)} ${address}</b><span dir="auto">${esc(subject || t('No subject'))} ${labels}</span>${people('To', to)}${people('Cc', cc)}</div><time title="${esc(longTime(time))}">${shortTime(time)}</time></header>${state.invite ? inviteCard(state.invite) : ''}${listNote(letter)}${notes(letter, view)}${files.length ? `<div class="mail-files">${files.map(fileButton).join('')}</div>` : ''}${view.formatted ? '<div class="letter-frame"></div>' : `<p dir="auto">${textWithLinks(text)}</p>`}</article>${newer ? `<div class="mail-thread">${newer}</div>` : ''}`;
+  const text = letter ? letterText(letter, view) : '<p class="empty">Loading…</p>';
+  return `${older ? `<div class="mail-thread">${older}</div>` : ''}<article class="letter ${view.formatted ? 'formatted' : ''}"><header data-from="${esc(JSON.stringify(from))}">${avatar(esc(initialsOf(name)), hueOf(from.address || name))}<div><b dir="auto">${esc(name)} ${address}</b><span dir="auto">${esc(subject || t('No subject'))} ${labels}</span>${people('To', to)}${people('Cc', cc)}</div><time title="${esc(longTime(time))}">${shortTime(time)}</time></header>${text}</article>${newer ? `<div class="mail-thread">${newer}</div>` : ''}`;
 }
 
 function letterTools() {
@@ -1159,15 +1239,14 @@ function render() {
     };
   }
   const { writing } = state;
-  const sidebar = sidebarNav(commonGroup() + accounts().map(accountGroup).join(''));
   if (state.settings && !writing)
-    return { className, page: 'settings', sidebar, middle: middle(), ...settingsPage() };
+    return { className, page: 'settings', sidebar: sidebar(), middle: middle(), ...settingsPage() };
   if (state.place?.waiting && !writing)
-    return { className, page: 'waiting', sidebar, middle: middle(), ...later.page() };
+    return { className, page: 'waiting', sidebar: sidebar(), middle: middle(), ...later.page() };
   return {
     className,
     page: writing ? `compose-${writing.id}` : 'letters',
-    sidebar,
+    sidebar: sidebar(),
     middle: middle(),
     heading: writing ? `<div class="title"><b>${composeTitle(writing)}</b></div>` : '',
     tools: writing ? composeTools(writing) : letterTools(),
@@ -1295,6 +1374,8 @@ function menus() {
       item('Show Messages Formatted', 'mail:always', '', { checked: prefs.mailFormatted }),
     afterView: {
       Mailbox:
+        submenu('Switch account', accountItems(), { icon: 'inbox', disabled: none }) +
+        line +
         boxes
           .map((box, i) =>
             item(
@@ -1598,6 +1679,14 @@ export const mail = {
       'mail:open-tab': (uid) => openTab(Number(uid)),
       'mail:box-tab': (value) => newTab(APP, { ...placed(JSON.parse(value)), isOld: true }),
       'mail:box': (value) => show(JSON.parse(value)),
+      'mail:account': showAccount,
+      'mail:accounts': (_value, element) => {
+        const { left, bottom } = element.getBoundingClientRect();
+        const more =
+          item('Add Account…', 'accounts:add', '', { icon: 'plus' }) +
+          item('umails Settings…', 'mail:settings', '', { icon: 'gear' });
+        showContextMenu(left, bottom + 4, accountItems() + line + more);
+      },
       'mail:reload': () => (state.place ? reload() : loadAccounts()),
       'mail:refresh': () => {
         accounts().forEach(({ id }) => loadBoxes(id));

@@ -10520,6 +10520,13 @@
     "Forums": "المنتديات",
     "All Flagged": "كل المعلّمة",
     "All Inboxes": "كل الوارد",
+    "All Accounts": "كل الحسابات",
+    "Switch account": "تبديل الحساب",
+    "{} accounts": {
+      "two": "حسابان",
+      "few": "{} حسابات",
+      "other": "{} حسابًا"
+    },
     "The message was moved": "نُقلت الرسالة",
     "Cancel the selection": "إلغاء التحديد",
     "Cancel the Selection": "إلغاء التحديد",

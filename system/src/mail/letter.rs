@@ -40,7 +40,8 @@ fn people(list: Option<&mail_parser::Address>) -> Value {
         let name = clean(person.name().unwrap_or_default(), 200);
         (!address.is_empty() || !name.is_empty()).then(|| json!({ "name": name, "address": address }))
     };
-    list.map(|list| list.iter().filter_map(person).take(MOST_PEOPLE).collect()).unwrap_or_default()
+    // A letter without Cc has an empty list there. The page counts on one.
+    list.into_iter().flat_map(|list| list.iter()).filter_map(person).take(MOST_PEOPLE).collect()
 }
 
 fn ids(value: &HeaderValue) -> Value {
