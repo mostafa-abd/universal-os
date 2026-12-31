@@ -4,6 +4,24 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- Mail shows at the top of the list which account is open, and a press there changes to another one or to all of them together.
+- An app that is put away, closed or made smaller with its own buttons moves into the Dock or fades out. For – and × of a small window this is a motion near its place, and an app that fills the screen behind it hides it.
+
+### Changed
+
+- The red, yellow and green buttons of Brave, Chrome and Edge stand beside the tabs, without a bar above them. Browsers from before change once. "Use system title bar and borders" in the settings of the browser brings the bar back, and a browser with a theme keeps it.
+- The desktop needs less memory: its sounds have no process of their own any more, and the service behind it gives back what it does not use.
+
+### Fixed
+
+- Letters in Mail open at once. Those without a Cc stayed on "Loading…", and a connection that was lost in silence kept the next letter waiting.
+- The list of all accounts in Mail has the letters of every account from the start.
+- An app that filled the screen when it was used last fills all of it at once, also below the Dock while the pointer rests there. Before, it left the place of the Dock free and was drawn again.
+- An app that comes back from the Dock is always in front of the others.
+- No menu and no name of an icon opens under a pointer that only rests where a button of an app was.
+
 ## [0.2.7] - 2026-12-30
 
 ### Added

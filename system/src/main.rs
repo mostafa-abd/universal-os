@@ -983,7 +983,20 @@ fn watch(system: &Arc<System>) {
     });
 }
 
+/// Every thread would get a pool of memory of its own, and a pool keeps what was used in it once.
+/// With two pools, and large pieces given back at once, a bridge that did much stays small.
+fn keep_little() {
+    #[cfg(target_env = "gnu")]
+    unsafe {
+        const M_TRIM_THRESHOLD: libc::c_int = -1;
+        const M_ARENA_MAX: libc::c_int = -8;
+        libc::mallopt(M_ARENA_MAX, 2);
+        libc::mallopt(M_TRIM_THRESHOLD, 128 * 1024);
+    }
+}
+
 fn main() {
+    keep_little();
     let mut args = std::env::args_os().skip(1);
     if std::env::args().nth(1).as_deref() == Some("--key") {
         let sent = session::send_key(&std::env::args().nth(2).unwrap_or_default());
