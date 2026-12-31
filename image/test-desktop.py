@@ -900,7 +900,7 @@ MimeType=x-scheme-handler/http;x-scheme-handler/https;text/html;
     windows = "(await call('windows.list')).filter(({ app }) => app.includes('brave'))"
     for page, wanted in (('first', 'plain'), ('second', 'hidden')):
         shown = machine.page(f"""
-          await call('web.launch', 'http://127.0.0.1:8099/{page}', 'trial', 'Trial');
+          await call('web.launch', 'http://127.0.0.1:8099/{page}', 'web-trial', 'Trial');
           await until(async () => {windows}.length, 40000);
           await wait(4000);
           return {windows};
