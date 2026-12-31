@@ -38,6 +38,12 @@ fn socket() -> PathBuf {
     folder().join("open")
 }
 
+/// Web apps have a way of their own. After an update the desktop from before runs until the restart.
+/// It does not have this one, so Brave hears that nobody took the link, and opens it.
+fn links() -> PathBuf {
+    folder().join("links")
+}
+
 /* ---------- The program that another one started ---------- */
 
 /// "file:///home/a/My%20plan.txt" is what some programs give instead of a path.
@@ -85,11 +91,11 @@ pub fn send(args: &[String]) -> Answer<()> {
     let more = items.len() > MOST;
     let items: Vec<String> = items.iter().take(MOST).map(|argument| item(argument)).collect();
     let text = json!({ "app": app, "start": way == "--open-app", "at": at, "items": items, "more": more }).to_string();
-    hand_over(&text).map_err(|error| error.to_string())
+    hand_over(&text, &socket()).map_err(|error| error.to_string())
 }
 
-fn hand_over(text: &str) -> io::Result<()> {
-    UnixDatagram::unbound()?.send_to(text.as_bytes(), socket()).map(drop)
+fn hand_over(text: &str, to: &Path) -> io::Result<()> {
+    UnixDatagram::unbound()?.send_to(text.as_bytes(), to).map(drop)
 }
 
 /// One message of an extension: its size in four bytes, and then JSON.
@@ -105,7 +111,7 @@ fn message(mut from: impl Read) -> Option<Value> {
 /// Takes a link from a web app, and says whether the desktop has it. If not, Brave opens it.
 pub fn pass_link() -> io::Result<()> {
     let link = message(io::stdin().lock()).and_then(|said| said["link"].as_str().map(str::to_owned));
-    let opened = link.is_some_and(|link| hand_over(&json!({ "page": link }).to_string()).is_ok());
+    let opened = link.is_some_and(|link| hand_over(&link, &links()).is_ok());
     let answer = json!({ "opened": opened }).to_string();
     let mut out = io::stdout().lock();
     out.write_all(&(answer.len() as u32).to_ne_bytes())?;
@@ -158,11 +164,6 @@ fn read(text: &str, page_path: impl Fn(&Path) -> Option<String>, own_app: impl F
     Ok(answer)
 }
 
-/// The page of the web that a web app gives.
-fn page_in(text: &str) -> Option<String> {
-    serde_json::from_str::<Value>(text).ok()?["page"].as_str().map(str::to_owned)
-}
-
 /// The address is checked there, and the rules of a family count as for every other page.
 fn open_page(url: &str) -> Answer<()> {
     family::pass("web.open", &[url.into()])?;
@@ -178,15 +179,27 @@ pub fn listen(tell: impl Fn(Value)) -> std::io::Result<()> {
         let size = door.recv(&mut bytes)?;
         let Ok(text) = std::str::from_utf8(&bytes[..size]) else { continue };
         owner::wait_until_open();
-        let answer = match page_in(text) {
-            Some(url) => open_page(&url).map(|()| None),
-            None => read(text, page_path, own_app).map(Some),
-        };
-        match answer {
-            Ok(value) => value.into_iter().for_each(&tell),
+        match read(text, page_path, own_app) {
+            Ok(value) => tell(value),
             Err(reason) => tell(json!({ "problem": reason })),
         }
         // A program that asks without an end does not keep the page busy.
+        std::thread::sleep(Duration::from_millis(100));
+    }
+}
+
+/// Opens the links of web apps, and tells only about one that did not open.
+pub fn listen_for_links(tell: impl Fn(Value)) -> io::Result<()> {
+    let _ = fs::remove_file(links());
+    let door = UnixDatagram::bind(links())?;
+    let mut bytes = vec![0; LARGEST];
+    loop {
+        let size = door.recv(&mut bytes)?;
+        let Ok(url) = std::str::from_utf8(&bytes[..size]) else { continue };
+        owner::wait_until_open();
+        if let Err(reason) = open_page(url) {
+            tell(json!({ "problem": reason }));
+        }
         std::thread::sleep(Duration::from_millis(100));
     }
 }
@@ -230,8 +243,6 @@ mod tests {
         assert_eq!(message(&sent("no json")[..]), None);
         assert_eq!(message(&sent(r#"{"link":"https://a.example/"}"#)[..12]), None, "it ends too early");
         assert_eq!(message(&(LARGEST as u32 + 1).to_ne_bytes()[..]), None);
-        assert_eq!(page_in(r#"{"page":"https://a.example/"}"#).as_deref(), Some("https://a.example/"));
-        assert_eq!(page_in(r#"{"items":["mailto:a@b.example"]}"#), None);
         for bad in ["file:///etc/passwd", "javascript:alert(1)", "https://a.example/ --b", "--help", ""] {
             assert!(open_page(bad).is_err(), "{bad}");
         }

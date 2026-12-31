@@ -1273,6 +1273,12 @@ fn main() {
             eprintln!("Other programs cannot open files here: {error}");
         }
     });
+    let guest = Arc::clone(&system);
+    std::thread::spawn(move || {
+        if let Err(error) = handover::listen_for_links(|value| guest.browser.event("open", &value)) {
+            eprintln!("Links of web apps open in Brave: {error}");
+        }
+    });
 
     let asker = Arc::clone(&system);
     std::thread::spawn(move || {
