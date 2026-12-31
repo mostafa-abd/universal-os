@@ -57,6 +57,20 @@ test('one that comes back from the dock is above the others', async () => {
   assert.deepEqual(orders(), [[1, 2]]);
 });
 
+test('it is shown only when the others have their places', async () => {
+  let done;
+  answers['windows.back'] = () => new Promise((resolve) => (done = resolve));
+  say('windows', [win(1, 'one'), win(2, 'foot', { minimized: true })]);
+  showRealWindow(2);
+  await rest(400);
+  const shown = () => calls.filter(([name]) => name === 'windows.act').map(([, id]) => id);
+  assert.deepEqual([orders(), shown()], [[[1, 2]], []]);
+  done(null);
+  await rest();
+  assert.deepEqual(shown(), [2]);
+  answers['windows.back'] = () => null;
+});
+
 /** A window of the shell, as far as the order of windows needs it. */
 function openOwn(id) {
   const element = node();

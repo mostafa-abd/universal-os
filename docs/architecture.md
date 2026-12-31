@@ -771,9 +771,11 @@ While a window of the shell itself is chosen, all real apps are behind the shell
 
 Files that are dragged out over that picture bring the apps in it to the front, as only a real window can take them. After the drop the window of the shell is in front again (`reachApps`).
 
-An app that fills the screen can have all of it, without the menu bar and the dock (`shell/room.js`). Browsers do from the start, and Settings keeps what was changed (`fillApps`, `fillNever`). What counts is the app that fills the screen, also when a smaller window lies above it, so nothing moves when that one is used.
+An app that fills the screen can have all of it, without the menu bar and the dock (`shell/room.js`). Browsers do from the start, and Settings keeps what was changed (`fillApps`, `fillNever`). What counts is the app that fills the screen, also when a smaller window lies above it, so nothing moves when that one is used. Which apps filled it when they were used last is kept too (`filled`), so the room is there before such an app opens or comes back, and it is not drawn twice.
 
-labwc only shows a window or not, so `shell/real-motion.js` moves the last small picture of an app out of the dock and into it. Nobody tells where a window is, so only one that fills the room moves to its exact place.
+labwc only shows a window or not, so `shell/real-motion.js` moves the last small picture of an app out of the dock and into it. An app that fills the room moves to its exact place. For a smaller one it is the place that it had when its picture was made (`windows.places`), or the middle when nobody knows.
+
+The compositor draws apps above the page and has no motion of its own, and the page hears of a button of an app only after the window is gone. So the last picture of an app that fills the room waits right under it (`rememberFront`), and what is seen in the first moment is that picture, which then moves or fades. This has limits: the motion is below all other apps that are open, and a window that gets large by its own button is large before the page knows.
 
 Grown icons of the dock are higher than the room that windows leave for it. While the pointer rests on the dock the page is over the apps, with their picture (`dock-grows`), and the icons grow only then.
 

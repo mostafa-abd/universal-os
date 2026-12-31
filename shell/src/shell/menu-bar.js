@@ -76,6 +76,19 @@ function restOn(button) {
   }, REST);
 }
 
+/**
+ * Where the pointer came onto the page, until it moves there. An app that was closed or put away had
+ * its buttons in the place of the first menu, and nobody asked for that one.
+ */
+let entered = null;
+const isStill = ({ clientX, clientY }) =>
+  entered?.clientX === clientX && entered.clientY === clientY;
+
+function restOnTitle(target) {
+  const button = target.closest?.('#menu-bar [data-action="menu"]');
+  if (button) restOn(button);
+}
+
 /** The pointer is somewhere on the page, or nowhere. */
 function follow(target) {
   if (target?.closest('#menu, #submenu, #menu-bar [data-action="menu"]'))
@@ -216,14 +229,22 @@ export function initMenuBar() {
   // Keep the text field focused, so the Edit menu can act on it.
   for (const element of [bar, $('#menu'), $('#submenu')])
     element.addEventListener('mousedown', (e) => e.preventDefault());
-  document.addEventListener('pointerover', ({ target, pointerType, buttons }) => {
+  document.addEventListener('pointerover', (event) => {
+    const { target, pointerType, buttons } = event;
     // A finger does not rest on anything, and a drag has another goal.
     if (pointerType === 'touch' || buttons) return;
     follow(target);
-    const button = target.closest('#menu-bar [data-action="menu"]');
-    if (button) restOn(button);
+    if (!isStill(event)) restOnTitle(target);
   });
   document.documentElement.addEventListener('pointerleave', () => follow(null));
+  document.documentElement.addEventListener('pointerenter', ({ clientX, clientY }) => {
+    entered = { clientX, clientY };
+  });
+  document.addEventListener('pointermove', (event) => {
+    if (!entered || isStill(event)) return;
+    entered = null;
+    if (event.pointerType !== 'touch' && !event.buttons) restOnTitle(event.target);
+  });
   // In full screen, or when it hides, the bar waits above the edge until the pointer touches it.
   const reveal = ({ type, clientY }) => {
     const { classList } = document.body;

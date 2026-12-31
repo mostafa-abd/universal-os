@@ -36,6 +36,7 @@ import { item, line } from './menu.js';
 import { closePopovers, togglePopover } from './overlays.js';
 import { notify } from './notifications.js';
 import { officeDockRows } from './office-window.js';
+import { pressAt, restsOnPress } from './pressed.js';
 import {
   frontApp,
   isMinimized,
@@ -373,6 +374,7 @@ let labelBase = 0;
 
 function onMove(event) {
   if (event.pointerType === 'touch' || isSmallScreen() || dockIsHeld()) return;
+  if (restsOnPress(event)) return;
   if (!hovering) {
     hovering = true;
     labelBase = $('#dock').getBoundingClientRect().bottom - iconSize * 0.22;
@@ -684,6 +686,7 @@ function keepOrder(side, values) {
 export function initDock() {
   const whole = $('#dock-float');
   addLens($('#dock-glass'));
+  whole.addEventListener('pointerdown', pressAt, true);
   whole.addEventListener('pointermove', onMove);
   whole.addEventListener('pointerleave', settle);
   whole.addEventListener('contextmenu', showMenu);

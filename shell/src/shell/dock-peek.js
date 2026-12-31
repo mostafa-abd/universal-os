@@ -21,6 +21,7 @@ import {
   renewPicture,
   showRealWindow,
 } from './real-windows.js';
+import { restsOnPress } from './pressed.js';
 import { currentSpace } from './spaces.js';
 import { fillPictures, pictureFrame, picturesOf } from './window-pictures.js';
 import { onWindowsChange } from './windows.js';
@@ -88,8 +89,9 @@ async function show(icon, keys = false) {
 /** The icon under the pointer, if its app has windows. */
 const iconAt = (target) => target.closest?.('#dock button:is(.running, .shelf)') ?? null;
 
-function onOver({ target, pointerType }) {
-  if (pointerType === 'touch' || isSmallScreen() || dockIsHeld()) return;
+function onOver(event) {
+  const { target, pointerType } = event;
+  if (pointerType === 'touch' || isSmallScreen() || dockIsHeld() || restsOnPress(event)) return;
   if (panel().contains(target)) return clearTimeout(timer);
   const icon = iconAt(target);
   if (icon && icon === button) return peekIsOpen() && clearTimeout(timer);

@@ -50,6 +50,8 @@ export const defaults = {
   /** Apps that get the whole screen when they fill it, beside browsers, and those that never do. */
   fillApps: [],
   fillNever: [],
+  /** Those of them that filled it when they were used last. They get the room before they open. */
+  filled: [],
   dock: null,
   /** Files and folders beside the Trash. null means the first ones, see data/dock-items.js. */
   dockFiles: null,

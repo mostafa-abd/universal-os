@@ -787,6 +787,7 @@ impl System {
                 Ok(Value::Null)
             }
             "windows.pictures" => Ok(window_pictures::list(args.first().unwrap_or(&Value::Null))),
+            "windows.places" => Ok(window_pictures::places(args.first().unwrap_or(&Value::Null))),
             "windows.renew" => {
                 window_pictures::renew();
                 Ok(Value::Null)

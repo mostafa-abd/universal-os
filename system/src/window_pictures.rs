@@ -7,8 +7,8 @@
 //! the red lies between them, so it is the window. What got both is behind it, and what got nothing
 //! lies above, such as a message. The rest of the time the two lie behind the shell.
 //!
-//! So a picture shows how a window looked when it was in front the last time. Pictures are small,
-//! few, and only in memory. The page says which windows may have one.
+//! So a picture shows how a window looked when it was in front the last time, and where it was.
+//! Pictures are small, few, and only in memory. The page says which windows may have one.
 
 use crate::picture::{shrink, write_png, Picture};
 use crate::run::Answer;
@@ -337,23 +337,24 @@ impl Link {
         state.outputs.iter().find(|output| output.global == global).map(|output| (output.id, output.turn))
     }
 
-    /// The window in front. If it lies on several displays, the largest part of it.
-    fn shoot(&self, front: &Front, is_alone: bool) -> Option<Picture> {
+    /// The window in front, and its place. If it lies on several displays, the largest part of it.
+    fn shoot(&self, front: &Front, is_alone: bool) -> Option<(Picture, Option<Place>)> {
         let is_simple = front.is_full && is_alone && front.outputs.len() == 1;
         let parts = front.outputs.iter().filter_map(|global| {
             let (output, turn) = self.output(*global)?;
-            let picture = if is_simple { self.copy(output) } else { self.part(output, is_alone) }.ok()?;
+            let (picture, place) = if is_simple { self.copy(output).map(|all| (all, ALL)) } else { self.part(output, is_alone) }.ok()?;
             let mut little = small(&picture);
             if !is_simple {
                 lighten(&mut little);
             }
-            Some((picture.pixels.len(), turned(&little, turn)))
+            // On a display that is turned, the place would be one of the display and not of the page.
+            Some((picture.pixels.len(), turned(&little, turn), (turn == 0 && front.outputs.len() == 1).then_some(place)))
         });
-        parts.max_by_key(|(size, _)| *size).map(|(_, picture)| picture)
+        parts.max_by_key(|(size, ..)| *size).map(|(_, picture, place)| (picture, place))
     }
 
     /// The window in front, cut out of this display.
-    fn part(&self, output: u32, is_alone: bool) -> Answer<Picture> {
+    fn part(&self, output: u32, is_alone: bool) -> Answer<(Picture, Place)> {
         self.go_to(output);
         self.paint(true);
         self.press(placing::TINTS_IN);
@@ -362,7 +363,9 @@ impl Link {
         let plain = colored.and_then(|colored| Ok((colored, self.copy(output)?)));
         self.press(placing::TINTS_OUT);
         let (colored, plain) = plain?;
-        cut(&colored, &plain, is_alone).ok_or_else(|| "The window could not be told from the rest".into())
+        let (picture, corner) = cut(&colored, &plain, is_alone).ok_or("The window could not be told from the rest")?;
+        let place = place(corner, &picture, &plain);
+        Ok((picture, place))
     }
 }
 
@@ -594,9 +597,18 @@ impl Squares {
     }
 }
 
-/// Cuts the window out of the second copy. What is not surely a part of it stays empty. When
-/// something can lie above it, that also goes for what moves.
-fn cut(colored: &Picture, plain: &Picture, is_alone: bool) -> Option<Picture> {
+/// Left, top, width and height, as parts of the display. The page does not count in the same dots.
+type Place = [f32; 4];
+const ALL: Place = [0.0, 0.0, 1.0, 1.0];
+
+fn place([left, top]: [usize; 2], picture: &Picture, display: &Picture) -> Place {
+    let [wide, high] = [display.width.max(1), display.height.max(1)].map(|side| side as f32);
+    [left as f32 / wide, top as f32 / high, picture.width as f32 / wide, picture.height as f32 / high]
+}
+
+/// Cuts the window out of the second copy, and tells where its left upper corner is. What is not
+/// surely a part of it stays empty. When something can lie above it, that also goes for what moves.
+fn cut(colored: &Picture, plain: &Picture, is_alone: bool) -> Option<(Picture, [usize; 2])> {
     let (width, height) = (plain.width, plain.height);
     if (colored.width, colored.height) != (width, height) || width < SQUARE {
         return None;
@@ -632,7 +644,10 @@ fn cut(colored: &Picture, plain: &Picture, is_alone: bool) -> Option<Picture> {
     // Mostly covered: the older picture says more than what is left of it.
     let full = pixels.iter().filter(|dot| **dot != 0).count();
     let whole = (area[2] - area[0]) * (area[3] - area[1]) * SQUARE * SQUARE;
-    (full * 4 > whole * 3).then(|| trimmed(Picture { width: right - left, height: bottom - top, pixels }))
+    (full * 4 > whole * 3).then(|| {
+        let (picture, [x, y]) = trimmed(Picture { width: right - left, height: bottom - top, pixels });
+        (picture, [left + x, top + y])
+    })
 }
 
 /// The black one above the window took a little of the light.
@@ -645,8 +660,8 @@ fn lighten(picture: &mut Picture) {
     }
 }
 
-/// Without the empty rows and columns around it.
-fn trimmed(picture: Picture) -> Picture {
+/// Without the empty rows and columns around it. Also tells how many are gone at the left and above.
+fn trimmed(picture: Picture) -> (Picture, [usize; 2]) {
     let Picture { width, height, pixels } = &picture;
     // A few dots alone are no edge.
     let is_edge = |count: usize, of: usize| count * 8 >= of;
@@ -662,7 +677,7 @@ fn trimmed(picture: Picture) -> Picture {
     let ((left, right), (top, bottom)) = (ends(&columns), ends(&rows));
     debug_assert!(bottom <= *height);
     let pixels = (top..bottom).flat_map(|y| pixels[y * width + left..y * width + right].iter().copied()).collect();
-    Picture { width: right - left, height: bottom - top, pixels }
+    (Picture { width: right - left, height: bottom - top, pixels }, [left, top])
 }
 
 fn small(picture: &Picture) -> Picture {
@@ -698,6 +713,7 @@ struct Kept {
     parent: u32,
     time: Instant,
     file: Arc<Vec<u8>>,
+    place: Option<Place>,
 }
 
 #[derive(Default)]
@@ -733,9 +749,9 @@ impl Store {
         made.max(tried).is_none_or(|time| time.elapsed() > age)
     }
 
-    fn keep(&mut self, front: &Front, file: Vec<u8>) {
+    fn keep(&mut self, front: &Front, file: Vec<u8>, place: Option<Place>) {
         self.pictures.retain(|kept| kept.window != front.id);
-        self.pictures.push(Kept { window: front.id, parent: front.parent, time: Instant::now(), file: Arc::new(file) });
+        self.pictures.push(Kept { window: front.id, parent: front.parent, time: Instant::now(), file: Arc::new(file), place });
         let size = |pictures: &[Kept]| pictures.iter().map(|kept| kept.file.len()).sum::<usize>();
         while self.pictures.len() > MOST || size(&self.pictures) > MOST_BYTES {
             self.pictures.remove(0);
@@ -743,8 +759,8 @@ impl Store {
     }
 
     /// The newest picture that shows this window.
-    fn find(&self, window: u32) -> Option<Arc<Vec<u8>>> {
-        self.pictures.iter().rev().find(|kept| kept.window == window || kept.parent == window).map(|kept| Arc::clone(&kept.file))
+    fn find(&self, window: u32) -> Option<&Kept> {
+        self.pictures.iter().rev().find(|kept| kept.window == window || kept.parent == window)
     }
 
     fn tidy(&mut self) {
@@ -925,13 +941,13 @@ fn take(link: &Link, windows: &Windows, age: Duration) {
     if let Some((home, _)) = windows.home().and_then(|global| link.output(global)) {
         link.go_to(home);
     }
-    let Some(picture) = picture else { return };
+    let Some((picture, place)) = picture else { return };
     let file = write_png(&picture, 1.0);
     // It took a moment, and somebody can have gone on in that time.
     let is_same = windows.in_front().is_some_and(|now| now.id == front.id && now.is_full == front.is_full && !is_private(&now.title));
     let mut store = STORE.lock().unwrap();
     if is_same && !owner::is_locked() && store.may(&front) {
-        store.keep(&front, file);
+        store.keep(&front, file, place);
     }
 }
 
@@ -958,8 +974,17 @@ pub fn renew() {
 /// The pictures of these windows, as far as there are some, by their numbers.
 pub fn list(windows: &Value) -> Value {
     let store = STORE.lock().unwrap();
-    let found = ids(windows).filter_map(|id| Some((id.to_string(), store.find(id)?)));
-    found.map(|(id, file)| (id, format!("data:image/png;base64,{}", files::base64(&file)).into())).collect::<Map<_, _>>().into()
+    let found = ids(windows).filter_map(|id| Some((id.to_string(), Arc::clone(&store.find(id)?.file))));
+    let found: Vec<_> = found.collect();
+    drop(store);
+    found.into_iter().map(|(id, file)| (id, format!("data:image/png;base64,{}", files::base64(&file)).into())).collect::<Map<_, _>>().into()
+}
+
+/// Where these windows were when their picture was made: left, top, width and height, as parts of
+/// the display. A window that was moved after that is somewhere else.
+pub fn places(windows: &Value) -> Value {
+    let store = STORE.lock().unwrap();
+    ids(windows).filter_map(|id| Some((id.to_string(), store.find(id)?.place?.to_vec().into()))).collect::<Map<_, _>>().into()
 }
 
 #[cfg(test)]
@@ -1008,9 +1033,10 @@ mod tests {
     fn a_window_is_cut_out_of_the_display() {
         for color in [0x00_0000, 0xff_ffff, 0x80_4020, 0x01_0203] {
             let [colored, plain] = copies(|x, y| if is_in(PLACE, x, y) { (color, color, Dot::Window) } else { DESKTOP });
-            let mut picture = cut(&colored, &plain, true).unwrap();
+            let (mut picture, corner) = cut(&colored, &plain, true).unwrap();
             lighten(&mut picture);
-            assert_eq!([picture.width, picture.height], [240, 176]);
+            assert_eq!(([picture.width, picture.height], corner), ([240, 176], [40, 32]));
+            assert_eq!(place(corner, &picture, &plain), [0.125, 32.0 / 240.0, 0.75, 176.0 / 240.0]);
             let is_near = |dot: &u32| [0, 8, 16].iter().all(|shift| (dot >> shift & 0xff).abs_diff(color >> shift & 0xff) < 2) && dot >> 24 == 255;
             assert!(picture.pixels.iter().all(is_near), "{color:06x}");
         }
@@ -1027,7 +1053,7 @@ mod tests {
             () => (noise(x, y, 3), noise(x, y, 4), Dot::Behind),
         };
         let [colored, plain] = copies(look);
-        let picture = cut(&colored, &plain, true).unwrap();
+        let (picture, _) = cut(&colored, &plain, true).unwrap();
         assert!(picture.width.abs_diff(240) <= 2 * SQUARE && picture.height.abs_diff(176) <= 2 * SQUARE, "{}x{}", picture.width, picture.height);
         let full = picture.pixels.iter().filter(|dot| **dot != 0).count();
         assert!(full * 100 > 240 * 176 * 95);
@@ -1049,7 +1075,7 @@ mod tests {
                     () => DESKTOP,
                 };
                 let [colored, plain] = copies(look);
-                let Some(mut picture) = cut(&colored, &plain, is_alone) else {
+                let Some((mut picture, _)) = cut(&colored, &plain, is_alone) else {
                     assert!(is_film, "one that stands still has a picture");
                     continue;
                 };
@@ -1128,12 +1154,12 @@ mod tests {
         assert!(store.may(&front(1, 0)) && !store.may(&front(7, 0)));
         assert!(!store.may(&front(8, 7)), "a dialog of a locked app is a part of it");
         for id in 1..40 {
-            store.keep(&front(id, 0), vec![0; 1000]);
+            store.keep(&front(id, 0), vec![0; 1000], None);
         }
         assert_eq!(store.pictures.len(), MOST);
-        store.keep(&front(20, 21), vec![1; MOST_BYTES - 1500]);
+        store.keep(&front(20, 21), vec![1; MOST_BYTES - 1500], Some(ALL));
         assert_eq!(store.pictures.len(), 2, "all of them together stay small");
-        assert_eq!(store.find(21).unwrap().len(), MOST_BYTES - 1500, "a window with its dialog");
+        assert_eq!(store.find(21).unwrap().file.len(), MOST_BYTES - 1500, "a window with its dialog");
         store.allowed.remove(&21);
         store.tidy();
         assert!(store.find(20).is_none() && store.find(39).is_some());
