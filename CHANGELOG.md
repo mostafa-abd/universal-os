@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.2.8] - 2026-12-31
+
 ### Added
 
 - Mail shows at the top of the list which account is open, and a press there changes to another one or to all of them together.
