@@ -506,6 +506,7 @@ Messages, the tools for pictures and the small picture afterwards have to be abo
 
 - The overlay takes the keyboard only while the user picks a part of the screen, never for a message.
 - It draws with the processor, without a library for windows, and only while something moves. The glass is made from one copy of the screen behind the card, so it stands still.
+- A still picture of the apps, for example under the Dock, would keep a card that has gone. So the page puts the same copy over it, but only while the same apps are in front and the copy is younger than ten seconds.
 - The bridge starts it for the first card. It ends after eight seconds without one, so it needs no memory most of the time (`system/src/overlay.rs`).
 - Only the bridge starts it and speaks with it. A click comes back as the number of the card and the name of the place. Which file a card stands for says the bridge, not the page.
 - In a browser the page shows the same drawings itself.

@@ -16,7 +16,7 @@ import { isWindowsProgram } from '../data/store-ids.js';
 import { idOfWindow } from '../data/window-owner.js';
 import { isKeptFromDesktop } from './alone.js';
 import { fitsBeside, zonesOf } from './beside.js';
-import { behindCards } from './cards.js';
+import { behindCards, cardsAreSeen, setAppsInFront } from './cards.js';
 import {
   coverPicture,
   followToDock,
@@ -506,7 +506,7 @@ const isMoving = () => Boolean($('.moving-app:not(.below), .opening-app'));
 async function seeFront(win) {
   const isAlone = () =>
     above && visible().at(-1)?.id === win.id && !visible().some((other) => other.top);
-  if (!isAlone() || isMoving() || behindCards().length || screenIsLocked()) return;
+  if (!isAlone() || isMoving() || cardsAreSeen() || screenIsLocked()) return;
   const path = await call('screen.picture').catch(() => null);
   if (!path) return;
   const image = new Image();
@@ -515,16 +515,27 @@ async function seeFront(win) {
   if (image.naturalWidth && isAlone()) keepLook(win.id, image, roomOf(win), innerWidth);
 }
 
+/** These windows as they look now, to compare them later. Browsers count news in the title: "(2) ". */
+const lookOf = (apps) =>
+  JSON.stringify([
+    apps.map(({ id, maximized, full }) => [id, Boolean(maximized), Boolean(full)]),
+    (apps.at(-1)?.title ?? '').replace(/^\(\d+\+?\) /, ''),
+  ]);
+/** Null while the page can be seen in front of them, or between them. */
+const appsInFront = () =>
+  (above || covered) && !low.size && !isBusy() && visible().length ? lookOf(visible()) : null;
+
 /**
- * With what is behind the cards that are above everything, or they would stay on the picture. While
- * the page moves the picture of a window, the screen shows that and not the window: `isTrue`.
+ * With what is behind the cards that are above everything, or they would stay on the picture. That
+ * was copied before, so it is only used while the same apps are there. `isTrue` says whether the
+ * picture shows the windows alone: not a card, and not a window that the page moves just now.
  */
 function takePicture() {
-  const isTrue = !isMoving();
+  const isTrue = !isMoving() && !cardsAreSeen();
   const path = steady.then(() => call('screen.picture')).catch(() => null);
   const app = owner();
   if (app) path.then((path) => path && keepPicture(app.id, path)).catch(() => {});
-  return { path, behind: behindCards(), isTrue };
+  return { path, behind: behindCards(lookOf(low.size ? behind() : visible())), isTrue };
 }
 
 /** Puts those parts over a picture, as long as it is shown. */
@@ -1075,7 +1086,7 @@ async function cover() {
 /** The picture of the screen is one of the app in front, while that fills the room. */
 function keepFilling() {
   const front = visible().at(-1);
-  const isAlone = !coverHasOwn && !coverPatches.length && !visible().some((win) => win.top);
+  const isAlone = !coverHasOwn && !visible().some((win) => win.top);
   if (front?.maximized && isAlone) keepLook(front.id, picture(), desktopArea(), innerWidth);
 }
 
@@ -1421,6 +1432,7 @@ async function putAway(win) {
 
 export function initRealWindows() {
   if (!system) return;
+  setAppsInFront(appsInFront);
   const change = (win, what) => {
     endPeek();
     if (win) act(win, what);

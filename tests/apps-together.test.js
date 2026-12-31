@@ -1,9 +1,10 @@
 /** Apps stay in sight when another one opens, and old pictures of the screen are not shown again. */
 import { answers, calls } from './pretend-home.js';
-import { node } from './pretend-page.js';
+import * as pages from './pretend-page.js';
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 
+const { node } = pages;
 globalThis.Image = class {
   style = {};
   decode = async () => {};
@@ -18,7 +19,7 @@ const { appsAreSeen, appsByAge, frontApp, initRealWindows, showRealWindow } =
   await import('../shell/src/shell/real-windows.js');
 const { focusWindow, windows } = await import('../shell/src/shell/windows.js');
 const { currentSpace } = await import('../shell/src/shell/spaces.js');
-const { behindCards, hideCard, initCards, newCard, showCard } =
+const { cardsAreSeen, hideCard, initCards, newCard, showCard } =
   await import('../shell/src/shell/cards.js');
 initCards();
 initRealWindows();
@@ -121,38 +122,93 @@ const drawing = (height) => ({
 });
 const top = { event: 'behind', path: '/run/behind-top.png', area: [471, 0, 424, 320] };
 
-test('what was behind a card is only shown as long as there is one', async () => {
-  const first = newCard();
-  await showCard(first, 'center', drawing(80));
-  say('card', top);
-  assert.deepEqual(behindCards(), [
-    { path: top.path, area: top.area, event: 'behind', height: 162 },
-  ]);
-  hideCard(first);
-  assert.deepEqual(behindCards(), []);
-  // The next one has no picture until a new one was made.
-  const second = newCard();
-  await showCard(second, 'center', drawing(80));
-  assert.deepEqual(behindCards(), []);
-  say('card', top);
-  assert.equal(behindCards().length, 1);
-  // That program has ended, and never told that the card is gone.
-  say('card', { event: 'empty' });
-  assert.deepEqual(behindCards(), []);
-});
+/** What is put over a picture of the apps, taken because a window of the shell comes to the front. */
+async function piecesOver(change = () => {}) {
+  const holder = node({ style: {}, replaceChildren: (...list) => (holder.list = list) });
+  pages.found['#apps-low-behind'] = holder;
+  answers['screen.picture'] = () => '/run/screen-1.png';
+  await change();
+  openOwn('files');
+  await rest(500);
+  const pieces = holder.list.map(({ src }) => src.replace(/\?.*/, ''));
+  windows.delete('files');
+  focusWindow(null);
+  delete pages.found['#apps-low-behind'];
+  return pieces;
+}
+const piece = [`file://${top.path}`];
+const edge = (more) => win(2, 'edge', { maximized: true, active: true, title: 'One', ...more });
 
-test('tools at the bottom bring no picture of the top back', async () => {
+/** A card over an app, with the news of what was behind it. */
+async function cardOver(app = edge()) {
+  say('windows', [app]);
   const card = newCard();
   await showCard(card, 'center', drawing(80));
   say('card', top);
+  return card;
+}
+
+test('what was behind a card is put over a picture as long as there is one', async () => {
+  const card = await cardOver();
+  assert.deepEqual(await piecesOver(), piece);
+  hideCard(card);
+  say('windows', []);
+  // The next one has nothing until a new copy was made.
+  say('windows', [edge()]);
+  const next = newCard();
+  await showCard(next, 'center', drawing(80));
+  assert.deepEqual(await piecesOver(), []);
+  say('card', { event: 'empty' });
+  assert.equal(cardsAreSeen(), false);
+});
+
+test('what was behind a card is not put over another app', async () => {
+  const other = win(3, 'three', { maximized: true, active: true });
+  await cardOver();
+  const change = () => say('windows', [edge({ active: false }), other]);
+  assert.deepEqual(await piecesOver(change), []);
+  say('card', { event: 'empty' });
+});
+
+test('nor over another tab, but news in the title change nothing', async () => {
+  for (const [title, expected] of [
+    ['Two', []],
+    ['(3) One', piece],
+  ]) {
+    await cardOver();
+    assert.deepEqual(await piecesOver(() => say('windows', [edge({ title })])), expected, title);
+    say('card', { event: 'empty' });
+    say('windows', []);
+  }
+});
+
+test('nor when the app changed before the copy was there', async () => {
+  say('windows', [edge()]);
+  const card = newCard();
+  await showCard(card, 'center', drawing(80));
+  say('windows', [edge({ active: false }), win(3, 'three', { maximized: true, active: true })]);
+  say('card', top);
+  assert.deepEqual(await piecesOver(), []);
+  hideCard(card);
+});
+
+test('nor after a while, also when a card never tells that it is gone', async (t) => {
+  await cardOver();
+  const { now } = performance;
+  t.mock.method(performance, 'now', () => now.call(performance) + 11_000);
+  assert.deepEqual(await piecesOver(), []);
+  assert.equal(cardsAreSeen(), true);
+  say('card', { event: 'empty' });
+});
+
+test('tools at the bottom bring no picture of the top back', async () => {
+  const card = await cardOver();
   await showCard(newCard(), 'bottom', drawing(60));
   hideCard(card);
-  assert.deepEqual(behindCards(), []);
+  assert.deepEqual(await piecesOver(), []);
 });
 
 /* ---------- Pictures and places while things change quickly ---------- */
-
-const pages = await import('./pretend-page.js');
 
 test('the picture stays until the apps are really asked back, however long that takes', async () => {
   const picture = node({ hidden: false });

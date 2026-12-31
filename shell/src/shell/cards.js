@@ -24,6 +24,13 @@ const listeners = new Map();
 let last = 0;
 /** What was on the screen before a card covered it: { path, area } by the name of the file. */
 const behind = new Map();
+/** A message has gone by then. What was behind it for longer looks different by now. */
+const TOO_OLD = 10_000;
+/** Says which apps are in front now, or null while something else is there. See real-windows.js. */
+let seeApps = () => null;
+export const setAppsInFront = (see) => (seeApps = see);
+/** Those that were in front when the first card at a side was asked for. */
+const askedOver = new Map();
 
 /** One request after the other, or a card could be taken away before it is there. */
 let queue = Promise.resolve();
@@ -35,7 +42,10 @@ const ask = (...request) => {
 
 export const newCard = () => (last += 1);
 /** A card that the system draws by itself, such as the small picture after a screenshot. */
-export const expectCard = (id, place, hear) => shown.set(id, { place, hear });
+export function expectCard(id, place, hear) {
+  beforeCard(place);
+  shown.set(id, { place, hear });
+}
 /** Hears news that belong to no card: "area", "key", "chosen" and "given-up". */
 export const onCardNews = (event, listener) => listeners.set(event, listener);
 
@@ -45,14 +55,35 @@ const sideOf = ({ place }) => SIDES[place] ?? null;
 const isAt = (side) => [...shown.values()].some((card) => sideOf(card) === side);
 const pathAt = (side) => [...behind.keys()].find((path) => path.includes(`-${side}.`));
 
+/** Whether a picture of the screen would have cards in it. */
+export const cardsAreSeen = () => ['top', 'corner'].some(isAt);
+
+/** The first card at a place gets a new picture. Until it is there, the last one is too old. */
+function beforeCard(place) {
+  const side = sideOf({ place });
+  if (!side || isAt(side)) return;
+  behind.delete(pathAt(side));
+  askedOver.set(side, seeApps());
+}
+
+/** Something else can have come to the front before the copy was made. Then nobody knows what it shows. */
+function keepBehind(news) {
+  const side = Object.values(SIDES).find((side) => news.path.includes(`-${side}.`));
+  const apps = askedOver.get(side) ?? null;
+  behind.set(news.path, {
+    ...{ path: news.path, area: news.area },
+    ...{ apps: apps === seeApps() ? apps : null, time: performance.now() },
+  });
+}
+
 /**
  * Pictures of what is behind the cards that are at the top or in the corner now: { path, area },
- * and `height`, below which there is no card.
+ * and `height`, below which there is no card. Only those that show the same apps, and are new.
  */
-export const behindCards = () =>
+export const behindCards = (apps) =>
   ['top', 'corner'].filter(isAt).flatMap((side) => {
-    const picture = behind.get(pathAt(side));
-    if (!picture) return [];
+    const { time, apps: before, ...picture } = behind.get(pathAt(side)) ?? {};
+    if (!before || before !== apps || performance.now() - time > TOO_OLD) return [];
     const cards = [...shown.values()].filter((card) => sideOf(card) === side);
     const heights = cards.map(({ height = Infinity }) => height + GAP);
     const height = side === 'top' ? heights.reduce((sum, next) => sum + next, TOP + SHADOW) : null;
@@ -71,8 +102,7 @@ export async function showCard(
 ) {
   const before = shown.get(id);
   const { canvas, width, height, radius, tint, cover, dark, hot } = drawing;
-  // The first card at a place gets a new picture. Until it is there, the last one is too old.
-  if (!isAt(sideOf({ place }))) behind.delete(pathAt(sideOf({ place })));
+  beforeCard(place);
   const known = { place, hear, height, element: before?.element };
   shown.set(id, known);
   const card = { id, place, width, height, radius, tint, cover, dark, hot, top: TOP, ...options };
@@ -104,7 +134,7 @@ export const hideCards = (place) =>
 
 function hear(news) {
   const { event, id } = news;
-  if (event === 'behind') return void behind.set(news.path, news);
+  if (event === 'behind') return keepBehind(news);
   // That program has ended by itself. Its cards are gone, and the next one starts it again.
   if (event === 'ended') return [...shown].forEach(([id]) => gone(id, 'time'));
   // Nothing is above the windows any more, also if a card has never told that it is gone.

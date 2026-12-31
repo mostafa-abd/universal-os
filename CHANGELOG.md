@@ -4,6 +4,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- No old piece of another app, or of another tab, lies over the app in front when the pointer goes to the Dock or a menu opens around the time of a message.
+
 ## [0.2.8] - 2026-12-31
 
 ### Added
