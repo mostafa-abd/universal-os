@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.2.9] - 2026-12-31
+
 ### Added
 
 - Before the memory is full, a message says which app uses most of it, so there is time to save something and to quit an app.

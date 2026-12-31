@@ -1,6 +1,6 @@
 [package]
 name = "universal-os-bridge"
-version = "0.2.8"
+version = "0.2.9"
 edition = "2021"
 description = "Connects the shell of Universal OS with the computer"
 publish = false
