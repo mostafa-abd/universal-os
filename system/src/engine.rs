@@ -87,14 +87,58 @@ fn add_to(file: &Path, more: &Value) -> io::Result<()> {
     replace(file, &all.to_string())
 }
 
+/// The buttons of a browser stand beside its tabs, without a bar above them. They look like those of all
+/// windows when the browser takes its colors from GTK, which has our buttons (frames.rs). Whoever has a
+/// theme there keeps it, and the bar of the system. So does whoever has chosen one of both.
+fn bars(all: &Value) -> Value {
+    if !all["browser"]["custom_chrome_frame"].is_null() {
+        json!({})
+    } else if all["extensions"]["theme"]["id"].as_str().is_some_and(|id| !id.is_empty()) {
+        json!({ "browser": { "custom_chrome_frame": false } })
+    } else {
+        json!({ "browser": { "custom_chrome_frame": true }, "extensions": { "theme": { "system_theme": 1 } } })
+    }
+}
+
+/// The profiles of a browser that have settings.
+fn profiles(data: &Path) -> Vec<PathBuf> {
+    fs::read_dir(data).into_iter().flatten().flatten().map(|entry| entry.path()).filter(|folder| folder.join("Preferences").is_file()).collect()
+}
+
+/// Until version 0.2.7 we chose the bar of the system for browsers. They change once, and what the person
+/// chooses after that stays. Web apps have no tabs, so theirs stays too.
+fn join_bars(data: &Path) -> io::Result<()> {
+    let mark = data.join("Universal OS Bars");
+    if mark.exists() {
+        return Ok(());
+    }
+    fs::create_dir_all(data)?;
+    for profile in profiles(data).into_iter().filter(|folder| !folder.file_name().is_some_and(|name| name.to_string_lossy().starts_with("app-"))) {
+        let file = profile.join("Preferences");
+        let mut all = read(&fs::read_to_string(&file)?);
+        if all["browser"]["custom_chrome_frame"] == false {
+            all["browser"]["custom_chrome_frame"] = Value::Null;
+            let new = bars(&all);
+            all["browser"]["custom_chrome_frame"] = new["browser"]["custom_chrome_frame"].clone();
+            fill(&mut all, &new);
+            replace(&file, &all.to_string())?;
+        }
+    }
+    fs::write(mark, "")
+}
+
 /// What Chrome and Edge begin with, in each profile and for all of them. Edge calls its long welcome
 /// "fre", and shows it in place of the first window.
 pub fn begin_other(data: &Path) -> io::Result<()> {
-    let first = json!({ "browser": { "custom_chrome_frame": false, "has_seen_welcome_page": true, "check_default_browser": false } });
+    let first = json!({ "browser": { "has_seen_welcome_page": true, "check_default_browser": false } });
     let seen = json!({ "fre": { "has_user_seen_fre": true, "has_user_completed_fre": true, "has_first_visible_browser_session_completed": true } });
-    let profiles = fs::read_dir(data).into_iter().flatten().flatten().map(|entry| entry.path()).filter(|folder| folder.join("Preferences").is_file());
-    let all: std::collections::BTreeSet<PathBuf> = profiles.chain([data.join("Default")]).collect();
-    all.iter().try_for_each(|profile| begin(profile, &first))?;
+    join_bars(data)?;
+    let all: std::collections::BTreeSet<PathBuf> = profiles(data).into_iter().chain([data.join("Default")]).collect();
+    all.iter().try_for_each(|profile| {
+        let mut more = bars(&read(&fs::read_to_string(profile.join("Preferences")).unwrap_or_default()));
+        fill(&mut more, &first);
+        begin(profile, &more)
+    })?;
     add_to(&data.join("Local State"), &seen)?;
     let mark = data.join("First Run");
     if mark.exists() { Ok(()) } else { fs::write(mark, "") }
@@ -162,7 +206,10 @@ pub fn begin_app(profile: &str, name: &str) -> io::Result<()> {
     if folder.join("Preferences").exists() {
         return Ok(());
     }
+    // It has no tabs that could stand beside the buttons.
+    let bar = json!({ "browser": { "custom_chrome_frame": false }, "extensions": { "theme": { "system_theme": 0 } } });
     let mut first = json!({ "profile": { "name": name, "using_default_name": false } });
+    fill(&mut first, &bar);
     fill(&mut first, &first_settings());
     begin(&folder, &first)
 }
@@ -206,6 +253,9 @@ pub fn prepare() {
     }
     if !runs() {
         forget_lock(&data());
+        if let Err(error) = join_bars(&data()) {
+            eprintln!("Brave keeps the title bar of the system: {error}");
+        }
     }
     let _ = erase(&home().join(".cache/chromium"));
 }
@@ -238,19 +288,44 @@ mod tests {
     }
 
     #[test]
-    fn other_browsers_get_the_title_bar_of_the_system_once() {
+    fn browsers_get_their_buttons_beside_the_tabs_once() {
         let data = std::env::temp_dir().join(format!("uos-other-{}", std::process::id()));
         let _ = fs::remove_dir_all(&data);
-        fs::create_dir_all(data.join("Profile 2")).unwrap();
+        for (folder, text) in [
+            ("Profile 1", r#"{"browser":{"custom_chrome_frame":false,"y":2}}"#),
+            ("Profile 2", r#"{"browser":{"custom_chrome_frame":true},"x":1}"#),
+            ("Profile 3", r#"{"browser":{"custom_chrome_frame":false},"extensions":{"theme":{"id":"abc"}}}"#),
+            ("app-web-x", r#"{"browser":{"custom_chrome_frame":false}}"#),
+        ] {
+            fs::create_dir_all(data.join(folder)).unwrap();
+            fs::write(data.join(folder).join("Preferences"), text).unwrap();
+        }
         fs::create_dir_all(data.join("Safe Browsing")).unwrap();
-        fs::write(data.join("Profile 2/Preferences"), r#"{"browser":{"custom_chrome_frame":true},"x":1}"#).unwrap();
         begin_other(&data).unwrap();
         let settings = |name: &str| read(&fs::read_to_string(data.join(name)).unwrap());
-        assert_eq!(settings("Default/Preferences")["browser"]["custom_chrome_frame"], false);
-        // The person chose another one there.
-        assert_eq!(settings("Profile 2/Preferences")["browser"]["custom_chrome_frame"], true);
+        let bars = |name: &str| {
+            let all = settings(&format!("{name}/Preferences"));
+            (all["browser"]["custom_chrome_frame"].clone(), all["extensions"]["theme"]["system_theme"].clone())
+        };
+        assert_eq!((bars("Default"), bars("Profile 1")), ((json!(true), json!(1)), (json!(true), json!(1))));
+        // The person chose these: their own colors, and a theme.
+        assert_eq!((bars("Profile 2"), bars("Profile 3")), ((json!(true), Value::Null), (json!(false), Value::Null)));
+        assert_eq!(bars("app-web-x"), (json!(false), Value::Null));
         assert_eq!((settings("Profile 2/Preferences")["x"].clone(), settings("Local State")["fre"]["has_user_seen_fre"].clone()), (json!(1), json!(true)));
         assert!(data.join("First Run").exists() && !data.join("Safe Browsing/Preferences").exists());
+
+        // Whoever takes the bar of the system back keeps it.
+        let takes_it_back = |name: &str| fs::write(data.join(name).join("Preferences"), r#"{"browser":{"custom_chrome_frame":false}}"#).unwrap();
+        takes_it_back("Profile 1");
+        begin_other(&data).unwrap();
+        assert_eq!(bars("Profile 1"), (json!(false), Value::Null));
+        // Also in a browser that is new here.
+        fs::remove_dir_all(&data).unwrap();
+        begin_other(&data).unwrap();
+        assert_eq!(bars("Default"), (json!(true), json!(1)));
+        takes_it_back("Default");
+        begin_other(&data).unwrap();
+        assert_eq!(bars("Default"), (json!(false), Value::Null));
         fs::remove_dir_all(data).unwrap();
     }
 

@@ -45,7 +45,7 @@ const FROM_FLATHUB: [(&str, &str, &str); 2] = [
 
 fn begin(name: &str, data: &Path) {
     if let Err(error) = engine::begin_other(data) {
-        eprintln!("{name} begins with its own title bar: {error}");
+        eprintln!("{name} was not prepared: {error}");
     }
 }
 
@@ -106,7 +106,7 @@ impl Browser {
         home().join(self.data)
     }
 
-    /// Chrome and Edge begin without a page of welcome and with the title bar of the system. What the
+    /// Chrome and Edge begin without a page of welcome and with our buttons beside their tabs. What the
     /// person chose there stays. They write their settings when they close, so not while they are open.
     pub fn settle(&self) {
         if ["chrome", "edge"].contains(&self.id) && self.is_installed() && !self.runs() {

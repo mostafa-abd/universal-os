@@ -41,13 +41,14 @@ The dock and the Control Center tiles also bend what is behind their rim, like a
 
 Red, yellow and green, round, on the left, in every window. Each kind of app gets them in another way, because the bar of a window is drawn by whoever makes the window:
 
-| Apps                                                   | Who draws the bar | Where our look is                                        |
-| ------------------------------------------------------ | ----------------- | -------------------------------------------------------- |
-| Our own                                                | The shell         | `shell/styles/windows.css`                               |
-| Brave, web apps, Qt, SDL, Java, most of Electron, Wine | labwc             | `usr/share/themes/Universal-OS*/labwc` in the image      |
-| GTK 3 and 4, also from Flathub                         | The app           | `usr/share/universal-os/gtk`, copied by `frames.rs`      |
-| Android                                                | Android           | `image/android-frames`, an overlay over its own drawings |
-| Electron that places its own, such as Claude           | The app           | `usr/share/universal-os/signs`, given by `frames.rs`     |
+| Apps                                            | Who draws the bar | Where our look is                                        |
+| ----------------------------------------------- | ----------------- | -------------------------------------------------------- |
+| Our own                                         | The shell         | `shell/styles/windows.css`                               |
+| Web apps, Qt, SDL, Java, most of Electron, Wine | labwc             | `usr/share/themes/Universal-OS*/labwc` in the image      |
+| GTK 3 and 4, also from Flathub                  | The app           | `usr/share/universal-os/gtk`, copied by `frames.rs`      |
+| Brave, Chrome, Edge, beside their tabs          | The browser       | The same file for GTK, from which they take the buttons  |
+| Android                                         | Android           | `image/android-frames`, an overlay over its own drawings |
+| Electron that places its own, such as Claude    | The app           | `usr/share/universal-os/signs`, given by `frames.rs`     |
 
 All of them have circles of 14 points with 23 points from one to the next, the same three colors, and gray circles in a window that is not in front. `windows.css` is the original: after a change there, change the others too.
 

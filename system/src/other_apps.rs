@@ -103,7 +103,7 @@ fn find(app: &str) -> Answer<Entry> {
 /* ---------- Starting and ending ---------- */
 
 /// Before a program starts, in whatever way: its data may still be on its way from Windows, and
-/// Chrome and Edge get the title bar of the system.
+/// Chrome and Edge get our buttons beside their tabs.
 pub fn before(entry: &Entry) -> Answer<()> {
     let Some(maker) = maker_of(entry) else { return Ok(()) };
     let id = maker.0;
