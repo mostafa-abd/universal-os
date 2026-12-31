@@ -49,6 +49,16 @@ jobs:
       - run: apt-get update -qq && apt-get install -y -qq --no-install-recommends ntfs-3g ntfs-3g-dev libfuse-dev gcc libc6-dev python3 > /dev/null
       - run: bash system/ntfs/test.sh
 
+  # Apps that do not listen for a while keep their windows.
+  patience:
+    runs-on: ubuntu-latest
+    container: debian:13
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - run: apt-get update -qq && apt-get install -y -qq --no-install-recommends gcc libc6-dev python3 labwc > /dev/null
+      - run: bash system/patience/test.sh
+
   terminal:
     runs-on: ubuntu-latest
     container: debian:13

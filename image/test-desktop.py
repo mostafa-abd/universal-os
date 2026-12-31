@@ -796,6 +796,11 @@ def full_memory(machine):
     check('the computer knows how long programs wait for memory', machine.run('cat /proc/pressure/memory || true').startswith('some'))
     check('the guard runs', machine.run('systemctl is-active systemd-oomd || true').strip() == 'active')
     print(machine.run('oomctl || true'))
+    user = '/sys/fs/cgroup/user.slice/user-1000.slice'
+    low = machine.run(f'cat {user}/../memory.low {user}/memory.low {user}/user@1000.service/memory.low {user}/user@1000.service/session.slice/memory.low {user}/session-*.scope/memory.low').split()
+    check('the desktop has memory that apps do not take', len(low) >= 5 and '0' not in low, low)
+    check('the compositor waits for apps that do not listen', machine.run('grep -c /patience.so /proc/$(pgrep -ox labwc)/maps || true').strip() not in ('', '0'))
+    check('nothing else is loaded into the programs that it starts', machine.run("grep -lsz ^LD_PRELOAD= /proc/[0-9]*/environ | grep -v \"^/proc/$(pgrep -ox labwc)/\" || true").strip() == '')
     # Of the browser that shows the desktop, no part may be in a group between those of the apps.
     machine.put(f'{PLACE}/marked.py', MARKED.encode(), owner='root', mode='644')
     marked = machine.run(f'python3 {PLACE}/marked.py').strip()
@@ -815,7 +820,7 @@ def full_memory(machine):
             print('  no answer:', str(error)[:200])
         slowest = max(slowest, time.time() - asked)
     print(f'  closed after {time.time() - begin:.0f} s, the slowest answer took {slowest:.0f} s')
-    print(machine.run('journalctl -b --no-pager -o cat -u systemd-oomd | tail -5; journalctl -b --no-pager -k -g "Out of memory" | tail -5 || true'))
+    print(machine.run('journalctl -b --no-pager -o cat -u systemd-oomd | tail -5; journalctl -b --no-pager -o cat -t universal-os-shell -g "memory is almost full" | tail -3; journalctl -b --no-pager -k -g "Out of memory" | tail -5 || true'))
     check('the app is closed', not is_there)
     check('the computer always answered', slowest < 30, f'{slowest:.0f} s')
     check('the desktop is the same one', machine.run('pgrep -f "^/usr/libexec/universal-os/bridge" | head -1').strip() == before)

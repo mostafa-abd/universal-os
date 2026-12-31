@@ -6,6 +6,7 @@
 import { appOf, groupName } from './activity.js';
 import { appName } from './apps.js';
 import { findApp } from './catalog.js';
+import { formatBytes } from './home-files.js';
 import { ANDROID, ANDROID_WINDOW, WINDOWS_WINDOW } from './live-apps.js';
 import { isOfficeApp, officeApps, ownerOf } from './office.js';
 import { flathubId, isWebApp, isWindowsProgram } from './store-ids.js';
@@ -126,3 +127,22 @@ export function fullNews(group) {
     text: 'The memory of this computer was full. Anything in that app that was not saved may be lost.',
   };
 }
+
+/** What to say while the memory runs out. The group is empty when nobody knows the biggest app. */
+export function tightNews(group, bytes) {
+  const app = group ? appOf(group) : null;
+  return {
+    id: app && ownerOf(app),
+    title: 'Memory is almost full',
+    text: group
+      ? `${groupName(group)} uses ${formatBytes(bytes)}. Save your work and quit what you do not need, or the computer may have to close an app.`
+      : 'Save your work and quit what you do not need, or the computer may have to close an app.',
+  };
+}
+
+/**
+ * Whether an app was already running when it was opened, `ago` milliseconds before this look at all
+ * processes. These have their start in hundredths of a second.
+ */
+export const ranBefore = ({ at, processes }, groups, ago) =>
+  processes.some(({ group, start }) => groups.includes(group) && start * 10 < at - ago);

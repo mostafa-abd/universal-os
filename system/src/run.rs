@@ -91,8 +91,9 @@ pub fn catch_apps(catch: fn(u32)) {
     let _ = CATCH.set(catch);
 }
 
-/// An app waits this long at most. Then it starts without a group.
-const CAUGHT: i32 = 800;
+/// An app waits this long at most. Then it starts without a group. That takes some milliseconds, and only a
+/// computer that has too much to do needs longer, which is when the groups matter most.
+const CAUGHT: i32 = 3000;
 
 /// Two pipes: a new process says its number in one, and hears in the other that it may go on.
 /// Command::spawn itself only returns when the app has begun, so somebody else has to do it.

@@ -7,12 +7,16 @@ use crate::processes::{self, Process};
 use crate::run::{run, Answer};
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicU32, Ordering};
+use std::time::Duration;
 
 /// Not "app-…": the portals would look for an app of that name, and ask other questions than now.
 const NAME: &str = "uos-app-";
 const SERVICE: [&str; 4] = ["call", "org.freedesktop.systemd1", "/org/freedesktop/systemd1", "org.freedesktop.systemd1.Manager"];
 /// More processes than this go in several steps.
 const MOST: usize = 200;
+/// How often and how long is looked whether they have moved. Most of the time the first look is enough.
+const ROUNDS: u32 = 100;
+const ROUND: Duration = Duration::from_millis(20);
 
 fn unit(path: &str) -> &str {
     path.rsplit('/').next().unwrap_or_default()
@@ -28,7 +32,8 @@ fn ask(method: &str, words: &[String]) -> Answer<String> {
     run("busctl", &all, 5)
 }
 
-/// Moves processes of the user into a new group. It goes with the last one of them.
+/// Moves processes of the user into a new group, and returns when they are there. The group goes with
+/// the last one of them.
 fn make(numbers: &[u32]) -> Answer<()> {
     make_in("app.slice", NAME, numbers)
 }
@@ -42,7 +47,25 @@ fn make_in(slice: &str, kind: &str, numbers: &[u32]) -> Answer<()> {
     // Delegate: the bridge changes the group itself, which systemd then leaves as it is.
     let more = format!("Slice s {slice} Delegate b true CollectMode s inactive-or-failed CPUWeight t 100 IOWeight t 100 IOAccounting b true MemoryAccounting b true 0");
     words.extend(more.split(' ').map(str::to_owned));
-    ask("StartTransientUnit", &words).map(drop)
+    ask("StartTransientUnit", &words)?;
+    if arrive(&name, numbers, cgroup::path_of) { Ok(()) } else { Err("The computer took too long to make a group".into()) }
+}
+
+/// systemd answers before it has moved anything. What a program starts until then would stay behind, in the
+/// group of the desktop: nobody would close it when the memory is full, and it could never sleep.
+fn arrive(name: &str, numbers: &[u32], place: impl Fn(u32) -> String) -> bool {
+    let is_there = |number: &u32| {
+        let path = place(*number);
+        // One that has ended is nowhere.
+        path.is_empty() || unit(&path) == name
+    };
+    for _ in 0..ROUNDS {
+        if numbers.iter().all(is_there) {
+            return true;
+        }
+        std::thread::sleep(ROUND);
+    }
+    false
 }
 
 /// Whether an app was moved here, and it did not come by itself.
@@ -84,8 +107,8 @@ struct Sorted {
     whole: Vec<String>,
     /// Its processes that are in a place with others.
     strays: Vec<u32>,
-    /// It works together with a program of the system, such as "sudo" in a terminal.
-    mixed: bool,
+    /// Groups in which it works together with a program of the system, such as "sudo" in a terminal.
+    mixed: Vec<String>,
 }
 
 fn sort(app: &str, all: &[(u32, &str, &str)]) -> Sorted {
@@ -93,7 +116,7 @@ fn sort(app: &str, all: &[(u32, &str, &str)]) -> Sorted {
     for (number, group, path) in all {
         places.entry(path).or_default().push((*number, group));
     }
-    let mut sorted = Sorted { whole: Vec::new(), strays: Vec::new(), mixed: false };
+    let mut sorted = Sorted { whole: Vec::new(), strays: Vec::new(), mixed: Vec::new() };
     for (path, there) in places {
         if !there.iter().any(|(_, group)| *group == app) {
             continue;
@@ -101,7 +124,7 @@ fn sort(app: &str, all: &[(u32, &str, &str)]) -> Sorted {
         if app == "android" || (is_own(path) && there.iter().all(|(_, group)| is_part(group, app))) {
             sorted.whole.push(path.to_owned());
         } else if is_own(path) && there.iter().any(|(_, group)| ["system", "other", "desktop"].contains(group)) {
-            sorted.mixed = true;
+            sorted.mixed.push(path.to_owned());
         } else if !path.contains("app-flatpak-") {
             // What an app from Flathub shares its sandbox with stays together.
             sorted.strays.extend(there.iter().filter(|(_, group)| *group == app).map(|(number, _)| *number));
@@ -118,12 +141,10 @@ fn look(app: &str) -> Sorted {
 }
 
 /// The groups that belong to this app alone, after its processes were moved there. Empty when that
-/// is not possible, and then the app is left as it is.
+/// is not possible, and then the app never sleeps.
 pub fn of(app: &str) -> Vec<String> {
     let mut found = look(app);
-    if found.mixed {
-        return Vec::new();
-    }
+    // Also of an app that cannot sleep, no part stays in the group of the desktop.
     if !found.strays.is_empty() {
         for numbers in found.strays.chunks(MOST) {
             if let Err(reason) = make(numbers) {
@@ -131,18 +152,17 @@ pub fn of(app: &str) -> Vec<String> {
                 return Vec::new();
             }
         }
-        // systemd does it right after its answer.
-        for _ in 0..20 {
-            std::thread::sleep(std::time::Duration::from_millis(25));
-            found = look(app);
-            if found.strays.is_empty() || found.mixed {
-                break;
-            }
-        }
-        // One that is still among others could not sleep, and the rest would wait for it.
-        if !found.strays.is_empty() || found.mixed {
-            return Vec::new();
-        }
+        found = look(app);
+    }
+    if !found.mixed.is_empty() {
+        // When the memory is full, the notice still says which app it was.
+        super::full::remember(app, &found.mixed);
+        super::full::remember(app, &found.whole);
+        return Vec::new();
+    }
+    // One that is still among others could not sleep, and the rest would wait for it.
+    if !found.strays.is_empty() {
+        return Vec::new();
     }
     if app != "android" {
         found.whole.iter().for_each(|path| complete(path));
@@ -177,7 +197,27 @@ mod tests {
         // Nothing is taken away from a program that belongs to somebody else.
         let all = [(1, "terminal", own.as_str()), (2, "system", own.as_str())];
         let terminal = sort("terminal", &all);
-        assert!(terminal.mixed && terminal.whole.is_empty() && terminal.strays.is_empty());
+        assert!(terminal.whole.is_empty() && terminal.strays.is_empty());
+        assert_eq!(terminal.mixed, [own.as_str()]);
+        // A part of it that was left with the desktop goes out of there all the same.
+        let all = [(1, "terminal", own.as_str()), (2, "system", own.as_str()), (3, "terminal", SESSION), (4, "desktop", SESSION)];
+        let terminal = sort("terminal", &all);
+        assert_eq!((terminal.mixed, terminal.strays), (vec![own.clone()], vec![3]));
+    }
+
+    #[test]
+    fn an_app_goes_on_only_in_its_own_group() {
+        let name = "uos-app-5-1-0.scope";
+        let looks = std::cell::Cell::new(0);
+        let place = |number: u32| {
+            looks.set(looks.get() + 1);
+            // The first has ended, and systemd takes a moment for the second.
+            if number == 4 { String::new() } else if looks.get() < 6 { SESSION.to_owned() } else { scope("uos-app-5-1-0") }
+        };
+        assert!(arrive(name, &[4, 5], place));
+        assert!(looks.get() >= 6);
+        assert!(arrive(name, &[4], |_| String::new()));
+        assert!(!arrive(name, &[5], |_| SESSION.to_owned()), "it never came");
     }
 
     #[test]

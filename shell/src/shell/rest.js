@@ -6,6 +6,7 @@ import { runAction } from '../core/actions.js';
 import { $ } from '../core/dom.js';
 import { onPrefChange, prefs } from '../core/prefs.js';
 import { call, onSystem, system } from '../core/system.js';
+import { appName } from '../data/apps.js';
 import { awakeServices } from '../data/chats.js';
 import {
   fullNews,
@@ -15,10 +16,12 @@ import {
   levelOf,
   sampleRest,
   tellWindows,
+  tightNews,
 } from '../data/rest.js';
 import { renderDock } from './dock.js';
 import { notify } from './notifications.js';
-import { allRealWindows, canBeSeen, frontApp, onRealWindows } from './real-windows.js';
+import { quitApp } from './office-window.js';
+import { allRealWindows, canBeSeen, frontApp, isOpen, onRealWindows } from './real-windows.js';
 
 /** The groups of processes that sleep now. */
 let sleeping = [];
@@ -76,6 +79,16 @@ function tellFull(group) {
   });
 }
 
+/** Memory runs out. There is still time to save something and to quit an app. */
+function tellTight({ app, memory }) {
+  const { id, title, text } = tightNews(app, memory);
+  const canQuit = id && isOpen(id);
+  notify('activity', title, text, {
+    actions: [...(canQuit ? [['quit', `Quit ${appName(id)}`]] : []), ['look', 'Open Activity']],
+    act: (what) => (what === 'quit' ? quitApp(id) : runAction('dock:open', 'activity')),
+  });
+}
+
 function choose() {
   const wish = {
     level: levelOf(prefs.appRest),
@@ -97,6 +110,7 @@ export function initRest() {
   }
   onSystem('rest', ({ sleeping }) => change(sleeping));
   onSystem('full', tellFull);
+  onSystem('tight', tellTight);
   onRealWindows(tell);
   onPrefChange(choose);
   choose();

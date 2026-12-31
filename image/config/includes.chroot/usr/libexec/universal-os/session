@@ -54,7 +54,11 @@ mkdir -p "$folder"
 rm -f "$folder/environment"
 /usr/libexec/universal-os/bridge --prepare || cp /etc/xdg/labwc/rc.xml "$folder/rc.xml"
 
+# An app that does not read for a while keeps its windows: system/patience/patience.c. Only labwc loads it.
+patience=/usr/lib/universal-os/patience.so
+[ ! -f "$patience" ] || set -- env LD_PRELOAD="$patience"
+
 # Debian lets every desktop wake the computer with a timer (CAP_WAKE_ALARM), which nothing here
 # needs. The portal does not have that right and may not look at a program that has more than itself,
 # so it would refuse every question: light or dark, choosing a file, sharing the screen.
-exec setpriv --ambient-caps=-all --inh-caps=-all labwc -C "$folder" -S /usr/libexec/universal-os/shell
+exec setpriv --ambient-caps=-all --inh-caps=-all "$@" labwc -C "$folder" -S /usr/libexec/universal-os/shell

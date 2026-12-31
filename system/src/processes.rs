@@ -27,7 +27,7 @@ pub struct Process {
     start: u64,
     pub user: u32,
     /// What only this process has, in KB.
-    memory: u64,
+    pub memory: u64,
     pub group: String,
 }
 

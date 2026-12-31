@@ -4,8 +4,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- Before the memory is full, a message says which app uses most of it, so there is time to save something and to quit an app.
+- An app that still runs but has no window any more can be quit and opened again from a message. Before, a click on it did nothing.
+- After the computer stopped without being shut down, for example because it froze, a message offers a report with the last lines of the kernel. For that, the log is saved every 20 seconds instead of every five minutes.
+
+### Changed
+
+- While apps take all the memory, the desktop keeps the part that it needs, so the pointer, the Dock and the menus go on.
+- On computers with the graphics of Intel from 2011 (HD Graphics 2000 and 3000), the graphics no longer go through the IOMMU, which is known to freeze some of them. `intel_iommu=` in `/etc/default/grub` decides otherwise.
+
 ### Fixed
 
+- An app keeps its windows when it does not answer for a while, for example because the memory is full. Before, its connection to the screen could be cut after some hundred moves of the pointer.
+- All parts of an app are in its own group from the start, so the resource saver and the guard of the memory see everything that it uses. Before, parts of a large app could be counted as the desktop.
 - No old piece of another app, or of another tab, lies over the app in front when the pointer goes to the Dock or a menu opens around the time of a message.
 
 ## [0.2.8] - 2026-12-31

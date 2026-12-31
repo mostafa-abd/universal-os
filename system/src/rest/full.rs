@@ -1,14 +1,15 @@
 //! When an app takes all the memory, systemd-oomd closes it before the whole computer stands still.
 //! It knows only groups of processes, so here the group gets back the name of its app.
 
-use super::{listen, scopes};
-use crate::{attributes, cgroup};
+use super::{checks, listen, scopes};
+use crate::{attributes, cgroup, processes};
 use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::CString;
 use std::fs::{self, File};
-use std::io::{BufRead, BufReader, Read};
-use std::os::fd::FromRawFd;
+use std::io::{BufRead, BufReader, Read, Write};
+use std::os::fd::{AsRawFd, FromRawFd};
 use std::os::unix::ffi::OsStrExt;
+use std::os::unix::fs::OpenOptionsExt;
 use std::process::{Command, Stdio};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
@@ -174,9 +175,87 @@ fn listen_to_kernel(tell: &dyn Fn(&str)) {
     }
 }
 
+/* ---------- Before it is full ---------- */
+
+/// The kernel tells when programs have waited for memory for 0.3 of 2 seconds. Nothing runs here until then.
+const WAITS: &[u8] = b"some 300000 2000000\0";
+/// An app that wakes up waits for a moment too. So it counts only when the kernel says it this often in that time.
+const TIMES: usize = 3;
+const WITHIN: Duration = Duration::from_secs(10);
+/// How long nothing more is said after a warning.
+const QUIET: Duration = Duration::from_secs(5 * 60);
+
+/// Whether the waiting goes on. `before` holds when the kernel said it lately.
+fn goes_on(before: &mut Vec<Instant>, now: Instant) -> bool {
+    before.retain(|at| now - *at < WITHIN);
+    before.push(now);
+    before.len() >= TIMES
+}
+
+/// The app that has most of the memory, also in zram. `all` are the groups of processes and their bytes.
+fn biggest(all: impl IntoIterator<Item = (String, u64)>) -> Option<(String, u64)> {
+    let mut apps = BTreeMap::new();
+    for (app, bytes) in all {
+        // Nobody can quit these.
+        if !["desktop", "system", "other"].contains(&app.as_str()) {
+            *apps.entry(app).or_insert(0) += bytes;
+        }
+    }
+    apps.into_iter().max_by_key(|(_, bytes)| *bytes)
+}
+
+/// While memory runs out, `tell` hears which app has most of it and how many bytes. Then the person can
+/// close something and save it before, and systemd-oomd does not have to choose.
+pub fn warn(tell: impl Fn(&str, u64)) {
+    let file = fs::OpenOptions::new().read(true).write(true).custom_flags(libc::O_NONBLOCK).open("/proc/pressure/memory");
+    let file = match file.and_then(|mut file| file.write_all(WAITS).map(|()| file)) {
+        Ok(file) => file,
+        Err(error) => return eprintln!("Nobody is warned before the memory is full: {error}"),
+    };
+    let mut before = Vec::new();
+    loop {
+        let mut one = libc::pollfd { fd: file.as_raw_fd(), events: libc::POLLPRI, revents: 0 };
+        if unsafe { libc::poll(&mut one, 1, -1) } < 0 {
+            if std::io::Error::last_os_error().kind() == std::io::ErrorKind::Interrupted {
+                continue;
+            }
+            return;
+        }
+        if one.revents & libc::POLLERR != 0 {
+            return;
+        }
+        if !goes_on(&mut before, Instant::now()) || !checks::is_tight() {
+            continue;
+        }
+        let (app, bytes) = biggest(processes::all().into_iter().map(|one| (one.group, one.memory * 1024))).unwrap_or_default();
+        eprintln!("The memory is almost full. Most of it has: {}, {} MB", if app.is_empty() { "nobody we know" } else { app.as_str() }, bytes >> 20);
+        tell(&app, bytes);
+        std::thread::sleep(QUIET);
+        before.clear();
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_short_wait_is_no_reason_to_warn() {
+        let start = Instant::now();
+        let at = |seconds| start + Duration::from_secs(seconds);
+        let mut before = Vec::new();
+        assert!(!goes_on(&mut before, at(0)) && !goes_on(&mut before, at(2)));
+        assert!(!goes_on(&mut before, at(11)), "the first one is long ago");
+        assert!(goes_on(&mut before, at(11)));
+    }
+
+    #[test]
+    fn the_app_with_most_of_the_memory_is_named() {
+        let some = |name: &str, bytes| (name.to_owned(), bytes);
+        let all = [some("desktop", 5000), some("flatpak:com.microsoft.Edge", 900), some("browser", 1000), some("flatpak:com.microsoft.Edge", 400), some("system", 9000), some("other", 9000)];
+        assert_eq!(biggest(all), Some(some("flatpak:com.microsoft.Edge", 1300)));
+        assert_eq!(biggest([some("system", 5)]), None);
+    }
 
     #[test]
     fn the_app_that_was_closed_has_a_name() {

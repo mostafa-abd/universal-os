@@ -12,7 +12,9 @@ const {
   lengthText,
   levelOf,
   namesOf,
+  ranBefore,
   tellWindows,
+  tightNews,
   WHY,
 } = await import('../shell/src/data/rest.js');
 const { prefs } = await import('../shell/src/core/prefs.js');
@@ -114,4 +116,20 @@ test('an app that took all the memory is named, and can be opened again', () => 
   assert.deepEqual(say('writer')[0], 'office');
   assert.deepEqual(say('flatpak:org.gimp.GIMP')[1], 'GIMP was closed');
   assert.deepEqual(say(''), [null, 'An app was closed']);
+});
+
+test('before the memory is full, the biggest app is named', () => {
+  const gimp = tightNews('flatpak:org.gimp.GIMP', 2.1e9);
+  assert.match(gimp.text, /^GIMP uses 2\.1 GB\. Save your work/);
+  assert.equal(tightNews('writer', 5e8).id, 'office');
+  assert.deepEqual([tightNews('', 0).id, tightNews('', 0).title], [null, 'Memory is almost full']);
+  assert.match(tightNews('', 0).text, /^Save your work/);
+});
+
+test('an app that ran before it was opened is told from one that starts slowly', () => {
+  // The computer runs for 100 seconds, and the app was opened 12 seconds ago.
+  const look = (start) => ({ at: 100_000, processes: [{ group: 'browser', start }] });
+  assert.ok(ranBefore(look(8000), ['browser'], 12_000));
+  assert.ok(!ranBefore(look(8900), ['browser'], 12_000));
+  assert.ok(!ranBefore(look(8000), ['terminal'], 12_000));
 });

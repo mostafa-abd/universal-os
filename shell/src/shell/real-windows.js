@@ -134,6 +134,9 @@ export const onRealWindows = (listener) => listeners.push(listener);
 /** Hears about each window that is on the screen now and was not before. */
 const arrivals = [];
 export const onRealArrival = (listener) => arrivals.push(listener);
+/** Hears about each app that was started because it had no window. */
+const openings = [];
+export const onRealOpening = (listener) => openings.push(listener);
 const announce = () => {
   document.body.classList.toggle('real-front', Boolean(frontApp()));
   if (followFilling(visible(), desktopIsShown())) {
@@ -370,6 +373,7 @@ function show(key) {
     if (!above) showOpening(key);
     if (willFill(key)) expect(key, LATEST);
     openApp(key)
+      .then(() => openings.forEach((listener) => listener(key)))
       .catch((error) => {
         hideOpening();
         if (expected === key) giveUpIn(0);

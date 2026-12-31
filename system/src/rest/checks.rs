@@ -254,6 +254,16 @@ fn is_below_in(percent: u64, memory: &str, pressure: &str) -> bool {
     value("MemAvailable") * 100 < value("MemTotal") * percent || waits.is_some_and(|waits| waits > 5.0)
 }
 
+/// Whether memory is about to run out: little of it is free, or swap has almost no room.
+pub fn is_tight() -> bool {
+    is_tight_in(&fs::read_to_string("/proc/meminfo").unwrap_or_default())
+}
+
+fn is_tight_in(memory: &str) -> bool {
+    let value = |key: &str| crate::processes::value(memory, key);
+    value("MemAvailable") * 100 < value("MemTotal") * 15 || value("SwapFree") * 100 < value("SwapTotal") * 20
+}
+
 /// Whether swap can still take something.
 pub fn has_swap() -> bool {
     let memory = fs::read_to_string("/proc/meminfo").unwrap_or_default();
@@ -314,6 +324,15 @@ mod tests {
         assert!(!works((start, Use::default()), (later, quiet), &rules));
         assert!(works((start, Use::default()), (later, Use { time: 20_000_000, moved: 0 }), &rules));
         assert!(works((start, Use::default()), (later, Use { time: 0, moved: 50_000_000 }), &rules));
+    }
+
+    #[test]
+    fn it_is_tight_when_memory_or_swap_is_almost_used_up() {
+        let memory = |free: u32, swap: u32, of: u32| format!("MemTotal: 8000 kB\nMemAvailable: {free} kB\nSwapTotal: {of} kB\nSwapFree: {swap} kB\n");
+        assert!(!is_tight_in(&memory(3000, 2000, 4000)));
+        assert!(is_tight_in(&memory(1000, 2000, 4000)));
+        assert!(is_tight_in(&memory(3000, 500, 4000)));
+        assert!(!is_tight_in(&memory(3000, 0, 0)), "there is no swap");
     }
 
     #[test]

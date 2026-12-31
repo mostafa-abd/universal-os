@@ -91,6 +91,7 @@ main() {
   rm -r "$root/usr/share/universal-os/player/tests"
   install -D "$here/measure.sh" "$root/usr/bin/universal-os-measure"
   "$repo/system/ntfs/build.sh" "$root/usr/lib/x86_64-linux-gnu/ntfs-3g"
+  "$repo/system/patience/build.sh" "$root/usr/lib/universal-os"
   install -D "$repo/LICENSE" "$root/usr/share/doc/universal-os/copyright"
   echo "$version" > "$root/usr/share/universal-os/version"
   # "What is new" in System Settings reads it.
