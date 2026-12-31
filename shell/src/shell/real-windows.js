@@ -137,6 +137,9 @@ export const onRealArrival = (listener) => arrivals.push(listener);
 /** Hears about each app that was started because it had no window. */
 const openings = [];
 export const onRealOpening = (listener) => openings.push(listener);
+/** Hears about each app of which windows were told to close, and can ask for one that is left. */
+const closings = [];
+export const onRealClosing = (listener) => closings.push(listener);
 const announce = () => {
   document.body.classList.toggle('real-front', Boolean(frontApp()));
   if (followFilling(visible(), desktopIsShown())) {
@@ -448,10 +451,19 @@ async function restore(win) {
   clearLater(remove);
 }
 
+/** Tells these windows to close. A new window of the app after that is a question about it. */
+function close(key, ids) {
+  const before = windowsOf(key).map((win) => win.id);
+  list.filter((win) => ids.includes(win.id)).forEach((win) => act(win, 'close'));
+  const asks = () => windowsOf(key).some((win) => !before.includes(win.id));
+  const isThere = () => !asks() && windowsOf(key).find((win) => ids.includes(win.id))?.id;
+  closings.forEach((tell) => tell(key, isThere));
+}
+
 /** Closes all windows of an app. One that is still there asks something, and has to be seen. */
 export function closeAll(key) {
   const closing = windowsOf(key).map((win) => win.id);
-  windowsOf(key).forEach((win) => act(win, 'close'));
+  close(key, closing);
   const asks = (win) => win.minimized && closing.includes(win.id);
   setTimeout(() => list.filter(asks).forEach(({ id }) => showRealWindow(id)), TO_CLOSE);
 }
@@ -460,7 +472,7 @@ export function closeAll(key) {
 export function closeRealWindow(id) {
   const win = list.find((win) => win.id === id);
   if (!win) return;
-  act(win, 'close');
+  close(win.key, [id]);
   setTimeout(() => list.some((win) => win.id === id) && showRealWindow(id), TO_CLOSE);
 }
 

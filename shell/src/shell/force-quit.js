@@ -39,7 +39,9 @@ function show() {
 }
 
 /** Windows of the shell save by themselves, or ask. Other programs lose what they did not save. */
-function ask() {
+function ask(id) {
+  // From a message about one app, without the list.
+  if (id) chosen = id;
   if (!isReal(chosen)) {
     closeLayer();
     return closeApp(chosen);

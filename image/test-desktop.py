@@ -865,6 +865,76 @@ def chats(machine):
     machine.close_all()
 
 
+# A web app with two pages: on one the link has the keys, and the other presses a hidden link itself.
+LINKS = r'''
+import http.server
+LINK = '<a id="a" href="http://localhost:8099/{}" target="_blank" rel="noopener noreferrer">A link</a>'
+HIDDEN = """<button id="a" onclick="const link = document.createElement('a'); Object.assign(link,
+  {href: 'http://localhost:8099/hidden', target: '_blank', rel: 'noopener noreferrer'}); document.body.append(link); link.click(); link.remove()">Go</button>"""
+class Page(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        body = HIDDEN if self.path == '/second' else LINK.format('plain')
+        self.send_response(200)
+        self.send_header('Content-Type', 'text/html')
+        self.end_headers()
+        self.wfile.write(f'<title>Trial</title>{body}<script>a.focus()</script>'.encode())
+http.server.ThreadingHTTPServer(('127.0.0.1', 8099), Page).serve_forever()
+'''
+
+
+def web_links(machine):
+    """A link in a web app opens in the browser that System Settings names, and an app that hangs can be ended."""
+    machine.put(f'{PLACE}/links.py', LINKS.encode(), owner='root', mode='644')
+    machine.run(f'systemd-run --quiet --collect --unit=trial-links python3 {PLACE}/links.py')
+    # The other browser only writes down what it was given.
+    machine.user('mkdir -p .local/share/applications')
+    entry = f"""[Desktop Entry]
+Type=Application
+Name=Trial Browser
+Exec={HOME}/trial-browser %u
+MimeType=x-scheme-handler/http;x-scheme-handler/https;text/html;
+"""
+    machine.put(f'{HOME}/trial-browser', f'#!/bin/sh\nprintf "%s\\n" "$1" >> {HOME}/links-given\n'.encode(), owner='live', mode='755')
+    machine.put(f'{HOME}/.local/share/applications/trial-browser.desktop', entry.encode(), owner='live', mode='644')
+    machine.user('xdg-mime default trial-browser.desktop x-scheme-handler/http x-scheme-handler/https text/html')
+    windows = "(await call('windows.list')).filter(({ app }) => app.includes('brave'))"
+    for page, wanted in (('first', 'plain'), ('second', 'hidden')):
+        shown = machine.page(f"""
+          await call('web.launch', 'http://127.0.0.1:8099/{page}', 'trial', 'Trial');
+          await until(async () => {windows}.length, 40000);
+          await wait(4000);
+          return {windows};
+        """, 60)
+        check(f'the web app opens ({page})', len(shown) == 1, shown)
+        machine.keys('ret')
+        time.sleep(4)
+        given = machine.user('cat links-given 2> /dev/null || true').split()
+        check(f'the browser of the person gets the link ({page})', given[-1:] == [f'http://localhost:8099/{wanted}'], given)
+        after = machine.page(f'return {windows}')
+        check(f'Brave opens no second window ({page})', [one['id'] for one in after] == [one['id'] for one in shown], after)
+        machine.shot(f'web-link-{page}')
+        machine.page(f"for (const {{ id }} of {windows}) await call('windows.act', id, 'close'); await until(async () => !{windows}.length); await wait(1500)")
+    machine.user('rm -f trial-browser links-given .local/share/applications/trial-browser.desktop .config/mimeapps.list')
+    machine.run('systemctl stop trial-links')
+
+    machine.page(f"act('dock:open', 'browser'); await until(async () => {windows}.length, 40000); await wait(5000)", 60)
+    brave = machine.run("ps -u live -o pid=,args= | awk '$2 == \"/opt/brave.com/brave/brave\" && !/--type=/ && !/--user-data-dir=/ {print $1; exit}'").strip()
+    machine.run(f'kill -STOP {brave}')
+    said = machine.page("""
+      act('window:close', 'browser');
+      await wait(10000);
+      const list = one('#notification-center');
+      if (list.hidden) one('#clock').click();
+      await wait(800);
+      return list.innerText;
+    """, 40)
+    machine.shot('stays-open')
+    check('an app that hangs is said to be open', 'Brave is still open' in said, said[:300])
+    left = machine.page(f"act('force-quit:do', 'browser'); await until(async () => !{windows}.length, 8000); return {windows}")
+    check('Force Quit ends it', not left, left)
+    machine.close_all()
+
+
 def reports(machine):
     """A program stops by itself. The report is shown, and has no names and places."""
     machine.user('mkdir -p "Private Papers"')
@@ -1869,7 +1939,7 @@ def makers(machine):
         machine.shot(f'maker-{name}-closed')
 
 
-PARTS = [try_or_install, every_page, every_app, show_desktop, small_pictures, files, comes_back, tags, share, disk_image, notes, tabs, terminal, drawing, music, automations, words, spelling, sound_check, emoji, right_click, mouse_buttons, makers, services, airplane, wifi, activity, reach, chats, files_of_apps, unknown_programs, arabic, locked, reports, robot, robot_arabic, long_running, little_memory, full_memory, pdf, office_print]
+PARTS = [try_or_install, every_page, every_app, show_desktop, small_pictures, files, comes_back, tags, share, disk_image, notes, tabs, terminal, drawing, music, automations, words, spelling, sound_check, emoji, right_click, mouse_buttons, makers, services, airplane, wifi, activity, reach, chats, files_of_apps, unknown_programs, arabic, locked, reports, robot, robot_arabic, long_running, little_memory, full_memory, pdf, office_print, web_links]
 
 
 def why(machine):

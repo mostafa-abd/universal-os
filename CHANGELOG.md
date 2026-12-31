@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Before the memory is full, a message says which app uses most of it, so there is time to save something and to quit an app.
 - An app that still runs but has no window any more can be quit and opened again from a message. Before, a click on it did nothing.
+- An app that does not quit says so after some seconds, with a button that forces it to. Before, nothing happened when an app did not respond.
 - After the computer stopped without being shut down, for example because it froze, a message offers a report with the last lines of the kernel. For that, the log is saved every 20 seconds instead of every five minutes.
 
 ### Changed

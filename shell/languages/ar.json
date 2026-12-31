@@ -10365,6 +10365,7 @@
     "{} runs without a window": "يعمل {} من دون نافذة",
     "Quit it and open it again. Work in it that was not saved may be lost.": "أغلقه وافتحه من جديد. قد يُفقد ما لم يُحفظ فيه.",
     "Quit and Open Again": "إغلاق وفتح من جديد",
+    "It waits for an answer in its window, or it does not respond.": "ينتظر إجابة في نافذته، أو أنه لا يستجيب.",
     "The computer stopped without being shut down": "توقف الحاسوب من دون إيقاف تشغيله",
     "The memory of this computer was full. Anything in that app that was not saved may be lost.": "امتلأت ذاكرة هذا الحاسوب. قد يُفقد ما لم يُحفظ في ذلك التطبيق.",
     "The VPN is still connected": "ما زال الـVPN متصلًا",
