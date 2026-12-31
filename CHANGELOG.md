@@ -13,6 +13,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Twice as much of the memory of apps can be compressed, so more apps fit before one has to be closed.
 - While apps take all the memory, the desktop keeps the part that it needs, so the pointer, the Dock and the menus go on.
 - On computers with the graphics of Intel from 2011 (HD Graphics 2000 and 3000), the graphics no longer go through the IOMMU, which is known to freeze some of them. `intel_iommu=` in `/etc/default/grub` decides otherwise.
 
