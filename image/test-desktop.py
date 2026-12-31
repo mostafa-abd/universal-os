@@ -898,6 +898,9 @@ MimeType=x-scheme-handler/http;x-scheme-handler/https;text/html;
     machine.put(f'{HOME}/.local/share/applications/trial-browser.desktop', entry.encode(), owner='live', mode='644')
     machine.user('xdg-mime default trial-browser.desktop x-scheme-handler/http x-scheme-handler/https text/html')
     windows = "(await call('windows.list')).filter(({ app }) => app.includes('brave'))"
+    leave = f"for (const {{ id }} of {windows}) await call('windows.act', id, 'close'); await until(async () => !{windows}.length); await wait(1500)"
+    # A paper that was printed before may still be open in Brave.
+    machine.page(leave)
     for page, wanted in (('first', 'plain'), ('second', 'hidden')):
         shown = machine.page(f"""
           await call('web.launch', 'http://127.0.0.1:8099/{page}', 'web-trial', 'Trial');
@@ -913,7 +916,7 @@ MimeType=x-scheme-handler/http;x-scheme-handler/https;text/html;
         after = machine.page(f'return {windows}')
         check(f'Brave opens no second window ({page})', [one['id'] for one in after] == [one['id'] for one in shown], after)
         machine.shot(f'web-link-{page}')
-        machine.page(f"for (const {{ id }} of {windows}) await call('windows.act', id, 'close'); await until(async () => !{windows}.length); await wait(1500)")
+        machine.page(leave)
     machine.user('rm -f trial-browser links-given .local/share/applications/trial-browser.desktop .config/mimeapps.list')
     machine.run('systemctl stop trial-links')
 
