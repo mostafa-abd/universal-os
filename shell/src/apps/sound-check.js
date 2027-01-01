@@ -693,10 +693,12 @@ function notHeard() {
 }
 
 async function moveLevel(of, field) {
-  const before = state.facts[of];
+  // Somebody can begin again before the sound answers. The change is still one to undo then.
+  const { facts } = state;
+  const before = facts[of];
   const volume = Number(field.value);
   await during(() => setLevel(of, volume, false));
-  state.facts[of] = { volume, muted: false };
+  facts[of] = { volume, muted: false };
   const text =
     of === 'input' ? 'The volume of the microphone was changed.' : 'The volume was changed.';
   // The first one knows how it was.

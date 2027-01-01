@@ -517,11 +517,13 @@ export const notes = {
       'notes:new-with': (text) => add({ text, format: undefined }),
       'notes:delete': (id) => remove(id || undefined),
       'notes:recover': (id) => change(id, { deleted: null }),
-      'notes:pin': (id) => change(id, { pinned: !find(id).pinned }),
+      // A menu can still be there for a moment when its note is gone.
+      'notes:pin': (id) => change(id, { pinned: !find(id)?.pinned }),
       'notes:copy'(id) {
         saveNow();
-        const { text, format: signs, folder, locked, look } = find(id);
-        if (locked) return;
+        const note = find(id);
+        if (!note || note.locked) return;
+        const { text, format: signs, folder, look } = note;
         add({ text, format: signs, ...(folder && { folder }), ...(look && { look }) });
       },
       'notes:move'(value) {

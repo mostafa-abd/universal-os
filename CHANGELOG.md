@@ -12,6 +12,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Fixed
 
 - The installer of a Windows program or game has an icon in the Dock also when it unpacks itself first and goes on under another name, as many do.
+- A volume that was changed in the sound check can be undone, also when the check is started over at once.
 
 ## [0.2.9] - 2026-12-31
 
