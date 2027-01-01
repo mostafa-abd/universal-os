@@ -25,7 +25,12 @@ test('an unknown window still gets a name of its own', () => {
 });
 
 test('a window of an unknown Windows program is known as one', () => {
-  assert.equal(idOfWindow({ app: 'Setup.exe' }), idOfWindow({ app: 'msiexec.exe' }));
+  assert.equal(idOfWindow({ app: 'Setup.exe' }), 'wine-window');
+  // Many installers unpack themselves and go on under such a name.
+  for (const app of ['msiexec.exe', 'setup.tmp', 'GLB1A2B.tmp', '_INS5576._MP'])
+    assert.equal(idOfWindow({ app }), 'wine-window', app);
+  for (const app of ['org.example.Template', 'tmp', 'exe'])
+    assert.notEqual(idOfWindow({ app }), 'wine-window', app);
 });
 
 test('a program of another maker is known by each name of its windows', async () => {

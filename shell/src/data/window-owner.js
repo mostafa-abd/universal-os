@@ -13,6 +13,12 @@ const OWN = {
   ...Object.fromEntries(Object.keys(officeApps).map((id) => [id, [`universal-os-${id}`]])),
 };
 
+/**
+ * Wine names a window after the file of its program. That is "setup.exe", or "setup.tmp" and
+ * "_ins5576._mp" for an installer that unpacks itself first and goes on from there.
+ */
+const OF_WINE = /\.(exe|tmp|scr|pif|_mp)$/;
+
 export function idOfWindow({ app }) {
   const name = app.toLowerCase();
   const own = Object.keys(OWN).find((id) => OWN[id].includes(name));
@@ -32,6 +38,6 @@ export function idOfWindow({ app }) {
   if (known) return known;
   // Android names a window "waydroid." and the package. Apps that belong to Android are not listed.
   if (name.split('.')[0] === 'waydroid') return ANDROID_WINDOW;
-  // Wine names a window after its program, such as "setup.exe". Installers are not listed.
-  return name.endsWith('.exe') ? WINDOWS_WINDOW : app;
+  // Installers, and programs that were only started once, are not listed.
+  return OF_WINE.test(name) ? WINDOWS_WINDOW : app;
 }

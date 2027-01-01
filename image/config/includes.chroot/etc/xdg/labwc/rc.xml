@@ -257,6 +257,10 @@
     <windowRule identifier="*.exe">
       <action name="AutoPlace" policy="center" />
     </windowRule>
+    <!-- So do installers that unpack themselves first and go on from there. -->
+    <windowRule identifier="*.tmp">
+      <action name="AutoPlace" policy="center" />
+    </windowRule>
     <!-- The player draws its own title bar over the film. The frame gives it a shadow. -->
     <windowRule identifier="universal-os-player">
       <action name="SetDecorations" decorations="border" forceSSD="yes" />
