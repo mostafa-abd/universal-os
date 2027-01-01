@@ -48,11 +48,15 @@ export async function openPath(path, id = '') {
 /** Opens a copy that the computer made, so it does not belong into Recents. */
 export const openCopy = (path) => start(path, '');
 
+/** What opens an installer. */
+const installerOf = (path) =>
+  ({ apk: 'android:open', deb: 'packages:open' })[/[^.]*$/.exec(path)[0].toLowerCase()] ??
+  'windows:open';
+
 /** A double click. Installers have a way of their own, and no app is needed to see a film. */
 export async function openFile(ref) {
   const { kind, path, name } = findItem(ref);
-  if (kind === 'installer')
-    return runAction(/\.apk$/i.test(path) ? 'android:open' : 'windows:open', path);
+  if (kind === 'installer') return runAction(installerOf(path), path);
   try {
     await openPath(path);
   } catch (error) {

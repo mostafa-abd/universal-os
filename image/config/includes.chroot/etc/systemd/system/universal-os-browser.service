@@ -1,5 +1,6 @@
-# Brings Chrome or Edge from the server of its maker, when somebody asked for it. Started only by the
-# keeper. See docs/architecture.md, "Moving from Windows".
+# Brings Chrome or Edge from the server of its maker, when somebody asked for it, and installs programs
+# that came as a .deb. Started only by the keeper. See docs/architecture.md, "Moving from Windows" and
+# "Security".
 [Unit]
 Description=Universal OS browsers
 ConditionPathExists=/etc/universal-os/installed.json

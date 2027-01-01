@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Install
+Comment=Installs a program from a package for Debian, after asking for the password
+Icon=package-x-generic
+Exec=/usr/libexec/universal-os/bridge --open-with packages %F
+MimeType=application/vnd.debian.binary-package;application/x-deb;
+Categories=Utility;
+StartupNotify=false
+NoDisplay=true
+X-Universal-OS-App=packages

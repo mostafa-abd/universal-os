@@ -92,7 +92,19 @@ export function markOf(place) {
   return marks[place] ?? place;
 }
 
-const isApk = ({ name }) => endOf(name) === 'APK';
+/** Installers are for Windows, unless their name ends like this. */
+const installers = {
+  APK: {
+    color: '#2f9e62',
+    about: 'Runs in the Android space of this computer. Not every app works.',
+  },
+  DEB: { color: '#b5305a', about: 'Installs a program for Linux, after asking for your password.' },
+  EXE: {
+    color: '#0a6ae0',
+    about: 'Runs through Wine, in a space of its own. Not every program works.',
+  },
+};
+const labelOf = ({ name }) => (endOf(name) in installers ? endOf(name) : 'EXE');
 
 /** The small arrow of an alias, at the lower left corner of its icon. */
 const arrow =
@@ -139,8 +151,7 @@ export function firstPicture(item) {
   if (item.kind === 'launcher') return iconFor(item.target);
   if (item.kind === 'folder') return folderIcon(markOfPath(item.path) ?? markOf(item.target));
   if (item.kind === 'app') return iconFor(item.target);
-  if (item.kind === 'installer')
-    return isApk(item) ? fileIcon('APK', '#2f9e62') : fileIcon('EXE', '#0a6ae0');
+  if (item.kind === 'installer') return fileIcon(labelOf(item), installers[labelOf(item)].color);
   if (item.kind === 'picture' && !item.path) return `<img src="${thumbnail(item.target)}" alt="">`;
   const thumb = thumbOf(item);
   if (thumb) return thumb;
@@ -179,16 +190,13 @@ export const countItems = ({ target: place, lock }) => {
   return `${count} item${count === 1 ? '' : 's'}`;
 };
 
-const THROUGH_WINE = 'Runs through Wine, in a space of its own. Not every program works.';
-const IN_ANDROID = 'Runs in the Android space of this computer. Not every app works.';
-
 function detailOf(item) {
   if (item.kind === 'folder') return countItems(item);
   if (item.kind === 'app') return 'Universal OS';
   if (item.kind === 'launcher') return `Opens ${appName(item.target)}`;
   if (item.kind !== 'installer') return item.size;
   return item.path
-    ? `${item.size}<br>${isApk(item) ? IN_ANDROID : THROUGH_WINE}`
+    ? `${item.size}<br>${installers[labelOf(item)].about}`
     : `${findApp(item.target).name} · ${item.size}`;
 }
 

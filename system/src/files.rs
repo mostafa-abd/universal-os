@@ -244,7 +244,7 @@ pub fn kind_of(path: &Path, is_folder: bool) -> &'static str {
         "txt" | "md" | "log" | "csv" | "tsv" | "json" | "xml" | "ini" | "conf" | "cfg" | "toml" | "yaml" | "yml" | "sh"
         | "py" | "js" | "mjs" | "jsx" | "tsx" | "css" | "rs" | "c" | "h" | "cpp" | "hpp" | "java" | "kt" | "go" | "rb"
         | "php" | "lua" | "sql" | "tex" | "srt" | "diff" | "patch" => "text",
-        "exe" | "msi" | "apk" => "installer",
+        "exe" | "msi" | "apk" | "deb" => "installer",
         _ => "file",
     }
 }

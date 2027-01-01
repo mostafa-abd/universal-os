@@ -251,6 +251,7 @@
 }
 :is(.dialog > p, .print-note) > .link {
   padding: 0;
+  height: auto;
   min-height: 0;
   line-height: inherit;
   background: none;

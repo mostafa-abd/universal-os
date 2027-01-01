@@ -141,12 +141,12 @@ These go along when somebody goes back to an older version, and when an update i
 
 These belong to one version, and change with it:
 
-| What                                                                                                | Where                                                                                                           |
-| --------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| Packages of Debian that were added in the Terminal or as an optional part, and `/opt`, `/usr/local` | The version                                                                                                     |
-| Files in `/etc` that were changed by hand                                                           | The version. An update never overwrites them                                                                    |
-| Drivers                                                                                             | The version, because they belong to its kernel. What did not work is remembered in `/boot` for all of them      |
-| The system for Android                                                                              | `/var/lib/waydroid`. It is downloaded again when it is missing. The apps and their data are in the home folders |
+| What                                                                                                                                                                           | Where                                                                                                           |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------- |
+| Packages of Debian that were added in the Terminal, as an optional part or from a `.deb` file with the list in `/var/lib/universal-os/packages.json`, and `/opt`, `/usr/local` | The version                                                                                                     |
+| Files in `/etc` that were changed by hand                                                                                                                                      | The version. An update never overwrites them                                                                    |
+| Drivers                                                                                                                                                                        | The version, because they belong to its kernel. What did not work is remembered in `/boot` for all of them      |
+| The system for Android                                                                                                                                                         | `/var/lib/waydroid`. It is downloaded again when it is missing. The apps and their data are in the home folders |
 
 And these are about the versions themselves: `/var/lib/universal-os/update.json` with the choices and the history of updates, `base.json` beside it with what is known about the next Debian, `/boot/universal-os/` with the kernel of each version that is kept, and `/boot/universal-os/trial` with the notes for an update that has not proved itself yet. The password of the disk is in the disk itself (LUKS), and no version can change it by accident.
 

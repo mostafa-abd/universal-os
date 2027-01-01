@@ -8,6 +8,7 @@ use crate::files::home;
 use crate::frames;
 use crate::moving::browsers;
 use crate::owner;
+use crate::packages;
 use crate::run::{run, start_with, Answer};
 use crate::socket;
 use crate::traces;
@@ -167,6 +168,19 @@ fn maker_of(entry: &Entry) -> Option<Maker> {
     FROM_MAKERS.into_iter().find(|maker| package_has(maker.1, &entry.id))
 }
 
+/// The short name and the name for people of a program that the keeper brings from its maker.
+pub fn maker_of_package(package: &str) -> Option<(&'static str, &'static str)> {
+    Some(match package {
+        "google-chrome-stable" => ("chrome", "Google Chrome"),
+        "microsoft-edge-stable" => ("edge", "Microsoft Edge"),
+        "claude-desktop" => ("claude", "Claude"),
+        "claude-code" => ("claude-code", "Claude Code"),
+        "antigravity-app" => ("antigravity", "Antigravity"),
+        "teamviewer" => ("teamviewer", "TeamViewer"),
+        _ => return None,
+    })
+}
+
 fn data_of(maker: &Maker) -> Vec<PathBuf> {
     maker.2.iter().map(|folder| home().join(folder)).collect()
 }
@@ -175,6 +189,9 @@ fn data_of(maker: &Maker) -> Vec<PathBuf> {
 pub fn weigh(app: &str) -> Answer<Value> {
     let entry = find(app)?;
     let Some(maker) = maker_of(&entry) else {
+        if let Some(package) = packages::of(&entry) {
+            return Ok(packages::weigh(&package, Some(&entry)));
+        }
         let size = path_of(&entry).and_then(|path| path.metadata().ok()).map(|about| about.len());
         return Ok(json!({ "app": size, "data": 0, "parts": 0 }));
     };
@@ -184,23 +201,35 @@ pub fn weigh(app: &str) -> Answer<Value> {
 
 pub fn remove(app: &str, keep: bool) -> Answer<Value> {
     let entry = find(app)?;
-    let Some(maker) = maker_of(&entry) else {
+    let maker = maker_of(&entry);
+    let package = if maker.is_none() { packages::of(&entry) } else { None };
+    if maker.is_none() && package.is_none() {
         return Err(if entry.file.starts_with(home()) {
             "Universal OS did not install this program. Delete its file in Files, and it will disappear from here".into()
         } else {
             "This program was installed in the terminal. Please remove it there".into()
         });
-    };
+    }
     let before = crate::apps::room();
     if end(app).is_ok() {
         std::thread::sleep(Duration::from_millis(500));
     }
-    ask_keeper("remove-browser", maker.0, |_| ())?;
-    if maker_of(&entry).is_some() {
+    // Afterwards nobody can tell any more which folders were its own.
+    let data = match (&maker, &package) {
+        (Some(maker), _) => data_of(maker),
+        (None, Some(package)) => packages::data_of(package, &entry),
+        _ => Vec::new(),
+    };
+    match (&maker, &package) {
+        (None, Some(package)) => packages::remove(package)?,
+        (Some(maker), _) => ask_keeper("remove-browser", maker.0, |_| ())?,
+        _ => {}
+    }
+    if maker_of(&entry).is_some() || packages::of(&entry).is_some() {
         return Err("The program was not removed".into());
     }
     if !keep {
-        for folder in data_of(&maker) {
+        for folder in data {
             traces::erase(&folder).map_err(|reason| format!("The app was removed, but not all of its data. {reason}"))?;
         }
     }
@@ -208,8 +237,13 @@ pub fn remove(app: &str, keep: bool) -> Answer<Value> {
 }
 
 /// Lets the keeper bring or remove one program, and waits until that is done.
-pub fn ask_keeper(what: &str, id: &str, mut tell: impl FnMut(&Value)) -> Answer<()> {
+pub fn ask_keeper(what: &str, id: &str, tell: impl FnMut(&Value)) -> Answer<()> {
     socket::ask(owner::KEEPER, &json!({ "ask": what, "browser": id }), |_| ())?;
+    wait_for_keeper(tell)
+}
+
+/// Waits for what the keeper was asked last. Fails with the reason when that did not work.
+pub fn wait_for_keeper(mut tell: impl FnMut(&Value)) -> Answer<()> {
     loop {
         std::thread::sleep(Duration::from_secs(2));
         let state = socket::ask(owner::KEEPER, &json!({ "ask": "browsers" }), |_| ())?;
@@ -244,6 +278,14 @@ mod tests {
         assert_eq!(ids, ["entry-com.google.Chrome", "entry-claude-desktop"]);
         assert_eq!(all[0].1, ["com.google.Chrome", "google-chrome"]);
         assert_eq!(all[1].1, ["claude-desktop", "Claude"]);
+    }
+
+    #[test]
+    fn what_the_keeper_removes_it_can_bring_from_its_maker() {
+        for (id, package, _) in FROM_MAKERS {
+            assert_eq!(maker_of_package(package).map(|(own, _)| own), Some(id));
+        }
+        assert_eq!(maker_of_package("discord"), None);
     }
 
     #[test]

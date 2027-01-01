@@ -1,8 +1,9 @@
 //! Brings Chrome, Edge, Claude, Antigravity and TeamViewer, for those who used them before. They come from the server of the maker
 //! and are checked with the key of the maker, whose number is written here. Updates then come with those
-//! of the system. Other browsers are in the image or in the Store.
+//! of the system. Other browsers are in the image or in the Store. The same service installs programs
+//! that came as a file, see packages.rs.
 
-use crate::{base64, safe};
+use crate::{base64, packages, safe};
 use crate::run::{run, Answer};
 use crate::update::{self, Server};
 use serde_json::{json, Value};
@@ -118,9 +119,14 @@ pub fn is_here(server: Server) -> bool {
     MAKERS.iter().any(|maker| maker.server == server && Path::new(maker.program).exists() && Path::new(maker.key).exists())
 }
 
+/// Whether this package comes from the server of its maker.
+pub fn has(package: &str) -> bool {
+    MAKERS.iter().any(|maker| maker.package == package)
+}
+
 /* ---------- What is known ---------- */
 
-fn note(changes: Value) {
+pub fn note(changes: Value) {
     if let Err(error) = update::note_in(Path::new(STATE), changes) {
         eprintln!("The state of the browsers was not saved: {error}");
     }
@@ -130,7 +136,7 @@ pub fn state() -> Value {
     let state = update::read_state_in(Path::new(STATE));
     let running = update::is_unit_running(UNIT);
     let now = |key: &str, when: bool| if when { state[key].clone() } else { Value::Null };
-    json!({ "running": running, "browser": state["browser"], "step": now("step", running), "error": now("error", !running) })
+    json!({ "running": running, "browser": state["browser"], "package": state["package"], "step": now("step", running), "error": now("error", !running) })
 }
 
 pub fn add(id: &str) -> Answer<()> {
@@ -143,13 +149,25 @@ pub fn remove(id: &str) -> Answer<()> {
 }
 
 fn begin(id: &str, leaves: bool) -> Answer<()> {
+    start(json!({ "browser": id, "package": null, "leaves": leaves }))
+}
+
+/// One after the other, and not in a version of the system that is only looked at.
+pub fn may_begin() -> Answer<()> {
     if update::is_unit_running(UNIT) {
         return Err("Another program is being added or removed. Please try again when this is complete".into());
     }
     if update::on_old_version() {
         return Err("An older version of the system is running. Please restart the computer, or make this version permanent".into());
     }
-    note(json!({ "browser": id, "leaves": leaves, "error": null, "step": "wait" }));
+    Ok(())
+}
+
+/// `what` names a browser or a package, and whether it leaves.
+pub fn start(what: Value) -> Answer<()> {
+    may_begin()?;
+    note(json!({ "error": null, "step": "wait" }));
+    note(what);
     run("systemctl", &["start", "--no-block", UNIT], 20).map(drop)
 }
 
@@ -327,6 +345,10 @@ pub fn run_browser() -> bool {
     // The updates and the drivers change the same system.
     let _one = update::alone();
     let result = match TOOLS.iter().find(|(own, ..)| *own == id) {
+        _ if state["package"].is_string() => {
+            let package = state["package"].as_str().unwrap_or_default();
+            if state["leaves"] == true { packages::uninstall(package) } else { packages::install(package) }
+        }
         _ if state["leaves"] == true => maker(id).and_then(uninstall),
         Some((_, name, packages)) => install_tool(name, packages),
         None => maker(id).and_then(install),

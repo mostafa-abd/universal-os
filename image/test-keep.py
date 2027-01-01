@@ -543,6 +543,74 @@ def update(machine, name, version):
     machine.shot(f'{name}-before-restart')
 
 
+# ---------- A program from a file ----------
+
+# With a part from Debian, a server of its own like many makers add, and settings beside the program.
+TRIAL = r'''
+set -eu
+mkdir -p /tmp/trial/DEBIAN /tmp/trial/opt/uos-trial /tmp/trial/usr/share/applications /tmp/trial/etc/apt/sources.list.d
+printf '#!/bin/sh\necho hi\n' > /tmp/trial/opt/uos-trial/run; chmod 755 /tmp/trial/opt/uos-trial/run
+printf '[Desktop Entry]\nType=Application\nName=Trial\nExec=/opt/uos-trial/run\n' > /tmp/trial/usr/share/applications/uos-trial.desktop
+echo 'deb https://nothing.invalid/ trial main' > /tmp/trial/etc/apt/sources.list.d/uos-trial.list
+for version in 1.0 1.1; do
+  printf 'Package: uos-trial\nVersion: %s\nArchitecture: amd64\nDepends: hello\nMaintainer: Trial <trial@example.org>\nDescription: A trial\n' $version > /tmp/trial/DEBIAN/control
+  dpkg-deb --root-owner-group --build /tmp/trial /home/mona/Downloads/trial-$version.deb
+done
+printf 'Package: uos-broken\nVersion: 1\nArchitecture: amd64\nDepends: uos-no-such-part\nMaintainer: Trial <trial@example.org>\nDescription: A trial\n' > /tmp/trial/DEBIAN/control
+dpkg-deb --root-owner-group --build /tmp/trial /home/mona/Downloads/broken.deb
+chown mona:mona /home/mona/Downloads/*.deb
+rm -r /tmp/trial
+'''
+
+
+def wait_for_package(machine, seconds=600):
+    end = time.time() + seconds
+    while time.time() < end:
+        time.sleep(2)
+        state = machine.keeper('browsers')
+        if not state['running']:
+            return state['error']
+    return 'It took too long'
+
+
+def packages(machine):
+    """Opening a .deb installs it, and the Store takes it away again with all that came along."""
+    machine.run("install -d -o mona -g mona /home/mona/Downloads")
+    machine.python(f"import subprocess; subprocess.run(['bash', '-c', {TRIAL!r}], check=True)")
+    folder = f'{HOME}/Downloads'
+    here = lambda name: machine.run(f"dpkg-query --show --showformat='${{db:Status-Status}} ${{Version}}' {name}", may_fail=True).strip()
+
+    def add(file, password=PASSWORD, other=None):
+        name = machine.run(f"sha256sum '{folder}/{other or file}'").split()[0]
+        try:
+            machine.keeper('add-package', path=f'{folder}/{file}', sum=name, password=password)
+        except RuntimeError as error:
+            return str(error)
+        return wait_for_package(machine)
+
+    check('a package asks for the right password', 'password' in str(add('trial-1.0.deb', 'wrong')).lower() and not here('uos-trial').startswith('installed'))
+    check('only the file that was shown is installed', 'changed' in str(add('trial-1.0.deb', other='trial-1.1.deb')))
+    problem = add('broken.deb')
+    check('a package without its parts says which', 'uos-no-such-part' in str(problem) and not here('uos-broken').startswith('installed'), problem)
+    for version in ('1.0', '1.1'):
+        problem = add(f'trial-{version}.deb')
+        check(f'version {version} of a package is installed', not problem and here('uos-trial') == f'installed {version}', f'{problem} {here("uos-trial")}')
+    check('its part came along', here('hello').startswith('installed'), here('hello'))
+    check('its app is there', machine.run('cat /usr/share/applications/uos-trial.desktop', may_fail=True).startswith('[Desktop Entry]'))
+    check('its server stops no updates', not machine.run('ls /etc/apt/sources.list.d | grep uos-trial || true').strip())
+    try:
+        machine.keeper('remove-package', package='bash')
+        check('nothing else can be removed', False)
+    except RuntimeError as error:
+        check('nothing else can be removed', 'installed' in str(error), error)
+    machine.keeper('remove-package', package='uos-trial')
+    problem = wait_for_package(machine)
+    left = machine.run('ls -d /opt/uos-trial /usr/share/applications/uos-trial.desktop /var/lib/universal-os/package/new.deb 2> /dev/null || true').strip()
+    check('a package is removed with all that came along', not problem and not left and not any(here(name).startswith('installed') for name in ('uos-trial', 'hello')), f'{problem} {left} {here("uos-trial")} {here("hello")}')
+    check('the system is whole', not machine.run('dpkg --audit').strip())
+    machine.run(f'rm {folder}/*.deb')
+
+
 # ---------- A power cut ----------
 
 FLUSH, FUA, DISCARD = 1, 2, 4
@@ -853,6 +921,8 @@ def main():
         compare('after the update', before, now, new)
         saved = machine.run(f'ls -l {HOME}/.local/share/universal-os/desktop', may_fail=True)
         check('the second home is there', all(part in saved for part in ('notes.json', 'settings.json', 'calendar.json', 'wallpaper.jpg')), saved)
+        say('A program from a file')
+        packages(machine)
 
         if 'back' in parts:
             before = back_and_forth(machine, before, old, new)

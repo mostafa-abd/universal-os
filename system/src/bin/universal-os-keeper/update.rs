@@ -4,7 +4,7 @@
 
 use crate::run::{run, run_with, Answer};
 use crate::when::{self, waits, Plan};
-use crate::{base, browsers, carry, safe, trial, Facts};
+use crate::{base, browsers, carry, packages, safe, trial, Facts};
 use serde_json::{json, Value};
 use std::ffi::{CString, OsStr};
 use std::fs;
@@ -636,6 +636,7 @@ fn update(facts: &Facts) -> Answer<(usize, Option<String>)> {
     let configure = ["DEBIAN_FRONTEND=noninteractive", "dpkg", "--force-confdef", "--force-confold", "--configure", "-a"];
     run("env", &configure, HOUR).map_err(|reason| format!("An earlier update cannot be finished ({reason})"))?;
     browsers::tidy();
+    packages::tidy();
     let all = Server::all();
     let answered: Vec<Server> = all.iter().copied().filter(|&server| look(server)).collect();
     let attempts = attempts(&answered);

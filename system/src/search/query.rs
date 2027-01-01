@@ -141,9 +141,9 @@ const FAMILIES: [(&str, &[&str]); 7] = [
     ("video", &["avi", "wmv", "flv", "mpg", "mpeg", "3gp", "mts", "vob"]),
     ("audio", &["wma", "aiff", "mid", "midi", "amr"]),
 ];
-const ARCHIVES: [&str; 32] = [
-    "zip", "rar", "7z", "tar", "tgz", "tbz", "tbz2", "txz", "tzst", "taz", "tlz", "gz", "bz2", "xz", "zst", "lzma", "z", "iso", "cab", "deb",
-    "rpm", "lzh", "lha", "arj", "cpio", "xar", "wim", "cbz", "cbr", "001", "r00", "z01",
+const ARCHIVES: [&str; 31] = [
+    "zip", "rar", "7z", "tar", "tgz", "tbz", "tbz2", "txz", "tzst", "taz", "tlz", "gz", "bz2", "xz", "zst", "lzma", "z", "iso", "cab", "rpm",
+    "lzh", "lha", "arj", "cpio", "xar", "wim", "cbz", "cbr", "001", "r00", "z01",
 ];
 
 pub fn family_of(name: &str, is_folder: bool) -> &'static str {
@@ -208,7 +208,7 @@ mod tests {
 
     #[test]
     fn files_have_a_family() {
-        for (name, family) in [("a.PDF", "pdf"), ("a.md", "document"), ("a.rs", "text"), ("a.jpg", "picture"), ("a.exe", "app"), ("a.7z", "archive"), ("a", "other")] {
+        for (name, family) in [("a.PDF", "pdf"), ("a.md", "document"), ("a.rs", "text"), ("a.jpg", "picture"), ("a.exe", "app"), ("a.deb", "app"), ("a.7z", "archive"), ("a", "other")] {
             assert_eq!(family_of(name, false), family, "{name}");
         }
         assert_eq!(family_of("a.zip", true), "folder");

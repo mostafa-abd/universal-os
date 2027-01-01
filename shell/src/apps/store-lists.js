@@ -9,10 +9,11 @@ import { findApp, sources, wayOf } from '../data/catalog.js';
 import { favourites } from '../data/favourites.js';
 import { formatBytes } from '../data/home-files.js';
 import { sizesOfApps, updateApp, updateApps } from '../data/real-apps.js';
-import { flathubId, isWebApp, isWindowsProgram, storeId } from '../data/store-ids.js';
+import { entryId, flathubId, isWebApp, isWindowsProgram, storeId } from '../data/store-ids.js';
 import { notify } from '../shell/notifications.js';
 import { renderWindow } from '../shell/windows.js';
 import { endProgress, fail, progress, showProgress } from './installer.js';
+import { packageRows } from './packages.js';
 import { getButton, installedAs, problem, row, waiting } from './store-parts.js';
 import { segmented, toolGroup } from './ui.js';
 
@@ -26,6 +27,7 @@ export const countNews = () => news().value?.apps.length || null;
 function factsOf(id, sizes) {
   if (isWindowsProgram(id)) return sizes?.windows[id];
   if (isWebApp(id)) return sizes?.web[storeId(id)];
+  if (entryId(id)) return sizes?.packages?.apps[id];
   return sizes?.linux[flathubId(id)];
 }
 
@@ -42,7 +44,8 @@ export function renderInstalled(order) {
   const sizes = system ? arriving('sizes', sizesOfApps) : {};
   const fresh = new Set((arrived('news')?.apps ?? []).map(({ id }) => id));
   const ids = prefs.installed.filter(findApp);
-  if (!ids.length)
+  const others = packageRows(sizes.value?.packages?.others);
+  if (!ids.length && !others.length)
     return '<p class="empty">Nothing is installed yet. Apps that you install from any store are listed here.</p>';
   const sizeOf = (id) => factsOf(id, sizes.value)?.size ?? 0;
   ids.sort((a, b) =>
@@ -65,7 +68,7 @@ export function renderInstalled(order) {
     ['name', 'Name'],
     ['size', 'Size'],
   ];
-  return `<div class="store-line"><span>${words}</span>${segmented('store:order', orders, order)}</div><div class="app-list one">${list.join('')}</div>`;
+  return `<div class="store-line"><span>${words}</span>${segmented('store:order', orders, order)}</div><div class="app-list one">${list.join('')}</div>${others.join('')}`;
 }
 
 /* ---------- Updates ---------- */

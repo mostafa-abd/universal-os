@@ -33,6 +33,8 @@
 //! { "ask": "browsers" }                     whether a browser is being added, see browsers.rs
 //! { "ask": "add-browser", "browser" }       brings a browser or a tool, see browsers.rs
 //! { "ask": "remove-browser", "browser" }    removes one with a window again
+//! { "ask": "add-package", "path", "sum", "password" }   installs a .deb, see packages.rs. "browsers" says how far it is
+//! { "ask": "remove-package", "package" }    removes one that came as a file
 //! { "ask": "windows" }                      the Windows from before that still waits, see windows.rs
 //! { "ask": "windows-open", "on" }           shows its files, only for reading
 //! { "ask": "windows-compare", "on" }        compares every file that is kept, "off" stops it. "asleep": also
@@ -71,7 +73,7 @@
 //! universal-os-keeper --base: checks and downloads the next big Debian
 //! universal-os-keeper --base-offline: puts it in, in a start that does nothing else
 //! universal-os-keeper --drivers: the work of the driver service
-//! universal-os-keeper --browser: the work of the service that adds a browser
+//! universal-os-keeper --browser: the work of the service that adds a browser or a package
 //! universal-os-keeper --trial: watches the first start after a change
 //! universal-os-keeper --carry: takes the last settings along after going back
 //! universal-os-keeper --files: keeps a version of everybody's files, once an hour
@@ -93,6 +95,9 @@ mod carry;
 #[allow(dead_code)]
 #[path = "../universal-os-warden/choices.rs"]
 mod choices;
+#[allow(dead_code)]
+#[path = "../../deb.rs"]
+mod deb;
 #[path = "../../driver_tables.rs"]
 mod driver_tables;
 #[allow(dead_code)]
@@ -125,6 +130,7 @@ mod luks;
 #[allow(dead_code)]
 #[path = "../../people.rs"]
 mod people;
+mod packages;
 mod pin;
 #[path = "../../pin_rule.rs"]
 mod pin_rule;
@@ -185,9 +191,10 @@ fn parse_facts(text: &str) -> Option<Facts> {
 }
 
 /// Changes the computer for everybody.
-const FOR_ADMINS: [&str; 25] = [
+const FOR_ADMINS: [&str; 27] = [
     "base-load", "base-start", "base-cancel", "key", "use-key", "back", "fix-drivers", "drivers-automatic", "driver-code", "firmware", "family", "family-set", "family-more",
     "updates-set", "files-set", "files-forget", "trouble", "trouble-log", "add-browser", "remove-browser",
+    "add-package", "remove-package",
     "windows", "windows-open", "windows-compare", "windows-erase", "windows-back",
 ];
 
@@ -339,6 +346,11 @@ fn answer(facts: &Facts, uid: u32, request: &Value) -> Answer<Value> {
         }
         "add-browser" => browsers::add(text("browser")).map(done),
         "remove-browser" => browsers::remove(text("browser")).map(done),
+        "add-package" => {
+            let _one = CHANGES.lock().unwrap();
+            packages::add(&asker, text("path"), text("sum"), text("password")).map(done)
+        }
+        "remove-package" => packages::remove(text("package")).map(done),
         // The files went to the home folder of the first account.
         "windows" | "windows-open" | "windows-compare" | "windows-erase" | "windows-back" if uid != FIRST => Err(format!("Only {} can do that", facts.name)),
         "windows" => windows::state(&asker),

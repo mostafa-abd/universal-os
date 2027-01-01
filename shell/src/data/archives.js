@@ -2,9 +2,9 @@
 
 /** Files that a double click opens as an archive. A part of a larger one opens all of it. */
 const ARCHIVE =
-  /\.(zip|rar|7z|tar|tgz|tbz2?|txz|tzst|taz|tlz|gz|bz2|xz|zst|lzma|z|iso|cab|deb|rpm|lzh|lha|arj|cpio|xar|wim|cbz|cbr|001|r\d\d|z\d\d)$/i;
+  /\.(zip|rar|7z|tar|tgz|tbz2?|txz|tzst|taz|tlz|gz|bz2|xz|zst|lzma|z|iso|cab|rpm|lzh|lha|arj|cpio|xar|wim|cbz|cbr|001|r\d\d|z\d\d)$/i;
 /** These are archives too, but another app opens them. */
-const INSIDE = /\.(jar|war|apk|xpi|ipa|epub|docx|xlsx|pptx|od[tsp]|msi|pkg)$/i;
+const INSIDE = /\.(jar|war|apk|deb|xpi|ipa|epub|docx|xlsx|pptx|od[tsp]|msi|pkg)$/i;
 
 export const isArchive = (name) => ARCHIVE.test(name);
 export const hasInside = (name) => INSIDE.test(name);

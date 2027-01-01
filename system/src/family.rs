@@ -46,7 +46,8 @@ enum Wish {
 fn wish_of(name: &str, first: &str) -> Option<Wish> {
     let app = |id: &str| Some(Wish::App(id.into()));
     match name {
-        "apps.install" | "store.bundle" | "wine.setup" | "wine.run" | "wine.get" | "android.setup" | "android.install" | "android.fdroid" | "programs.start" => Some(Wish::New),
+        "apps.install" | "store.bundle" | "wine.setup" | "wine.run" | "wine.get" | "android.setup" | "android.install" | "android.fdroid" | "programs.start"
+        | "packages.begin" | "packages.known" => Some(Wish::New),
         "apps.launch" => app(first),
         // The page calls an app from Flathub like this.
         "apps.act" => app(first.strip_prefix("linux-").unwrap_or(first)),
@@ -85,7 +86,7 @@ mod tests {
         assert!(refused("apps.launch", "org.gimp.GIMP") && refused("apps.launch", "terminal") && refused("files.terminal", "/") && refused("apps.install", "org.x.Y"));
         assert!(refused("apps.act", "linux-org.gimp.GIMP") && refused("apps.act", "terminal") && !refused("apps.act", "notes"));
         assert!(!refused("apps.launch", "org.x.Y") && !refused("apps.launch", "org.other.App") && !refused("web.open", "https://a.b"));
-        assert!(wish_of("online.visit", "").is_some() && refused("programs.start", "/home/a.AppImage"));
+        assert!(wish_of("online.visit", "").is_some() && refused("programs.start", "/home/a.AppImage") && refused("packages.begin", "/home/a.deb"));
         assert!(!refused("files.list", "/") && !refused("apps.remove", "org.x.Y"));
         assert_eq!(refusal(&Value::Null, &Wish::New), None, "nobody made a rule");
     }

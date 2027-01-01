@@ -101,8 +101,14 @@ fn look(path: &str) -> Answer<Value> {
         return Ok(json!({ "asks": false }));
     }
     let about = fs::metadata(&full).map_err(why)?;
-    let since = about.created().or_else(|_| about.modified()).ok().and_then(|time| time.duration_since(UNIX_EPOCH).ok()).map(|time| time.as_millis() as u64);
-    Ok(json!({ "asks": true, "state": state(&full)?, "from": safety::origin(path)?, "since": since, "size": about.len() }))
+    Ok(json!({ "asks": true, "state": state(&full)?, "from": safety::origin(path)?, "since": since(&full), "size": about.len() }))
+}
+
+/// When a file came here, in milliseconds.
+pub fn since(path: &Path) -> Option<u64> {
+    let about = fs::metadata(path).ok()?;
+    let time = about.created().or_else(|_| about.modified()).ok()?;
+    Some(time.duration_since(UNIX_EPOCH).ok()?.as_millis() as u64)
 }
 
 /// Without a way to show the files in it, the program unpacks itself first.

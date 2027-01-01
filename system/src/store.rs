@@ -5,6 +5,7 @@
 use crate::apps::{self, Work};
 use crate::files::home;
 use crate::owner;
+use crate::packages;
 use crate::run::{run, Answer};
 use crate::{traces, web_apps, wine};
 use serde_json::{json, Value};
@@ -209,7 +210,8 @@ fn rows(text: &str) -> Vec<Vec<String>> {
 }
 
 /// Version and size of everything that is installed: { linux: { "org.a.B": { version, size } },
-/// windows: { "win-npp": { version, size, from } }, web: { "web-x": { size } } }.
+/// windows: { "win-npp": { version, size, from } }, web: { "web-x": { size } } }, and what came as a
+/// package for Debian, see packages.rs.
 pub fn details(web: &Value) -> Answer<Value> {
     let list = apps::flatpak(&["list", "--user", "--app", "--columns=application,version,size"], 30)?;
     let mut linux = serde_json::Map::new();
@@ -219,7 +221,7 @@ pub fn details(web: &Value) -> Answer<Value> {
     }
     let ids = web.as_array().into_iter().flatten().filter_map(Value::as_str).take(200);
     let web = ids.filter_map(|id| Some((id.to_owned(), json!({ "size": web_apps::weigh(id).ok()?["data"] }))));
-    Ok(json!({ "linux": linux, "windows": wine::details(), "web": web.collect::<serde_json::Map<_, _>>() }))
+    Ok(json!({ "linux": linux, "windows": wine::details(), "web": web.collect::<serde_json::Map<_, _>>(), "packages": packages::details() }))
 }
 
 /// Linux apps and parts with a new version: [{ id, version, download }]. Asks Flathub.

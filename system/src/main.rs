@@ -51,6 +51,8 @@ mod correct;
 mod crash;
 mod curtain;
 mod ddc;
+#[allow(dead_code)]
+mod deb;
 mod defaults;
 mod device;
 mod disk_tools;
@@ -135,6 +137,7 @@ mod pointer;
 mod printing;
 mod pointer_look;
 mod processes;
+mod packages;
 mod programs;
 mod profile;
 mod properties;
@@ -309,6 +312,7 @@ impl System {
             _ if name.starts_with("picker.") => picker::call(name, args),
             "publisher.of" => publisher::of(text(0)),
             _ if name.starts_with("programs.") => programs::call(name, args),
+            _ if name.starts_with("packages.") => packages::call(name, args),
             "sharing.answer" => sharing::answer(args.first().unwrap_or(&Value::Null)),
             "sharing.stop" => {
                 self.browser.event("sharing", &false.into());

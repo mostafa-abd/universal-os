@@ -36,10 +36,18 @@ export async function askWhereFrom(path) {
   return `${origin} ${who} <span>Only continue if you trust its developer.</span> ${lookUp(path)}`;
 }
 
-/** The same for a program for Linux, with the day on which it came. */
-export async function askAboutProgram(path, { from, day }) {
-  const origin = from
+const originOf = ({ from, day }) =>
+  from
     ? `<span>It was downloaded from <b>${esc(from)}</b> on ${esc(day)}.</span>`
     : `<span>Its origin is unknown. It has been here since ${esc(day)}.</span>`;
-  return `${origin} ${await askWho(path)}</p><p>It can see and change all your files, and it can use the internet. Only continue if you trust its developer. ${lookUp(path)}`;
-}
+
+const warning = (path) =>
+  `It can see and change all your files, and it can use the internet. Only continue if you trust its developer. ${lookUp(path)}`;
+
+/** The same for a program for Linux, with the day on which it came. */
+export const askAboutProgram = async (path, came) =>
+  `${originOf(came)} ${await askWho(path)}</p><p>${warning(path)}`;
+
+/** For a package, which names its maker itself and has no signature. */
+export const askAboutPackage = (path, { maker, ...came }) =>
+  `${originOf(came)} ${makerText(maker ? { is: 'claims', name: maker } : { is: 'unsigned' })}</p><p>${warning(path)}`;

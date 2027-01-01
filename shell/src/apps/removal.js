@@ -39,7 +39,7 @@ function part(name, size, detail = '', key = '') {
 
 function parts() {
   const { id, weight } = asked;
-  const { app, data, parts, files, support } = weight;
+  const { app, data, parts, files, support, folders } = weight;
   const rows = [];
   if (isWindowsProgram(id)) {
     const { with: others = [] } = findApp(id) ?? {};
@@ -68,10 +68,11 @@ function parts() {
       );
   } else {
     rows.push(part('The app', app));
-    if (data)
-      rows.push(
-        part('Also delete its data', data, 'Files in your own folders are not deleted', 'data'),
-      );
+    // For a program from a file they are found by their names, so the person can see which they are.
+    const which = folders?.length
+      ? `Its folders: ${esc(folders.join(', '))}`
+      : 'Files in your own folders are not deleted';
+    if (data) rows.push(part('Also delete its data', data, which, 'data'));
     if (parts) rows.push(part('Parts that only it needs', parts));
   }
   return rows.join('');

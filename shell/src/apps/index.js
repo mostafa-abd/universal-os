@@ -54,6 +54,7 @@ import { things } from './things.js';
 import { tips } from './tips.js';
 import { weather } from './weather.js';
 import { initLinuxPrograms } from './linux-programs.js';
+import { initPackages, packageForm } from './packages.js';
 import { initWindowsPrograms } from './windows-programs.js';
 
 /**
@@ -129,6 +130,7 @@ const forms = {
   'reminder-edit': editForm,
   'music-rules': music,
   'reminder-list': listForm,
+  package: packageForm,
   terminal,
 };
 
@@ -138,6 +140,7 @@ export function initApps() {
   initRemoval();
   initWindowsPrograms();
   initLinuxPrograms();
+  initPackages();
   initAndroidApps();
   initQuickLook();
   Object.values(apps).forEach((app) => app.init?.());
