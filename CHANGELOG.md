@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.2.10] - 2027-01-01
+
 ### Added
 
 - Opening a package for Debian (`.deb`) installs it, after a question that names its origin and asks for the password. Its app is in Apps like all others, and the Store removes it together with the parts that came along. Before, such a file opened as an archive. Packages of Chrome, Edge and others that the system knows come from the server of their developer, and Steam comes from the Store.
