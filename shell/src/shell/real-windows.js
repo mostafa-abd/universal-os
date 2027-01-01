@@ -6,7 +6,7 @@
  */
 import { runAction } from '../core/actions.js';
 import { $, $$ } from '../core/dom.js';
-import { call, onSystem, screenIsLocked, status, system } from '../core/system.js';
+import { call, compositorMoves, onSystem, screenIsLocked, status, system } from '../core/system.js';
 import { timings } from '../core/motion.js';
 import { onPrefChange, prefs, reducedMotion, setPref } from '../core/prefs.js';
 import { volumeAfter } from '../data/levels.js';
@@ -22,6 +22,7 @@ import {
   followToDock,
   growFromDock,
   hideOpening,
+  iconOf,
   rememberFront,
   roomOf,
   showEnd,
@@ -87,6 +88,14 @@ let settled = false;
 let low = new Set();
 /** Counts the pictures of them, so that one that comes too late is not used. */
 let lowTurn = 0;
+/**
+ * Windows of the shell that lie under the apps: an app came in front of them, and they were not used
+ * since. The page is one surface, so it comes to the front with all of its windows. These stay where
+ * they were all the same: the picture of the apps shows them, and the page does not draw them.
+ */
+const under = new Set();
+/** Those of them that are a part of the picture behind the windows of the shell. */
+let sunk = new Set();
 /** Whether the picture that covers the screen for a menu also shows windows of the shell. */
 let coverHasOwn = false;
 let coverPatches = [];
@@ -141,6 +150,9 @@ export const onRealOpening = (listener) => openings.push(listener);
 const closings = [];
 export const onRealClosing = (listener) => closings.push(listener);
 const announce = () => {
+  if (above) bury();
+  else if (!covered && !low.size && arriving === null) under.clear();
+  drawSunk();
   document.body.classList.toggle('real-front', Boolean(frontApp()));
   if (followFilling(visible(), desktopIsShown())) {
     placeAllWindows();
@@ -278,6 +290,23 @@ export function returnToApps() {
 
 /** The windows that can be seen in the space on the screen. */
 const visible = () => list.filter((win) => isIn(win));
+
+/** The apps are in front of all that the page shows, but not of the window that shares the place. */
+function bury() {
+  const kept = [beside?.split(' ')[0], leads ? pair?.own : null];
+  for (const [id] of visibleWindows()) if (!kept.includes(id)) under.add(id);
+}
+
+/** A window in the picture of the apps is not drawn a second time over it. */
+function drawSunk() {
+  for (const id of under) if (!windows.has(id)) under.delete(id);
+  const isShown = !lowPicture().hidden;
+  for (const [id, { element }] of windows)
+    element.toggleAttribute('data-sunk', isShown && sunk.has(id));
+}
+
+/** The windows of the shell that no app lies over, the one used last first. */
+const liveWindows = () => visibleWindows().filter(([id]) => !under.has(id));
 /** Those that come to the front now: only the one of the pair, while it leads. */
 const inFront = () => {
   const partner = leads ? visible().filter((win) => win.id === pair?.id) : [];
@@ -440,12 +469,14 @@ async function restore(win) {
   parting.delete(win.id);
   // The way out of the dock takes longer than the new room.
   if (fillsAll(win)) expect(win.key, 2 * SOON);
-  if (mayMove())
+  tellSpots();
+  // The window comes above the page and grows there by itself.
+  if (mayMove() && !compositorMoves)
     return moveOverApps(
       () => growFromDock(win),
       () => bringUp([win]),
     );
-  const remove = above || isBusy() ? null : await growFromDock(win);
+  const remove = compositorMoves || above || isBusy() ? null : await growFromDock(win);
   bringUp([win]);
   settleApp();
   clearLater(remove);
@@ -650,6 +681,35 @@ function dropLow() {
   lowPicture().hidden = true;
   lowPicture().removeAttribute('src');
   patchPicture([], $('#apps-low-behind'));
+  sunk = new Set();
+  drawSunk();
+}
+
+/**
+ * The same for apps that come in front of the page now. Their picture stays until they are there, or
+ * the desktop would be seen bare for a moment, with the windows that lay under them. Answers with what
+ * to call when they were asked to come.
+ */
+function dropLowLater() {
+  const mine = ++lowTurn;
+  low.clear();
+  return () =>
+    Promise.race([ordered, pause(1500)])
+      .then(() => pause(HANDOVER))
+      .then(() => mine === lowTurn && dropLow());
+}
+
+/**
+ * Apps that lie behind the page come back when none of its windows is in front of them any more.
+ * Without this only their picture would be left, which does nothing. Says whether they come.
+ */
+function returnLow() {
+  if (above || covered || !low.size || arriving !== null || laying) return false;
+  if (needsShell() || desktopIsShown() || liveWindows().length) return false;
+  const drop = dropLowLater();
+  toBack();
+  drop();
+  return true;
 }
 
 /** Loads a picture of the screen, without the menu bar and the dock, which stay alive. */
@@ -668,29 +728,38 @@ async function loadPicture(path, patches, image = picture(), holder = $('#apps-b
 }
 
 /** Shows this picture behind the windows of the shell. Says whether it is still the one wanted. */
-async function putLow(path, patches, mine) {
+async function putLow(path, patches, mine, holds) {
   const put = await loadPicture(path, patches, lowPicture(), $('#apps-low-behind'));
   if (mine !== lowTurn) return false;
   await put();
   if (mine !== lowTurn) return false;
   isStale = false;
   lowPicture().hidden = false;
+  // The picture shows these windows of the shell, as they lay under the apps when it was made.
+  sunk = new Set(holds);
+  drawSunk();
   return true;
 }
 
 /** Longer than the compositor needs for the news of what was ordered here. */
 const NEWS = 400;
 
-/** The windows of the shell would leave a second one of themselves in the picture. */
-async function withoutOwn(...others) {
+/**
+ * The windows of the shell would leave a second one of themselves in the picture. Only those in
+ * `shown` belong into it: they lie under the apps, and are seen where no app hides them.
+ */
+async function withoutOwn(shown, ...others) {
   const hidden = ['taking', ...others];
   const { classList } = document.body;
+  const parts = shown.map((id) => windows.get(id)?.element).filter(Boolean);
+  parts.forEach((element) => element.setAttribute('data-pictured', ''));
   classList.add(...hidden);
   await drawn();
   await pause(FRAME);
   const taken = takePicture();
   await taken.path;
   classList.remove(...hidden);
+  parts.forEach((element) => element.removeAttribute('data-pictured'));
   return taken;
 }
 
@@ -698,18 +767,20 @@ async function withoutOwn(...others) {
  * Makes a new picture of these apps and puts it behind the windows of the shell. For that they come
  * in front of the page for a moment. The shell is in front afterwards.
  */
-async function layLow(apps) {
+async function layLow(apps, below = [...sunk]) {
   const mine = ++lowTurn;
   low = new Set(apps.map(({ id }) => id));
   laying++;
   settling = quiet = Infinity;
   inOrder('windows.back', [...low], true);
   steady = Promise.all([steady, ordered]);
-  const { path, behind: patches } = await withoutOwn('taking-low');
-  // At once, with the picture from before, as every moment without the windows is seen.
-  if (mine === lowTurn) await raiseShell();
+  const { path, behind: patches } = await withoutOwn(below, 'taking-low');
   const file = await path;
-  const isPut = Boolean(file) && (await putLow(file, patches, mine));
+  const isPut = Boolean(file) && (await putLow(file, patches, mine, below));
+  // The page comes to the front when it has drawn the apps again. A moment earlier it still shows
+  // what it drew for the picture, and that is the bare desktop.
+  if (mine === lowTurn) await pageDrawn();
+  if (mine === lowTurn) await raiseShell();
   // Also when something else took over, or no app would ever be heard again.
   if (!--laying) settling = quiet = performance.now() + NEWS;
   return isPut;
@@ -729,11 +800,20 @@ async function goUnder(id) {
   beside = null;
   $('#layer').removeAttribute('data-behind');
   stopArriving();
-  const hasOwn = visibleWindows().some(([other]) => other !== id || !isNew);
-  if (isThere && coverHasOwn) {
+  // A picture of the screen shows this window if it was there before: beside the apps, or under
+  // them where none of them hides it.
+  const isHidden = under.has(id) && apps.some((win) => win.maximized || win.full);
+  const wasSeen = !isNew && !isHidden;
+  under.delete(id);
+  sunk.delete(id);
+  // The other windows under the apps stay there: they are a part of the picture from now on.
+  const below = [...under];
+  const hasOwn = wasSeen || visibleWindows().some(([other]) => other !== id && !under.has(other));
+  // The picture that covers the screen shows a window that the page draws as well from now on.
+  if (isThere && hasOwn && coverHasOwn) {
     above = covered = false;
     announce();
-    const taken = layLow(apps);
+    const taken = layLow(apps, below);
     const mine = lowTurn;
     await taken;
     if (mine === lowTurn) hidePicture();
@@ -748,14 +828,17 @@ async function goUnder(id) {
   if (isThere) {
     const path = picture().src.replace(/^file:\/\//, '');
     const patches = coverPatches;
-    if (await putLow(path, patches, mine)) hidePicture();
+    if (await putLow(path, patches, mine, below)) hidePicture();
     return entrance?.play();
   }
   const isFresh = !hasOwn && prepared && performance.now() - prepared.time < 1200;
-  const taken = isFresh ? prepared : hasOwn ? await withoutOwn() : takePicture();
+  // What the picture from before shows is hidden, and does not come into the new one twice.
+  const inOld = lowPicture().hidden ? new Set() : sunk;
+  const shown = below.filter((other) => !inOld.has(other));
+  const taken = isFresh ? prepared : hasOwn ? await withoutOwn(shown) : takePicture();
   prepared = null;
   const path = await taken.path;
-  if (path && (await putLow(path, taken.behind, mine))) await pageDrawn();
+  if (path && (await putLow(path, taken.behind, mine, below))) await pageDrawn();
   quiet = performance.now() + NEWS;
   // Without its picture the shell still comes to the front, if nobody else took over.
   if (mine !== lowTurn || above || covered) return entrance?.finish();
@@ -795,17 +878,22 @@ function sinkBack() {
   above = covered = false;
   beside = null;
   hideSoon();
+  // No app lies over the windows of the shell that were between them.
+  for (const id of under) if (!sunk.has(id)) under.delete(id);
+  const next = liveWindows().find(([, win]) => !win.leaving)?.[0];
+  // Nothing of the page is in front of those that are left, so they come back themselves.
+  if (returnLow()) return;
   if (isStale) layLow(behind());
   else raiseShell();
-  const next = visibleWindows().find(([, win]) => !win.leaving)?.[0];
   if (next && !getActive()) focusWindow(next);
 }
 
 /** The picture of the apps was pressed. The one that was used last among them comes to the front. */
 function reachLow() {
   wanted = behind().at(-1)?.key ?? null;
-  dropLow();
+  const drop = dropLowLater();
   toBack();
+  drop();
   focusWindow(null);
 }
 
@@ -816,7 +904,7 @@ const TOLD = 80;
  * Nobody knows what the picture shows where it was pressed. With the apps in front, the pointer is
  * on one of them, or still on the page. Then it was the desktop, and everything goes.
  */
-function seeWhere() {
+function seeWhere({ clientX, clientY }) {
   let isOutside = false;
   const root = document.documentElement;
   const leave = () => (isOutside = true);
@@ -830,7 +918,16 @@ function seeWhere() {
     await pause(TOLD);
     root.removeEventListener('pointerleave', leave);
     const isFilled = visible().some((win) => win.maximized || win.full);
-    if (isMoved && !isOutside && above && !isFilled) runAction('windows:clear');
+    if (!isMoved || isOutside || !above || isFilled) return;
+    // A window of the shell lay under the apps, and the picture showed it where it was pressed.
+    // It is hidden as long as the picture is there, so its place tells.
+    const isThere = ([, { element }]) => {
+      const { left, top, right, bottom } = element.getBoundingClientRect();
+      return clientX >= left && clientX < right && clientY >= top && clientY < bottom;
+    };
+    const own = visibleWindows().find(isThere)?.[0];
+    if (own) focusWindow(own);
+    else runAction('windows:clear');
   };
   addEventListener('pointerup', look, { once: true, capture: true });
 }
@@ -944,6 +1041,16 @@ async function share(id) {
   }
   if (above || covered) goUnder(id);
   else if (arriving !== null) toFront();
+  else rise(id);
+}
+
+/** A window that lay under the apps is used again, while the page is in front of them already. */
+function rise(id) {
+  under.delete(id);
+  if (!sunk.delete(id)) return;
+  drawSunk();
+  // Their picture shows it where no app hides it, and it would stay there when it moves.
+  if (behind().length && !behind().some((win) => win.maximized || win.full)) layLow(behind());
 }
 
 /**
@@ -1119,9 +1226,13 @@ const MODES = [
   'saving',
   'picking',
   'app-moves',
+  'app-opens',
 ];
-/** These are only there because the pointer is at the dock, and end with a press on it. */
-const OF_DOCK = ['dock-peek', 'dock-grows'];
+/**
+ * These are only there because the pointer is at the dock, and end with a press on it. The card of an
+ * app that starts is like them: it waits for a window, and is in nobody's way.
+ */
+const OF_DOCK = ['dock-peek', 'dock-grows', 'app-opens'];
 const isPanelOpen = () =>
   $$(PANELS).some((panel) => !panel.matches('[hidden], [data-leaving], [data-behind]'));
 const needsShell = () =>
@@ -1129,14 +1240,46 @@ const needsShell = () =>
 
 /* ---------- Into the dock and out of it, over other apps ---------- */
 
+let spotsTold = '';
+/**
+ * Tells the compositor where the icon of each app is in the dock, as parts of the page, and whether
+ * anything may move: that is where it moves a window that is put away, and where one comes from.
+ */
+function tellSpots() {
+  if (!compositorMoves) return;
+  const part = (length, all) => Math.round((length / all) * 1e4) / 1e4;
+  const spots = {};
+  for (const win of list) {
+    const box = iconOf(win.key)?.getBoundingClientRect();
+    if (!box?.width || !win.app) continue;
+    const { left, top, width, height } = box;
+    spots[win.app] = [
+      part(left, innerWidth),
+      part(top, innerHeight),
+      part(width, innerWidth),
+      part(height, innerHeight),
+    ];
+  }
+  const isMoving = !reducedMotion();
+  const news = JSON.stringify([isMoving, spots]);
+  if (news === spotsTold) return;
+  spotsTold = news;
+  call('windows.spots', isMoving, spots).catch(() => (spotsTold = ''));
+}
+
 /** Whether the page is needed for more than a pointer that rests on the dock. */
 const isBusy = () =>
   isPanelOpen() ||
   MODES.some((mode) => !OF_DOCK.includes(mode) && document.body.classList.contains(mode));
+/**
+ * Whether the page is the one that shows how an app goes into the dock. While the apps are in front
+ * the compositor does that itself, if it can: the window moves, and no picture of it.
+ */
+const pageMoves = () => (compositorMoves ? covered : above || covered);
 /** Whether the page can come over the apps now, only to show how one of them moves. */
 const mayMove = () =>
   !reducedMotion() &&
-  (above || covered) &&
+  pageMoves() &&
   !(low.size || leads || beside || owner() || desktopIsShown()) &&
   arriving === null &&
   !isBusy();
@@ -1169,6 +1312,7 @@ function follow() {
   const needed = needsShell();
   if (needed && above && visible().length) covering = cover();
   else if (!needed && covered) toBack();
+  else if (!needed) returnLow();
   guardDesktop();
 }
 
@@ -1269,14 +1413,15 @@ function onList(next) {
     else if (!isFloating(old) && isFloating(now)) toFit.set(old.id, true);
   }
   const ended = before.find((win) => win.id === front && !next.some(({ id }) => id === win.id));
-  if (ended && above) showEnd(ended);
+  if (ended && above && !compositorMoves) showEnd(ended);
   // The window is small already, and what it filled until now goes back to it.
   const isSmall = (win) => win.id === front && win.maximized && !win.full;
   const small = before.find(isSmall) && list.find((win) => win.id === front);
   if (small && isFloating(small) && !small.minimized && above) showEnd(small);
   // Its own button put this app away. The picture moves below any other app that is there. Several
   // at once make room for the desktop, and that has a movement of its own.
-  if (leaving.length === 1 && leaving[0].id === front && above) followToDock(leaving[0]);
+  if (leaving.length === 1 && leaving[0].id === front && above && !compositorMoves)
+    followToDock(leaving[0]);
   followSpace(before, front);
   if (list.some((win) => !known.has(win.id))) hideOpening();
   for (const win of list)
@@ -1329,6 +1474,9 @@ function onList(next) {
   if (had !== list.length) starting.clear();
   tidyLooks(list);
   rememberSoon();
+  tellSpots();
+  // The icons of the dock make room for a new one.
+  setTimeout(tellSpots, 500);
   checkLow();
   if (!visible().length && arriving === null) {
     above = covered = false;
@@ -1425,6 +1573,7 @@ export function minimizeRealApp(key) {
 async function putAway(win) {
   if (!win) return;
   if (!isIn(win)) return act(win, 'minimize');
+  tellSpots();
   const next = visible().findLast((other) => other !== win);
   const isLast = win === visible().at(-1);
   if (isLast) renewPicture();
@@ -1438,7 +1587,7 @@ async function putAway(win) {
       },
     );
   await soonRenewed();
-  if (!next && (above || covered)) return clearLater(await shrinkToDock(win, () => part([win])));
+  if (!next && pageMoves()) return clearLater(await shrinkToDock(win, () => part([win])));
   part([win]);
   // The dock may still be there, and the picture behind it shows the app that is gone.
   if (!covered) return;
@@ -1468,6 +1617,7 @@ export function initRealWindows() {
     },
     toggleFull: (key) => change(lastOf(key), isFull(key) ? 'window' : 'full'),
     prefer: (space) => shellFirst.add(space),
+    isUnder: (id) => under.has(id),
     loosen: (id) => beside && share(id),
     move: (from, to) => list.forEach((win) => win.space === from && (win.space = to)),
   });
@@ -1503,16 +1653,25 @@ export function initRealWindows() {
     else if (following && owner()) leaveShell();
     // Apps behind the page stay there when the desktop is pressed.
     else if (arriving === null && (above || !desktopTakes)) {
-      if (!visibleWindows().length || (!above && !covered)) dropLow();
+      // Behind the page their picture stays until they are in front of it themselves.
+      const isBehind = !above && !covered;
+      // A window that closes there is seen until it is gone.
+      const closes = $$('#windows > .window').some((one) => !windows.has(one.dataset.window));
+      if (isBehind && low.size && closes && !reducedMotion())
+        return void setTimeout(returnLow, 170);
+      const drop = isBehind && low.size ? dropLowLater() : null;
+      if (!drop && (!visibleWindows().length || isBehind)) dropLow();
       toBack();
+      drop?.();
     }
   });
   document.addEventListener(
     'pointerdown',
-    ({ target }) => {
+    (event) => {
+      const { target } = event;
       if (target.closest('#apps-low, #apps-low-behind')) {
         reachLow();
-        return seeWhere();
+        return seeWhere(event);
       }
       if (!above) return;
       // The visible part of a window or a dialog that lies under the apps.
@@ -1536,10 +1695,14 @@ export function initRealWindows() {
     if (['dockHide', 'barHide', 'dockSize'].includes(key)) setTimeout(sendMargins, 400);
     if (key === 'dockHide' || key === 'barHide') drawEdges();
     if (key === 'fillApps' || key === 'fillNever') announce();
+    if (key === 'reduceMotion') tellSpots();
+    if (key === 'dockSize') setTimeout(tellSpots, 500);
     // A window can be there before the list of apps that says whose it is.
     if (key === 'installed') list = list.map(withApp);
   });
   sendMargins();
+  tellSpots();
+  addEventListener('resize', () => setTimeout(tellSpots, 500));
   const known = call('windows.list').then(onList, () => {});
   // The desktop was shown when the page ended. Then its windows are still away.
   call('windows.desktop', false).then(

@@ -56,7 +56,18 @@ rm -f "$folder/environment"
 
 # An app that does not read for a while keeps its windows: system/patience/patience.c. Only labwc loads it.
 patience=/usr/lib/universal-os/patience.so
-[ ! -f "$patience" ] || set -- env LD_PRELOAD="$patience"
+load=
+[ ! -f "$patience" ] || load="$patience"
+# The windows of apps move when they open, close, go into the Dock and come out of it:
+# system/motion/motion.c. When it can do that, it says so in UNIVERSAL_OS_MOTION, which the script
+# "shell" gives to the page. Not in the safe start, which is there for when something like this goes wrong.
+motion=/usr/lib/universal-os/motion.so
+case " $(cat /proc/cmdline) " in
+  *' universal-os.safe '*) motion= ;;
+esac
+unset UNIVERSAL_OS_MOTION
+[ -z "$motion" ] || [ ! -f "$motion" ] || load="$load${load:+:}$motion"
+[ -z "$load" ] || set -- env LD_PRELOAD="$load"
 
 # Debian lets every desktop wake the computer with a timer (CAP_WAKE_ALARM), which nothing here
 # needs. The portal does not have that right and may not look at a program that has more than itself,

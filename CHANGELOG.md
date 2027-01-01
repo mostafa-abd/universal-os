@@ -13,6 +13,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - The installer of a Windows program or game has an icon in the Dock also when it unpacks itself first and goes on under another name, as many do.
 - A volume that was changed in the sound check can be undone, also when the check is started over at once.
+- A window of Files, Notes or another app of the system that lay under an app stays there when another one is opened from the Dock. Before, it came in front of the app together with the new window, so Calculator seemed to open Files.
+- The desktop is no longer seen bare for a moment, and the Dock no longer goes and comes back, when a window of the system is opened or chosen while an app fills the screen.
+- When the window in front of an app is closed, the app is in front again, and not a window that lay under it. The window is seen until it has faded.
+- An app no longer stays a picture that does nothing after the last window in front of it was closed or put away while the pointer was on the Dock or a menu was open.
+- The Dock keeps its look while a window goes into it or comes out of it over an app that fills the screen.
+- The card of an app that starts is seen also while another app is in front, for a moment and at most until the new window is there. Before, the other app covered it at once.
+- The window of an app always moves when it opens, closes, goes into the Dock or comes out of it, and it starts at once. The compositor moves the window itself now. Before, the desktop came in front of the apps with a picture of the window, which took a quarter of a second, and in many cases nothing moved at all: when the app was closed or put away with a key, when other apps lay around it, or when it had no picture yet. The change is there after the computer was started again. The safe start leaves it out.
 
 ## [0.2.9] - 2026-12-31
 

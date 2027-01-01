@@ -365,8 +365,12 @@ export function focusWindow(id) {
 export const visibleWindows = () =>
   [...windows].filter(([, win]) => !isOut(win) && win.space === currentSpace()).sort(byUse);
 
-/** One that is on its way to the dock is no longer meant. */
-const focusNext = () => focusWindow(visibleWindows().find(([, win]) => !win.leaving)?.[0]);
+/**
+ * One that is on its way to the dock is no longer meant, and neither is one that lies under an app:
+ * the app is what was in front of it.
+ */
+const focusNext = () =>
+  focusWindow(visibleWindows().find(([id, win]) => !win.leaving && !real.isUnder?.(id))?.[0]);
 
 function restoreWindow(id) {
   const win = windows.get(id);

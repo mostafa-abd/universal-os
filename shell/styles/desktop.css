@@ -334,8 +334,11 @@
     transparent
   );
 }
-/* A window passes behind the dock: still frosted wallpaper instead of live glass. */
-.has-morph #dock-glass.glass:not(.thick) {
+/*
+ * A window passes behind the dock: still frosted wallpaper instead of live glass. Not while the dock
+ * only looks in over an app that fills the screen, as the wallpaper is not what lies behind it then.
+ */
+.has-morph:not(.dock-peek) #dock-glass.glass:not(.thick) {
   background:
     linear-gradient(color-mix(in srgb, var(--glass-tint) 30%, transparent) 0 0),
     var(--frost) 50% 100% / 100vw 100vh;
@@ -766,8 +769,16 @@
 body:is(.overview, .desktop-shown, .locked) :is(#apps-low, #apps-low-behind) {
   display: none;
 }
+/* A window that lies under the apps is a part of their picture, see `sunk` in real-windows.js. */
+#windows > [data-sunk] {
+  visibility: hidden;
+}
+.taking #windows > [data-pictured],
+:is(.overview, .desktop-shown, .locked) #windows > [data-sunk] {
+  visibility: visible;
+}
 /* For the moment in which a picture of the apps is taken, nothing else may be in it. */
-.taking #windows,
+.taking #windows > :not([data-pictured]),
 .taking-low
   :is(#apps-low, #apps-low-behind, #apps-picture, #apps-behind, #tooltip, #dock-windows, #menu) {
   opacity: 0;

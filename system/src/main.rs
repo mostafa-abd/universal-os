@@ -792,6 +792,7 @@ impl System {
             }
             "windows.pictures" => Ok(window_pictures::list(args.first().unwrap_or(&Value::Null))),
             "windows.places" => Ok(window_pictures::places(args.first().unwrap_or(&Value::Null))),
+            "windows.spots" => windows::spots(flag(0), args.get(1).unwrap_or(&Value::Null)).map(|()| Value::Null),
             "windows.renew" => {
                 window_pictures::renew();
                 Ok(Value::Null)

@@ -800,6 +800,8 @@ def full_memory(machine):
     low = machine.run(f'cat {user}/../memory.low {user}/memory.low {user}/user@1000.service/memory.low {user}/user@1000.service/session.slice/memory.low {user}/session-*.scope/memory.low').split()
     check('the desktop has memory that apps do not take', len(low) >= 5 and '0' not in low, low)
     check('the compositor waits for apps that do not listen', machine.run('grep -c /patience.so /proc/$(pgrep -ox labwc)/maps || true').strip() not in ('', '0'))
+    check('the compositor moves the windows of apps', machine.run('grep -c /motion.so /proc/$(pgrep -ox labwc)/maps || true').strip() not in ('', '0'))
+    check('the page knows that', machine.run("grep -lsz 'motion=composito[r]' /proc/[0-9]*/cmdline | head -n 1 || true").strip() != '')
     check('nothing else is loaded into the programs that it starts', machine.run("grep -lsz ^LD_PRELOAD= /proc/[0-9]*/environ | grep -v \"^/proc/$(pgrep -ox labwc)/\" || true").strip() == '')
     # Of the browser that shows the desktop, no part may be in a group between those of the apps.
     machine.put(f'{PLACE}/marked.py', MARKED.encode(), owner='root', mode='644')

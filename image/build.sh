@@ -36,6 +36,8 @@ check_system() {
 check_tools() {
   has debootstrap || need 'debootstrap. Install it with: sudo apt install debootstrap'
   has cargo && has cc || need 'cargo and gcc. Install them with: sudo apt install cargo gcc libc6-dev'
+  has pkg-config && pkg-config --exists wlroots-0.18 ||
+    need 'the headers of wlroots 0.18, which labwc of Debian 13 uses. Install them with: sudo apt install libwlroots-0.18-dev pkgconf'
   has curl || need 'curl. Install it with: sudo apt install curl'
   has rsync || need 'rsync. Install it with: sudo apt install rsync'
   has git && has pngquant && python3 -c 'import fontTools, PIL' 2> /dev/null ||

@@ -220,6 +220,8 @@ pub fn gate(name: &str) -> Gate {
         "paste" | "screen.picture" => Gate::Never,
         // It only says which windows may have a picture, and none is made or given while locked.
         "windows.pictured" => Gate::Open,
+        // Where the icons of the Dock are. Nothing is shown for it.
+        "windows.spots" => Gate::Open,
         // What Show Desktop put away comes back after unlocking, also for a page that starts again.
         "windows.desktop" => Gate::Later,
         _ if name.starts_with("windows.") || name.starts_with("drag.") => Gate::Never,
@@ -416,7 +418,7 @@ mod tests {
 
     #[test]
     fn a_locked_screen_lets_only_harmless_requests_through() {
-        for name in ["status", "session.wallpaper", "session.words", "region.language", "account.recover", "power.sleep", "windows.front", "session.lock", "idle.set", "rest.windows", "notices.forget", "capture.stop", "windows.pictured"] {
+        for name in ["status", "session.wallpaper", "session.words", "region.language", "account.recover", "power.sleep", "windows.front", "session.lock", "idle.set", "rest.windows", "notices.forget", "capture.stop", "windows.pictured", "windows.spots"] {
             assert_eq!(gate(name), Gate::Open, "{name}");
         }
         for name in ["windows.act", "windows.back", "windows.press", "windows.pictures", "windows.renew", "paste", "screen.picture", "capture.take", "capture.record", "cards.show"] {

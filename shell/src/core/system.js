@@ -11,6 +11,11 @@ export const system = host?.system ? host : null;
 const address = new URLSearchParams(globalThis.location?.search);
 /** True on a system that was installed on a disk. Only there is a password. */
 export const installed = Boolean(system) && address.get('installed') === 'yes';
+/**
+ * True when the compositor itself moves the windows of apps that open, close, go into the Dock and
+ * come out of it: system/motion/motion.c. Then the page moves no picture of them over the apps.
+ */
+export const compositorMoves = Boolean(system) && address.get('motion') === 'compositor';
 /** True while the system hides everything behind the question for the password. */
 let locked = installed && address.get('locked') === 'yes';
 export const screenIsLocked = () => locked;

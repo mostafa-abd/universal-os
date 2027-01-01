@@ -12,6 +12,8 @@ fi
 
 page="file:///usr/share/universal-os/index.html?graphics=$UNIVERSAL_OS_GRAPHICS"
 if [ -f /etc/universal-os/installed.json ]; then page="$page&installed=yes"; fi
+# The compositor moves the windows of apps itself: system/motion/motion.c says so when it is loaded.
+if [ "${UNIVERSAL_OS_MOTION:-}" = compositor ]; then page="$page&motion=compositor"; fi
 # After a start without a password, or when the desktop ended while the screen was locked.
 locked=/run/universal-os/locked
 if [ "$(id -u)" != 1000 ]; then locked="$locked-$(id -u)"; fi

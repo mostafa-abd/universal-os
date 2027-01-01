@@ -406,6 +406,27 @@ impl Windows {
     }
 }
 
+/// What the compositor reads before it moves the window of an app, see system/motion/motion.c:
+/// whether anything moves at all, and then for each app where its icon is in the Dock. The places
+/// come as parts of the page, left, top, width and height, and are written in ten thousandths.
+fn spots_text(moving: bool, spots: &Value) -> String {
+    let mut text = String::from(if moving { "moving\n" } else { "still\n" });
+    for (app, place) in spots.as_object().into_iter().flatten().take(100) {
+        let parts: Vec<i64> = place.as_array().into_iter().flatten().filter_map(Value::as_f64).map(|part| (part.clamp(-1.0, 2.0) * 10000.0).round() as i64).collect();
+        if parts.len() == 4 && !app.is_empty() && app.len() <= 100 && !app.contains('\n') {
+            text.push_str(&format!("{} {} {} {} {app}\n", parts[0], parts[1], parts[2], parts[3]));
+        }
+    }
+    text
+}
+
+/// Writes it in one step, so that the compositor never reads half of it.
+pub fn spots(moving: bool, spots: &Value) -> Result<(), String> {
+    let place = crate::session::folder().join("spots");
+    let new = place.with_extension("new");
+    std::fs::write(&new, spots_text(moving, spots)).and_then(|()| std::fs::rename(&new, &place)).map_err(|error| error.to_string())
+}
+
 /// Not a window for the user, see bin/universal-os-overlay and window_pictures.rs.
 fn is_helper(window: &Window) -> bool {
     window.app == "universal-os-backdrop" || window.app.starts_with(crate::window_pictures::NAME)
@@ -451,6 +472,13 @@ mod tests {
         args.extend(text(interface));
         args.extend(3u32.to_ne_bytes());
         windows.handle(REGISTRY, 0, &args);
+    }
+
+    #[test]
+    fn the_compositor_reads_where_the_icons_are() {
+        let spots = json!({ "foot": [0.5, 0.925, 0.04, 0.0711], "org.mozilla.firefox": [0.25, 1.5, 0.04, 0.07], "half": [0.1, 0.2], "two\nlines": [0, 0, 1, 1] });
+        assert_eq!(spots_text(true, &spots), "moving\n5000 9250 400 711 foot\n2500 15000 400 700 org.mozilla.firefox\n");
+        assert_eq!(spots_text(false, &Value::Null), "still\n");
     }
 
     #[test]

@@ -10,7 +10,7 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 mkdir -p "$1"
 docker run --rm -v "$here/..:/repo" -v "$(cd "$1" && pwd):/out" -e "OWNER=$(id -u):$(id -g)" debian:13 bash -euc '
   apt-get update -q > /dev/null
-  apt-get install -qy --no-install-recommends rustup gcc libc6-dev ntfs-3g-dev libfuse-dev git ca-certificates \
+  apt-get install -qy --no-install-recommends rustup gcc libc6-dev ntfs-3g-dev libfuse-dev libwlroots-0.18-dev pkgconf git ca-certificates \
     binutils file qemu-user > /dev/null
   rustup toolchain install stable --profile minimal
   CARGO_TARGET_DIR=/tmp/cargo /repo/image/package.sh /out

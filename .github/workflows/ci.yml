@@ -59,6 +59,16 @@ jobs:
       - run: apt-get update -qq && apt-get install -y -qq --no-install-recommends gcc libc6-dev python3 labwc > /dev/null
       - run: bash system/patience/test.sh
 
+  # The windows of apps move in the compositor, and it still ends well.
+  motion:
+    runs-on: ubuntu-latest
+    container: debian:13
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - run: apt-get update -qq && apt-get install -y -qq --no-install-recommends gcc libc6-dev libwlroots-0.18-dev pkgconf python3 labwc > /dev/null
+      - run: bash system/motion/test.sh
+
   terminal:
     runs-on: ubuntu-latest
     container: debian:13

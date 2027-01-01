@@ -45,7 +45,7 @@ export function goalOf({ maximized, full }, picture, area, screen, place) {
   };
 }
 
-const iconOf = (key) => $(`#dock [data-action="dock:open"][data-value="${key}"]`);
+export const iconOf = (key) => $(`#dock [data-action="dock:open"][data-value="${key}"]`);
 
 async function pictureOf({ id }) {
   const look = lookOf(id);
@@ -176,6 +176,11 @@ export async function followToDock(win, since = performance.now()) {
 
 /** An app that has no window by then shows one later, or never. */
 const LONGEST = 8000;
+/**
+ * So long the page stays over another app for the card. That app is only a picture meanwhile, so
+ * it comes back after this, also when the new one is not there yet.
+ */
+const OVER_APPS = 1500;
 let endOpening = () => {};
 
 /** A card with the icon grows out of the dock and waits in the middle for the first window. */
@@ -190,6 +195,10 @@ export function showOpening(key) {
   card.innerHTML = iconFor(key);
   card.style.top = `${y + height / 2}px`;
   document.body.append(card);
+  // While this is set the page stays in front, see MODES in real-windows.js.
+  const { classList } = document.body;
+  classList.add('app-opens');
+  const leave = setTimeout(() => classList.remove('app-opens'), OVER_APPS);
   const x = from.x + from.width / 2 - innerWidth / 2;
   const down = from.y + from.height / 2 - y - height / 2;
   card.animate(
@@ -198,6 +207,8 @@ export function showOpening(key) {
   );
   const end = () => {
     clearTimeout(timer);
+    clearTimeout(leave);
+    classList.remove('app-opens');
     removeEventListener('pointerdown', end, true);
     card
       .animate([{}, { opacity: 0, scale: 1.15 }], { duration: 140, fill: 'forwards' })
