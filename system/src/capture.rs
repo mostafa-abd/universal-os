@@ -23,6 +23,9 @@ use std::time::{Duration, Instant};
 const COPIED: &str = ":copied";
 const LARGEST: usize = 80_000_000;
 
+/// The saved picture that was copied last.
+static ALSO_COPIED: Mutex<Option<PathBuf>> = Mutex::new(None);
+
 /// A picture only copied lies here, in memory.
 fn copied() -> PathBuf {
     folder().join("copied.png")
@@ -114,7 +117,25 @@ pub fn take(wish: &Value, displays: Vec<String>) -> Answer<Value> {
     if is_copy {
         copy_file(&files[0])?;
     }
-    Ok(json!({ "path": short(&files[0]), "count": files.len() }))
+    // The file is there in any case, so this is no reason to fail.
+    let is_copied = is_copy || wish["copy"] == true && copy_too(&files[0]);
+    Ok(json!({ "path": short(&files[0]), "count": files.len(), "copied": is_copied }))
+}
+
+fn copy_too(path: &Path) -> bool {
+    let result = copy_file(path);
+    if let Err(reason) = &result {
+        eprintln!("{reason}: {}", path.display());
+    }
+    *ALSO_COPIED.lock().unwrap() = result.is_ok().then(|| path.to_owned());
+    result.is_ok()
+}
+
+/// Whether the clipboard still has this saved picture. Our copies come as PNG and nothing else.
+fn is_on_clipboard(path: &Path) -> bool {
+    let last = ALSO_COPIED.lock().unwrap().clone();
+    let is_last = last.is_some_and(|last| last == path || last.canonicalize().is_ok_and(|last| last == path));
+    is_last && run("wl-paste", &["--list-types"], 5).is_ok_and(|kinds| kinds.split_whitespace().eq(["image/png"]))
 }
 
 fn take_one(wish: &Value, display: &str, path: &Path, mut card: Value) -> Answer<()> {
@@ -197,11 +218,12 @@ pub fn read_png(text: &str) -> Answer<Vec<u8>> {
     bytes.ok_or_else(|| "This is not a picture".into())
 }
 
-/// Saves a changed picture in the place of the one before.
+/// Saves a changed picture in the place of the one before, also on the clipboard: what was hidden
+/// on it must not be pasted after all.
 pub fn save(path: &str, picture: &str) -> Answer<Value> {
     let (path, bytes) = (own(path)?, read_png(picture)?);
     safe::write(&path, &bytes, 0o644).map_err(why)?;
-    if path == copied() { copy_file(&path) } else { Ok(Value::Null) }
+    if path == copied() || is_on_clipboard(&path) { copy_file(&path) } else { Ok(Value::Null) }
 }
 
 pub fn copy(picture: &str) -> Answer<Value> {

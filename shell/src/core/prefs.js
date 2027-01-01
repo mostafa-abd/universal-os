@@ -182,6 +182,8 @@ export const defaults = {
   sortDownloads: false,
   /** Pictures and recordings of the screen. "folder" is the one for them, or "clipboard". */
   captureTo: 'folder',
+  /** A saved picture of the screen is on the clipboard too. */
+  captureCopy: true,
   captureTimer: 0,
   capturePointer: false,
   captureMicrophone: false,

@@ -938,6 +938,31 @@ MimeType=x-scheme-handler/http;x-scheme-handler/https;text/html;
     machine.close_all()
 
 
+def screenshots(machine):
+    """A picture of the screen is saved and copied. When it is changed, so is the copy, but only as long as it is there."""
+    display = machine.run("ls /run/user/1000 | grep -E '^wayland-[0-9]+$' | head -n 1").strip()
+    paste = lambda words: machine.user(f'env WAYLAND_DISPLAY={display} wl-paste {words} 2>&1 || true')
+    machine.page("return call('clipboard.put', 'before')")
+    machine.step('key:print')
+    time.sleep(4)
+    machine.shot('screenshot')
+    path = machine.user('ls -t Pictures/Screenshots/*.png | head -n 1').strip()
+    check('a picture of the screen is saved', path.endswith('.png'), path)
+    same = lambda: machine.user(f"env WAYLAND_DISPLAY={display} wl-paste --type image/png | cmp - '{path}' && echo same || true").strip() == 'same'
+    check('it is on the clipboard at once', paste('--list-types').split() == ['image/png'] and same(), paste('--list-types'))
+
+    change = "await call('capture.save', " + json.dumps(path) + """, await new Promise((done) => {
+      const canvas = Object.assign(document.createElement('canvas'), { width: 20, height: %d });
+      canvas.getContext('2d').fillRect(0, 0, 9, 9);
+      done(canvas.toDataURL('image/png').split(',')[1]);
+    }))"""
+    machine.page(change % 10)
+    check('a changed picture takes the place of the copy', machine.run(f"stat -c %s '{HOME}/{path}'").strip().isdigit() and same())
+    machine.page("return call('clipboard.put', 'words of mine')")
+    machine.page(change % 12)
+    check('what was copied later stays', paste('--no-newline') == 'words of mine', paste('--no-newline'))
+
+
 def reports(machine):
     """A program stops by itself. The report is shown, and has no names and places."""
     machine.user('mkdir -p "Private Papers"')
@@ -1942,7 +1967,7 @@ def makers(machine):
         machine.shot(f'maker-{name}-closed')
 
 
-PARTS = [try_or_install, every_page, every_app, show_desktop, small_pictures, files, comes_back, tags, share, disk_image, notes, tabs, terminal, drawing, music, automations, words, spelling, sound_check, emoji, right_click, mouse_buttons, makers, services, airplane, wifi, activity, reach, chats, files_of_apps, unknown_programs, arabic, locked, reports, robot, robot_arabic, long_running, little_memory, full_memory, pdf, office_print, web_links]
+PARTS = [try_or_install, every_page, every_app, show_desktop, small_pictures, files, comes_back, tags, share, disk_image, notes, tabs, terminal, drawing, music, automations, words, spelling, sound_check, emoji, right_click, mouse_buttons, makers, services, airplane, wifi, activity, reach, chats, files_of_apps, unknown_programs, arabic, locked, screenshots, reports, robot, robot_arabic, long_running, little_memory, full_memory, pdf, office_print, web_links]
 
 
 def why(machine):

@@ -223,11 +223,15 @@ async function take(wish) {
     const answer = await call('capture.take', {
       ...wanted,
       to: prefs.captureTo,
+      copy: prefs.captureCopy,
       pointer: prefs.capturePointer && wanted.what !== 'window',
       card,
     });
     taken = answer.path;
-    if (!card && prefs.captureTo !== 'clipboard') tellPlace('Screenshot saved', taken);
+    const isSaved = prefs.captureTo !== 'clipboard';
+    if (isSaved && prefs.captureCopy && answer.copied === false)
+      tell('The picture could not be copied', 'It was saved.');
+    else if (!card && isSaved) tellPlace('Screenshot saved', taken);
   } catch (error) {
     if (card) hideCard(card.id);
     fail(error);

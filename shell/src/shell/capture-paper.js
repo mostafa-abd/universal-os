@@ -176,6 +176,9 @@ export const optionRows = (film) => [
   ['Options'],
   ['Show a small picture afterwards', 'captureSmall', prefs.captureSmall],
   ...(film ? [] : [['Show the pointer', 'capturePointer', prefs.capturePointer]]),
+  ...(film || prefs.captureTo === 'clipboard'
+    ? []
+    : [['Also copy pictures', 'captureCopy', prefs.captureCopy]]),
 ];
 
 export async function drawOptions(film) {

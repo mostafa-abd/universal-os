@@ -252,7 +252,7 @@ export const allTips = [
 
   tip(
     ...['pictures', 'shot', 'Take a picture of the screen'],
-    'Press {key:picture} for the whole screen, or {key:picture-area} for a part. The picture is saved in Pictures › Screenshots.',
+    'Press {key:picture} for the whole screen, or {key:picture-area} for a part. The picture is saved in Pictures › Screenshots, and you can paste it at once.',
     'Print Screen, or the Snipping Tool',
     '⇧⌘3 and ⇧⌘4',
     ['Open the Tools', 'capture:tools', ''],

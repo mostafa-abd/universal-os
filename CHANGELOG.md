@@ -7,6 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 
 - Opening a package for Debian (`.deb`) installs it, after a question that names its origin and asks for the password. Its app is in Apps like all others, and the Store removes it together with the parts that came along. Before, such a file opened as an archive. Packages of Chrome, Edge and others that the system knows come from the server of their developer, and Steam comes from the Store.
+- A picture of the screen is on the clipboard at once, and it is saved as before. What is drawn on it or hidden in Screenshot replaces the copy too. Settings › Screenshots turns this off.
 
 ## [0.2.9] - 2026-12-31
 

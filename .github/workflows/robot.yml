@@ -46,7 +46,7 @@ jobs:
           - { parts: little_memory full_memory, seed: 1 }
           - { parts: makers, seed: 1 }
           - {
-              parts: try_or_install every_page every_app files comes_back tags notes tabs terminal drawing music words mouse_buttons wifi locked reports pdf office_print web_links,
+              parts: try_or_install every_page every_app files comes_back tags notes tabs terminal drawing music words mouse_buttons wifi locked screenshots reports pdf office_print web_links,
               seed: 1,
             }
     env:

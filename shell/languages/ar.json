@@ -4798,7 +4798,7 @@
     "Press {key:lock}. Your apps stay open.": "اضغط {key:lock}. تبقى تطبيقاتك مفتوحة.",
     "Press {key:mission-control}. The desktops are at the top, and the plus button creates a new one.": "اضغط {key:mission-control}. تجد أسطح المكتب في الأعلى، وعلامة + تنشئ سطحًا جديدًا.",
     "Press {key:picture-tools} and choose a recording. A click on the icon in the menu bar ends it.": "اضغط {key:picture-tools} واختر نوع التسجيل. النقر على العلامة في شريط القوائم ينهيه.",
-    "Press {key:picture} for the whole screen, or {key:picture-area} for a part. The picture is saved in Pictures › Screenshots.": "اضغط {key:picture} للشاشة كلها، أو {key:picture-area} لجزء منها. تُحفظ الصورة في الصور › لقطات الشاشة.",
+    "Press {key:picture} for the whole screen, or {key:picture-area} for a part. The picture is saved in Pictures › Screenshots, and you can paste it at once.": "اضغط {key:picture} للشاشة كلها، أو {key:picture-area} لجزء منها. تُحفظ الصورة في الصور › لقطات الشاشة، ويمكنك لصقها فورًا.",
     "Press {key:search} and type. The first result opens with {Enter}.": "اضغط {key:search} واكتب. تُفتح النتيجة الأولى بمفتاح {Enter}.",
     "Press {key:show-desktop}. The same keys show the windows again.": "اضغط {key:show-desktop}. المفاتيح نفسها تعيد النوافذ.",
     "Press ⇧, ⌃, ⌥ and ⌘ one after the other instead of together. Pressed twice, a key stays down until you press it again.": "اضغط ⇧ و⌃ و⌥ و⌘ واحدًا بعد الآخر بدل ضغطها معًا. الضغط مرتين يثبّت المفتاح حتى تضغطه مجددًا.",
@@ -10730,6 +10730,9 @@
     "It is already a part of this system, which also brings its updates": "هو جزء من هذا النظام بالفعل، والنظام يحضر تحديثاته أيضًا",
     "It was made for computers with another processor ({})": "صُنع لحواسيب ذات معالج آخر ({})",
     "Universal OS brings this program itself, with its updates": "يحضر Universal OS هذا البرنامج بنفسه مع تحديثاته",
-    "Such programs can only be installed after Universal OS is installed on this computer": "لا يمكن تثبيت هذه البرامج إلا بعد تثبيت Universal OS على هذا الحاسوب"
+    "Such programs can only be installed after Universal OS is installed on this computer": "لا يمكن تثبيت هذه البرامج إلا بعد تثبيت Universal OS على هذا الحاسوب",
+    "Also copy pictures": "نسخ الصور أيضًا",
+    "Paste them in any app right after taking them": "الصقها في أي تطبيق فور التقاطها",
+    "It was saved.": "لكنها حُفظت."
   }
 }

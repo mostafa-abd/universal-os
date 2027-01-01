@@ -529,7 +529,7 @@ On a locked screen nothing of a message is shown. If the user wants it, the lock
 
 `shell/capture.js` has the tools, and `system/src/capture.rs` does the work.
 
-- **Pictures**: `grim` copies the screen, and the overlay cuts out the part, rounds the corners of a window and writes the PNG file. While the user picks a part, the screen goes on living below. A window is taken alone: the overlay puts a plain sheet behind it, so its shadow is right on every ground.
+- **Pictures**: `grim` copies the screen, and the overlay cuts out the part, rounds the corners of a window and writes the PNG file. While the user picks a part, the screen goes on living below. A window is taken alone: the overlay puts a plain sheet behind it, so its shadow is right on every ground. `wl-copy` puts the finished file on the clipboard. When it is changed in Screenshot and the clipboard still has it, the changed one takes its place.
 - **Which window is under the pointer** no protocol says. The overlay presses a button that hardly a mouse has, and `rc.xml` lets this button choose the window, so the compositor finds it.
 - **Recordings**: `wf-recorder` writes MP4 with H.264 and AAC, which plays everywhere. A graphics chip does the work if it can. Without one, x264 uses its fastest setting and fewer pictures a second on small processors. Frames where nothing changes are not recorded.
 - The microphone and the sound of the computer come together with a link of PipeWire that ends with the recording.

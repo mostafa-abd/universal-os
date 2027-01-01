@@ -1,5 +1,6 @@
 /** Screenshots: where pictures and recordings of the screen go, and what is on them. */
 import { esc } from '../core/dom.js';
+import { prefs } from '../core/prefs.js';
 import { system } from '../core/system.js';
 import { placeName, placeOfKind } from '../data/places.js';
 import { button, group, heading, intro, row, select, toggle } from './settings-rows.js';
@@ -11,6 +12,13 @@ export const capturePane = () =>
       ['folder', esc(placeName(placeOfKind('screenshots')))],
       ['clipboard', 'Clipboard'],
     ]),
+    prefs.captureTo === 'clipboard'
+      ? ''
+      : toggle(
+          'captureCopy',
+          'Also copy pictures',
+          'Paste them in any app right after taking them',
+        ),
     row('Folders', button('settings:open', 'places', 'Change…'), 'For pictures and recordings'),
     select(
       'captureTimer',

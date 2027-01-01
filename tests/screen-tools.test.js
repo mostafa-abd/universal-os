@@ -42,6 +42,8 @@ globalThis.Image = class {
 const { runAction } = await import('../shell/src/core/actions.js');
 const { initCards } = await import('../shell/src/shell/cards.js');
 const { initCapture } = await import('../shell/src/shell/capture.js');
+const { optionRows } = await import('../shell/src/shell/capture-paper.js');
+const { capturePane } = await import('../shell/src/apps/capture-pane.js');
 const { initScreenTools } = await import('../shell/src/shell/screen-tools.js');
 initCards?.();
 initCapture();
@@ -100,6 +102,26 @@ test('a window of the shell says that it is measured from its own display', asyn
   await rest(20);
   const [, wish] = calls.findLast(([name]) => name === 'capture.take');
   assert.deepEqual([wish.what, wish.own], ['area', true]);
+});
+
+test('a picture of the screen is copied too, unless somebody does not want that', async () => {
+  const wish = async () => {
+    runAction('capture:picture');
+    await rest(20);
+    return calls.findLast(([name]) => name === 'capture.take')[1];
+  };
+  answers['capture.take'] = () => ({ path: 'Pictures/a.png', copied: true });
+  const { to, copy } = await wish();
+  assert.deepEqual([to, copy], ['folder', true]);
+  prefs.captureCopy = false;
+  assert.equal((await wish()).copy, false);
+  prefs.captureCopy = true;
+  const offers = () => optionRows(false).some(([, name]) => name === 'captureCopy');
+  assert.ok(offers() && /captureCopy/.test(capturePane()));
+  prefs.captureTo = 'clipboard';
+  assert.ok(!offers() && !/captureCopy/.test(capturePane()));
+  prefs.captureTo = 'folder';
+  assert.ok(!optionRows(true).some(([, name]) => name === 'captureCopy'), 'films are not copied');
 });
 
 test('an area is only taken when one is there, and the tools stay until then', async () => {
